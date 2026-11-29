@@ -1,0 +1,6 @@
+# Commits that only reformat code. Tell git blame to skip them:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view reads this file by itself.
+
+# Format the Rust code with cargo fmt
+71f7e9675673192920d82ffe7749574a5701b3df

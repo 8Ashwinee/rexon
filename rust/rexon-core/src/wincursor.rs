@@ -53,7 +53,8 @@ pub const XCURSOR_BUDGET: usize = 8 << 20;
 // ============================================================================
 
 fn u16_at(b: &[u8], o: usize) -> Option<u16> {
-    b.get(o..o.checked_add(2)?).map(|s| u16::from_le_bytes([s[0], s[1]]))
+    b.get(o..o.checked_add(2)?)
+        .map(|s| u16::from_le_bytes([s[0], s[1]]))
 }
 
 fn u32_at(b: &[u8], o: usize) -> Option<u32> {
@@ -128,7 +129,10 @@ pub fn parse_cursor_file(data: &[u8]) -> Result<Animation, String> {
     let images = parse_icondir(data)?;
     Ok(Animation {
         frames: vec![images],
-        steps: vec![Step { frame: 0, delay_ms: 0 }],
+        steps: vec![Step {
+            frame: 0,
+            delay_ms: 0,
+        }],
         title: None,
         artist: None,
     })
@@ -143,8 +147,7 @@ pub fn parse_cursor_file(data: &[u8]) -> Result<Animation, String> {
 /// put the real hotspot there. Looks like planes/bits — (0, 0)
 /// (the top-left corner, as for an arrow), otherwise — the fields as a point.
 fn icon_entry_hotspot(f1: u16, f2: u16, w: u32, h: u32) -> (u32, u32) {
-    let looks_like_planes_bpp =
-        f1 <= 1 && matches!(f2, 0 | 1 | 2 | 4 | 8 | 16 | 24 | 32);
+    let looks_like_planes_bpp = f1 <= 1 && matches!(f2, 0 | 1 | 2 | 4 | 8 | 16 | 24 | 32);
     if !looks_like_planes_bpp && (f1 as u32) < w && (f2 as u32) < h {
         (f1 as u32, f2 as u32)
     } else {
@@ -169,7 +172,9 @@ pub fn parse_icondir(data: &[u8]) -> Result<Vec<CurImage>, String> {
     let mut last_err = String::from("no readable images");
     for i in 0..(count as usize).min(MAX_ENTRIES) {
         let e = 6 + i * 16;
-        let Some(entry) = data.get(e..e + 16) else { break };
+        let Some(entry) = data.get(e..e + 16) else {
+            break;
+        };
         let ew = if entry[0] == 0 { 256 } else { entry[0] as u32 };
         let eh = if entry[1] == 0 { 256 } else { entry[1] as u32 };
         let f1 = u16_at(entry, 4).unwrap_or(0);
@@ -273,9 +278,15 @@ fn decode_dib(b: &[u8], entry_h: u32) -> Result<(u32, u32, Vec<u8>), String> {
         if !matches!(bpp, 1 | 4 | 8) {
             return Err(format!("unsupported color depth {bpp}"));
         }
-        let n = if clr_used > 0 { clr_used.min(256) } else { 1 << bpp } as usize;
+        let n = if clr_used > 0 {
+            clr_used.min(256)
+        } else {
+            1 << bpp
+        } as usize;
         for i in 0..n {
-            let Some(c) = b.get(pos + i * 4..pos + i * 4 + 3) else { break };
+            let Some(c) = b.get(pos + i * 4..pos + i * 4 + 3) else {
+                break;
+            };
             palette.push([c[2], c[1], c[0]]);
         }
         pos += n * 4;
@@ -289,7 +300,11 @@ fn decode_dib(b: &[u8], entry_h: u32) -> Result<(u32, u32, Vec<u8>), String> {
         .ok_or("bitmap data is truncated")?;
     pos += stride * hu;
     let mstride = wu.div_ceil(32) * 4;
-    let mask = if has_mask { b.get(pos..pos + mstride * hu) } else { None };
+    let mask = if has_mask {
+        b.get(pos..pos + mstride * hu)
+    } else {
+        None
+    };
 
     let mut rgba = vec![0u8; wu * hu * 4];
     let mut any_alpha = false;
@@ -346,7 +361,11 @@ fn decode_dib(b: &[u8], entry_h: u32) -> Result<(u32, u32, Vec<u8>), String> {
                 let o = (y * wu + x) * 4;
                 if transparent {
                     let colored = rgba[o] | rgba[o + 1] | rgba[o + 2] != 0;
-                    let px = if colored { [0, 0, 0, 255] } else { [0, 0, 0, 0] };
+                    let px = if colored {
+                        [0, 0, 0, 255]
+                    } else {
+                        [0, 0, 0, 0]
+                    };
                     rgba[o..o + 4].copy_from_slice(&px);
                 } else {
                     rgba[o + 3] = 255;
@@ -453,7 +472,11 @@ pub fn parse_ani(data: &[u8]) -> Result<Animation, String> {
         })
         .collect();
 
-    let n_steps = if header.steps > 0 { header.steps as usize } else { frames.len() };
+    let n_steps = if header.steps > 0 {
+        header.steps as usize
+    } else {
+        frames.len()
+    };
     let mut steps = Vec::new();
     for i in 0..n_steps.min(MAX_STEPS) {
         let frame = match seq.as_ref().and_then(|s| s.get(i)) {
@@ -472,9 +495,17 @@ pub fn parse_ani(data: &[u8]) -> Result<Animation, String> {
         steps.push(Step { frame, delay_ms });
     }
     if steps.is_empty() {
-        steps.push(Step { frame: 0, delay_ms: 0 });
+        steps.push(Step {
+            frame: 0,
+            delay_ms: 0,
+        });
     }
-    Ok(Animation { frames, steps, title, artist })
+    Ok(Animation {
+        frames,
+        steps,
+        title,
+        artist,
+    })
 }
 
 fn u32_list(body: &[u8]) -> Vec<u32> {
@@ -701,7 +732,11 @@ pub fn to_xcursor(anim: &Animation, budget: usize) -> XcursorOut {
     for (_, c) in &chunks {
         out.extend_from_slice(c);
     }
-    XcursorOut { bytes: out, sizes, steps: steps.len() }
+    XcursorOut {
+        bytes: out,
+        sizes,
+        steps: steps.len(),
+    }
 }
 
 /// Information about a picture of an Xcursor file (for checks and verifying the result).
@@ -762,7 +797,11 @@ pub fn preview_png(cursors: &[&Animation], width: u32, height: u32, cell: u32) -
     let y0 = height.saturating_sub(total_h) / 2;
     for (i, anim) in cursors.iter().enumerate() {
         let (i, row) = (i as u32 % per_row, i as u32 / per_row);
-        let in_row = if row + 1 == rows { n - row * per_row } else { per_row };
+        let in_row = if row + 1 == rows {
+            n - row * per_row
+        } else {
+            per_row
+        };
         let row_w = in_row * cell + (in_row - 1) * gap;
         let x0 = width.saturating_sub(row_w) / 2 + i * (cell + gap);
         let y = y0 + row * (cell + gap);
@@ -774,7 +813,12 @@ pub fn preview_png(cursors: &[&Animation], width: u32, height: u32, cell: u32) -
     let mut out = Vec::new();
     use image::ImageEncoder;
     image::codecs::png::PngEncoder::new(&mut out)
-        .write_image(canvas.as_raw(), width, height, image::ExtendedColorType::Rgba8)
+        .write_image(
+            canvas.as_raw(),
+            width,
+            height,
+            image::ExtendedColorType::Rgba8,
+        )
         .ok()?;
     Some(out)
 }
@@ -892,7 +936,10 @@ impl Role {
         if n == "precisionhair" {
             return Some(Role::Crosshair);
         }
-        ALL_ROLES.iter().copied().find(|r| r.reg_name().eq_ignore_ascii_case(&n))
+        ALL_ROLES
+            .iter()
+            .copied()
+            .find(|r| r.reg_name().eq_ignore_ascii_case(&n))
     }
 
     /// Xcursor names of the role; the first is the file, the rest are links to it.
@@ -900,60 +947,134 @@ impl Role {
     pub fn xcursor_names(self) -> &'static [&'static str] {
         match self {
             Role::Arrow => &[
-                "default", "left_ptr", "arrow", "top_left_arrow", "left-arrow",
-                "context-menu", "copy", "dnd-copy", "alias", "dnd-link", "link",
-                "1081e37283d90000800003c07f3ef6bf", "6407b0e94181790501fd1e167b474872",
-                "b66166c04f8c3109214a4fbd64a50fc8", "3085a0e285430894940527032f8b26df",
-                "640fb0e74195791501fd1ed57b41487f", "a2a266d0498c3104214a47bd64ab0fc8",
+                "default",
+                "left_ptr",
+                "arrow",
+                "top_left_arrow",
+                "left-arrow",
+                "context-menu",
+                "copy",
+                "dnd-copy",
+                "alias",
+                "dnd-link",
+                "link",
+                "1081e37283d90000800003c07f3ef6bf",
+                "6407b0e94181790501fd1e167b474872",
+                "b66166c04f8c3109214a4fbd64a50fc8",
+                "3085a0e285430894940527032f8b26df",
+                "640fb0e74195791501fd1ed57b41487f",
+                "a2a266d0498c3104214a47bd64ab0fc8",
             ],
             Role::Help => &[
-                "help", "question_arrow", "whats_this", "left_ptr_help", "dnd-ask",
-                "5c6cd98b3f3ebcb1f9c7f1c204630408", "d9ce0ab605698f320427677b458ad60b",
+                "help",
+                "question_arrow",
+                "whats_this",
+                "left_ptr_help",
+                "dnd-ask",
+                "5c6cd98b3f3ebcb1f9c7f1c204630408",
+                "d9ce0ab605698f320427677b458ad60b",
             ],
             Role::AppStarting => &[
-                "progress", "left_ptr_watch", "half-busy",
-                "3ecb610c1bf2410f44200f48c40d3599", "08e8e1c95fe2fc01f976f1e063a24ccd",
+                "progress",
+                "left_ptr_watch",
+                "half-busy",
+                "3ecb610c1bf2410f44200f48c40d3599",
+                "08e8e1c95fe2fc01f976f1e063a24ccd",
                 "00000000000000020006000e7e9ffc3f",
             ],
             Role::Wait => &["wait", "watch"],
             Role::Crosshair => &[
-                "crosshair", "cross", "tcross", "cross_reverse", "diamond_cross", "cell", "plus",
+                "crosshair",
+                "cross",
+                "tcross",
+                "cross_reverse",
+                "diamond_cross",
+                "cell",
+                "plus",
             ],
             Role::IBeam => &["text", "xterm", "ibeam", "vertical-text"],
             Role::NWPen => &["pencil", "draft"],
             Role::No => &[
-                "not-allowed", "crossed_circle", "circle", "forbidden", "no-drop",
-                "dnd-no-drop", "X_cursor", "pirate", "03b6e0fcb3499374a867c041f52298f0",
+                "not-allowed",
+                "crossed_circle",
+                "circle",
+                "forbidden",
+                "no-drop",
+                "dnd-no-drop",
+                "X_cursor",
+                "pirate",
+                "03b6e0fcb3499374a867c041f52298f0",
             ],
             Role::SizeNS => &[
-                "ns-resize", "n-resize", "s-resize", "size_ver", "sb_v_double_arrow",
-                "v_double_arrow", "double_arrow", "row-resize", "split_v", "top_side",
-                "bottom_side", "00008160000006810000408080010102",
+                "ns-resize",
+                "n-resize",
+                "s-resize",
+                "size_ver",
+                "sb_v_double_arrow",
+                "v_double_arrow",
+                "double_arrow",
+                "row-resize",
+                "split_v",
+                "top_side",
+                "bottom_side",
+                "00008160000006810000408080010102",
                 "2870a09082c103050810ffdffffe0204",
             ],
             Role::SizeWE => &[
-                "ew-resize", "e-resize", "w-resize", "size_hor", "sb_h_double_arrow",
-                "h_double_arrow", "col-resize", "split_h", "left_side", "right_side",
-                "028006030e0e7ebffc7f7070c0600140", "14fef782d02440884392942c11205230",
+                "ew-resize",
+                "e-resize",
+                "w-resize",
+                "size_hor",
+                "sb_h_double_arrow",
+                "h_double_arrow",
+                "col-resize",
+                "split_h",
+                "left_side",
+                "right_side",
+                "028006030e0e7ebffc7f7070c0600140",
+                "14fef782d02440884392942c11205230",
             ],
             Role::SizeNWSE => &[
-                "nwse-resize", "nw-resize", "se-resize", "size_fdiag", "bd_double_arrow",
-                "top_left_corner", "bottom_right_corner", "ul_angle", "lr_angle",
+                "nwse-resize",
+                "nw-resize",
+                "se-resize",
+                "size_fdiag",
+                "bd_double_arrow",
+                "top_left_corner",
+                "bottom_right_corner",
+                "ul_angle",
+                "lr_angle",
                 "c7088f0f3e6c8088236ef8e1e3e70000",
             ],
             Role::SizeNESW => &[
-                "nesw-resize", "ne-resize", "sw-resize", "size_bdiag", "fd_double_arrow",
-                "top_right_corner", "bottom_left_corner", "ur_angle", "ll_angle",
+                "nesw-resize",
+                "ne-resize",
+                "sw-resize",
+                "size_bdiag",
+                "fd_double_arrow",
+                "top_right_corner",
+                "bottom_left_corner",
+                "ur_angle",
+                "ll_angle",
                 "fcf1c3c7cd4491d801f1e1c78f100000",
             ],
             Role::SizeAll => &[
-                "move", "fleur", "size_all", "dnd-move",
-                "4498f0e0c1937ffe01fd06f973665830", "9081237383d90e509aa00f00170e968f",
+                "move",
+                "fleur",
+                "size_all",
+                "dnd-move",
+                "4498f0e0c1937ffe01fd06f973665830",
+                "9081237383d90e509aa00f00170e968f",
             ],
             Role::UpArrow => &["up-arrow", "up_arrow", "sb_up_arrow", "center_ptr"],
             Role::Hand => &[
-                "pointer", "hand", "hand1", "hand2", "pointing_hand",
-                "9d800788f1b08800ae810202380a0822", "e29285e634086352946a0e7090d73106",
+                "pointer",
+                "hand",
+                "hand1",
+                "hand2",
+                "pointing_hand",
+                "9d800788f1b08800ae810202380a0822",
+                "e29285e634086352946a0e7090d73106",
             ],
             // Linux has no "location"/"person" cursors of its own — the file stays
             // so that the set is complete, but nobody will ask for it.
@@ -962,7 +1083,10 @@ impl Role {
             Role::Pan => &["all-scroll"],
             Role::Grab => &["grab", "openhand"],
             Role::Grabbing => &[
-                "grabbing", "closedhand", "dnd-none", "fcf21c00b30f7e3f83fe0dfd12e71cff",
+                "grabbing",
+                "closedhand",
+                "dnd-none",
+                "fcf21c00b30f7e3f83fe0dfd12e71cff",
             ],
             Role::ZoomIn => &["zoom-in"],
             Role::ZoomOut => &["zoom-out"],
@@ -992,7 +1116,8 @@ fn norm_key(s: &str) -> String {
         .filter(|c| c.is_ascii_alphanumeric())
         .map(|c| c.to_ascii_lowercase())
         .collect();
-    k.trim_start_matches(|c: char| c.is_ascii_digit()).to_string()
+    k.trim_start_matches(|c: char| c.is_ascii_digit())
+        .to_string()
 }
 
 /// Role by a `[Strings]` key name or a file name. `hand` is not decided here:
@@ -1003,17 +1128,23 @@ fn role_from_key(key: &str) -> Option<Role> {
     let r = match k.as_str() {
         "pointer" | "normal" | "normalselect" | "arrow" | "default" | "leftptr" => Role::Arrow,
         "help" | "helpselect" | "question" => Role::Help,
-        "work" | "working" | "workinginbackground" | "appstarting" | "background"
-        | "progress" | "workinprogress" => Role::AppStarting,
+        "work"
+        | "working"
+        | "workinginbackground"
+        | "appstarting"
+        | "background"
+        | "progress"
+        | "workinprogress" => Role::AppStarting,
         "busy" | "wait" | "loading" => Role::Wait,
         "cross" | "crosshair" | "precision" | "precisionselect" => Role::Crosshair,
         "text" | "textselect" | "ibeam" | "beam" => Role::IBeam,
         "handwriting" | "pen" | "nwpen" | "pencil" => Role::NWPen,
-        "unavailable" | "unavailiable" | "unavaliable" | "unavalible" | "no"
-        | "notallowed" | "forbidden" => Role::No,
+        "unavailable" | "unavailiable" | "unavaliable" | "unavalible" | "no" | "notallowed"
+        | "forbidden" => Role::No,
         "vert" | "vertical" | "verticalresize" | "sizens" | "dragvertical" => Role::SizeNS,
-        "horz" | "horiz" | "horizontal" | "horizontalresize" | "sizewe"
-        | "draghorizontal" => Role::SizeWE,
+        "horz" | "horiz" | "horizontal" | "horizontalresize" | "sizewe" | "draghorizontal" => {
+            Role::SizeWE
+        }
         "dgn1" | "dng1" | "diag1" | "diagonal1" | "diagonalresize1" | "sizenwse"
         | "dragdiagonal1" => Role::SizeNWSE,
         "dgn2" | "dng2" | "diag2" | "diagonal2" | "diagonalresize2" | "sizenesw"
@@ -1140,7 +1271,9 @@ pub fn roles_from_inf(text: &str) -> SchemeInfo {
         if f.len() < 5 {
             continue;
         }
-        let path = expand_inf(&f[1], &strings).to_ascii_lowercase().replace('/', "\\");
+        let path = expand_inf(&f[1], &strings)
+            .to_ascii_lowercase()
+            .replace('/', "\\");
         let path = path.trim_end_matches('\\');
         let value_name = expand_inf(&f[2], &strings);
         // The value could have spread over several fields if it was not quoted.
@@ -1196,7 +1329,11 @@ pub fn roles_from_inf(text: &str) -> SchemeInfo {
             continue;
         }
         // In the install.inf template the `hand` key is the pen (Handwriting).
-        let role = if norm_key(k) == "hand" { Some(Role::NWPen) } else { role_from_key(k) };
+        let role = if norm_key(k) == "hand" {
+            Some(Role::NWPen)
+        } else {
+            role_from_key(k)
+        };
         if let Some(role) = role {
             if !roles.iter().any(|(r, _)| *r == role) {
                 roles.push((role, file));
@@ -1240,8 +1377,14 @@ pub fn roles_from_crs(text: &str) -> SchemeInfo {
 /// Fallback: roles by file names. `hand` is the pen if the set has
 /// a separate link cursor (`link`), otherwise — the link hand.
 pub fn roles_from_filenames(files: &[String]) -> Vec<(Role, String)> {
-    let stem = |f: &str| f.rsplit_once('.').map(|(s, _)| s.to_string()).unwrap_or_default();
-    let has_link = files.iter().any(|f| role_from_key(&stem(f)) == Some(Role::Hand));
+    let stem = |f: &str| {
+        f.rsplit_once('.')
+            .map(|(s, _)| s.to_string())
+            .unwrap_or_default()
+    };
+    let has_link = files
+        .iter()
+        .any(|f| role_from_key(&stem(f)) == Some(Role::Hand));
     let mut roles: Vec<(Role, String)> = Vec::new();
     for f in files {
         if !is_cursor_name(f) {
@@ -1268,18 +1411,24 @@ pub fn roles_from_filenames(files: &[String]) -> Vec<(Role, String)> {
 
 /// Windows-1251 (0x80..0xBF); 0xC0..0xFF — «А»…«я» in a row.
 const CP1251_HIGH: [u16; 64] = [
-    0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021, 0x20AC, 0x2030, 0x0409,
-    0x2039, 0x040A, 0x040C, 0x040B, 0x040F, 0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
-    0x2013, 0x2014, 0xFFFD, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F, 0x00A0,
-    0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7, 0x0401, 0x00A9, 0x0404, 0x00AB,
-    0x00AC, 0x00AD, 0x00AE, 0x0407, 0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6,
-    0x00B7, 0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457,
+    0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021, 0x20AC, 0x2030, 0x0409, 0x2039,
+    0x040A, 0x040C, 0x040B, 0x040F, 0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+    0xFFFD, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F, 0x00A0, 0x040E, 0x045E, 0x0408,
+    0x00A4, 0x0490, 0x00A6, 0x00A7, 0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407,
+    0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7, 0x0451, 0x2116, 0x0454, 0x00BB,
+    0x0458, 0x0405, 0x0455, 0x0457,
 ];
 
 fn decode_utf16(b: &[u8], le: bool) -> String {
     let units: Vec<u16> = b
         .chunks_exact(2)
-        .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+        .map(|c| {
+            if le {
+                u16::from_le_bytes([c[0], c[1]])
+            } else {
+                u16::from_be_bytes([c[0], c[1]])
+            }
+        })
         .collect();
     String::from_utf16_lossy(&units)
 }
@@ -1296,21 +1445,24 @@ pub fn decode_text(b: &[u8]) -> String {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b);
     // UTF-16LE without BOM: Latin text gives every second byte zero.
     let head = &b[..b.len().min(64) & !1];
-    if head.len() >= 8 && head.iter().skip(1).step_by(2).all(|c| *c == 0)
+    if head.len() >= 8
+        && head.iter().skip(1).step_by(2).all(|c| *c == 0)
         && head.iter().step_by(2).all(|c| *c != 0)
     {
         return decode_utf16(b, true);
     }
     match std::str::from_utf8(b) {
         Ok(s) => s.to_string(),
-        Err(_) => b
-            .iter()
-            .map(|&c| match c {
-                0..=0x7F => c as char,
-                0x80..=0xBF => char::from_u32(CP1251_HIGH[(c - 0x80) as usize] as u32).unwrap_or('\u{FFFD}'),
-                _ => char::from_u32(0x0410 + (c - 0xC0) as u32).unwrap_or('\u{FFFD}'),
-            })
-            .collect(),
+        Err(_) => {
+            b.iter()
+                .map(|&c| match c {
+                    0..=0x7F => c as char,
+                    0x80..=0xBF => char::from_u32(CP1251_HIGH[(c - 0x80) as usize] as u32)
+                        .unwrap_or('\u{FFFD}'),
+                    _ => char::from_u32(0x0410 + (c - 0xC0) as u32).unwrap_or('\u{FFFD}'),
+                })
+                .collect()
+        }
     }
 }
 
@@ -1364,9 +1516,11 @@ fn icondir_paletted(data: &[u8]) -> bool {
 /// Traits of a cursor file; `None` — the file does not read as a cursor.
 pub fn cursor_file_traits(data: &[u8]) -> Option<CursorTraits> {
     let anim = parse_cursor_file(data).ok()?;
-    let hotspot_off_center = anim.frames.iter().flatten().any(|i| {
-        i.hot_x.abs_diff(i.width / 2) > 1 || i.hot_y.abs_diff(i.height / 2) > 1
-    });
+    let hotspot_off_center = anim
+        .frames
+        .iter()
+        .flatten()
+        .any(|i| i.hot_x.abs_diff(i.width / 2) > 1 || i.hot_y.abs_diff(i.height / 2) > 1);
     let paletted = if data.get(0..4) == Some(b"RIFF") {
         let end = 8usize
             .saturating_add(u32_at(data, 4).unwrap_or(0) as usize)
@@ -1385,7 +1539,11 @@ pub fn cursor_file_traits(data: &[u8]) -> Option<CursorTraits> {
     } else {
         icondir_paletted(data)
     };
-    Some(CursorTraits { animated: anim.is_animated(), hotspot_off_center, paletted })
+    Some(CursorTraits {
+        animated: anim.is_animated(),
+        hotspot_off_center,
+        paletted,
+    })
 }
 
 // ============================================================================
@@ -1412,7 +1570,10 @@ pub(crate) mod testbytes {
                 dib.extend_from_slice(&[tint, y as u8, x as u8, 255]);
             }
         }
-        dib.extend(std::iter::repeat_n(0u8, (w as usize).div_ceil(32) * 4 * w as usize));
+        dib.extend(std::iter::repeat_n(
+            0u8,
+            (w as usize).div_ceil(32) * 4 * w as usize,
+        ));
         icondir(2, &[(w, hx, hy, dib)])
     }
 
@@ -1466,9 +1627,25 @@ pub(crate) mod testbytes {
     }
 
     /// An `.ani` from `.cur` frames, with `rate`/`seq` (None — the chunk is not written).
-    pub fn ani(frames: &[Vec<u8>], disp_rate: u32, rate: Option<&[u32]>, seq: Option<&[u32]>, steps: u32) -> Vec<u8> {
+    pub fn ani(
+        frames: &[Vec<u8>],
+        disp_rate: u32,
+        rate: Option<&[u32]>,
+        seq: Option<&[u32]>,
+        steps: u32,
+    ) -> Vec<u8> {
         let mut anih = Vec::new();
-        for v in [36u32, frames.len() as u32, steps, 0, 0, 0, 0, disp_rate, 1 | if seq.is_some() { 2 } else { 0 }] {
+        for v in [
+            36u32,
+            frames.len() as u32,
+            steps,
+            0,
+            0,
+            0,
+            0,
+            disp_rate,
+            1 | if seq.is_some() { 2 } else { 0 },
+        ] {
             anih.extend_from_slice(&v.to_le_bytes());
         }
         let mut body = b"ACON".to_vec();
@@ -1506,7 +1683,10 @@ mod tests {
         let a = parse_cursor_file(&cur32(32, 5, 9, 3)).unwrap();
         assert!(!a.is_animated());
         let img = &a.frames[0][0];
-        assert_eq!((img.width, img.height, img.hot_x, img.hot_y), (32, 32, 5, 9));
+        assert_eq!(
+            (img.width, img.height, img.hot_x, img.hot_y),
+            (32, 32, 5, 9)
+        );
         // (x=4, y=2) from the top: R=x, G=y, B=tint (BGRA in the file → RGBA here)
         let o = (2 * 32 + 4) * 4;
         assert_eq!(&img.rgba[o..o + 4], &[4, 2, 3, 255]);
@@ -1518,16 +1698,34 @@ mod tests {
         let f1 = cur32(32, 3, 4, 20);
         let f2 = cur32(32, 5, 6, 30);
         // seq: 0,1,2,1 ; rate in 1/60 s: 6,12,3,60
-        let data = ani(&[f0, f1, f2], 10, Some(&[6, 12, 3, 60]), Some(&[0, 1, 2, 1]), 4);
+        let data = ani(
+            &[f0, f1, f2],
+            10,
+            Some(&[6, 12, 3, 60]),
+            Some(&[0, 1, 2, 1]),
+            4,
+        );
         let a = parse_cursor_file(&data).unwrap();
         assert_eq!(a.frames.len(), 3);
         assert_eq!(
             a.steps,
             vec![
-                Step { frame: 0, delay_ms: 100 },
-                Step { frame: 1, delay_ms: 200 },
-                Step { frame: 2, delay_ms: 50 },
-                Step { frame: 1, delay_ms: 1000 },
+                Step {
+                    frame: 0,
+                    delay_ms: 100
+                },
+                Step {
+                    frame: 1,
+                    delay_ms: 200
+                },
+                Step {
+                    frame: 2,
+                    delay_ms: 50
+                },
+                Step {
+                    frame: 1,
+                    delay_ms: 1000
+                },
             ]
         );
         assert_eq!(a.title.as_deref(), Some("Test cursor"));
@@ -1538,7 +1736,9 @@ mod tests {
         assert_eq!(imgs.len(), 3 * 4);
         let at32: Vec<_> = imgs.iter().filter(|i| i.nominal == 32).collect();
         assert_eq!(
-            at32.iter().map(|i| (i.hot_x, i.hot_y, i.delay)).collect::<Vec<_>>(),
+            at32.iter()
+                .map(|i| (i.hot_x, i.hot_y, i.delay))
+                .collect::<Vec<_>>(),
             vec![(1, 2, 100), (3, 4, 200), (5, 6, 50), (3, 4, 1000)]
         );
         // 48 = ×1.5: point (5,6) → floor(5.5·1.5)=8, floor(6.5·1.5)=9
@@ -1550,8 +1750,13 @@ mod tests {
     fn ani_without_seq_and_rate_uses_header_rate_in_order() {
         let fr: Vec<Vec<u8>> = (0..3).map(|i| cur32(32, i, i, i as u8)).collect();
         let a = parse_ani(&ani(&fr, 3, None, None, 3)).unwrap();
-        assert_eq!(a.steps.iter().map(|s| (s.frame, s.delay_ms)).collect::<Vec<_>>(),
-                   vec![(0, 50), (1, 50), (2, 50)]);
+        assert_eq!(
+            a.steps
+                .iter()
+                .map(|s| (s.frame, s.delay_ms))
+                .collect::<Vec<_>>(),
+            vec![(0, 50), (1, 50), (2, 50)]
+        );
     }
 
     #[test]
@@ -1559,9 +1764,27 @@ mod tests {
         let fr: Vec<Vec<u8>> = (0..2).map(|i| cur32(32, 0, 0, i as u8)).collect();
         let a = parse_ani(&ani(&fr, 6, None, Some(&[0, 0, 1]), 3)).unwrap();
         let m = merged_steps(&a);
-        assert_eq!(m, vec![Step { frame: 0, delay_ms: 200 }, Step { frame: 1, delay_ms: 100 }]);
+        assert_eq!(
+            m,
+            vec![
+                Step {
+                    frame: 0,
+                    delay_ms: 200
+                },
+                Step {
+                    frame: 1,
+                    delay_ms: 100
+                }
+            ]
+        );
         let s = parse_cursor_file(&cur32(32, 0, 0, 0)).unwrap();
-        assert_eq!(merged_steps(&s), vec![Step { frame: 0, delay_ms: 0 }]);
+        assert_eq!(
+            merged_steps(&s),
+            vec![Step {
+                frame: 0,
+                delay_ms: 0
+            }]
+        );
     }
 
     #[test]
@@ -1640,7 +1863,12 @@ mod tests {
 
     #[test]
     fn garbage_is_refused_without_panic() {
-        for data in [&b""[..], b"RIFF\x04\0\0\0ACON", b"\0\0\x02\0\x01\0", b"MZ\x90\0"] {
+        for data in [
+            &b""[..],
+            b"RIFF\x04\0\0\0ACON",
+            b"\0\0\x02\0\x01\0",
+            b"MZ\x90\0",
+        ] {
             assert!(parse_cursor_file(data).is_err(), "{data:?}");
         }
         // A broken entry with a huge offset is an error, not a panic.
@@ -1671,7 +1899,12 @@ hand          = "Pen.cur"
 "#;
         let s = roles_from_inf(inf);
         assert_eq!(s.name.as_deref(), Some("Blue Trans"));
-        let get = |r: Role| s.roles.iter().find(|(x, _)| *x == r).map(|(_, f)| f.as_str());
+        let get = |r: Role| {
+            s.roles
+                .iter()
+                .find(|(x, _)| *x == r)
+                .map(|(_, f)| f.as_str())
+        };
         assert_eq!(get(Role::Arrow), Some("Standard.ani"));
         assert_eq!(get(Role::Crosshair), Some("Pointer.ani"));
         assert_eq!(get(Role::NWPen), Some("Pen.cur"));
@@ -1717,7 +1950,12 @@ unavailiable = "Unavailiable.cur"
 dng1 = "Dng1.cur"
 "#;
         let s = roles_from_inf(inf);
-        let get = |r: Role| s.roles.iter().find(|(x, _)| *x == r).map(|(_, f)| f.as_str());
+        let get = |r: Role| {
+            s.roles
+                .iter()
+                .find(|(x, _)| *x == r)
+                .map(|(_, f)| f.as_str())
+        };
         assert_eq!(get(Role::No), Some("Unavailiable.cur"));
         assert_eq!(get(Role::SizeNWSE), Some("Dng1.cur"));
         assert_eq!(get(Role::SizeWE), Some("Horz.cur"));
@@ -1757,8 +1995,17 @@ dng1 = "Dng1.cur"
     #[test]
     fn filenames_fallback_understands_rw_and_win11_names() {
         let files: Vec<String> = [
-            "pointer.cur", "work.ani", "busy.ani", "vert.cur", "horz.cur", "dgn1.cur",
-            "dgn2.cur", "unavailiable.cur", "hand.cur", "link.cur", "01 - Help Select.ani",
+            "pointer.cur",
+            "work.ani",
+            "busy.ani",
+            "vert.cur",
+            "horz.cur",
+            "dgn1.cur",
+            "dgn2.cur",
+            "unavailiable.cur",
+            "hand.cur",
+            "link.cur",
+            "01 - Help Select.ani",
             "readme.txt",
         ]
         .iter()
@@ -1793,7 +2040,10 @@ dng1 = "Dng1.cur"
     fn text_encodings_are_decoded() {
         assert_eq!(decode_text(&[0xFF, 0xFE, b'a', 0, 0x1F, 0x04]), "aП");
         assert_eq!(decode_text(b"a\0b\0c\0d\0"), "abcd");
-        assert_eq!(decode_text(&[0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2, 0xA8]), "ПриветЁ");
+        assert_eq!(
+            decode_text(&[0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2, 0xA8]),
+            "ПриветЁ"
+        );
         assert_eq!(decode_text("Привет".as_bytes()), "Привет");
     }
 
@@ -1809,18 +2059,52 @@ dng1 = "Dng1.cur"
     fn traits_tell_animated_off_center_and_paletted_cursors() {
         // Arrow: hotspot in the corner (not in the center), 32 bits, no animation.
         let arrow = cursor_file_traits(&cur32(32, 0, 0, 1)).unwrap();
-        assert_eq!(arrow, CursorTraits { animated: false, hotspot_off_center: true, paletted: false });
+        assert_eq!(
+            arrow,
+            CursorTraits {
+                animated: false,
+                hotspot_off_center: true,
+                paletted: false
+            }
+        );
         // Crosshair: hotspot in the center.
         let cross = cursor_file_traits(&cur32(32, 16, 16, 1)).unwrap();
         assert_eq!(cross, CursorTraits::default());
         // 1-bit palette.
         let mono = cursor_file_traits(&cur1(32, 16, 16)).unwrap();
-        assert_eq!(mono, CursorTraits { paletted: true, ..CursorTraits::default() });
+        assert_eq!(
+            mono,
+            CursorTraits {
+                paletted: true,
+                ..CursorTraits::default()
+            }
+        );
         // Animation from palette frames: both traits are visible inside the .ani too.
-        let busy = cursor_file_traits(&ani(&[cur1(32, 16, 16), cur1(32, 16, 16)], 10, None, None, 2)).unwrap();
-        assert_eq!(busy, CursorTraits { animated: true, paletted: true, ..CursorTraits::default() });
+        let busy = cursor_file_traits(&ani(
+            &[cur1(32, 16, 16), cur1(32, 16, 16)],
+            10,
+            None,
+            None,
+            2,
+        ))
+        .unwrap();
+        assert_eq!(
+            busy,
+            CursorTraits {
+                animated: true,
+                paletted: true,
+                ..CursorTraits::default()
+            }
+        );
         // The set is the union of traits; garbage is not a cursor.
-        assert_eq!(cross.merge(busy).merge(arrow), CursorTraits { animated: true, hotspot_off_center: true, paletted: true });
+        assert_eq!(
+            cross.merge(busy).merge(arrow),
+            CursorTraits {
+                animated: true,
+                hotspot_off_center: true,
+                paletted: true
+            }
+        );
         assert_eq!(cursor_file_traits(b"garbage"), None);
     }
 }

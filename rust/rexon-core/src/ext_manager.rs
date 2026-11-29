@@ -124,10 +124,8 @@ impl FsSnap {
             })
         };
         let links = str_set("links").unwrap_or_default();
-        let pre_dirs = str_set("pre_dirs")
-            .unwrap_or_else(|| dirs.keys().cloned().collect());
-        let pre_files = str_set("pre_files")
-            .unwrap_or_else(|| files.keys().cloned().collect());
+        let pre_dirs = str_set("pre_dirs").unwrap_or_else(|| dirs.keys().cloned().collect());
+        let pre_files = str_set("pre_files").unwrap_or_else(|| files.keys().cloned().collect());
         let owned_files = str_set("owned_files").unwrap_or_default();
         let same_files = v["same_files"]
             .as_array()
@@ -139,7 +137,15 @@ impl FsSnap {
                     .collect()
             })
             .unwrap_or_default();
-        FsSnap { dirs, files, links, pre_dirs, pre_files, owned_files, same_files }
+        FsSnap {
+            dirs,
+            files,
+            links,
+            pre_dirs,
+            pre_files,
+            owned_files,
+            same_files,
+        }
     }
 
     /// The file `dest` was recorded by the shared log for this package.
@@ -150,7 +156,10 @@ impl FsSnap {
     /// The file in place `dest` is byte for byte the package file `src`: a pair from the snapshot
     /// or (in fixtures with texts) identical texts of the same size.
     pub fn same_bytes(&self, src: &str, dest: &str) -> bool {
-        if self.same_files.contains(&(src.to_string(), dest.to_string())) {
+        if self
+            .same_files
+            .contains(&(src.to_string(), dest.to_string()))
+        {
             return true;
         }
         match (self.files.get(src), self.files.get(dest)) {
@@ -253,7 +262,12 @@ struct PlanFs<'a> {
 
 impl<'a> PlanFs<'a> {
     fn new(snap: &'a FsSnap) -> Self {
-        PlanFs { snap, made_dirs: HashSet::new(), made_files: HashSet::new(), skipped: 0 }
+        PlanFs {
+            snap,
+            made_dirs: HashSet::new(),
+            made_files: HashSet::new(),
+            skipped: 0,
+        }
     }
 
     fn mk_dir(&mut self, path: &str) {
@@ -269,9 +283,7 @@ impl<'a> PlanFs<'a> {
     }
 
     fn exists(&self, path: &str) -> bool {
-        self.snap.exists(path)
-            || self.made_dirs.contains(path)
-            || self.made_files.contains(path)
+        self.snap.exists(path) || self.made_dirs.contains(path) || self.made_files.contains(path)
     }
 }
 
@@ -293,7 +305,11 @@ pub enum ExtStep {
     CopyFile { src: String, dest: String },
     /// Deleting a tree: `safe` — via `_safe_rmtree` ($HOME boundary checks),
     /// otherwise `shutil.rmtree` (`ignore_errors` — as in the original's call).
-    RemoveTree { path: String, safe: bool, ignore_errors: bool },
+    RemoveTree {
+        path: String,
+        safe: bool,
+        ignore_errors: bool,
+    },
     /// `os.remove(path)`.
     RemoveFile { path: String },
     /// `os.symlink(target, link)`.
@@ -304,17 +320,27 @@ pub enum ExtStep {
     ExtractZip { archive: String, dest: String },
     /// `_staged_under_tmp`: copy `sources` into a staged directory under /tmp
     /// (directories — by contents, files — as is).
-    Stage { staged: String, sources: Vec<String> },
+    Stage {
+        staged: String,
+        sources: Vec<String>,
+    },
     /// `_run_pkexec_script`: write the script into a temporary file
     /// `rexon_{prefix}_*.sh` and run `pkexec bash <file>` (timeout 60).
     PkexecScript { prefix: String, script: String },
     /// `subprocess.run(argv, capture_output=True, timeout=…)`.
-    Run { argv: Vec<String>, timeout_secs: Option<u64> },
+    Run {
+        argv: Vec<String>,
+        timeout_secs: Option<u64>,
+    },
     /// `subprocess.Popen(argv, …)` — a launch without waiting.
     Spawn { argv: Vec<String> },
     /// A command whose refusal must be told to the person: if it failed, `failed` goes
     /// into the install notes (`Installed::notes`), the installation continues.
-    RunNoted { argv: Vec<String>, timeout_secs: Option<u64>, failed: String },
+    RunNoted {
+        argv: Vec<String>,
+        timeout_secs: Option<u64>,
+        failed: String,
+    },
     /// Tell the person after installation that a part was not done and
     /// why (`Installed::notes`); executes nothing.
     Notice { text: String },
@@ -345,7 +371,10 @@ pub struct TmpAlloc {
 
 impl TmpAlloc {
     pub fn new(base: &str) -> Self {
-        TmpAlloc { base: base.to_string(), n: Cell::new(0) }
+        TmpAlloc {
+            base: base.to_string(),
+            n: Cell::new(0),
+        }
     }
 
     pub fn mkdtemp(&self, prefix: &str) -> String {
@@ -491,7 +520,10 @@ pub struct InstallError {
 }
 
 fn verr(message: String) -> InstallError {
-    InstallError { kind: "ValueError", message }
+    InstallError {
+        kind: "ValueError",
+        message,
+    }
 }
 
 /// The result of a successful check.
@@ -555,10 +587,7 @@ pub fn install_rxn_check(
     }
 
     // ── type: v2 → v3 migration + validity ──
-    let mut ext_type = meta
-        .get("type")
-        .map(py_str)
-        .unwrap_or_default();
+    let mut ext_type = meta.get("type").map(py_str).unwrap_or_default();
     if let Some((_, to)) = V2_TYPE_MIGRATION.iter().find(|(from, _)| *from == ext_type) {
         ext_type = to.to_string();
         meta.insert("type".to_string(), Value::String(ext_type.clone()));
@@ -686,10 +715,7 @@ pub fn bad_manifest_json_error(detail: &str) -> InstallError {
 /// from the start of the string) and comparing with REXON_VERSION. An unknown operator or
 /// an unrecognized string — skipped (like `checks.get(op, True)`).
 pub fn check_rexon_compat(meta: &Map<String, Value>) -> Result<(), String> {
-    let req_str = meta
-        .get("rexon_version")
-        .map(py_str)
-        .unwrap_or_default();
+    let req_str = meta.get("rexon_version").map(py_str).unwrap_or_default();
     if req_str.is_empty() {
         return Ok(());
     }
@@ -725,15 +751,21 @@ pub fn check_rexon_compat(meta: &Map<String, Value>) -> Result<(), String> {
             false
         }
     };
-    let Some(a) = take_num(&mut i) else { return Ok(()) };
+    let Some(a) = take_num(&mut i) else {
+        return Ok(());
+    };
     if !expect_dot(&mut i) {
         return Ok(());
     }
-    let Some(b) = take_num(&mut i) else { return Ok(()) };
+    let Some(b) = take_num(&mut i) else {
+        return Ok(());
+    };
     if !expect_dot(&mut i) {
         return Ok(());
     }
-    let Some(c) = take_num(&mut i) else { return Ok(()) };
+    let Some(c) = take_num(&mut i) else {
+        return Ok(());
+    };
     let req = (a, b, c);
     let cur = constants::REXON_VERSION;
     let ok = match op.as_str() {
@@ -793,7 +825,9 @@ pub fn safe_install_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
             ExtStep::Notice { text } => Some(text.clone()),
             _ => None,
         }));
-        return vec![ExtStep::Refuse { text: lines.join("\n") }];
+        return vec![ExtStep::Refuse {
+            text: lines.join("\n"),
+        }];
     }
     steps
 }
@@ -817,12 +851,7 @@ fn places_something(step: &ExtStep) -> bool {
     }
 }
 
-fn safe_install_into(
-    env: &ExtEnv,
-    ext: &ExtInfo,
-    pfs: &mut PlanFs,
-    steps: &mut Vec<ExtStep>,
-) {
+fn safe_install_into(env: &ExtEnv, ext: &ExtInfo, pfs: &mut PlanFs, steps: &mut Vec<ExtStep>) {
     let ext_type = ext.ext_type();
     let Some(target_base) = env.install_path(&ext_type) else {
         // wallpaper-pack is not copied — wallpapers are applied directly.
@@ -834,7 +863,9 @@ fn safe_install_into(
         return; // a warning in the log — no steps
     }
 
-    steps.push(ExtStep::MakeDirs { path: target_base.clone() });
+    steps.push(ExtStep::MakeDirs {
+        path: target_base.clone(),
+    });
     pfs.mk_dir(&target_base);
 
     // v4 adaptive: a symlink to the extension directory (we do not duplicate media).
@@ -883,10 +914,7 @@ fn safe_install_into(
 
     // Other themes: each data/ subfolder is a theme/set. login-screen and
     // plymouth are installed via pkexec — the user copy is skipped.
-    let skip_user_copy = matches!(
-        ext_type.as_str(),
-        "theme-login-screen" | "theme-plymouth"
-    );
+    let skip_user_copy = matches!(ext_type.as_str(), "theme-login-screen" | "theme-plymouth");
     let mut installed_names: Vec<String> = Vec::new();
     for name in env.fs.scandir(&data_dir) {
         let entry = join(&data_dir, name);
@@ -965,9 +993,7 @@ fn safe_install_into(
         "theme-login-screen" => {
             install_login_screen_plan(env, ext, &data_dir, &installed_names, steps)
         }
-        "theme-plymouth" => {
-            install_plymouth_plan(env, ext, &data_dir, &installed_names, steps)
-        }
+        "theme-plymouth" => install_plymouth_plan(env, ext, &data_dir, &installed_names, steps),
         "theme-conky" => install_conky_plan(env, ext, &data_dir, pfs, steps),
         "theme-bundle" => install_bundle_plan(env, ext, pfs, steps),
         "theme-plasmoid" => install_plasmoid_plan(env, ext, &data_dir, pfs, steps),
@@ -1019,17 +1045,14 @@ fn de_objects(
     let resolve = |src: &str, fallback: &str| -> String {
         match row.payload {
             Payload::DirUuid { meta, field } => {
-                json_field(env.fs, &join(src, meta), field)
-                    .unwrap_or_else(|| fallback.to_string())
+                json_field(env.fs, &join(src, meta), field).unwrap_or_else(|| fallback.to_string())
             }
             Payload::KPackage { id_field, .. } => {
                 json_field(env.fs, &join(src, "metadata.json"), id_field)
                     .or_else(|| {
                         env.fs
                             .read_text(&join(src, "metadata.desktop"))
-                            .and_then(|t| {
-                                ini_get(t, "Desktop Entry", "X-KDE-PluginInfo-Name")
-                            })
+                            .and_then(|t| ini_get(t, "Desktop Entry", "X-KDE-PluginInfo-Name"))
                     })
                     .unwrap_or_else(|| fallback.to_string())
             }
@@ -1055,7 +1078,10 @@ fn de_objects(
         for f in env.fs.scandir(data_dir) {
             let src = join(data_dir, f);
             if env.fs.is_file(&src) && f.ends_with(suffix) {
-                out.push(DeObject { src, name: f.clone() });
+                out.push(DeObject {
+                    src,
+                    name: f.clone(),
+                });
             }
         }
         return out;
@@ -1102,13 +1128,21 @@ fn de_activate_steps(
 ) -> Vec<ExtStep> {
     use de_customization::{Activate, EntryFmt};
 
-    let kw = |args: Vec<String>| ExtStep::Run { argv: args, timeout_secs: Some(10) };
+    let kw = |args: Vec<String>| ExtStep::Run {
+        argv: args,
+        timeout_secs: Some(10),
+    };
 
     match row.activate {
         // Rexon — types of the shared appearance installer: they do not come here
         // (`de_managed_row` cuts them off), the theme installer enables them.
         Activate::Auto | Activate::Rexon | Activate::Manual(_) => Vec::new(),
-        Activate::KdeConfig { file, group, key, extra } => {
+        Activate::KdeConfig {
+            file,
+            group,
+            key,
+            extra,
+        } => {
             let mut v = vec![kw(vec![
                 "kwriteconfig6".into(),
                 "--file".into(),
@@ -1150,19 +1184,27 @@ fn de_activate_steps(
             key.into(),
             obj_name.into(),
         ])],
-        Activate::GsettingsList { schema, key, entry, .. } => match entry {
+        Activate::GsettingsList {
+            schema, key, entry, ..
+        } => match entry {
             EntryFmt::CinnamonApplet => {
-                vec![sh(de_customization::cinnamon_applet_enable_script(obj_name))]
+                vec![sh(de_customization::cinnamon_applet_enable_script(
+                    obj_name,
+                ))]
             }
             EntryFmt::CinnamonDesklet => {
-                vec![sh(de_customization::cinnamon_desklet_enable_script(obj_name))]
+                vec![sh(de_customization::cinnamon_desklet_enable_script(
+                    obj_name,
+                ))]
             }
             EntryFmt::Uuid => vec![sh(de_customization::gsettings_list_add_script(
                 schema, key, obj_name, obj_name,
             ))],
         },
         Activate::GnomeExtension => {
-            vec![sh(de_customization::gnome_extension_enable_script(obj_name, dest))]
+            vec![sh(de_customization::gnome_extension_enable_script(
+                obj_name, dest,
+            ))]
         }
         // `-n -t string`: on a fresh profile the property does not exist yet, and a bare `-s`
         // refuses ("does not exist on channel") — test bench of 04.10.2026.
@@ -1230,7 +1272,9 @@ fn de_refresh_step(env: &ExtEnv, row: &de_customization::Row) -> Option<ExtStep>
                 return None;
             }
             let tool = (env.which)("cinnamon")?;
-            Some(ExtStep::Spawn { argv: vec![tool, "--replace".into()] })
+            Some(ExtStep::Spawn {
+                argv: vec![tool, "--replace".into()],
+            })
         }
         _ => None,
     }
@@ -1264,7 +1308,10 @@ pub fn de_object_names(env: &ExtEnv, ext: &ExtInfo) -> Vec<String> {
         return Vec::new();
     };
     let data_dir = join(ext.dir, "data");
-    de_objects(env, ext, row, &data_dir).into_iter().map(|o| o.name).collect()
+    de_objects(env, ext, row, &data_dir)
+        .into_iter()
+        .map(|o| o.name)
+        .collect()
 }
 
 /// Disable an object of a matrix type — the «Disable» button (the same steps
@@ -1433,7 +1480,9 @@ fn de_deactivate_steps(env: &ExtEnv, row: &de_customization::Row, obj_name: &str
     let mut v: Vec<ExtStep> = Vec::new();
     match row.activate {
         Activate::Auto | Activate::Rexon | Activate::Manual(_) => {}
-        Activate::KdeConfig { file, group, key, .. } => {
+        Activate::KdeConfig {
+            file, group, key, ..
+        } => {
             v.push(sh(de_customization::kde_config_reset_if_script(
                 file, group, key, obj_name,
             )));
@@ -1459,7 +1508,10 @@ fn de_deactivate_steps(env: &ExtEnv, row: &de_customization::Row, obj_name: &str
             // key in kwinrc is enough for them).
             if matches!(
                 row.payload,
-                Payload::KPackage { ptype: "KWin/Script", .. }
+                Payload::KPackage {
+                    ptype: "KWin/Script",
+                    ..
+                }
             ) {
                 if let Some(tool) = qdbus_tool(env) {
                     v.push(ExtStep::Run {
@@ -1480,7 +1532,9 @@ fn de_deactivate_steps(env: &ExtEnv, row: &de_customization::Row, obj_name: &str
                 schema, key, obj_name,
             )));
         }
-        Activate::GsettingsList { schema, key, entry, .. } => {
+        Activate::GsettingsList {
+            schema, key, entry, ..
+        } => {
             let marker = match entry {
                 EntryFmt::CinnamonApplet => format!(":{}:", obj_name),
                 EntryFmt::CinnamonDesklet | EntryFmt::Uuid => obj_name.to_string(),
@@ -1606,12 +1660,17 @@ fn install_fonts_plan(env: &ExtEnv, ext: &ExtInfo, steps: &mut Vec<ExtStep>) {
         return; // a warning in the log
     }
     let dest_dir = format!("{}/.local/share/fonts/rexon-{}", env.home, ext.ext_id());
-    steps.push(ExtStep::MakeDirs { path: dest_dir.clone() });
+    steps.push(ExtStep::MakeDirs {
+        path: dest_dir.clone(),
+    });
     for font in &fonts {
         // File to file under its own name: the shared executor has no copy "into a
         // directory" (step 2 of merging the installers).
         let name = font.rsplit('/').next().unwrap_or(font);
-        steps.push(ExtStep::CopyFile { src: font.clone(), dest: join(&dest_dir, name) });
+        steps.push(ExtStep::CopyFile {
+            src: font.clone(),
+            dest: join(&dest_dir, name),
+        });
     }
     steps.push(run(vec!["fc-cache", "-f", &dest_dir], 30));
 }
@@ -1621,7 +1680,11 @@ fn install_fonts_plan(env: &ExtEnv, ext: &ExtInfo, steps: &mut Vec<ExtStep>) {
 /// a compound `.pcf.gz` matches too.
 fn font_files(fs: &FsSnap, ext: &ExtInfo) -> Vec<String> {
     let data_dir = join(ext.dir, "data");
-    let root = if fs.is_dir(&data_dir) { data_dir } else { ext.dir.to_string() };
+    let root = if fs.is_dir(&data_dir) {
+        data_dir
+    } else {
+        ext.dir.to_string()
+    };
     let mut out = Vec::new();
     for (dir, _subdirs, files) in fs.walk(&root) {
         for f in &files {
@@ -1646,7 +1709,9 @@ pub const OWNER_MARK: &str = ".rexon-owner";
 fn owned_by(fs: &FsSnap, dir: &str, ext_id: &str) -> bool {
     fs.is_dir(dir)
         && !fs.is_link(dir)
-        && fs.read_text(&join(dir, OWNER_MARK)).is_some_and(|t| t.trim() == ext_id)
+        && fs
+            .read_text(&join(dir, OWNER_MARK))
+            .is_some_and(|t| t.trim() == ext_id)
 }
 
 /// Put a copy of `src` into `dest` on behalf of the package: no place — a copy and
@@ -1675,7 +1740,10 @@ fn put_owned_copy(
             ignore_errors: true,
         });
     }
-    steps.push(ExtStep::CopyTree { src: src.to_string(), dest: dest.to_string() });
+    steps.push(ExtStep::CopyTree {
+        src: src.to_string(),
+        dest: dest.to_string(),
+    });
     pfs.mk_dir(dest);
     steps.push(ExtStep::WriteFile {
         path: join(dest, OWNER_MARK),
@@ -1710,11 +1778,23 @@ fn taken_by_other_notice(name: &str, dest: &str) -> ExtStep {
 /// for this package, or the same byte for byte (then it counts as our own and
 /// goes into this installation's log) — a copy over it. Otherwise — a foreign file
 /// (the person's, another package's, a link, a directory): do not touch (`false`).
-fn put_owned_file(env: &ExtEnv, pfs: &mut PlanFs, src: &str, dest: &str, steps: &mut Vec<ExtStep>) -> bool {
-    if !pfs.made_files.contains(dest) && (pfs.exists(dest) || env.fs.lexists(dest)) && !file_is_ours(env.fs, src, dest) {
+fn put_owned_file(
+    env: &ExtEnv,
+    pfs: &mut PlanFs,
+    src: &str,
+    dest: &str,
+    steps: &mut Vec<ExtStep>,
+) -> bool {
+    if !pfs.made_files.contains(dest)
+        && (pfs.exists(dest) || env.fs.lexists(dest))
+        && !file_is_ours(env.fs, src, dest)
+    {
         return false;
     }
-    steps.push(ExtStep::CopyFile { src: src.to_string(), dest: dest.to_string() });
+    steps.push(ExtStep::CopyFile {
+        src: src.to_string(),
+        dest: dest.to_string(),
+    });
     pfs.mk_file(dest);
     true
 }
@@ -1802,7 +1882,15 @@ fn install_window_decoration_plan(
         }
         if let Some(first) = installed_names.first() {
             steps.push(run(
-                vec!["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-s", first],
+                vec![
+                    "xfconf-query",
+                    "-c",
+                    "xfwm4",
+                    "-p",
+                    "/general/theme",
+                    "-s",
+                    first,
+                ],
                 10,
             ));
         }
@@ -1826,7 +1914,10 @@ pub fn detect_display_manager_plan(env: &ExtEnv, steps: &mut Vec<ExtStep>) -> St
             "is-active".into(),
             format!("{service}.service"),
         ];
-        steps.push(ExtStep::Run { argv: argv.clone(), timeout_secs: Some(5) });
+        steps.push(ExtStep::Run {
+            argv: argv.clone(),
+            timeout_secs: Some(5),
+        });
         if (env.run_ok)(&argv) {
             return name.to_string();
         }
@@ -1851,7 +1942,9 @@ pub fn detect_display_manager_plan(env: &ExtEnv, steps: &mut Vec<ExtStep>) -> St
 pub fn find_background(fs: &FsSnap, data_dir: &str) -> String {
     const BG_EXTS: &[&str] = &[".png", ".jpg", ".jpeg", ".webp", ".bmp"];
     let ext_of = |f: &str| -> String {
-        f.rfind('.').map(|i| f[i..].to_lowercase()).unwrap_or_default()
+        f.rfind('.')
+            .map(|i| f[i..].to_lowercase())
+            .unwrap_or_default()
     };
     for f in fs.scandir(data_dir) {
         let lower = f.to_lowercase();
@@ -1938,9 +2031,7 @@ fn install_login_screen_plan(
         }
         for name in installed_names {
             let theme_dir = join(data_dir, name);
-            if env.fs.is_dir(&theme_dir)
-                && env.fs.is_file(&join(&theme_dir, "index.html"))
-            {
+            if env.fs.is_dir(&theme_dir) && env.fs.is_file(&join(&theme_dir, "index.html")) {
                 if is_safe_sys_name(name) {
                     stage_dir_plan(
                         env,
@@ -1986,7 +2077,10 @@ pub enum LightdmBackground {
 /// LightDM settings files in the order LightDM itself reads them: the
 /// `lightdm.conf.d` directories (the system one, then our own), then `lightdm.conf`; a later one
 /// overrides an earlier one.
-pub const LIGHTDM_CONF_DIRS: &[&str] = &["/usr/share/lightdm/lightdm.conf.d", "/etc/lightdm/lightdm.conf.d"];
+pub const LIGHTDM_CONF_DIRS: &[&str] = &[
+    "/usr/share/lightdm/lightdm.conf.d",
+    "/etc/lightdm/lightdm.conf.d",
+];
 pub const LIGHTDM_CONF: &str = "/etc/lightdm/lightdm.conf";
 /// Greeter descriptions: `<greeter-session>.desktop`, the `Exec=` line.
 pub const XGREETERS_DIR: &str = "/usr/share/xgreeters";
@@ -2021,7 +2115,11 @@ fn lightdm_greeter_session_in(text: &str) -> Option<String> {
 pub fn lightdm_greeter(fs: &FsSnap) -> String {
     let mut files: Vec<String> = Vec::new();
     for dir in LIGHTDM_CONF_DIRS {
-        let mut names: Vec<&String> = fs.scandir(dir).iter().filter(|n| n.ends_with(".conf")).collect();
+        let mut names: Vec<&String> = fs
+            .scandir(dir)
+            .iter()
+            .filter(|n| n.ends_with(".conf"))
+            .collect();
         names.sort();
         files.extend(names.into_iter().map(|n| join(dir, n)));
     }
@@ -2034,19 +2132,23 @@ pub fn lightdm_greeter(fs: &FsSnap) -> String {
     if session.is_empty() {
         return session;
     }
-    let exec = fs.read_text(&format!("{XGREETERS_DIR}/{session}.desktop")).and_then(|d| {
-        d.lines()
-            .find_map(|l| l.trim().strip_prefix("Exec="))
-            .and_then(|e| e.split_whitespace().next())
-            .map(|e| e.rsplit('/').next().unwrap_or(e).to_string())
-    });
+    let exec = fs
+        .read_text(&format!("{XGREETERS_DIR}/{session}.desktop"))
+        .and_then(|d| {
+            d.lines()
+                .find_map(|l| l.trim().strip_prefix("Exec="))
+                .and_then(|e| e.split_whitespace().next())
+                .map(|e| e.rsplit('/').next().unwrap_or(e).to_string())
+        });
     exec.filter(|e| !e.is_empty()).unwrap_or(session)
 }
 
 /// Where to write the background for the greeter `greeter` ([`lightdm_greeter`]).
 pub fn lightdm_background_way(greeter: &str) -> LightdmBackground {
     match greeter {
-        "" | "slick-greeter" | "lightdm-slick-greeter" | "lightdm-gtk-greeter" => LightdmBackground::GreeterConfig,
+        "" | "slick-greeter" | "lightdm-slick-greeter" | "lightdm-gtk-greeter" => {
+            LightdmBackground::GreeterConfig
+        }
         "lightdm-deepin-greeter" => LightdmBackground::DeepinAccount,
         "io.elementary.greeter" | "pantheon-greeter" => LightdmBackground::UserWallpaper,
         _ => LightdmBackground::Unknown,
@@ -2060,19 +2162,18 @@ pub fn lightdm_background_way(greeter: &str) -> LightdmBackground {
 /// the only one there; it decides the extension). The object path is `User<uid>`.
 pub fn deepin_greeter_background_step() -> ExtStep {
     ExtStep::RunNoted {
-        argv: vec![
-            "sh".into(),
-            "-c".into(),
-            DEEPIN_GREETER_BG_SCRIPT.into(),
-        ],
+        argv: vec!["sh".into(), "-c".into(), DEEPIN_GREETER_BG_SCRIPT.into()],
         timeout_secs: Some(30),
-        // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-        failed: tr("Deepin's account service didn't take the login screen background — set it in Control \
-                    Center → Personalization → Wallpaper."),
+        failed: tr(
+            // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+            "Deepin's account service didn't take the login screen background — set it in Control \
+                    Center → Personalization → Wallpaper.",
+        ),
     }
 }
 
-const DEEPIN_GREETER_BG_SCRIPT: &str = "set -- /usr/share/backgrounds/rexon-login.*; [ -f \"$1\" ] || exit 1; \
+const DEEPIN_GREETER_BG_SCRIPT: &str =
+    "set -- /usr/share/backgrounds/rexon-login.*; [ -f \"$1\" ] || exit 1; \
      exec busctl --system call org.deepin.dde.Accounts1 \"/org/deepin/dde/Accounts1/User$(id -u)\" \
      org.deepin.dde.Accounts1.User SetGreeterBackground s \"file://$1\"";
 
@@ -2095,7 +2196,10 @@ fn stage_login_bg_plan(env: &ExtEnv, category: &str, bg: &str, steps: &mut Vec<E
         env.stage_helper_available,
     );
     if let Some(argv) = named {
-        steps.push(ExtStep::Run { argv, timeout_secs: Some(120) });
+        steps.push(ExtStep::Run {
+            argv,
+            timeout_secs: Some(120),
+        });
     } else {
         steps.push(ExtStep::PkexecScript {
             prefix: format!("rexon_{category}"),
@@ -2121,7 +2225,9 @@ pub fn login_bg_legacy_script(category: &str, bg: &str) -> String {
     let ext = raw_ext.trim_start_matches('.').to_lowercase();
     // ^[a-z0-9]+$ otherwise png (as in Python).
     let ext = if !ext.is_empty()
-        && ext.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && ext
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
     {
         ext
     } else {
@@ -2201,7 +2307,10 @@ fn stage_dir_plan(
         env.stage_helper_available,
     );
     if let Some(argv) = named {
-        steps.push(ExtStep::Run { argv, timeout_secs: Some(300) });
+        steps.push(ExtStep::Run {
+            argv,
+            timeout_secs: Some(300),
+        });
     } else {
         steps.push(ExtStep::PkexecScript {
             prefix: prefix.to_string(),
@@ -2312,9 +2421,11 @@ fn install_plymouth_plan(
         src = data_dir.to_string();
     }
 
-    let has_plymouth_conf = env.fs.scandir(&src).iter().any(|f| {
-        f.ends_with(".plymouth") && env.fs.is_file(&join(&src, f))
-    });
+    let has_plymouth_conf = env
+        .fs
+        .scandir(&src)
+        .iter()
+        .any(|f| f.ends_with(".plymouth") && env.fs.is_file(&join(&src, f)));
 
     if !has_plymouth_conf {
         // Auto-generating .plymouth (+ a simple .script when there is a picture).
@@ -2438,7 +2549,9 @@ pub fn plymouth_fallback_script(theme_name: &str, src: &str) -> String {
 /// The package is a Conky widget set saved by Rexon to a file
 /// ([`crate::conky_sets::SET_MANIFEST_KEY`]).
 fn is_conky_set(ext: &ExtInfo) -> bool {
-    ext.manifest.get(crate::conky_sets::SET_MANIFEST_KEY).is_some_and(Value::is_object)
+    ext.manifest
+        .get(crate::conky_sets::SET_MANIFEST_KEY)
+        .is_some_and(Value::is_object)
 }
 
 /// The fonts directory of the widget set `id`.
@@ -2452,31 +2565,54 @@ fn conky_set_fonts_dir(home: &str, id: &str) -> String {
 /// one directory of its own, as for a theme pack. The old path copied the WHOLE
 /// `data/` also into `~/.config/conky/<id>`, and each widget of the set
 /// was shown twice.
-fn install_conky_set_plan(env: &ExtEnv, ext: &ExtInfo, data_dir: &str, pfs: &mut PlanFs, steps: &mut Vec<ExtStep>) {
+fn install_conky_set_plan(
+    env: &ExtEnv,
+    ext: &ExtInfo,
+    data_dir: &str,
+    pfs: &mut PlanFs,
+    steps: &mut Vec<ExtStep>,
+) {
     let id = ext.ext_id();
     let dest_dir = format!("{}/.config/conky/{id}", env.home);
     let set_src = join(data_dir, &id);
     if env.fs.is_dir(&set_src) {
         if pfs.exists(&dest_dir) {
-            steps.push(ExtStep::RemoveTree { path: dest_dir.clone(), safe: true, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: dest_dir.clone(),
+                safe: true,
+                ignore_errors: true,
+            });
         }
-        steps.push(ExtStep::CopyTree { src: set_src, dest: dest_dir.clone() });
+        steps.push(ExtStep::CopyTree {
+            src: set_src,
+            dest: dest_dir.clone(),
+        });
         pfs.mk_dir(&dest_dir);
     }
     let fonts: Vec<String> = env
         .fs
         .walk(data_dir)
         .into_iter()
-        .flat_map(|(root, _, files)| files.into_iter().filter(|f| is_supported_font(f)).map(move |f| join(&root, &f)))
+        .flat_map(|(root, _, files)| {
+            files
+                .into_iter()
+                .filter(|f| is_supported_font(f))
+                .map(move |f| join(&root, &f))
+        })
         .collect();
     if !fonts.is_empty() {
         let fonts_dir = conky_set_fonts_dir(&env.home, &id);
-        steps.push(ExtStep::MakeDirs { path: fonts_dir.clone() });
+        steps.push(ExtStep::MakeDirs {
+            path: fonts_dir.clone(),
+        });
         pfs.mk_dir(&fonts_dir);
         for src in fonts {
             let dst = join(&fonts_dir, src.rsplit('/').next().unwrap_or(&src));
             if !pfs.exists(&dst) {
-                steps.push(ExtStep::CopyFile { src, dest: dst.clone() });
+                steps.push(ExtStep::CopyFile {
+                    src,
+                    dest: dst.clone(),
+                });
                 pfs.mk_file(&dst);
             }
         }
@@ -2542,7 +2678,9 @@ fn install_conky_plan(
     let fonts_dir = join(&dest_dir, "fonts");
     if env.fs.obs_is_dir(&fonts_dir) {
         let user_fonts = format!("{}/.local/share/fonts", env.home);
-        steps.push(ExtStep::MakeDirs { path: user_fonts.clone() });
+        steps.push(ExtStep::MakeDirs {
+            path: user_fonts.clone(),
+        });
         pfs.mk_dir(&user_fonts);
         for f in env.fs.scandir(&fonts_dir) {
             if is_supported_font(f) {
@@ -2613,9 +2751,15 @@ pub fn conky_desktop_entry_with(
     // with the `xwayland` file where the widget window is below windows. A path with `%` is not put
     // into the script (launchers parse `%%` in `Exec=` quotes differently).
     let xwayland = xwayland.filter(|f| !f.contains('%'));
-    let session = crate::conky_overlay::xwayland_shell(crate::conky_overlay::widget_needs_x11(conky_conf), xwayland);
+    let session = crate::conky_overlay::xwayland_shell(
+        crate::conky_overlay::widget_needs_x11(conky_conf),
+        xwayland,
+    );
     let (base, args) = match launch {
-        None => (crate::de_apply::CONKY_AUTOSTART_SCRIPT, vec![desktop_exec_arg(conky_conf)]),
+        None => (
+            crate::de_apply::CONKY_AUTOSTART_SCRIPT,
+            vec![desktop_exec_arg(conky_conf)],
+        ),
         Some(overlay) => (
             crate::de_apply::CONKY_OVERLAY_AUTOSTART_SCRIPT,
             vec![desktop_exec_arg(overlay), desktop_exec_arg(conky_conf)],
@@ -2635,9 +2779,20 @@ pub fn conky_desktop_entry_with(
 /// already quoted for `Exec=`, `dir` — `Path=`. The delay is
 /// `sleep N &&` at the start of the script (see [`conky_desktop_entry_with`]; the same
 /// is used to write launching a theme with its `start.sh`, `conky_theme`).
-pub fn conky_desktop_entry_exec(name: &str, dir: &str, body: &str, args: &[String], delay: u32, only_in: &[String]) -> String {
+pub fn conky_desktop_entry_exec(
+    name: &str,
+    dir: &str,
+    body: &str,
+    args: &[String],
+    delay: u32,
+    only_in: &[String],
+) -> String {
     use crate::installer::desktop_exec_arg;
-    let script = if delay > 0 { format!("sleep {delay} && {body}") } else { body.to_string() };
+    let script = if delay > 0 {
+        format!("sleep {delay} && {body}")
+    } else {
+        body.to_string()
+    };
     let mut exec = format!("sh -c {}", desktop_exec_arg(&script));
     for a in args {
         exec.push(' ');
@@ -2671,7 +2826,9 @@ pub fn conky_desktop_entry_exec(name: &str, dir: &str, body: &str, args: &[Strin
 /// directory) — the first by name order; an empty string — none. `dir` itself
 /// with a description is also a plasmoid directory.
 fn plasmoid_source(env: &ExtEnv, dir: &str) -> (String, String) {
-    let has_meta = |d: &str| env.fs.is_file(&join(d, "metadata.json")) || env.fs.is_file(&join(d, "metadata.desktop"));
+    let has_meta = |d: &str| {
+        env.fs.is_file(&join(d, "metadata.json")) || env.fs.is_file(&join(d, "metadata.desktop"))
+    };
     for f in env.fs.scandir(dir) {
         let full = join(dir, f);
         if f.ends_with(".plasmoid") {
@@ -2729,7 +2886,10 @@ fn plasmoid_tree_id(fs: &FsSnap, root: &str) -> Option<String> {
 /// is broken) or there is no description in it.
 fn plasmoid_archive_id(env: &ExtEnv, plasmoid_file: &str) -> Option<String> {
     let name = plasmoid_file.rsplit('/').next().unwrap_or(plasmoid_file);
-    plasmoid_tree_id(env.fs, &env.tmp.path(&format!("{PLASMOID_PROBE_DIR}/{name}")))
+    plasmoid_tree_id(
+        env.fs,
+        &env.tmp.path(&format!("{PLASMOID_PROBE_DIR}/{name}")),
+    )
 }
 
 /// In place of `dest` there is a plasmoid not put by this package (by hand,
@@ -2753,7 +2913,10 @@ fn skip_plasmoid(id: &str, dest: &str, pfs: &mut PlanFs, steps: &mut Vec<ExtStep
 
 /// The owner mark in the plasmoid directory `dest`.
 fn plasmoid_mark(ext: &ExtInfo, dest: &str) -> ExtStep {
-    ExtStep::WriteFile { path: join(dest, OWNER_MARK), content: format!("{}\n", ext.ext_id()) }
+    ExtStep::WriteFile {
+        path: join(dest, OWNER_MARK),
+        content: format!("{}\n", ext.ext_id()),
+    }
 }
 
 /// Port of `_install_plasmoid` (+ `_install_plasmoid_manual`).
@@ -2821,7 +2984,10 @@ fn install_plasmoid_plan(
                 ignore_errors: false,
             });
         }
-        steps.push(ExtStep::CopyTree { src: plasmoid_dir, dest: dest.clone() });
+        steps.push(ExtStep::CopyTree {
+            src: plasmoid_dir,
+            dest: dest.clone(),
+        });
         pfs.mk_dir(&dest);
         steps.push(plasmoid_mark(ext, &dest));
     }
@@ -2873,14 +3039,15 @@ fn install_plasmoid_manual_plan(
 
     let mut src = tmp.clone();
     for (root, dirs, files) in env.fs.walk(&tmp) {
-        if files.iter().any(|f| f == "metadata.json")
-            || dirs.iter().any(|d| d == "contents")
-        {
+        if files.iter().any(|f| f == "metadata.json") || dirs.iter().any(|d| d == "contents") {
             src = root;
             break;
         }
     }
-    steps.push(ExtStep::CopyTree { src, dest: dest.clone() });
+    steps.push(ExtStep::CopyTree {
+        src,
+        dest: dest.clone(),
+    });
     pfs.mk_dir(&dest);
     steps.push(plasmoid_mark(ext, &dest));
     steps.push(ExtStep::RemoveTree {
@@ -2892,12 +3059,7 @@ fn install_plasmoid_manual_plan(
 
 /// Port of `_install_bundle`: a full theme pack — by the types from the manifest's
 /// `bundle` (the manifest's key order).
-fn install_bundle_plan(
-    env: &ExtEnv,
-    ext: &ExtInfo,
-    pfs: &mut PlanFs,
-    steps: &mut Vec<ExtStep>,
-) {
+fn install_bundle_plan(env: &ExtEnv, ext: &ExtInfo, pfs: &mut PlanFs, steps: &mut Vec<ExtStep>) {
     let Some(bundle_map) = ext.manifest.get("bundle").and_then(Value::as_object) else {
         return; // warning: the 'bundle' field is missing
     };
@@ -2913,7 +3075,9 @@ fn install_bundle_plan(
         let Some(target_base) = env.install_path(sub_type) else {
             continue; // no install path (wallpaper-pack)
         };
-        steps.push(ExtStep::MakeDirs { path: target_base.clone() });
+        steps.push(ExtStep::MakeDirs {
+            path: target_base.clone(),
+        });
         pfs.mk_dir(&target_base);
 
         match sub_type.as_str() {
@@ -2963,7 +3127,9 @@ fn install_bundle_plan(
                             steps.push(taken_by_other_notice(name, &dest));
                             pfs.skipped += 1;
                         }
-                    } else if env.fs.is_file(&entry) && !put_owned_file(env, pfs, &entry, &dest, steps) {
+                    } else if env.fs.is_file(&entry)
+                        && !put_owned_file(env, pfs, &entry, &dest, steps)
+                    {
                         steps.push(taken_file_notice(name, &dest));
                         pfs.skipped += 1;
                     }
@@ -3007,8 +3173,15 @@ fn system_theme_remove_steps(
     data_dir: &str,
     steps: &mut Vec<ExtStep>,
 ) {
-    let kind = if ext_type == "theme-plymouth" { "plymouth" } else { "sddm" };
-    let Some(name) = subdir_names_or_id(env.fs, data_dir, &ext.ext_id()).into_iter().next() else {
+    let kind = if ext_type == "theme-plymouth" {
+        "plymouth"
+    } else {
+        "sddm"
+    };
+    let Some(name) = subdir_names_or_id(env.fs, data_dir, &ext.ext_id())
+        .into_iter()
+        .next()
+    else {
         return;
     };
     if !is_safe_sys_name(&name) || !env.system_helper_ok() {
@@ -3050,11 +3223,7 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
 
     if ext_type == "font-pack" {
         // Extension.remove_fonts.
-        let dest_dir = format!(
-            "{}/.local/share/fonts/rexon-{}",
-            env.home,
-            ext.ext_id()
-        );
+        let dest_dir = format!("{}/.local/share/fonts/rexon-{}", env.home, ext.ext_id());
         if env.fs.is_dir(&dest_dir) {
             steps.push(ExtStep::RemoveTree {
                 path: dest_dir,
@@ -3088,7 +3257,11 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
         // runs, the executor skips a missing directory).
         if is_conky_set(ext) {
             let set_fonts = conky_set_fonts_dir(&env.home, &ext.ext_id());
-            steps.push(ExtStep::RemoveTree { path: set_fonts, safe: true, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: set_fonts,
+                safe: true,
+                ignore_errors: true,
+            });
             steps.push(run(vec!["fc-cache", "-f"], 30));
         }
         // Copies of `data/` subfolders in `~/.config/conky/<subfolder>` — only
@@ -3126,9 +3299,7 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
                             .fs
                             .read_text(&meta_path)
                             .and_then(|t| serde_json::from_str::<Value>(t).ok())
-                            .and_then(|v| {
-                                v["KPlugin"]["Id"].as_str().map(String::from)
-                            });
+                            .and_then(|v| v["KPlugin"]["Id"].as_str().map(String::from));
                     }
                     // metadata.desktop — a fallback to ext_id (not parsed).
                     break;
@@ -3159,9 +3330,7 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
         if env.fs.lexists(&plasmoid_dir) && !owned_by(env.fs, &plasmoid_dir, &ext.ext_id()) {
             return steps;
         }
-        if let Some(tool) =
-            (env.which)("kpackagetool6").or_else(|| (env.which)("kpackagetool5"))
-        {
+        if let Some(tool) = (env.which)("kpackagetool6").or_else(|| (env.which)("kpackagetool5")) {
             steps.push(ExtStep::Run {
                 argv: vec![tool, "-r".into(), plugin_id.clone()],
                 timeout_secs: Some(30),
@@ -3263,7 +3432,12 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
             // (the desktop might have changed after installation, so without regard to
             // the current one).
             if ext_type == "theme-window-decoration" {
-                remove_owned_copy(env, ext, &format!("{}/.themes/{name}", env.home), &mut steps);
+                remove_owned_copy(
+                    env,
+                    ext,
+                    &format!("{}/.themes/{name}", env.home),
+                    &mut steps,
+                );
             }
         } else if env.fs.is_file(&entry) && file_is_ours(env.fs, &entry, &dest) {
             // KDE color schemes (.colors files) — only our own file: installation skipped
@@ -3282,11 +3456,7 @@ pub fn safe_uninstall_plan(env: &ExtEnv, ext: &ExtInfo) -> Vec<ExtStep> {
 /// insertion order of a Python dict; a directory with a duplicate id OVERWRITES an
 /// earlier one in place (the semantics of dict[ext_id] = ext — the pitfall is kept).
 /// Broken extensions are skipped (like `except Exception`).
-pub fn discover(
-    fs: &FsSnap,
-    extensions_dir: &str,
-    state: &Map<String, Value>,
-) -> Vec<Extension> {
+pub fn discover(fs: &FsSnap, extensions_dir: &str, state: &Map<String, Value>) -> Vec<Extension> {
     let mut order: Vec<String> = Vec::new();
     let mut by_id: HashMap<String, Extension> = HashMap::new();
     for name in fs.scandir(extensions_dir) {

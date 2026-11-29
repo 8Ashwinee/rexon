@@ -866,6 +866,28 @@ Item {
                 color: root.colTextSecondary
                 font.weight: root.pal.text_secondary_weight
             }
+
+            // Theme parts only the AUR has: the question before «Apply», or the
+            // answer remembered with «Don't ask about the AUR again»
+            // (`rexon_core::themes::THEME_DEPS_AUR_KEY`).
+            RexonCheckBox {
+                id: trayThemeAur
+                pal: root.pal
+                text: root.txt["tray.theme_aur"]
+                checked: root.st.tray === undefined
+                         || root.st.tray.themeDepsAurAsk !== false
+                onToggled: root.did(root.actions.setThemeDepsAur(
+                                        trayThemeAur.checked))
+                onActiveFocusChanged: if (activeFocus) root.ensureVisible(trayThemeAur)
+            }
+
+            RexonText {
+                Layout.fillWidth: true
+                text: root.txt["tray.theme_aur_hint"]
+                wrapMode: Text.WordWrap
+                color: root.colTextSecondary
+                font.weight: root.pal.text_secondary_weight
+            }
         }
     }
 

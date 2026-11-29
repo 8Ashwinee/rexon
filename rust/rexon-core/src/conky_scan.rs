@@ -51,11 +51,10 @@ pub const EXTRA_DIRS_KEY: &str = "conky_extra_dirs";
 /// is included from the settings, not run by itself — conky-manager #18),
 /// pictures, fonts, archives, documents.
 const SKIPPED_EXTS: &[&str] = &[
-    "lua", "sh", "py", "pl", "rb", "js", "png", "jpg", "jpeg", "gif", "svg", "svgz", "xpm",
-    "bmp", "webp", "ico", "tif", "tiff", "ttf", "otf", "pcf", "woff", "woff2", "bdf", "zip",
-    "tar", "gz", "tgz", "xz", "bz2", "zst", "7z", "rar", "deb", "rpm", "md", "rtf", "pdf",
-    "html", "htm", "css", "json", "xml", "desktop", "cmtheme", "log", "so", "mp3", "ogg",
-    "wav", "mp4", "webm", "mkv",
+    "lua", "sh", "py", "pl", "rb", "js", "png", "jpg", "jpeg", "gif", "svg", "svgz", "xpm", "bmp",
+    "webp", "ico", "tif", "tiff", "ttf", "otf", "pcf", "woff", "woff2", "bdf", "zip", "tar", "gz",
+    "tgz", "xz", "bz2", "zst", "7z", "rar", "deb", "rpm", "md", "rtf", "pdf", "html", "htm", "css",
+    "json", "xml", "desktop", "cmtheme", "log", "so", "mp3", "ogg", "wav", "mp4", "webm", "mkv",
 ];
 
 /// Whether to skip reading a file by name: an ending from [`SKIPPED_EXTS`], an editor
@@ -63,7 +62,12 @@ const SKIPPED_EXTS: &[&str] = &[
 /// archives made on macOS.
 pub fn skipped_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    if lower == ".ds_store" || lower.ends_with('~') || lower.ends_with(".bak") || lower.ends_with(".swp") || lower.ends_with(".orig") {
+    if lower == ".ds_store"
+        || lower.ends_with('~')
+        || lower.ends_with(".bak")
+        || lower.ends_with(".swp")
+        || lower.ends_with(".orig")
+    {
         return true;
     }
     match lower.rsplit_once('.') {
@@ -91,7 +95,8 @@ pub fn looks_like_config(text: &str) -> bool {
             return true;
         }
         ["conky.config", "conky.text"].iter().any(|key| {
-            s.strip_prefix(key).is_some_and(|rest| rest.trim_start().starts_with('='))
+            s.strip_prefix(key)
+                .is_some_and(|rest| rest.trim_start().starts_with('='))
         })
     })
 }
@@ -136,8 +141,10 @@ fn preference(path: &str, depth: usize) -> (usize, usize, String) {
 pub fn config_files(io: &dyn LookIo, dir: &str) -> Vec<String> {
     let mut found: Vec<(usize, String)> = Vec::new();
     walk(io, dir.trim_end_matches('/'), 1, &mut found);
-    let mut keyed: Vec<((usize, usize, String), String)> =
-        found.into_iter().map(|(d, p)| (preference(&p, d), p)).collect();
+    let mut keyed: Vec<((usize, usize, String), String)> = found
+        .into_iter()
+        .map(|(d, p)| (preference(&p, d), p))
+        .collect();
     keyed.sort();
     keyed.into_iter().map(|(_, p)| p).collect()
 }
@@ -247,7 +254,14 @@ pub fn found(io: &dyn LookIo, ctx: &Ctx, extra: &[String]) -> Vec<Found> {
                 }
                 let confs = config_files(io, &path);
                 if !confs.is_empty() {
-                    keep(Found { path, title: name, confs }, &mut out);
+                    keep(
+                        Found {
+                            path,
+                            title: name,
+                            confs,
+                        },
+                        &mut out,
+                    );
                 }
             } else if is_config_file(io, &path) {
                 keep(single(&path), &mut out);
@@ -259,7 +273,11 @@ pub fn found(io: &dyn LookIo, ctx: &Ctx, extra: &[String]) -> Vec<Found> {
 
 fn single(path: &str) -> Found {
     let title = path.rsplit('/').next().unwrap_or(path).to_string();
-    Found { path: path.to_string(), title, confs: vec![path.to_string()] }
+    Found {
+        path: path.to_string(),
+        title,
+        confs: vec![path.to_string()],
+    }
 }
 
 /// Whether this is the id of a found tile (the name is an absolute path) rather than of a widget in
@@ -277,7 +295,9 @@ pub fn owner_of_conf(ctx: &Ctx, extra: &[String], conf: &str) -> Option<String> 
         return Some(conf.to_string());
     }
     for root in roots(ctx, extra) {
-        let Some(rest) = conf.strip_prefix(&format!("{}/", root.dir)) else { continue };
+        let Some(rest) = conf.strip_prefix(&format!("{}/", root.dir)) else {
+            continue;
+        };
         match rest.split_once('/') {
             None if !rest.is_empty() => return Some(conf.to_string()),
             Some((top, _)) if !root.files_only && !top.is_empty() => {
@@ -324,7 +344,12 @@ pub fn found_items(found: &[Found], running: &[String]) -> Vec<ThemeItem> {
 /// (those whose folders are in place); a nested widget's tile that came from
 /// the running list gets the label and path of its folder. `running` —
 /// names of the running ones. Other tiles stay as they were.
-pub fn split_package_items(io: &dyn LookIo, ctx: &Ctx, items: Vec<ThemeItem>, running: &[String]) -> Vec<ThemeItem> {
+pub fn split_package_items(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    items: Vec<ThemeItem>,
+    running: &[String],
+) -> Vec<ThemeItem> {
     let mut out: Vec<ThemeItem> = Vec::with_capacity(items.len());
     let fix = |it: &mut ThemeItem, name: &str| {
         it.id = format!("local:conky:{name}");
@@ -341,7 +366,9 @@ pub fn split_package_items(io: &dyn LookIo, ctx: &Ctx, items: Vec<ThemeItem>, ru
             continue;
         }
         if let Some((top, _)) = name.split_once('/') {
-            if crate::de_apply::conky_nested_widgets(io, ctx, top).contains(&name) && !out.iter().any(|o| o.id == item.id) {
+            if crate::de_apply::conky_nested_widgets(io, ctx, top).contains(&name)
+                && !out.iter().any(|o| o.id == item.id)
+            {
                 let mut it = item;
                 fix(&mut it, &name);
                 out.push(it);
@@ -354,7 +381,9 @@ pub fn split_package_items(io: &dyn LookIo, ctx: &Ctx, items: Vec<ThemeItem>, ru
             continue;
         }
         for n in nested {
-            if !is_dir(io, &widget_path(ctx, &n)) || out.iter().any(|o| o.id == format!("local:conky:{n}")) {
+            if !is_dir(io, &widget_path(ctx, &n))
+                || out.iter().any(|o| o.id == format!("local:conky:{n}"))
+            {
                 continue;
             }
             let mut it = item.clone();
@@ -376,7 +405,11 @@ pub fn live_extra_dirs() -> Vec<String> {
     settings
         .get(EXTRA_DIRS_KEY)
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -397,16 +430,29 @@ pub fn widget_path(ctx: &Ctx, name: &str) -> String {
 
 /// The widget label for messages: the directory or file name.
 pub fn widget_title(name: &str) -> String {
-    name.trim_end_matches('/').rsplit('/').next().unwrap_or(name).to_string()
+    name.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or(name)
+        .to_string()
 }
 
 /// The widget's parts — its settings files; `primary` (the main one, chosen by
 /// the button by file name) — first, the rest — by contents
 /// ([`config_files`]). A widget-file is one part, itself.
-pub fn widget_confs(io: &dyn LookIo, ctx: &Ctx, name: &str, primary: Option<String>) -> Vec<String> {
+pub fn widget_confs(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    primary: Option<String>,
+) -> Vec<String> {
     let path = widget_path(ctx, name);
     if !is_dir(io, &path) {
-        return if is_found_name(name) && io.read(&path).is_some() { vec![path] } else { primary.into_iter().collect() };
+        return if is_found_name(name) && io.read(&path).is_some() {
+            vec![path]
+        } else {
+            primary.into_iter().collect()
+        };
     }
     let mut out: Vec<String> = primary.into_iter().collect();
     for c in config_files(io, &path) {
@@ -425,8 +471,14 @@ pub fn widget_owns(ctx: &Ctx, name: &str, conf: &str) -> bool {
 
 /// The person's own widget folders — only for this process's home directory.
 pub fn extra_dirs_for(ctx: &Ctx) -> Vec<String> {
-    let own = std::env::var("HOME").ok().is_some_and(|h| h.trim_end_matches('/') == ctx.home.trim_end_matches('/'));
-    if own { live_extra_dirs() } else { Vec::new() }
+    let own = std::env::var("HOME")
+        .ok()
+        .is_some_and(|h| h.trim_end_matches('/') == ctx.home.trim_end_matches('/'));
+    if own {
+        live_extra_dirs()
+    } else {
+        Vec::new()
+    }
 }
 
 /// Part of the autostart file name (`rexon-conky-<part>.desktop`): for a Rexon widget
@@ -478,10 +530,14 @@ pub fn running_found(io: &dyn LookIo, ctx: &Ctx, extra: &[String]) -> Vec<String
 /// is this process's home directory (a scan of someone else's tree does not touch them).
 pub fn live_found_items(home: &str) -> Vec<ThemeItem> {
     let io = crate::animations::SystemIo;
-    let own = std::env::var("HOME").ok().is_some_and(|h| h.trim_end_matches('/') == home.trim_end_matches('/'));
+    let own = std::env::var("HOME")
+        .ok()
+        .is_some_and(|h| h.trim_end_matches('/') == home.trim_end_matches('/'));
     let ctx = Ctx {
         home: home.to_string(),
-        xdg_config_home: std::env::var("XDG_CONFIG_HOME").ok().filter(|v| own && !v.is_empty()),
+        xdg_config_home: std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|v| own && !v.is_empty()),
         wayland: false,
         de: String::new(),
     };
@@ -540,10 +596,19 @@ pub fn found_removal_refused() -> String {
 /// file) or [`loose_files`], not the root itself and not a directory above the root or above
 /// the home, and on disk there is still a widget there ([`config_files`] /
 /// [`looks_like_config`]).
-pub fn found_removal(io: &dyn LookIo, ctx: &Ctx, extra: &[String], path: &str) -> Result<Option<FoundRemoval>, String> {
+pub fn found_removal(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    extra: &[String],
+    path: &str,
+) -> Result<Option<FoundRemoval>, String> {
     let refused = || Err(found_removal_refused());
     let p = path.trim_end_matches('/');
-    if !is_found_name(p) || p.split('/').skip(1).any(|c| c.is_empty() || c == "." || c == "..") {
+    if !is_found_name(p)
+        || p.split('/')
+            .skip(1)
+            .any(|c| c.is_empty() || c == "." || c == "..")
+    {
         return refused();
     }
     let home = ctx.home.trim_end_matches('/');
@@ -566,15 +631,32 @@ pub fn found_removal(io: &dyn LookIo, ctx: &Ctx, extra: &[String], path: &str) -
     };
     let points_to_dir = std::fs::metadata(p).is_ok_and(|m| m.is_dir());
     let title = widget_title(p);
-    let still_widget = if points_to_dir { !config_files(io, p).is_empty() } else { is_config_file(io, p) };
+    let still_widget = if points_to_dir {
+        !config_files(io, p).is_empty()
+    } else {
+        is_config_file(io, p)
+    };
     if !still_widget {
         return refused();
     }
     if loose_files(ctx).iter().any(|f| f == p) {
-        return if points_to_dir { refused() } else { Ok(Some(FoundRemoval { path: p.to_string(), title, shape, own_folder: None })) };
+        return if points_to_dir {
+            refused()
+        } else {
+            Ok(Some(FoundRemoval {
+                path: p.to_string(),
+                title,
+                shape,
+                own_folder: None,
+            }))
+        };
     }
-    let Some((parent, _)) = p.rsplit_once('/') else { return refused() };
-    let Some(root) = all.iter().find(|r| r.dir == parent) else { return refused() };
+    let Some((parent, _)) = p.rsplit_once('/') else {
+        return refused();
+    };
+    let Some(root) = all.iter().find(|r| r.dir == parent) else {
+        return refused();
+    };
     // A folder in the Rexon directory is our own widget, it has its own "Remove".
     if root.files_only && points_to_dir {
         return refused();
@@ -590,7 +672,12 @@ pub fn found_removal(io: &dyn LookIo, ctx: &Ctx, extra: &[String], path: &str) -
         }
         Some(root.dir.clone())
     };
-    Ok(Some(FoundRemoval { path: p.to_string(), title, shape, own_folder }))
+    Ok(Some(FoundRemoval {
+        path: p.to_string(),
+        title,
+        shape,
+        own_folder,
+    }))
 }
 
 /// The questions before "Remove" of a found widget, in order: `(title,
@@ -652,7 +739,14 @@ pub fn remove_found(
 /// [`widget_owns`]) by pid and wait for them to exit, move `path` to
 /// the trash, remove the Rexon autostart record. If it did not stop or did not move,
 /// it stays on disk as it was, and so does the autostart.
-fn stop_and_trash(io: &dyn LookIo, ctx: &Ctx, name: &str, title: &str, home_trash: &Path, date: &str) -> (bool, String) {
+fn stop_and_trash(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    title: &str,
+    home_trash: &Path,
+    date: &str,
+) -> (bool, String) {
     let path = widget_path(ctx, name);
     let pids = crate::conky_procs::pids_where(io, ctx, &|conf| widget_owns(ctx, name, conf));
     if !pids.is_empty() {
@@ -662,7 +756,10 @@ fn stop_and_trash(io: &dyn LookIo, ctx: &Ctx, name: &str, title: &str, home_tras
         }
         // conky does not exit on a signal instantly: the move comes after the exit.
         for _ in 0..20 {
-            let alive = pids.iter().any(|pid| io.read(&format!("/proc/{pid}/cmdline")).is_some_and(|c| !c.is_empty()));
+            let alive = pids.iter().any(|pid| {
+                io.read(&format!("/proc/{pid}/cmdline"))
+                    .is_some_and(|c| !c.is_empty())
+            });
             if !alive {
                 break;
             }
@@ -670,8 +767,14 @@ fn stop_and_trash(io: &dyn LookIo, ctx: &Ctx, name: &str, title: &str, home_tras
         }
     }
     if let Err(e) = crate::utils::move_to_trash(Path::new(&path), home_trash, date) {
-        // TRANSLATORS: %1 is a Conky widget name, %2 the system error.
-        return (false, trf("Couldn't move “%1” to the trash: %2. The widget stays where it was.", &[&title, &e]));
+        return (
+            false,
+            trf(
+                // TRANSLATORS: %1 is a Conky widget name, %2 the system error.
+                "Couldn't move “%1” to the trash: %2. The widget stays where it was.",
+                &[&title, &e],
+            ),
+        );
     }
     crate::de_apply::conky_autostart_forget(ctx, name);
     // TRANSLATORS: %1 is a Conky widget name.
@@ -707,7 +810,13 @@ pub fn running_removal_question(name: &str) -> (String, String) {
 
 /// Remove our own running widget by the folder path `path`: stop its
 /// processes, remove the autostart, the folder — to the trash. `(succeeded, message)`.
-pub fn remove_running_own(io: &dyn LookIo, ctx: &Ctx, path: &str, home_trash: &Path, date: &str) -> (bool, String) {
+pub fn remove_running_own(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    path: &str,
+    home_trash: &Path,
+    date: &str,
+) -> (bool, String) {
     if std::fs::symlink_metadata(path.trim_end_matches('/')).is_err() {
         return (true, String::new());
     }
@@ -723,13 +832,24 @@ pub fn live_remove_running_own(path: &str) -> (bool, String) {
     let xdg_data = std::env::var("XDG_DATA_HOME").ok();
     let trash = crate::utils::home_trash_dir(xdg_data.as_deref(), &ctx.home);
     let date = crate::utils::trash_deletion_date_now();
-    remove_running_own(&crate::animations::SystemIo, &ctx, path, Path::new(&trash), &date)
+    remove_running_own(
+        &crate::animations::SystemIo,
+        &ctx,
+        path,
+        Path::new(&trash),
+        &date,
+    )
 }
 
 /// [`found_removal`] on this machine.
 pub fn live_found_removal(path: &str) -> Result<Option<FoundRemoval>, String> {
     let ctx = Ctx::live();
-    found_removal(&crate::animations::SystemIo, &ctx, &extra_dirs_for(&ctx), path)
+    found_removal(
+        &crate::animations::SystemIo,
+        &ctx,
+        &extra_dirs_for(&ctx),
+        path,
+    )
 }
 
 /// [`remove_found`] on this machine: the trash is `$XDG_DATA_HOME/Trash`.
@@ -738,7 +858,14 @@ pub fn live_remove_found(path: &str) -> (bool, String) {
     let xdg_data = std::env::var("XDG_DATA_HOME").ok();
     let trash = crate::utils::home_trash_dir(xdg_data.as_deref(), &ctx.home);
     let date = crate::utils::trash_deletion_date_now();
-    remove_found(&crate::animations::SystemIo, &ctx, &extra_dirs_for(&ctx), path, Path::new(&trash), &date)
+    remove_found(
+        &crate::animations::SystemIo,
+        &ctx,
+        &extra_dirs_for(&ctx),
+        path,
+        Path::new(&trash),
+        &date,
+    )
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -758,20 +885,29 @@ pub fn watch_targets(ctx: &Ctx, extra: &[String]) -> Vec<WatchTarget> {
         let i = match by_dir.iter().position(|t| t.dir == dir) {
             Some(i) => i,
             None => {
-                by_dir.push(WatchTarget { dir: dir.to_string(), names: Vec::new() });
+                by_dir.push(WatchTarget {
+                    dir: dir.to_string(),
+                    names: Vec::new(),
+                });
                 by_dir.len() - 1
             }
         };
         match name {
             // Watching any name subsumes watching individual ones.
             None => by_dir[i].names = vec![String::new()],
-            Some(n) if by_dir[i].names != [String::new()] && !by_dir[i].names.iter().any(|x| x == n) => {
+            Some(n)
+                if by_dir[i].names != [String::new()]
+                    && !by_dir[i].names.iter().any(|x| x == n) =>
+            {
                 by_dir[i].names.push(n.to_string());
             }
             _ => {}
         }
     };
-    let split = |p: &str| p.rsplit_once('/').map(|(d, n)| (d.to_string(), n.to_string()));
+    let split = |p: &str| {
+        p.rsplit_once('/')
+            .map(|(d, n)| (d.to_string(), n.to_string()))
+    };
     for root in roots(ctx, extra) {
         add(&root.dir, None);
         if let Some((parent, name)) = split(&root.dir) {
@@ -790,7 +926,6 @@ pub fn watch_targets(ctx: &Ctx, extra: &[String]) -> Vec<WatchTarget> {
     }
     by_dir
 }
-
 
 // ============================================================================
 // The widget's picture and source (tile and card)
@@ -818,13 +953,26 @@ pub fn widget_picture(io: &dyn LookIo, path: &str, confs: &[String]) -> Option<S
     };
     let has = |name: &str| names.iter().any(|n| n == name);
     let picture_of = |stem: &str| {
-        PICTURE_EXTS.iter().map(|e| format!("{stem}.{e}")).find(|n| has(n)).map(|n| format!("{dir}/{n}"))
+        PICTURE_EXTS
+            .iter()
+            .map(|e| format!("{stem}.{e}"))
+            .find(|n| has(n))
+            .map(|n| format!("{dir}/{n}"))
     };
     for conf in confs {
-        let Some(rel) = conf.strip_prefix(&format!("{dir}/")) else { continue };
+        let Some(rel) = conf.strip_prefix(&format!("{dir}/")) else {
+            continue;
+        };
         // The snapshot lies next to the file: in a theme subfolder too.
-        let (sub, file) = rel.rsplit_once('/').map(|(s, f)| (format!("{dir}/{s}"), f)).unwrap_or((dir.clone(), rel));
-        let sub_names = if sub == dir { names.clone() } else { io.list_dir(&sub) };
+        let (sub, file) = rel
+            .rsplit_once('/')
+            .map(|(s, f)| (format!("{dir}/{s}"), f))
+            .unwrap_or((dir.clone(), rel));
+        let sub_names = if sub == dir {
+            names.clone()
+        } else {
+            io.list_dir(&sub)
+        };
         let near = |stem: &str| {
             PICTURE_EXTS
                 .iter()
@@ -855,7 +1003,8 @@ pub fn widget_picture(io: &dyn LookIo, path: &str, confs: &[String]) -> Option<S
         .iter()
         .filter(|n| {
             let l = n.to_ascii_lowercase();
-            l.starts_with("screenshot") && PICTURE_EXTS.iter().any(|e| l.ends_with(&format!(".{e}")))
+            l.starts_with("screenshot")
+                && PICTURE_EXTS.iter().any(|e| l.ends_with(&format!(".{e}")))
         })
         .collect();
     shots.sort();
@@ -876,10 +1025,15 @@ pub fn widget_credits_html(io: &dyn LookIo, path: &str) -> Option<String> {
     let esc = crate::translator::html_escape;
     let mut parts: Vec<String> = Vec::new();
     if let Some(text) = io.read(&format!("{dir}/source.txt")) {
-        let url = text.split_whitespace().find(|w| w.starts_with("https://") || w.starts_with("http://"));
+        let url = text
+            .split_whitespace()
+            .find(|w| w.starts_with("https://") || w.starts_with("http://"));
         if let Some(url) = url {
             let url = esc(url);
-            parts.push(trf("Source: %1", &[&format!("<a href=\"{url}\">{url}</a>")]));
+            parts.push(trf(
+                "Source: %1",
+                &[&format!("<a href=\"{url}\">{url}</a>")],
+            ));
         }
     }
     if let Some(text) = io.read(&format!("{dir}/credits.txt")) {
@@ -896,13 +1050,16 @@ pub fn widget_credits_html(io: &dyn LookIo, path: &str) -> Option<String> {
 /// again when the snapshot was retaken (colors, settings changed).
 pub fn tile_picture(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<String> {
     let confs = widget_confs(io, ctx, name, None);
-    widget_picture(io, &widget_path(ctx, name), &confs).or_else(|| crate::conky_preview::cached(ctx, &confs))
+    widget_picture(io, &widget_path(ctx, name), &confs)
+        .or_else(|| crate::conky_preview::cached(ctx, &confs))
 }
 
 /// A Conky widget tile: a picture from the widget folder if there is none yet, and
 /// "Source"/"Authors" in the description if there is no description.
 pub fn decorate_item(io: &dyn LookIo, ctx: &Ctx, item: &mut ThemeItem) {
-    let Some(name) = item.id.strip_prefix("local:conky:").map(str::to_string) else { return };
+    let Some(name) = item.id.strip_prefix("local:conky:").map(str::to_string) else {
+        return;
+    };
     let name = name.as_str();
     let path = widget_path(ctx, name);
     // The theme description (`theme.json`): name, author, version, description; its
@@ -956,7 +1113,12 @@ mod tests {
     }
 
     fn ctx(home: &Path) -> Ctx {
-        Ctx { home: home.to_string_lossy().into_owned(), xdg_config_home: None, wayland: false, de: String::new() }
+        Ctx {
+            home: home.to_string_lossy().into_owned(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        }
     }
 
     /// The widget picture: next to the settings file under its name (with
@@ -983,12 +1145,19 @@ mod tests {
             let dir = s(&d.join(dir));
             widget_picture(&io, &dir, &config_files(&io, &dir))
         };
-        assert_eq!(pic("Teejee"), Some(s(&d.join("Teejee/CPU Panel (2-core).jpg"))));
+        assert_eq!(
+            pic("Teejee"),
+            Some(s(&d.join("Teejee/CPU Panel (2-core).jpg")))
+        );
         assert_eq!(pic("Clock"), Some(s(&d.join("Clock/variants/clock.png"))));
         assert_eq!(pic("Shots"), Some(s(&d.join("Shots/screenshot-1.png"))));
         assert_eq!(pic("Bare"), None);
         let rc = s(&d.join("home/.conkyrc"));
-        assert_eq!(widget_picture(&io, &rc, &[rc.clone()]), None, "снимок экрана в домашней папке — не картинка виджета");
+        assert_eq!(
+            widget_picture(&io, &rc, &[rc.clone()]),
+            None,
+            "снимок экрана в домашней папке — не картинка виджета"
+        );
         assert_eq!(widget_credits_html(&io, &rc), None);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -997,10 +1166,14 @@ mod tests {
     fn config_is_told_by_content_not_by_name() {
         assert!(looks_like_config("conky.config = {\n}\nconky.text = [[x]]"));
         // A comment header before `conky.config` (conky-manager #52).
-        assert!(looks_like_config("-- Gotham\n-- by someone\n\nconky.config={ }\n"));
+        assert!(looks_like_config(
+            "-- Gotham\n-- by someone\n\nconky.config={ }\n"
+        ));
         assert!(looks_like_config("  conky.text   = [[ ${time} ]]"));
         // The 1.9 syntax.
-        assert!(looks_like_config("alignment top_right\ngap_x 10\nTEXT\n${time}\n"));
+        assert!(looks_like_config(
+            "alignment top_right\ngap_x 10\nTEXT\n${time}\n"
+        ));
         // Not settings: a visualizer, commented-out lines, a binary file.
         assert!(!looks_like_config("[general]\nbars = 128\n"));
         assert!(!looks_like_config("-- conky.text = [[x]]\n# TEXT\n"));
@@ -1010,10 +1183,26 @@ mod tests {
 
     #[test]
     fn scripts_pictures_and_backups_are_not_read() {
-        for n in ["rings.lua", "bg.PNG", "font.ttf", "theme.tar.gz", "conky.conf~", "x.bak", "README.md", ".DS_Store"] {
+        for n in [
+            "rings.lua",
+            "bg.PNG",
+            "font.ttf",
+            "theme.tar.gz",
+            "conky.conf~",
+            "x.bak",
+            "README.md",
+            ".DS_Store",
+        ] {
             assert!(skipped_name(n), "{n}");
         }
-        for n in ["conky.conf", ".conkyrc", "Gotham", "conkyrc_seamod", "Jhalak.conf", "cava.conf"] {
+        for n in [
+            "conky.conf",
+            ".conkyrc",
+            "Gotham",
+            "conkyrc_seamod",
+            "Jhalak.conf",
+            "cava.conf",
+        ] {
             assert!(!skipped_name(n), "{n}");
         }
     }
@@ -1026,12 +1215,20 @@ mod tests {
         let h = tmp("all");
         let cfg = "conky.config = { }\nconky.text = [[ ${time} ]]\n";
         put(&h, ".conkyrc", b"TEXT\n${time}\n");
-        put(&h, ".conky/Gotham/Gotham", b"# Gotham\nalignment tr\nTEXT\n${time}\n");
+        put(
+            &h,
+            ".conky/Gotham/Gotham",
+            b"# Gotham\nalignment tr\nTEXT\n${time}\n",
+        );
         put(&h, ".conky/Gotham/Gotham~", cfg.as_bytes());
         put(&h, ".conky/Gotham/rings.lua", b"conky.text = [[x]]");
         put(&h, ".conky/Seamod/conkyrc_seamod", cfg.as_bytes());
         put(&h, ".conky/Seamod/lua/seamod_rings.lua", b"x");
-        put(&h, ".conky/Seamod/variants/small/conky.conf", cfg.as_bytes());
+        put(
+            &h,
+            ".conky/Seamod/variants/small/conky.conf",
+            cfg.as_bytes(),
+        );
         // Too deep — not part of the theme (the fourth level).
         put(&h, ".conky/Seamod/a/b/c/deep.conf", cfg.as_bytes());
         put(&h, ".conky/Pics/bg.png", b"\x89PNG\0\0");
@@ -1040,13 +1237,24 @@ mod tests {
         put(&h, ".config/Conky/Mimosa/mimosa.conf", cfg.as_bytes());
         put(&h, ".config/conky/conky.conf", cfg.as_bytes());
         // The Rexon directory: the section shows its themes anyway.
-        put(&h, ".config/conky/Jhalak/Jhalak.conf", format!("-- JHALAK\n{cfg}").as_bytes());
-        put(&h, ".config/conky/Jhalak/cava.conf", b"[general]\nbars = 128\n");
+        put(
+            &h,
+            ".config/conky/Jhalak/Jhalak.conf",
+            format!("-- JHALAK\n{cfg}").as_bytes(),
+        );
+        put(
+            &h,
+            ".config/conky/Jhalak/cava.conf",
+            b"[general]\nbars = 128\n",
+        );
         put(&h, "mine/Clock/clock.conf", cfg.as_bytes());
         let c = ctx(&h);
         let home = c.home.clone();
         let got = found(&SystemIo, &c, &[format!("{home}/mine")]);
-        let paths: Vec<String> = got.iter().map(|f| f.path.trim_start_matches(&home).to_string()).collect();
+        let paths: Vec<String> = got
+            .iter()
+            .map(|f| f.path.trim_start_matches(&home).to_string())
+            .collect();
         assert_eq!(
             paths,
             [
@@ -1060,10 +1268,25 @@ mod tests {
             ]
         );
         let seamod = got.iter().find(|f| f.title == "Seamod").unwrap();
-        let parts: Vec<String> = seamod.confs.iter().map(|p| p.trim_start_matches(&home).to_string()).collect();
-        assert_eq!(parts, ["/.conky/Seamod/conkyrc_seamod", "/.conky/Seamod/variants/small/conky.conf"]);
+        let parts: Vec<String> = seamod
+            .confs
+            .iter()
+            .map(|p| p.trim_start_matches(&home).to_string())
+            .collect();
+        assert_eq!(
+            parts,
+            [
+                "/.conky/Seamod/conkyrc_seamod",
+                "/.conky/Seamod/variants/small/conky.conf"
+            ]
+        );
         let gotham = got.iter().find(|f| f.title == "Gotham").unwrap();
-        assert_eq!(gotham.confs.len(), 1, "копия редактора и Lua — не части: {:?}", gotham.confs);
+        assert_eq!(
+            gotham.confs.len(),
+            1,
+            "копия редактора и Lua — не части: {:?}",
+            gotham.confs
+        );
         // In a Rexon theme a part is only a real widget, not `cava.conf`.
         let jh = config_files(&SystemIo, &format!("{home}/.config/conky/Jhalak"));
         assert_eq!(jh, [format!("{home}/.config/conky/Jhalak/Jhalak.conf")]);
@@ -1084,28 +1307,54 @@ mod tests {
     fn process_config_is_mapped_to_its_widget() {
         let c = ctx(Path::new("/home/u"));
         let extra = vec!["~/w".to_string()];
-        assert_eq!(owner_of_conf(&c, &extra, "/home/u/.conky/Gotham/Gotham").as_deref(), Some("/home/u/.conky/Gotham"));
-        assert_eq!(owner_of_conf(&c, &extra, "/home/u/.conky/one.conf").as_deref(), Some("/home/u/.conky/one.conf"));
-        assert_eq!(owner_of_conf(&c, &extra, "/home/u/.conkyrc").as_deref(), Some("/home/u/.conkyrc"));
+        assert_eq!(
+            owner_of_conf(&c, &extra, "/home/u/.conky/Gotham/Gotham").as_deref(),
+            Some("/home/u/.conky/Gotham")
+        );
+        assert_eq!(
+            owner_of_conf(&c, &extra, "/home/u/.conky/one.conf").as_deref(),
+            Some("/home/u/.conky/one.conf")
+        );
+        assert_eq!(
+            owner_of_conf(&c, &extra, "/home/u/.conkyrc").as_deref(),
+            Some("/home/u/.conkyrc")
+        );
         assert_eq!(
             owner_of_conf(&c, &extra, "/home/u/.config/conky/conky.conf").as_deref(),
             Some("/home/u/.config/conky/conky.conf")
         );
         // A Rexon theme is not "found"; foreign places belong to nobody.
-        assert_eq!(owner_of_conf(&c, &extra, "/home/u/.config/conky/Jhalak/Jhalak.conf"), None);
+        assert_eq!(
+            owner_of_conf(&c, &extra, "/home/u/.config/conky/Jhalak/Jhalak.conf"),
+            None
+        );
         assert_eq!(owner_of_conf(&c, &extra, "/etc/conky/conky.conf"), None);
-        assert_eq!(owner_of_conf(&c, &extra, "/home/u/w/C/c.conf").as_deref(), Some("/home/u/w/C"));
+        assert_eq!(
+            owner_of_conf(&c, &extra, "/home/u/w/C/c.conf").as_deref(),
+            Some("/home/u/w/C")
+        );
     }
 
     #[test]
     fn found_tiles_carry_the_path_and_running_state() {
         let f = vec![
-            Found { path: "/h/.conky/A".into(), title: "A".into(), confs: vec!["/h/.conky/A/a".into()] },
-            Found { path: "/h/.conkyrc".into(), title: ".conkyrc".into(), confs: vec!["/h/.conkyrc".into()] },
+            Found {
+                path: "/h/.conky/A".into(),
+                title: "A".into(),
+                confs: vec!["/h/.conky/A/a".into()],
+            },
+            Found {
+                path: "/h/.conkyrc".into(),
+                title: ".conkyrc".into(),
+                confs: vec!["/h/.conkyrc".into()],
+            },
         ];
         let items = found_items(&f, &["/h/.conkyrc".to_string()]);
         assert_eq!(items[0].id, "local:conky:/h/.conky/A");
-        assert_eq!(crate::de_apply::apply_kind_of_local_id(&items[0].id), Some("conky"));
+        assert_eq!(
+            crate::de_apply::apply_kind_of_local_id(&items[0].id),
+            Some("conky")
+        );
         assert_eq!(items[0].local_kind, None);
         assert_eq!(items[1].local_kind.as_deref(), Some("active"));
         assert_eq!(items[0].category_id, crate::categories::CONKY_SECTION_ID);
@@ -1118,23 +1367,41 @@ mod tests {
         let c = ctx(&h);
         let home = c.home.clone();
         put(&h, ".config/conky/Seamod/conky.conf", b"conky.text = [[a]]");
-        put(&h, ".config/conky/Seamod/variants/small.conf", b"conky.text = [[b]]");
+        put(
+            &h,
+            ".config/conky/Seamod/variants/small.conf",
+            b"conky.text = [[b]]",
+        );
         put(&h, ".config/conky/Seamod/cava.conf", b"[general]");
         put(&h, ".conkyrc", b"TEXT\n");
         let primary = Some(format!("{home}/.config/conky/Seamod/conky.conf"));
         assert_eq!(
             widget_confs(&SystemIo, &c, "Seamod", primary),
-            [format!("{home}/.config/conky/Seamod/conky.conf"), format!("{home}/.config/conky/Seamod/variants/small.conf")]
+            [
+                format!("{home}/.config/conky/Seamod/conky.conf"),
+                format!("{home}/.config/conky/Seamod/variants/small.conf")
+            ]
         );
         let rc = format!("{home}/.conkyrc");
         assert_eq!(widget_confs(&SystemIo, &c, &rc, None), [rc.clone()]);
-        assert!(widget_owns(&c, "Seamod", &format!("{home}/.config/conky/Seamod/variants/small.conf")));
-        assert!(!widget_owns(&c, "Seam", &format!("{home}/.config/conky/Seamod/conky.conf")));
+        assert!(widget_owns(
+            &c,
+            "Seamod",
+            &format!("{home}/.config/conky/Seamod/variants/small.conf")
+        ));
+        assert!(!widget_owns(
+            &c,
+            "Seam",
+            &format!("{home}/.config/conky/Seamod/conky.conf")
+        ));
         assert!(widget_owns(&c, &rc, &rc));
         assert_eq!(widget_title(&rc), ".conkyrc");
         assert_eq!(autostart_key("Seamod"), "Seamod");
         let k = autostart_key("/h/.conky/Gotham");
-        assert!(k.starts_with("found-") && !k.contains('/') && k == autostart_key("/h/.conky/Gotham/"), "{k}");
+        assert!(
+            k.starts_with("found-") && !k.contains('/') && k == autostart_key("/h/.conky/Gotham/"),
+            "{k}"
+        );
         assert_ne!(k, autostart_key("/h/.conky/Gotham2"));
         let _ = std::fs::remove_dir_all(&h);
     }
@@ -1150,7 +1417,10 @@ mod tests {
             assert!(home.contains(&n.to_string()), "{home:?}");
         }
         let cfg = get("/home/u/.config").unwrap();
-        assert!(cfg.contains(&"conky".to_string()) && cfg.contains(&"Conky".to_string()), "{cfg:?}");
+        assert!(
+            cfg.contains(&"conky".to_string()) && cfg.contains(&"Conky".to_string()),
+            "{cfg:?}"
+        );
     }
 
     #[test]
@@ -1183,7 +1453,12 @@ mod tests {
     impl Bench {
         fn new(watch: &str, procs: &[(&str, &str)]) -> Self {
             Bench {
-                procs: std::cell::RefCell::new(procs.iter().map(|(p, c)| (p.to_string(), c.to_string())).collect()),
+                procs: std::cell::RefCell::new(
+                    procs
+                        .iter()
+                        .map(|(p, c)| (p.to_string(), c.to_string()))
+                        .collect(),
+                ),
                 kills: Default::default(),
                 watch: watch.to_string(),
                 present_at_kill: Default::default(),
@@ -1194,7 +1469,8 @@ mod tests {
     impl LookIo for Bench {
         fn run(&self, a: &[String]) -> (bool, String) {
             self.kills.borrow_mut().push(a.to_vec());
-            self.present_at_kill.set(Some(std::fs::symlink_metadata(&self.watch).is_ok()));
+            self.present_at_kill
+                .set(Some(std::fs::symlink_metadata(&self.watch).is_ok()));
             self.procs.borrow_mut().retain(|(p, _)| !a[1..].contains(p));
             (true, String::new())
         }
@@ -1206,7 +1482,11 @@ mod tests {
                 let (pid, what) = rest.split_once('/')?;
                 let procs = self.procs.borrow();
                 let (_, cmd) = procs.iter().find(|(x, _)| x == pid)?;
-                return Some(if what == "comm" { "conky\n".to_string() } else { cmd.clone() });
+                return Some(if what == "comm" {
+                    "conky\n".to_string()
+                } else {
+                    cmd.clone()
+                });
             }
             SystemIo.read(p)
         }
@@ -1223,7 +1503,11 @@ mod tests {
 
     fn trash_names(trash: &Path, sub: &str) -> Vec<String> {
         let mut v: Vec<String> = std::fs::read_dir(trash.join(sub))
-            .map(|d| d.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|d| {
+                d.filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default();
         v.sort();
         v
@@ -1235,18 +1519,43 @@ mod tests {
     fn removal_never_takes_a_whole_place() {
         let h = tmp("rm-roots");
         let cfg = b"conky.text = [[x]]\n";
-        for rel in [".conky/Gotham/Gotham", ".Conky/Old/conkyrc", ".config/Conky/Mimosa/m.conf", ".config/conky/Jhalak/Jhalak.conf", "mine/Clock/c.conf"] {
+        for rel in [
+            ".conky/Gotham/Gotham",
+            ".Conky/Old/conkyrc",
+            ".config/Conky/Mimosa/m.conf",
+            ".config/conky/Jhalak/Jhalak.conf",
+            "mine/Clock/c.conf",
+        ] {
             put(&h, rel, cfg);
         }
         let c = ctx(&h);
         let home = c.home.clone();
         let extra = vec![format!("{home}/mine")];
-        for rel in ["", "/.config", "/.conky", "/.Conky", "/.config/conky", "/.config/Conky", "/mine", "/.config/conky/Jhalak", "/.conky/Gotham/Gotham", "/.conky/./Gotham", "/.conky/x/../Gotham"] {
+        for rel in [
+            "",
+            "/.config",
+            "/.conky",
+            "/.Conky",
+            "/.config/conky",
+            "/.config/Conky",
+            "/mine",
+            "/.config/conky/Jhalak",
+            "/.conky/Gotham/Gotham",
+            "/.conky/./Gotham",
+            "/.conky/x/../Gotham",
+        ] {
             let p = format!("{home}{rel}");
-            assert_eq!(found_removal(&SystemIo, &c, &extra, &p), Err(found_removal_refused()), "{p}");
+            assert_eq!(
+                found_removal(&SystemIo, &c, &extra, &p),
+                Err(found_removal_refused()),
+                "{p}"
+            );
             let before = std::fs::symlink_metadata(&p).is_ok();
             let trash = h.join("Trash");
-            assert!(!remove_found(&Bench::new(&p, &[]), &c, &extra, &p, &trash, "d").0, "{p}");
+            assert!(
+                !remove_found(&Bench::new(&p, &[]), &c, &extra, &p, &trash, "d").0,
+                "{p}"
+            );
             assert_eq!(std::fs::symlink_metadata(&p).is_ok(), before, "{p}");
             assert!(trash_names(&trash, "files").is_empty(), "{p}");
         }
@@ -1257,12 +1566,26 @@ mod tests {
         assert!(found_removal(&SystemIo, &c, &extra, &format!("{home}/elsewhere/W")).is_err());
         // An own folder = the home directory: any folder would be a "widget".
         put(&h, "Documents/notes/c.conf", cfg);
-        assert!(found_removal(&SystemIo, &c, std::slice::from_ref(&home), &format!("{home}/Documents")).is_err());
+        assert!(found_removal(
+            &SystemIo,
+            &c,
+            std::slice::from_ref(&home),
+            &format!("{home}/Documents")
+        )
+        .is_err());
         // The widget is already gone — nothing to remove.
-        assert_eq!(found_removal(&SystemIo, &c, &extra, &format!("{home}/.conky/Gone")), Ok(None));
+        assert_eq!(
+            found_removal(&SystemIo, &c, &extra, &format!("{home}/.conky/Gone")),
+            Ok(None)
+        );
         // But the widget itself in a place — allowed, without a second question.
-        let ok = found_removal(&SystemIo, &c, &extra, &format!("{home}/.conky/Gotham")).unwrap().unwrap();
-        assert_eq!((ok.shape, ok.own_folder.as_deref(), ok.title.as_str()), (RemovalShape::Folder, None, "Gotham"));
+        let ok = found_removal(&SystemIo, &c, &extra, &format!("{home}/.conky/Gotham"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (ok.shape, ok.own_folder.as_deref(), ok.title.as_str()),
+            (RemovalShape::Folder, None, "Gotham")
+        );
         let q = found_removal_questions(&ok);
         assert_eq!(q.len(), 1);
         assert!(q[0].1.contains("Gotham"), "{q:?}");
@@ -1276,16 +1599,34 @@ mod tests {
         let h = tmp("rm-file");
         put(&h, ".conkyrc", b"TEXT\n${time}\n");
         put(&h, ".config/conky/conky.conf", b"conky.text = [[x]]\n");
-        put(&h, ".config/conky/Jhalak/Jhalak.conf", b"conky.text = [[x]]\n");
+        put(
+            &h,
+            ".config/conky/Jhalak/Jhalak.conf",
+            b"conky.text = [[x]]\n",
+        );
         let c = ctx(&h);
         let home = c.home.clone();
         let trash = h.join("data/Trash");
-        for (rel, name) in [("/.conkyrc", ".conkyrc"), ("/.config/conky/conky.conf", "conky.conf")] {
+        for (rel, name) in [
+            ("/.conkyrc", ".conkyrc"),
+            ("/.config/conky/conky.conf", "conky.conf"),
+        ] {
             let p = format!("{home}{rel}");
             let r = found_removal(&SystemIo, &c, &[], &p).unwrap().unwrap();
             assert_eq!(r.shape, RemovalShape::File);
-            assert!(found_removal_questions(&r)[0].1.contains("file"), "{:?}", found_removal_questions(&r));
-            let (ok, msg) = remove_found(&Bench::new(&p, &[]), &c, &[], &p, &trash, "2026-10-19T10:00:00");
+            assert!(
+                found_removal_questions(&r)[0].1.contains("file"),
+                "{:?}",
+                found_removal_questions(&r)
+            );
+            let (ok, msg) = remove_found(
+                &Bench::new(&p, &[]),
+                &c,
+                &[],
+                &p,
+                &trash,
+                "2026-10-19T10:00:00",
+            );
             assert!(ok, "{msg}");
             assert!(!Path::new(&p).exists());
             assert!(trash.join("files").join(name).is_file(), "{name}");
@@ -1309,7 +1650,10 @@ mod tests {
         let trash = h.join("Trash");
         assert!(remove_found(&Bench::new(&p, &[]), &c, &[], &p, &trash, "d").0);
         assert!(std::fs::symlink_metadata(&p).is_err());
-        assert!(std::fs::symlink_metadata(trash.join("files/Gotham")).unwrap().file_type().is_symlink());
+        assert!(std::fs::symlink_metadata(trash.join("files/Gotham"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert!(h.join("store/Gotham/Gotham").is_file());
         let _ = std::fs::remove_dir_all(&h);
     }
@@ -1322,7 +1666,10 @@ mod tests {
         let h = tmp("rm-full");
         put(&h, "Мои виджеты/Часы Gotham/Gotham", b"TEXT\n${time}\n");
         put(&h, ".conky/Other/o.conf", b"TEXT\n");
-        let c = Ctx { xdg_config_home: Some(h.join("cfg").to_string_lossy().into_owned()), ..ctx(&h) };
+        let c = Ctx {
+            xdg_config_home: Some(h.join("cfg").to_string_lossy().into_owned()),
+            ..ctx(&h)
+        };
         let home = c.home.clone();
         let extra = vec!["~/Мои виджеты".to_string()];
         let p = format!("{home}/Мои виджеты/Часы Gotham");
@@ -1332,7 +1679,10 @@ mod tests {
         put(Path::new("/"), &other_auto, b"[Desktop Entry]\n");
 
         let r = found_removal(&SystemIo, &c, &extra, &p).unwrap().unwrap();
-        assert_eq!(r.own_folder.as_deref(), Some(format!("{home}/Мои виджеты").as_str()));
+        assert_eq!(
+            r.own_folder.as_deref(),
+            Some(format!("{home}/Мои виджеты").as_str())
+        );
         let q = found_removal_questions(&r);
         assert_eq!(q.len(), 2, "своя папка — второй вопрос: {q:?}");
         assert!(q[1].1.contains(&format!("{home}/Мои виджеты")), "{q:?}");
@@ -1348,8 +1698,15 @@ mod tests {
         let (ok, msg) = remove_found(&bench, &c, &extra, &p, &trash, "2026-10-19T09:08:07");
         assert!(ok, "{msg}");
         assert!(msg.contains("Часы Gotham"), "{msg}");
-        assert_eq!(*bench.kills.borrow(), vec![vec!["kill".to_string(), "--".to_string(), "42".to_string()]]);
-        assert_eq!(bench.present_at_kill.get(), Some(true), "погашен до переноса");
+        assert_eq!(
+            *bench.kills.borrow(),
+            vec![vec!["kill".to_string(), "--".to_string(), "42".to_string()]]
+        );
+        assert_eq!(
+            bench.present_at_kill.get(),
+            Some(true),
+            "погашен до переноса"
+        );
         assert!(!Path::new(&p).exists());
         assert!(trash.join("files/Часы Gotham/Gotham").is_file());
         assert_eq!(trash_names(&trash, "info"), ["Часы Gotham.trashinfo"]);
@@ -1375,16 +1732,39 @@ mod tests {
     #[test]
     fn running_own_widget_stops_only_itself_and_goes_to_trash() {
         let h = tmp("rm-own-running");
-        put(&h, ".config/conky/Jhalak/Jhalak.conf", b"conky.text = [[x]]");
-        put(&h, ".config/conky/Jhalak/sub/clock.conf", b"conky.text = [[y]]");
-        put(&h, ".config/conky/Neighbour/conky.conf", b"conky.text = [[z]]");
+        put(
+            &h,
+            ".config/conky/Jhalak/Jhalak.conf",
+            b"conky.text = [[x]]",
+        );
+        put(
+            &h,
+            ".config/conky/Jhalak/sub/clock.conf",
+            b"conky.text = [[y]]",
+        );
+        put(
+            &h,
+            ".config/conky/Neighbour/conky.conf",
+            b"conky.text = [[z]]",
+        );
         put(&h, ".conky/Jhalak/Jhalak.conf", b"conky.text = [[x]]");
-        let c = Ctx { xdg_config_home: Some(h.join("cfg").to_string_lossy().into_owned()), ..ctx(&h) };
+        let c = Ctx {
+            xdg_config_home: Some(h.join("cfg").to_string_lossy().into_owned()),
+            ..ctx(&h)
+        };
         let home = c.home.clone();
         let p = format!("{home}/.config/conky/Jhalak");
         assert_eq!(own_widget_name(&c, &p).as_deref(), Some("Jhalak"));
-        assert_eq!(own_widget_name(&c, &format!("{p}/sub")), None, "вложенная — не виджет");
-        assert_eq!(own_widget_name(&c, &format!("{home}/.conky/Jhalak")), None, "найденный — не свой");
+        assert_eq!(
+            own_widget_name(&c, &format!("{p}/sub")),
+            None,
+            "вложенная — не виджет"
+        );
+        assert_eq!(
+            own_widget_name(&c, &format!("{home}/.conky/Jhalak")),
+            None,
+            "найденный — не свой"
+        );
         let (title, text) = running_removal_question(&p);
         assert!(!title.is_empty());
         assert!(text.contains("“Jhalak”"), "{text}");
@@ -1398,14 +1778,26 @@ mod tests {
             &[
                 ("51", &format!("conky\0-c\0{p}/Jhalak.conf\0")),
                 ("52", &format!("conky\0-c\0{p}/sub/clock.conf\0")),
-                ("53", &format!("conky\0-c\0{home}/.config/conky/Neighbour/conky.conf\0")),
-                ("54", &format!("conky\0-c\0{home}/.conky/Jhalak/Jhalak.conf\0")),
+                (
+                    "53",
+                    &format!("conky\0-c\0{home}/.config/conky/Neighbour/conky.conf\0"),
+                ),
+                (
+                    "54",
+                    &format!("conky\0-c\0{home}/.conky/Jhalak/Jhalak.conf\0"),
+                ),
             ],
         );
         let trash = h.join("data/Trash");
 
         // Not our own widget — a refusal, the processes are not touched.
-        let (ok, msg) = remove_running_own(&bench, &c, &format!("{home}/.conky/Jhalak"), &trash, "2026-10-20T10:00:00");
+        let (ok, msg) = remove_running_own(
+            &bench,
+            &c,
+            &format!("{home}/.conky/Jhalak"),
+            &trash,
+            "2026-10-20T10:00:00",
+        );
         assert!(!ok);
         assert_eq!(msg, found_removal_refused());
         assert!(bench.kills.borrow().is_empty());
@@ -1415,10 +1807,19 @@ mod tests {
         assert!(msg.contains("Jhalak"), "{msg}");
         assert_eq!(
             *bench.kills.borrow(),
-            vec![vec!["kill".to_string(), "--".to_string(), "51".to_string(), "52".to_string()]],
+            vec![vec![
+                "kill".to_string(),
+                "--".to_string(),
+                "51".to_string(),
+                "52".to_string()
+            ]],
             "гаснут только номера этого виджета"
         );
-        assert_eq!(bench.present_at_kill.get(), Some(true), "погашен до переноса");
+        assert_eq!(
+            bench.present_at_kill.get(),
+            Some(true),
+            "погашен до переноса"
+        );
         assert!(!Path::new(&p).exists());
         assert!(trash.join("files/Jhalak/Jhalak.conf").is_file());
         assert!(!Path::new(&auto).exists(), "автозапуск снят");

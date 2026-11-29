@@ -187,8 +187,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut CanvasLayoutSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut CanvasLayoutSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut CanvasLayoutSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "paramsChanged"]
         fn params_changed(self: Pin<&mut CanvasLayoutSetQuery>);
@@ -215,8 +219,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut CanvasMutationQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut CanvasMutationQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut CanvasMutationQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "canvasCreated"]
         fn canvas_created(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString);
@@ -226,8 +234,7 @@ pub mod qobject {
         /// properties: a signal parameter with the `unsigned long` metatype is
         /// unknown to the QML engine. The vendor's handler is `onCanvasUpdated:
         /// function (canvasId, revision)` (DisplaysPage.qml:185).
-        fn canvas_updated(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString,
-                          revision: f64);
+        fn canvas_updated(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString, revision: f64);
         #[qsignal]
         #[cxx_name = "canvasDeleted"]
         fn canvas_deleted(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString);
@@ -254,8 +261,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut DisplayLayoutSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut DisplayLayoutSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut DisplayLayoutSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "paramsChanged"]
         fn params_changed(self: Pin<&mut DisplayLayoutSetQuery>);
@@ -282,8 +293,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut DisplayRenameQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut DisplayRenameQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut DisplayRenameQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "paramsChanged"]
         fn params_changed(self: Pin<&mut DisplayRenameQuery>);
@@ -310,8 +325,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut DisplayPauseSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut DisplayPauseSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut DisplayPauseSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "paramsChanged"]
         fn params_changed(self: Pin<&mut DisplayPauseSetQuery>);
@@ -505,48 +524,50 @@ pub mod qobject {
         fn reload(self: Pin<&mut CanvasLayoutSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut CanvasLayoutSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut CanvasLayoutSetQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut CanvasMutationQuery>);
         #[qinvokable]
         #[cxx_name = "createCanvas"]
-        fn create_canvas(self: Pin<&mut CanvasMutationQuery>, name: QString,
-                         members: QVariant);
+        fn create_canvas(self: Pin<&mut CanvasMutationQuery>, name: QString, members: QVariant);
         #[qinvokable]
         #[cxx_name = "updateCanvas"]
-        fn update_canvas(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString,
-                         expected_revision: f64, name: QString, members: QVariant);
+        fn update_canvas(
+            self: Pin<&mut CanvasMutationQuery>,
+            canvas_id: QString,
+            expected_revision: f64,
+            name: QString,
+            members: QVariant,
+        );
         #[qinvokable]
         #[cxx_name = "removeCanvas"]
-        fn remove_canvas(self: Pin<&mut CanvasMutationQuery>, canvas_id: QString,
-                         expected_revision: f64);
+        fn remove_canvas(
+            self: Pin<&mut CanvasMutationQuery>,
+            canvas_id: QString,
+            expected_revision: f64,
+        );
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut CanvasMutationQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut CanvasMutationQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut DisplayLayoutSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut DisplayLayoutSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut DisplayLayoutSetQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut DisplayRenameQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut DisplayRenameQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut DisplayRenameQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut DisplayPauseSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut DisplayPauseSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut DisplayPauseSetQuery>, token: i64, frame: &QByteArray);
     }
 }
 
@@ -848,11 +869,7 @@ impl qobject::CanvasMutationQuery {
         self.reload();
     }
 
-    pub fn remove_canvas(
-        mut self: Pin<&mut Self>,
-        canvas_id: QString,
-        expected_revision: f64,
-    ) {
+    pub fn remove_canvas(mut self: Pin<&mut Self>, canvas_id: QString, expected_revision: f64) {
         let expected_revision = crate::qvalue::qml_to_u64(expected_revision);
         let id = canvas_id.to_string();
         let payload = pb::CanvasDeleteRequest {

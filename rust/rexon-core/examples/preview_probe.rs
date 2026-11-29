@@ -12,9 +12,24 @@ use rexon_core::models::ThemeItem;
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--ops") {
-        let (kind, path) = (std::env::args().nth(2).unwrap_or_default(), std::env::args().nth(3).unwrap_or_default());
-        let picture = lp::card_picture(&lp::SampleInput { kind: &kind, install_path: &path, icon_themes: &[] }, "");
-        println!("{} ({}): {} операций", picture.source.label(), picture.what, picture.ops.len());
+        let (kind, path) = (
+            std::env::args().nth(2).unwrap_or_default(),
+            std::env::args().nth(3).unwrap_or_default(),
+        );
+        let picture = lp::card_picture(
+            &lp::SampleInput {
+                kind: &kind,
+                install_path: &path,
+                icon_themes: &[],
+            },
+            "",
+        );
+        println!(
+            "{} ({}): {} операций",
+            picture.source.label(),
+            picture.what,
+            picture.ops.len()
+        );
         for op in &picture.ops {
             println!("  {op:?}");
         }
@@ -32,7 +47,10 @@ fn main() {
             cache.all_preview_categories(),
         )
     };
-    let live = LiveScan::new(ocs, previews).with_store_records(sections).with_de(&de).read_only();
+    let live = LiveScan::new(ocs, previews)
+        .with_store_records(sections)
+        .with_de(&de)
+        .read_only();
     let active = live.active_map();
     let mut sections: Vec<(String, Vec<ThemeItem>)> = vec![
         ("active".into(), live.active(&active)),
@@ -43,7 +61,10 @@ fn main() {
         ("lockscreen".into(), live.lnf("lockscreen", &active)),
     ];
     let styles: Vec<String> = scan::WIDGET_STYLES.iter().map(|s| s.to_string()).collect();
-    sections.push(("widgetstyle".into(), live.widget_styles(&active, &styles, true)));
+    sections.push((
+        "widgetstyle".into(),
+        live.widget_styles(&active, &styles, true),
+    ));
     for (_, key) in rexon_core::categories::KDE_INSTALLED_SECTIONS
         .iter()
         .chain(rexon_core::categories::DE_SECTIONS)
@@ -60,21 +81,40 @@ fn main() {
             let kind = rexon_core::de_apply::apply_kind_of_local_id(&it.id).unwrap_or("?");
             let (source, detail) = if it.preview_local.is_empty() {
                 let picture = lp::card_picture(
-                    &lp::SampleInput { kind, install_path: &it.install_path, icon_themes: &icon_themes },
+                    &lp::SampleInput {
+                        kind,
+                        install_path: &it.install_path,
+                        icon_themes: &icon_themes,
+                    },
                     &lp::type_emoji(&it.author),
                 );
                 // For MATE window frames the placeholder reason is spelled out in words.
                 let detail = match (kind, picture.source) {
-                    ("marco", lp::PreviewSource::Placeholder) => lp::marco_failure(&it.install_path).to_string(),
+                    ("marco", lp::PreviewSource::Placeholder) => {
+                        lp::marco_failure(&it.install_path).to_string()
+                    }
                     _ => picture.what.to_string(),
                 };
                 (picture.source, detail)
             } else {
-                (lp::file_source(&it.preview_local, &it.install_path), it.preview_local.clone())
+                (
+                    lp::file_source(&it.preview_local, &it.install_path),
+                    it.preview_local.clone(),
+                )
             };
-            println!("  {:<10} {:<44} {:<10} {}", kind, it.name, source.label(), detail);
+            println!(
+                "  {:<10} {:<44} {:<10} {}",
+                kind,
+                it.name,
+                source.label(),
+                detail
+            );
             if seen.insert(it.id.clone()) {
-                *by_kind.entry(kind.to_string()).or_default().entry(source.label()).or_default() += 1;
+                *by_kind
+                    .entry(kind.to_string())
+                    .or_default()
+                    .entry(source.label())
+                    .or_default() += 1;
             }
         }
     }

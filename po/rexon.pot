@@ -1540,7 +1540,7 @@ msgid "Nothing from the Global Theme was applied: %1."
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "Global Theme applied, except: %1."
+msgid "⚠️ Global Theme applied, except: %1."
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
@@ -1554,7 +1554,7 @@ msgstr ""
 
 #. TRANSLATORS: %1 the list of skipped parts with reasons.
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "Theme applied, except: %1."
+msgid "⚠️ Theme applied, except: %1."
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
@@ -1632,11 +1632,17 @@ msgid ""
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "the package didn't bring it"
+msgid ""
+"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
+"minutes)…"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "⚠️ Couldn't download %1: %2"
+msgstr ""
+
+#: rust/rexon-core/src/appearance_installer.rs rust/rexon-core/src/themes.rs
+msgid "the package didn't bring it"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
@@ -2069,6 +2075,13 @@ msgstr ""
 
 #: rust/rexon-core/src/appearance_page.rs
 msgid "Clear search"
+msgstr ""
+
+#: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/de_progress.rs
+#: rust/rexon-core/src/qt_app.rs rust/rexon-core/src/qt_compare.rs
+#: rust/rexon-core/src/qt_desktops.rs rust/rexon-core/src/qt_extensions.rs
+#: rust/rexon-core/src/window_buttons.rs rust/rexon-gui/src/axon_actions.rs
+msgid "Close"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_page.rs
@@ -6718,13 +6731,6 @@ msgstr ""
 msgid "Please wait…"
 msgstr ""
 
-#: rust/rexon-core/src/de_progress.rs rust/rexon-core/src/qt_app.rs
-#: rust/rexon-core/src/qt_compare.rs rust/rexon-core/src/qt_desktops.rs
-#: rust/rexon-core/src/qt_extensions.rs rust/rexon-core/src/window_buttons.rs
-#: rust/rexon-gui/src/axon_actions.rs
-msgid "Close"
-msgstr ""
-
 #: rust/rexon-core/src/de_progress.rs
 msgid "Finished ✅"
 msgstr ""
@@ -7062,6 +7068,7 @@ msgstr ""
 msgid "the settings file could not be written"
 msgstr ""
 
+#. TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
 #: rust/rexon-core/src/desktop_shell.rs
 msgid ""
 "The wallpaper of %1 is turned off — the background now belongs to Rexon. If "
@@ -9019,7 +9026,6 @@ msgstr ""
 msgid "the %1 package"
 msgstr ""
 
-#. TRANSLATORS: %1 is a list of quoted package names joined with “and”.
 #: rust/rexon-core/src/importers.rs
 msgctxt "joining package names"
 msgid " and "
@@ -13579,8 +13585,7 @@ msgstr ""
 msgid "Who the new font is for"
 msgstr ""
 
-#: rust/rexon-core/src/qt_settings.rs
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+#: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/steam_screensaver.rs
 msgid "Remove"
 msgstr ""
 
@@ -14721,6 +14726,7 @@ msgid_plural "✅ %n font families added to %1"
 msgstr[0] ""
 msgstr[1] ""
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ %n font family removed from %1; the font stays installed"
 msgid_plural "✅ %n font families removed from %1; the fonts stay installed"
@@ -14772,6 +14778,7 @@ msgid ""
 "Remove the group %1? Only the group goes away — its fonts stay installed."
 msgstr ""
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ Group %1: %n font family enabled. Apps will see it after a restart"
 msgid_plural ""
@@ -14779,6 +14786,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid ""
 "⏸️ Group %1: %n font family disabled. Apps stop seeing it after a restart; "
@@ -16191,6 +16199,26 @@ msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
 msgid "Rexon will ask before downloading icons and cursors for the theme"
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid "Ask before building theme parts from the AUR"
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid ""
+"When a theme comes with a cursor or icons that only the AUR has, Rexon asks "
+"whether to build them — community packages your distribution doesn't check. "
+"Turned off, Rexon doesn't ask: it keeps the answer remembered in that "
+"window, or leaves such parts out."
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid "✅ Rexon will ask before building theme parts from the AUR"
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid "Theme parts from the AUR will be left out without asking"
 msgstr ""
 
 #. TRANSLATORS: button: restore the default apps of a desktop
@@ -19590,12 +19618,19 @@ msgid "Steam was not found on this computer — install Steam and start it once.
 msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
+msgid "✅ Installed in Steam: the Rexon bouncing logo."
 msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "✅ Installed — %n picture."
-msgid_plural "✅ Installed — %n pictures."
+msgid ""
+"✅ Installed in Steam: the slideshow with your settings. No pictures were "
+"found, so it shows the bouncing logo."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "✅ Installed in Steam: the slideshow with your settings — %n picture."
+msgid_plural ""
+"✅ Installed in Steam: the slideshow with your settings — %n pictures."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -19606,7 +19641,7 @@ msgid ""
 msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "⚪ Not installed yet."
+msgid "⚪ No Rexon screensaver is installed in Steam yet."
 msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
@@ -19675,6 +19710,90 @@ msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid "Installed in Steam"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "✅ Rexon copy selected in Steam"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Rexon copy installed in Steam"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Install with Settings"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Install Screensaver"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Update Screensaver"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Replace Screensaver"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Remove Rexon Copy"
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam holds one Rexon screensaver at a time: installing replaces the Rexon "
+"bouncing logo."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam holds one Rexon screensaver at a time: installing replaces your "
+"slideshow with extra settings."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Press «Update Screensaver» to apply the changes."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Press «Replace Screensaver» — Rexon puts it into Steam."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Your Rexon copy with extra settings is still in Steam — remove it if you no "
+"longer need it."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Want a different speed or no clock? Change the extra settings below — Rexon "
+"then makes its own copy of this slideshow for Steam."
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam's own slideshow can't do these extra settings, so Rexon puts its own "
+"copy into Steam. After installing, choose «%1» in Steam."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Steam is showing the Rexon copy with your settings now."
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"The Rexon copy with your settings is installed — choose «%1» in Steam to see "
+"it there."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"These are the settings of Steam's own slideshow — there is nothing to "
+"install. Choose it in Steam."
 msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
@@ -20567,6 +20686,7 @@ msgstr ""
 msgid "🗑️ Removing %1"
 msgstr ""
 
+#. TRANSLATORS: %1 is a desktop environment name.
 #: rust/rexon-core/src/system_de_exec.rs
 msgid ""
 "Nothing to remove: everything %1 consists of is also used by your current "
@@ -23303,21 +23423,82 @@ msgstr ""
 msgid "the cursor “%1”"
 msgstr ""
 
+#. TRANSLATORS: a line of the AUR window: %1 the icon set, %2 its AUR package.
+#: rust/rexon-core/src/themes.rs
+msgid "Icons “%1” — AUR package %2"
+msgstr ""
+
+#. TRANSLATORS: a line of the AUR window: %1 the cursor, %2 its AUR package.
+#: rust/rexon-core/src/themes.rs
+msgid "Cursor “%1” — AUR package %2"
+msgstr ""
+
 #: rust/rexon-core/src/themes.rs
 msgid ""
-"The theme “%1” wasn't applied: it comes with %2, which isn't installed. "
-"Press “Apply” on the theme again and enter the password to install it."
+"The theme “%1” comes with a part that isn't in the official repositories of "
+"your system. Rexon can build it from the AUR — packages made by the "
+"community, not checked by your distribution. The build may take a few "
+"minutes and asks for the administrator password."
 msgid_plural ""
-"The theme “%1” wasn't applied: it comes with %2, which aren't installed. "
-"Press “Apply” on the theme again and enter the password to install them."
+"The theme “%1” comes with parts that aren't in the official repositories of "
+"your system. Rexon can build them from the AUR — packages made by the "
+"community, not checked by your distribution. The build may take a few "
+"minutes and asks for the administrator password."
 msgstr[0] ""
 msgstr[1] ""
 
-#. TRANSLATORS: %1 is the theme name, %2 a list like “the cursor “X””,
-#. %3 the reason.
+#: rust/rexon-core/src/themes.rs
+msgid "Apply without the icons"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Apply without the cursor"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Apply without them"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Theme parts from the AUR"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Install from AUR"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Don't ask about the AUR again"
+msgstr ""
+
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#: rust/rexon-core/src/themes.rs
+msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
+msgstr ""
+
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
-"The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3."
+"it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
+"installed"
+msgstr ""
+
+#. TRANSLATORS: why a theme part was left out; %1 the failure reason.
+#: rust/rexon-core/src/themes.rs
+msgid "couldn't install it: %1"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current icons stay."
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current cursor stays."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 the reason, %3 “Your current cursor stays.”
+#: rust/rexon-core/src/themes.rs
+msgid "⚠️ The theme was applied without %1: %2. %3"
 msgstr ""
 
 #. TRANSLATORS: %1 is the theme name, %2 is an icon set name.
@@ -23354,14 +23535,6 @@ msgstr ""
 #. TRANSLATORS: %1 is e.g. “the cursor “Vanilla-DMZ””, %2 is the name the theme asked for.
 #: rust/rexon-core/src/themes.rs
 msgid "Also applied %1 that the theme comes with (the theme calls it “%2”)."
-msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-msgid "Your current icons stay."
-msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-msgid "Your current cursor stays."
 msgstr ""
 
 #. TRANSLATORS: %1 is e.g. “the icon set “X””, %2 is “Your current icons stay.”,
@@ -24941,6 +25114,20 @@ msgstr ""
 msgid "no connection to the daemon"
 msgstr ""
 
+#: rust/rexon-core/src/we_util.rs
+msgid "built into Rexon"
+msgstr ""
+
+#: rust/rexon-core/src/we_util.rs
+msgid ""
+"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. "
+"Updates, bug reports and support for waywallen come from its author."
+msgstr ""
+
+#: rust/rexon-core/src/we_util.rs
+msgid "Report a Rexon bug"
+msgstr ""
+
 #: rust/rexon-core/src/we_window.rs
 msgid "Discover"
 msgstr ""
@@ -24954,7 +25141,7 @@ msgid "Plugins"
 msgstr ""
 
 #: rust/rexon-core/src/we_window.rs
-msgid "About"
+msgid "About waywallen"
 msgstr ""
 
 #. TRANSLATORS: label of the wallpapers page in a narrow 96 px side rail — keep it short
@@ -26458,14 +26645,6 @@ msgid ""
 msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Update Screensaver"
-msgstr ""
-
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Install Screensaver"
-msgstr ""
-
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "Collects fresh artwork and screenshots and applies the settings above."
 msgstr ""
 
@@ -26478,7 +26657,15 @@ msgid "Preparing the pictures…"
 msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Press «Update Screensaver» to apply the changes."
+msgid "Extra settings from Rexon"
+msgstr ""
+
+#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+msgid ""
+"Steam's own slideshow has none of these. With Steam's values — a new picture "
+"every %1 s, the clock on, game artwork and screenshots — Rexon installs "
+"nothing. Change any of them and Rexon makes its own copy of the slideshow "
+"for Steam."
 msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
@@ -26491,6 +26678,10 @@ msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "Next picture every:"
+msgstr ""
+
+#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+msgid "%1 s (as in Steam)"
 msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml

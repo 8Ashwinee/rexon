@@ -73,7 +73,8 @@ pub fn plan(argv: &[String]) -> Result<QmlPlan, String> {
         rexon_core::log_info!(
             "wallpaper-host",
             "{TAG}-START адрес={target} способ={} окно={}",
-            env.placement, cli.windowed
+            env.placement,
+            cli.windowed
         );
     }
 
@@ -174,10 +175,9 @@ fn from_wallpaper_dir(
             }
         );
     }
-    if let Some(reason) = rexon_core::wallpaper::web_host_reject_reason(
-        &wp_type,
-        &project_json.to_string_lossy(),
-    ) {
+    if let Some(reason) =
+        rexon_core::wallpaper::web_host_reject_reason(&wp_type, &project_json.to_string_lossy())
+    {
         return Err(reason);
     }
 
@@ -209,7 +209,10 @@ fn project_props(dir: &Path) -> serde_json::Map<String, serde_json::Value> {
             project.defaults_for_js()
         }
         Err(e) => {
-            rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN project.json не разобрался ({e}) — свойства не переданы");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "{TAG}-WARN project.json не разобрался ({e}) — свойства не переданы"
+            );
             serde_json::Map::new()
         }
     }

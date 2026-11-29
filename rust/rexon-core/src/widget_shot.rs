@@ -90,8 +90,11 @@ pub const PALETTE_ROLES: &[(&str, &str, &str)] = &[
     ("PlaceholderText", "Colors:View", "ForegroundInactive"),
 ];
 /// Text roles that fade towards their background on disabled widgets.
-const DISABLED_TEXT: &[(&str, &str)] =
-    &[("WindowText", "Window"), ("Text", "Base"), ("ButtonText", "Button")];
+const DISABLED_TEXT: &[(&str, &str)] = &[
+    ("WindowText", "Window"),
+    ("Text", "Base"),
+    ("ButtonText", "Button"),
+];
 /// Role prefix of the "disabled" group in the `--color` line.
 pub const DISABLED_PREFIX: &str = "Disabled:";
 
@@ -117,9 +120,16 @@ pub enum ShotKind {
     /// A Qt style by its `QStyleFactory` key; for a Kvantum theme — also its name and
     /// directory (Kvantum takes the theme from its settings file, there is no
     /// environment variable for it — the helper is given its own settings directory).
-    Qt { style: String, kvantum: Option<(String, String)> },
+    Qt {
+        style: String,
+        kvantum: Option<(String, String)>,
+    },
     /// A GTK 3 theme: name, directory, dark variant.
-    Gtk { theme: String, dir: String, dark: bool },
+    Gtk {
+        theme: String,
+        dir: String,
+        dark: bool,
+    },
 }
 
 /// A shot order.
@@ -133,7 +143,10 @@ pub struct ShotRequest {
 
 /// KConfig color "r,g,b" → `#rrggbb`.
 fn kconfig_hex(value: &str) -> Option<(u8, u8, u8)> {
-    let parts: Vec<u8> = value.split(',').map(|p| p.trim().parse::<u8>().ok()).collect::<Option<_>>()?;
+    let parts: Vec<u8> = value
+        .split(',')
+        .map(|p| p.trim().parse::<u8>().ok())
+        .collect::<Option<_>>()?;
     match parts[..] {
         [r, g, b] | [r, g, b, _] => Some((r, g, b)),
         _ => None,
@@ -169,7 +182,10 @@ pub fn palette_from_kdeglobals(text: &str) -> Vec<(String, String)> {
     for (text_role, back_role) in DISABLED_TEXT {
         if let (Some(t), Some(b)) = (got.get(text_role), got.get(back_role)) {
             let mid = |x: u8, y: u8| ((x as u16 + y as u16) / 2) as u8;
-            out.push((format!("{DISABLED_PREFIX}{text_role}"), hex((mid(t.0, b.0), mid(t.1, b.1), mid(t.2, b.2)))));
+            out.push((
+                format!("{DISABLED_PREFIX}{text_role}"),
+                hex((mid(t.0, b.0), mid(t.1, b.1), mid(t.2, b.2))),
+            ));
         }
     }
     out
@@ -205,28 +221,44 @@ pub fn prefers_dark(settings_ini: &str) -> bool {
     settings_ini.lines().any(|l| {
         let mut kv = l.splitn(2, '=');
         kv.next().map(str::trim) == Some("gtk-application-prefer-dark-theme")
-            && matches!(kv.next().map(|v| v.trim().to_ascii_lowercase()).as_deref(), Some("1" | "true"))
+            && matches!(
+                kv.next().map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+                Some("1" | "true")
+            )
     })
 }
 
 /// What to shoot for tile `local_id` (`local:<kind>:<name>`). `None` — the tile
 /// is not a Qt style, not a Kvantum theme and not a GTK 3 theme, or there is nothing to shoot with.
-pub fn shot_kind(local_id: &str, install_path: &str, gtk_display: bool, gtk_dark: bool) -> Option<ShotKind> {
+pub fn shot_kind(
+    local_id: &str,
+    install_path: &str,
+    gtk_display: bool,
+    gtk_dark: bool,
+) -> Option<ShotKind> {
     let rest = local_id.strip_prefix("local:")?;
     let (kind, name) = rest.split_once(':')?;
     if name.is_empty() {
         return None;
     }
     match kind {
-        "widgetstyle" => Some(ShotKind::Qt { style: name.to_string(), kvantum: None }),
-        "kvantum" if !install_path.is_empty() => {
-            Some(ShotKind::Qt { style: "kvantum".into(), kvantum: Some((name.to_string(), install_path.to_string())) })
-        }
+        "widgetstyle" => Some(ShotKind::Qt {
+            style: name.to_string(),
+            kvantum: None,
+        }),
+        "kvantum" if !install_path.is_empty() => Some(ShotKind::Qt {
+            style: "kvantum".into(),
+            kvantum: Some((name.to_string(), install_path.to_string())),
+        }),
         "gtk" if gtk_display && has_gtk3(Path::new(install_path)) => {
             let dir = Path::new(install_path);
             let theme = dir.file_name()?.to_string_lossy().into_owned();
             let dark = gtk_dark && gtk3_css(dir, "gtk-dark.css").is_some();
-            Some(ShotKind::Gtk { theme, dir: install_path.to_string(), dark })
+            Some(ShotKind::Gtk {
+                theme,
+                dir: install_path.to_string(),
+                dark,
+            })
         }
         _ => None,
     }
@@ -259,14 +291,26 @@ pub struct ShotSetup {
 
 /// The helper: next to the window binary (developer tree, the package's
 /// `/usr/lib/rexon`), then [`PACKAGE_HELPER`], then `$PATH`.
-pub fn find_helper(exe_dir: Option<&Path>, is_exec: &dyn Fn(&Path) -> bool, path_var: &str) -> Option<String> {
+pub fn find_helper(
+    exe_dir: Option<&Path>,
+    is_exec: &dyn Fn(&Path) -> bool,
+    path_var: &str,
+) -> Option<String> {
     let mut cands: Vec<PathBuf> = Vec::new();
     if let Some(d) = exe_dir {
         cands.push(d.join(HELPER_BINARY));
     }
     cands.push(PathBuf::from(PACKAGE_HELPER));
-    cands.extend(path_var.split(':').filter(|d| d.starts_with('/')).map(|d| Path::new(d).join(HELPER_BINARY)));
-    cands.into_iter().find(|p| is_exec(p)).map(|p| p.to_string_lossy().into_owned())
+    cands.extend(
+        path_var
+            .split(':')
+            .filter(|d| d.starts_with('/'))
+            .map(|d| Path::new(d).join(HELPER_BINARY)),
+    );
+    cands
+        .into_iter()
+        .find(|p| is_exec(p))
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 fn is_exec_file(p: &Path) -> bool {
@@ -278,20 +322,34 @@ impl ShotSetup {
     /// Live machine: the helper, `kdeglobals` and `gtk-3.0/settings.ini` from
     /// `$XDG_CONFIG_HOME` (otherwise `~/.config`), the session display.
     pub fn live(home: &str) -> Self {
-        let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-        let helper = find_helper(exe_dir.as_deref(), &is_exec_file, &std::env::var("PATH").unwrap_or_default());
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(Path::to_path_buf));
+        let helper = find_helper(
+            exe_dir.as_deref(),
+            &is_exec_file,
+            &std::env::var("PATH").unwrap_or_default(),
+        );
         let cfg = std::env::var("XDG_CONFIG_HOME")
             .ok()
             .filter(|d| d.starts_with('/'))
             .unwrap_or_else(|| format!("{}/.config", home.trim_end_matches('/')));
         let kdeglobals = Path::new(&cfg).join("kdeglobals");
-        let palette = std::fs::read_to_string(&kdeglobals).map(|t| palette_from_kdeglobals(&t)).unwrap_or_default();
+        let palette = std::fs::read_to_string(&kdeglobals)
+            .map(|t| palette_from_kdeglobals(&t))
+            .unwrap_or_default();
         let set = |k: &str| std::env::var(k).is_ok_and(|v| !v.trim().is_empty());
         let gtk_display = set("WAYLAND_DISPLAY") || set("DISPLAY");
         let gtk_dark = std::fs::read_to_string(Path::new(&cfg).join("gtk-3.0/settings.ini"))
             .map(|t| prefers_dark(&t))
             .unwrap_or(false);
-        ShotSetup { helper, palette, colors_stamp: stamp(&kdeglobals), gtk_display, gtk_dark }
+        ShotSetup {
+            helper,
+            palette,
+            colors_stamp: stamp(&kdeglobals),
+            gtk_display,
+            gtk_dark,
+        }
     }
 
     /// What to shoot for a tile (`None` — wrong kind or nothing to shoot with).
@@ -319,11 +377,20 @@ impl ShotSetup {
         }
         let size = format!("{FORM_WIDTH}x{FORM_HEIGHT}");
         match kind {
-            ShotKind::Qt { kvantum: None, .. } => format!("{}\u{0}{size}\u{0}{}", style_tag(), self.colors_stamp),
-            ShotKind::Qt { kvantum: Some((name, dir)), .. } => {
+            ShotKind::Qt { kvantum: None, .. } => {
+                format!("{}\u{0}{size}\u{0}{}", style_tag(), self.colors_stamp)
+            }
+            ShotKind::Qt {
+                kvantum: Some((name, dir)),
+                ..
+            } => {
                 let cfg = stamp(&Path::new(&dir).join(format!("{name}.kvconfig")));
                 let svg = stamp(&Path::new(&dir).join(format!("{name}.svg")));
-                format!("{}\u{0}{size}\u{0}{}\u{0}{cfg}\u{0}{svg}", style_tag(), self.colors_stamp)
+                format!(
+                    "{}\u{0}{size}\u{0}{}\u{0}{cfg}\u{0}{svg}",
+                    style_tag(),
+                    self.colors_stamp
+                )
             }
             ShotKind::Gtk { dir, dark, .. } => {
                 let css = gtk3_css(Path::new(&dir), "gtk.css").map_or(0, |p| stamp(&p));
@@ -348,7 +415,13 @@ pub fn helper_argv(helper: &str, req: &ShotRequest, texts: &[String], out: &str)
 
 /// [`helper_argv`] for a finished frame of `size` (width, height) instead of
 /// [`SHOT_WIDTH`]×[`SHOT_HEIGHT`].
-pub fn helper_argv_sized(helper: &str, req: &ShotRequest, texts: &[String], out: &str, size: (i32, i32)) -> Vec<String> {
+pub fn helper_argv_sized(
+    helper: &str,
+    req: &ShotRequest,
+    texts: &[String],
+    out: &str,
+    size: (i32, i32),
+) -> Vec<String> {
     let mut argv = vec![helper.to_string()];
     match &req.kind {
         ShotKind::Qt { style, .. } => {
@@ -417,8 +490,12 @@ pub fn helper_env(req: &ShotRequest, work: &Path) -> HelperEnv {
                 // directory and a link to the theme directory give exactly this theme,
                 // wherever it lies, and the person's settings are not touched.
                 let cfg = work.join("config");
-                env.files.push((cfg.join("Kvantum/kvantum.kvconfig"), format!("[General]\ntheme={name}\n")));
-                env.links.push((cfg.join("Kvantum").join(name), PathBuf::from(dir)));
+                env.files.push((
+                    cfg.join("Kvantum/kvantum.kvconfig"),
+                    format!("[General]\ntheme={name}\n"),
+                ));
+                env.links
+                    .push((cfg.join("Kvantum").join(name), PathBuf::from(dir)));
                 set(&mut env, "XDG_CONFIG_HOME", &cfg.to_string_lossy());
             }
         }
@@ -427,9 +504,14 @@ pub fn helper_env(req: &ShotRequest, work: &Path) -> HelperEnv {
             // there gives exactly this directory, even if a theme with the same name also lies
             // elsewhere.
             let data = work.join("data");
-            env.links.push((data.join("themes").join(theme), PathBuf::from(dir)));
+            env.links
+                .push((data.join("themes").join(theme), PathBuf::from(dir)));
             set(&mut env, "XDG_DATA_HOME", &data.to_string_lossy());
-            let value = if *dark { format!("{theme}:dark") } else { theme.clone() };
+            let value = if *dark {
+                format!("{theme}:dark")
+            } else {
+                theme.clone()
+            };
             set(&mut env, "GTK_THEME", &value);
             set(&mut env, "GDK_SCALE", "1");
             set(&mut env, "GDK_DPI_SCALE", "1");
@@ -454,7 +536,13 @@ pub fn take_shot(helper: &str, work_root: &str, req: &ShotRequest, out: &str) ->
 
 /// [`take_shot`] into a frame of `size` (width, height): the window contents of
 /// a whole-theme picture ([`crate::local_preview::WHOLE_SHOT_SIZE`]).
-pub fn take_shot_sized(helper: &str, work_root: &str, req: &ShotRequest, out: &str, size: (i32, i32)) -> bool {
+pub fn take_shot_sized(
+    helper: &str,
+    work_root: &str,
+    req: &ShotRequest,
+    out: &str,
+    size: (i32, i32),
+) -> bool {
     use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{Duration, Instant};
@@ -470,16 +558,22 @@ pub fn take_shot_sized(helper: &str, work_root: &str, req: &ShotRequest, out: &s
     }
     let env = helper_env(req, &work);
     let prepared = env.files.iter().all(|(p, text)| {
-        p.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(p, text).is_ok()
+        p.parent()
+            .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+            && std::fs::write(p, text).is_ok()
     }) && env.links.iter().all(|(link, target)| {
-        link.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+        link.parent()
+            .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
             && std::os::unix::fs::symlink(target, link).is_ok()
     });
     let _ = std::fs::remove_file(out);
     let ok = prepared && {
         let argv = helper_argv_sized(helper, req, &sample_texts(), out, size);
         let mut cmd = Command::new(&argv[0]);
-        cmd.args(&argv[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        cmd.args(&argv[1..])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         for (k, v) in &env.set {
             cmd.env(k, v);
         }
@@ -493,7 +587,9 @@ pub fn take_shot_sized(helper: &str, work_root: &str, req: &ShotRequest, out: &s
                 loop {
                     match child.try_wait() {
                         Ok(Some(status)) => break status.success(),
-                        Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+                        Ok(None) if Instant::now() < deadline => {
+                            std::thread::sleep(Duration::from_millis(50))
+                        }
                         _ => {
                             let _ = child.kill();
                             let _ = child.wait();
@@ -546,7 +642,9 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
     let mut it = args.iter();
     let mode = it.next().cloned().unwrap_or_default();
     if mode != MODE_QT && mode != MODE_GTK {
-        return Err(format!("режим «{mode}» неизвестен: нужен {MODE_QT} или {MODE_GTK}"));
+        return Err(format!(
+            "режим «{mode}» неизвестен: нужен {MODE_QT} или {MODE_GTK}"
+        ));
     }
     let mut out = HelperArgs {
         mode,
@@ -563,9 +661,13 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
             "--style" => out.style = value.clone(),
             "--out" => out.out = value.clone(),
             "--size" => out.size = parse_size(value).ok_or_else(|| format!("размер «{value}»"))?,
-            "--form" => out.form = parse_size(value).ok_or_else(|| format!("размер формы «{value}»"))?,
+            "--form" => {
+                out.form = parse_size(value).ok_or_else(|| format!("размер формы «{value}»"))?
+            }
             "--color" => {
-                let (role, color) = value.split_once('=').ok_or_else(|| format!("цвет «{value}»"))?;
+                let (role, color) = value
+                    .split_once('=')
+                    .ok_or_else(|| format!("цвет «{value}»"))?;
                 out.palette.push((role.to_string(), color.to_string()));
             }
             "--text" => out.texts.push(value.clone()),
@@ -578,7 +680,16 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
     if out.mode == MODE_QT && out.style.is_empty() {
         return Err("не назван стиль (--style)".into());
     }
-    const ENGLISH: [&str; 8] = ["Preview", "Settings", "Apply", "Cancel", "Check box", "Radio button", "Combo box", "Text"];
+    const ENGLISH: [&str; 8] = [
+        "Preview",
+        "Settings",
+        "Apply",
+        "Cancel",
+        "Check box",
+        "Radio button",
+        "Combo box",
+        "Text",
+    ];
     for t in ENGLISH.iter().skip(out.texts.len()) {
         out.texts.push(t.to_string());
     }
@@ -615,8 +726,14 @@ mod tests {
         // (252+32)/2 = 142 = 0x8e, (252+35)/2 = 143, (252+38)/2 = 145.
         assert_eq!(get("Disabled:WindowText"), Some("#8e8f91"));
         assert!(palette_from_kdeglobals("[General]\nwidgetStyle=Fusion\n").is_empty());
-        assert!(palette_from_kdeglobals("[Colors:Window]\nBackgroundNormal=1,2,3\n").is_empty(), "без текста окна схемы нет");
-        assert!(palette_from_kdeglobals("[Colors:Window]\nBackgroundNormal=1,2,300\nForegroundNormal=0,0,0\n").is_empty());
+        assert!(
+            palette_from_kdeglobals("[Colors:Window]\nBackgroundNormal=1,2,3\n").is_empty(),
+            "без текста окна схемы нет"
+        );
+        assert!(palette_from_kdeglobals(
+            "[Colors:Window]\nBackgroundNormal=1,2,300\nForegroundNormal=0,0,0\n"
+        )
+        .is_empty());
     }
 
     /// What is shot: a Qt style, a Kvantum theme, a GTK 3 theme when there is a display; a
@@ -637,24 +754,50 @@ mod tests {
 
         assert_eq!(
             shot_kind("local:widgetstyle:Breeze", "", false, false),
-            Some(ShotKind::Qt { style: "Breeze".into(), kvantum: None })
+            Some(ShotKind::Qt {
+                style: "Breeze".into(),
+                kvantum: None
+            })
         );
         assert_eq!(
-            shot_kind("local:kvantum:KvArc", "/usr/share/Kvantum/KvArc", false, false),
-            Some(ShotKind::Qt { style: "kvantum".into(), kvantum: Some(("KvArc".into(), "/usr/share/Kvantum/KvArc".into())) })
+            shot_kind(
+                "local:kvantum:KvArc",
+                "/usr/share/Kvantum/KvArc",
+                false,
+                false
+            ),
+            Some(ShotKind::Qt {
+                style: "kvantum".into(),
+                kvantum: Some(("KvArc".into(), "/usr/share/Kvantum/KvArc".into()))
+            })
         );
         assert_eq!(
             shot_kind("local:gtk:Nord", &s(&gtk3), true, true),
-            Some(ShotKind::Gtk { theme: "Nord".into(), dir: s(&gtk3), dark: false }),
+            Some(ShotKind::Gtk {
+                theme: "Nord".into(),
+                dir: s(&gtk3),
+                dark: false
+            }),
             "тёмного файла нет — тёмный вариант не просится"
         );
         assert_eq!(
             shot_kind("local:gtk:Neo", &s(&new_dir), true, true),
-            Some(ShotKind::Gtk { theme: "Neo".into(), dir: s(&new_dir), dark: true })
+            Some(ShotKind::Gtk {
+                theme: "Neo".into(),
+                dir: s(&new_dir),
+                dark: true
+            })
         );
-        assert_eq!(shot_kind("local:gtk:Nord", &s(&gtk3), false, false), None, "без дисплея GTK не снимается");
+        assert_eq!(
+            shot_kind("local:gtk:Nord", &s(&gtk3), false, false),
+            None,
+            "без дисплея GTK не снимается"
+        );
         assert_eq!(shot_kind("local:gtk:Old", &s(&gtk2), true, false), None);
-        assert_eq!(shot_kind("local:colors:BreezeDark", "/x", true, false), None);
+        assert_eq!(
+            shot_kind("local:colors:BreezeDark", "/x", true, false),
+            None
+        );
         assert_eq!(shot_kind("local:widgetstyle:", "", true, false), None);
         assert_eq!(shot_kind("store:123", "", true, false), None);
         let _ = std::fs::remove_dir_all(&root);
@@ -662,9 +805,15 @@ mod tests {
 
     #[test]
     fn dark_preference_from_settings_ini() {
-        assert!(prefers_dark("[Settings]\ngtk-application-prefer-dark-theme=1\n"));
-        assert!(prefers_dark("[Settings]\ngtk-application-prefer-dark-theme = true\n"));
-        assert!(!prefers_dark("[Settings]\ngtk-application-prefer-dark-theme=0\n"));
+        assert!(prefers_dark(
+            "[Settings]\ngtk-application-prefer-dark-theme=1\n"
+        ));
+        assert!(prefers_dark(
+            "[Settings]\ngtk-application-prefer-dark-theme = true\n"
+        ));
+        assert!(!prefers_dark(
+            "[Settings]\ngtk-application-prefer-dark-theme=0\n"
+        ));
         assert!(!prefers_dark("[Settings]\ngtk-theme-name=Adwaita\n"));
     }
 
@@ -673,13 +822,24 @@ mod tests {
     fn helper_lookup_order() {
         let all = |_: &Path| true;
         assert_eq!(
-            find_helper(Some(Path::new("/tree/rust/target/release")), &all, "/usr/bin").as_deref(),
+            find_helper(
+                Some(Path::new("/tree/rust/target/release")),
+                &all,
+                "/usr/bin"
+            )
+            .as_deref(),
             Some("/tree/rust/target/release/rexon-theme-shot")
         );
         let pkg = |p: &Path| p == Path::new(PACKAGE_HELPER);
-        assert_eq!(find_helper(Some(Path::new("/x")), &pkg, "/usr/bin").as_deref(), Some(PACKAGE_HELPER));
+        assert_eq!(
+            find_helper(Some(Path::new("/x")), &pkg, "/usr/bin").as_deref(),
+            Some(PACKAGE_HELPER)
+        );
         let path = |p: &Path| p == Path::new("/opt/r/bin/rexon-theme-shot");
-        assert_eq!(find_helper(None, &path, "relative:/opt/r/bin").as_deref(), Some("/opt/r/bin/rexon-theme-shot"));
+        assert_eq!(
+            find_helper(None, &path, "relative:/opt/r/bin").as_deref(),
+            Some("/opt/r/bin/rexon-theme-shot")
+        );
         assert_eq!(find_helper(None, &|_: &Path| false, "/usr/bin"), None);
     }
 
@@ -688,8 +848,14 @@ mod tests {
     #[test]
     fn argv_round_trip() {
         let req = ShotRequest {
-            kind: ShotKind::Qt { style: "Fusion".into(), kvantum: None },
-            palette: vec![("Window".into(), "#202326".into()), ("Disabled:Text".into(), "#808080".into())],
+            kind: ShotKind::Qt {
+                style: "Fusion".into(),
+                kvantum: None,
+            },
+            palette: vec![
+                ("Window".into(), "#202326".into()),
+                ("Disabled:Text".into(), "#808080".into()),
+            ],
         };
         let texts: Vec<String> = ["A", "B"].iter().map(|s| s.to_string()).collect();
         let argv = helper_argv("/h/rexon-theme-shot", &req, &texts, "/c/x.png");
@@ -699,30 +865,64 @@ mod tests {
         assert_eq!(got.style, "Fusion");
         assert_eq!(got.out, "/c/x.png");
         assert_eq!(got.size, (SHOT_WIDTH, SHOT_HEIGHT));
-        assert_eq!(got.size, (600, 340), "кадр — размер картинки в подробностях");
+        assert_eq!(
+            got.size,
+            (600, 340),
+            "кадр — размер картинки в подробностях"
+        );
         assert_eq!(got.form, (FORM_WIDTH as i32, FORM_HEIGHT as i32));
         assert_eq!(got.palette, req.palette);
         assert_eq!(got.texts.len(), 8, "недостающие подписи — английские");
         assert_eq!(&got.texts[..3], ["A", "B", "Apply"]);
 
-        let gtk = ShotRequest { kind: ShotKind::Gtk { theme: "T".into(), dir: "/t".into(), dark: false }, palette: vec![] };
+        let gtk = ShotRequest {
+            kind: ShotKind::Gtk {
+                theme: "T".into(),
+                dir: "/t".into(),
+                dark: false,
+            },
+            palette: vec![],
+        };
         let got = parse_helper_args(&helper_argv("h", &gtk, &[], "/o.png")[1..]).unwrap();
         assert_eq!(got.mode, MODE_GTK);
         assert!(got.style.is_empty());
 
         assert!(parse_helper_args(&["svg".to_string()]).is_err());
-        assert!(parse_helper_args(&["qt".into(), "--out".into(), "/o".into()]).is_err(), "без стиля");
-        assert!(parse_helper_args(&["gtk".into(), "--out".into()]).is_err(), "ключ без значения");
-        assert!(parse_helper_args(&["gtk".into(), "--out".into(), "/o".into(), "--size".into(), "9x9".into()]).is_err());
+        assert!(
+            parse_helper_args(&["qt".into(), "--out".into(), "/o".into()]).is_err(),
+            "без стиля"
+        );
+        assert!(
+            parse_helper_args(&["gtk".into(), "--out".into()]).is_err(),
+            "ключ без значения"
+        );
+        assert!(parse_helper_args(&[
+            "gtk".into(),
+            "--out".into(),
+            "/o".into(),
+            "--size".into(),
+            "9x9".into()
+        ])
+        .is_err());
     }
 
     /// The form is drawn larger exactly enough for the frame to be only
     /// shrunk from it.
     #[test]
     fn render_scale_never_upscales() {
-        assert_eq!(render_scale((FORM_WIDTH as i32, FORM_HEIGHT as i32), (SHOT_WIDTH, SHOT_HEIGHT)), 2);
+        assert_eq!(
+            render_scale(
+                (FORM_WIDTH as i32, FORM_HEIGHT as i32),
+                (SHOT_WIDTH, SHOT_HEIGHT)
+            ),
+            2
+        );
         assert_eq!(render_scale((450, 255), (300, 170)), 1);
-        assert_eq!(render_scale((100, 100), (1000, 1000)), 4, "не больше четырёх");
+        assert_eq!(
+            render_scale((100, 100), (1000, 1000)),
+            4,
+            "не больше четырёх"
+        );
         assert_eq!(render_scale((0, 10), (300, 170)), 1);
     }
 
@@ -732,32 +932,72 @@ mod tests {
     #[test]
     fn helper_environment() {
         let work = Path::new("/c/wshot-1");
-        let qt = helper_env(&ShotRequest { kind: ShotKind::Qt { style: "Breeze".into(), kvantum: None }, palette: vec![] }, work);
-        assert!(qt.set.contains(&("QT_QPA_PLATFORM".into(), "offscreen".into())));
+        let qt = helper_env(
+            &ShotRequest {
+                kind: ShotKind::Qt {
+                    style: "Breeze".into(),
+                    kvantum: None,
+                },
+                palette: vec![],
+            },
+            work,
+        );
+        assert!(qt
+            .set
+            .contains(&("QT_QPA_PLATFORM".into(), "offscreen".into())));
         assert!(qt.remove.contains(&"QT_QPA_PLATFORMTHEME".to_string()));
         assert!(qt.links.is_empty() && qt.files.is_empty());
 
         let kv = helper_env(
             &ShotRequest {
-                kind: ShotKind::Qt { style: "kvantum".into(), kvantum: Some(("KvArc".into(), "/home/u/.config/Kvantum/KvArc".into())) },
+                kind: ShotKind::Qt {
+                    style: "kvantum".into(),
+                    kvantum: Some(("KvArc".into(), "/home/u/.config/Kvantum/KvArc".into())),
+                },
                 palette: vec![],
             },
             work,
         );
-        assert!(kv.set.contains(&("XDG_CONFIG_HOME".into(), "/c/wshot-1/config".into())));
-        assert_eq!(kv.files, vec![(PathBuf::from("/c/wshot-1/config/Kvantum/kvantum.kvconfig"), "[General]\ntheme=KvArc\n".into())]);
+        assert!(kv
+            .set
+            .contains(&("XDG_CONFIG_HOME".into(), "/c/wshot-1/config".into())));
+        assert_eq!(
+            kv.files,
+            vec![(
+                PathBuf::from("/c/wshot-1/config/Kvantum/kvantum.kvconfig"),
+                "[General]\ntheme=KvArc\n".into()
+            )]
+        );
         assert_eq!(
             kv.links,
-            vec![(PathBuf::from("/c/wshot-1/config/Kvantum/KvArc"), PathBuf::from("/home/u/.config/Kvantum/KvArc"))]
+            vec![(
+                PathBuf::from("/c/wshot-1/config/Kvantum/KvArc"),
+                PathBuf::from("/home/u/.config/Kvantum/KvArc")
+            )]
         );
 
         let gtk = helper_env(
-            &ShotRequest { kind: ShotKind::Gtk { theme: "Nord".into(), dir: "/usr/share/themes/Nord".into(), dark: true }, palette: vec![] },
+            &ShotRequest {
+                kind: ShotKind::Gtk {
+                    theme: "Nord".into(),
+                    dir: "/usr/share/themes/Nord".into(),
+                    dark: true,
+                },
+                palette: vec![],
+            },
             work,
         );
         assert!(gtk.set.contains(&("GTK_THEME".into(), "Nord:dark".into())));
-        assert!(gtk.set.contains(&("XDG_DATA_HOME".into(), "/c/wshot-1/data".into())));
-        assert_eq!(gtk.links, vec![(PathBuf::from("/c/wshot-1/data/themes/Nord"), PathBuf::from("/usr/share/themes/Nord"))]);
+        assert!(gtk
+            .set
+            .contains(&("XDG_DATA_HOME".into(), "/c/wshot-1/data".into())));
+        assert_eq!(
+            gtk.links,
+            vec![(
+                PathBuf::from("/c/wshot-1/data/themes/Nord"),
+                PathBuf::from("/usr/share/themes/Nord")
+            )]
+        );
         assert!(!gtk.set.iter().any(|(k, _)| k == "QT_QPA_PLATFORM"));
     }
 
@@ -791,8 +1031,19 @@ mod tests {
         let root = tmp("take");
         let out = root.join("x.png");
         std::fs::write(&out, b"old").unwrap();
-        let req = ShotRequest { kind: ShotKind::Qt { style: "Fusion".into(), kvantum: None }, palette: vec![] };
-        assert!(!take_shot("/нет/такого/помощника", &root.to_string_lossy(), &req, &out.to_string_lossy()));
+        let req = ShotRequest {
+            kind: ShotKind::Qt {
+                style: "Fusion".into(),
+                kvantum: None,
+            },
+            palette: vec![],
+        };
+        assert!(!take_shot(
+            "/нет/такого/помощника",
+            &root.to_string_lossy(),
+            &req,
+            &out.to_string_lossy()
+        ));
         assert!(!out.exists());
         let left: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().collect();
         assert!(left.is_empty(), "временный каталог убран: {left:?}");

@@ -284,9 +284,17 @@ fn renderer_flat_keys_write_back_into_message() {
     m.remove(s::KEY_RENDERER_AUDIO_OUTPUT);
     assert!(s::map_to_global(&m).renderer.is_none());
     // waywallen 0.6.2: the output device alone is enough to send the message.
-    m.insert(s::KEY_RENDERER_AUDIO_OUTPUT.into(), json!("alsa_output.hdmi"));
-    let r = s::map_to_global(&m).renderer.expect("renderer with the device");
-    assert_eq!((r.enable_audio, r.volume, r.audio_output.as_deref()), (None, None, Some("alsa_output.hdmi")));
+    m.insert(
+        s::KEY_RENDERER_AUDIO_OUTPUT.into(),
+        json!("alsa_output.hdmi"),
+    );
+    let r = s::map_to_global(&m)
+        .renderer
+        .expect("renderer with the device");
+    assert_eq!(
+        (r.enable_audio, r.volume, r.audio_output.as_deref()),
+        (None, None, Some("alsa_output.hdmi"))
+    );
 }
 
 // ── defect 2: flat plugin map ─────────────────────────────────────
@@ -380,7 +388,10 @@ fn window_exclusions_and_hidden_filter_survive_settings_set() {
     let g = full_global();
     let m = s::global_to_map(&g);
     let replay = m["autoReplay"].as_object().expect("autoReplay — карта");
-    assert_eq!(replay["excludedApplicationIdPatterns"], json!(["steam_app_*"]));
+    assert_eq!(
+        replay["excludedApplicationIdPatterns"],
+        json!(["steam_app_*"])
+    );
     assert_eq!(m["wallpaperHiddenFilter"], json!(2));
     let back = s::map_to_global(&m);
     assert_eq!(
@@ -538,18 +549,20 @@ fn frame(payload: Option<pb::response::Payload>, status: i32, message: &str) -> 
 
 fn settings_frame(global: Option<pb::GlobalSettings>) -> Vec<u8> {
     frame(
-        Some(pb::response::Payload::SettingsGet(pb::SettingsGetResponse {
-            global,
-            plugins: HashMap::from([(
-                "mpv".to_string(),
-                pb::PluginSettings {
-                    values: HashMap::from([("fps".to_string(), "30".to_string())]),
-                },
-            )]),
-            // waywallen 0.3.8: the response also carries the log directory and the
-            // WW_LOG flag; they are not set here.
-            ..Default::default()
-        })),
+        Some(pb::response::Payload::SettingsGet(
+            pb::SettingsGetResponse {
+                global,
+                plugins: HashMap::from([(
+                    "mpv".to_string(),
+                    pb::PluginSettings {
+                        values: HashMap::from([("fps".to_string(), "30".to_string())]),
+                    },
+                )]),
+                // waywallen 0.3.8: the response also carries the log directory and the
+                // WW_LOG flag; they are not set here.
+                ..Default::default()
+            },
+        )),
         pb::Status::Ok as i32,
         "",
     )
@@ -661,13 +674,25 @@ fn auto_replay_scopes_and_gamemode_round_trip() {
     let g = full_global();
     let m = s::auto_replay_to_map(g.auto_replay.as_ref().unwrap());
     assert_eq!(m["gamemode"], json!(pb::AutoAction::Pause as i32));
-    assert_eq!(m["anyWindowScope"], json!(pb::AutoScope::AllDisplays as i32));
-    assert_eq!(m["focusedScope"], json!(pb::AutoScope::CurrentDisplay as i32));
+    assert_eq!(
+        m["anyWindowScope"],
+        json!(pb::AutoScope::AllDisplays as i32)
+    );
+    assert_eq!(
+        m["focusedScope"],
+        json!(pb::AutoScope::CurrentDisplay as i32)
+    );
     assert_eq!(&s::map_to_auto_replay(&m), g.auto_replay.as_ref().unwrap());
     // A page of the previous release does not know the keys → 0: GameMode does
     // not touch the wallpaper, pause only on its own monitor — the former daemon behaviour.
     let mut bare = m.clone();
-    for k in ["gamemode", "anyWindowScope", "focusedScope", "maximizedScope", "fullscreenScope"] {
+    for k in [
+        "gamemode",
+        "anyWindowScope",
+        "focusedScope",
+        "maximizedScope",
+        "fullscreenScope",
+    ] {
         bare.remove(k);
     }
     let p = s::map_to_auto_replay(&bare);
@@ -752,6 +777,8 @@ fn hidden_library_ids_survive_settings_set_and_absent_means_untouched() {
     from_qml.insert("wallpaperHiddenLibraryIds".into(), json!([3.0, 1.0]));
     assert_eq!(
         s::map_to_global(&from_qml).wallpaper_library_visibility,
-        Some(pb::WallpaperLibraryVisibility { hidden_library_ids: vec![3, 1] })
+        Some(pb::WallpaperLibraryVisibility {
+            hidden_library_ids: vec![3, 1]
+        })
     );
 }

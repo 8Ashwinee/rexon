@@ -82,6 +82,22 @@ QString rexon_ext_save_file(const QString& title, const QString& filter,
 /// (`extensions_actions::confirm_skin`).
 bool rexon_ext_confirm(const QString& title, const QString& text, const QString& skin);
 
+// ── a window with a choice ────────────────────────────────────────────────
+
+/// A question with several buttons, drawn like `rexon_ext_confirm` (the same
+/// skin string). `spec` is JSON made by the Rust side
+/// (`extensions_actions::ask_theme_deps`), the shim decides nothing:
+///   * `lines` — strings shown as a list under the text;
+///   * `choice` — `null` or `{label, options: [a, b], selected}`: a two-way
+///     choice (radio buttons) under its label;
+///   * `check` — the label of a box (empty — no box), unticked on opening;
+///   * `buttons` — `[{label, accent}]` left to right;
+///   * `cancel` — the button index a closed window or Escape means;
+///   * `focus` — the button index that has the focus on opening.
+/// Returns JSON `{"button": i, "choice": j, "check": bool}`; an empty string —
+/// the window didn't come up (the caller treats it as `cancel`).
+QString rexon_ext_choose(const QString& title, const QString& text, const QString& spec, const QString& skin);
+
 // ── a directory in the file manager ───────────────────────────────────────
 
 /// `QDesktopServices::openUrl(QUrl::fromLocalFile(path))`. It is in QtGui,

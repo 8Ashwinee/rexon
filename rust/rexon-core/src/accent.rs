@@ -65,17 +65,21 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::animations::{argv, de_label, run_steps, without_block, wm_include, wm_targets, LookCtx, LookIo, LookStep};
-use crate::themes::WmSyntax;
+use crate::animations::{
+    argv, de_label, run_steps, without_block, wm_include, wm_targets, LookCtx, LookIo, LookStep,
+};
 use crate::i18n::{n_, tr, trf};
 use crate::shell_palette::{ini_apply, ini_get, IniEdit, Rgb, SchemeCtx, SchemeWay};
+use crate::themes::WmSyntax;
 
 /// The "Appearance" section above whose grid the block sits.
 pub const SECTION_KEY: &str = "colors";
 
 /// Preset colors — the same ten as KDE's (`AccentColorUI.qml`).
-pub const PRESETS: [&str; 10] =
-    ["#e93a9a", "#e93d58", "#e9643a", "#e8cb2d", "#3dd425", "#00d3b8", "#3daee9", "#b875dc", "#926ee4", "#686b6f"];
+pub const PRESETS: [&str; 10] = [
+    "#e93a9a", "#e93d58", "#e9643a", "#e8cb2d", "#3dd425", "#00d3b8", "#3daee9", "#b875dc",
+    "#926ee4", "#686b6f",
+];
 
 const KDE_ACCENT: &str = "AccentColor";
 const KDE_LAST_CUSTOM: &str = "LastUsedCustomAccentColor";
@@ -133,7 +137,11 @@ fn linear_to_srgb(x: f64) -> f64 {
 
 /// OKLab from sRGB (Björn Ottosson's matrices — the same in KDE and libadwaita).
 fn oklab(c: Rgb) -> (f64, f64, f64) {
-    let (r, g, b) = (srgb_to_linear(chan(c.0)), srgb_to_linear(chan(c.1)), srgb_to_linear(chan(c.2)));
+    let (r, g, b) = (
+        srgb_to_linear(chan(c.0)),
+        srgb_to_linear(chan(c.1)),
+        srgb_to_linear(chan(c.2)),
+    );
     let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
     let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
     let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
@@ -152,7 +160,11 @@ fn from_oklab(lab: (f64, f64, f64)) -> Rgb {
     let r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
     let g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
     let bl = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
-    Rgb(from_f(linear_to_srgb(r)), from_f(linear_to_srgb(g)), from_f(linear_to_srgb(bl)))
+    Rgb(
+        from_f(linear_to_srgb(r)),
+        from_f(linear_to_srgb(g)),
+        from_f(linear_to_srgb(bl)),
+    )
 }
 
 /// OKLCH: lightness, chroma, hue in degrees.
@@ -198,7 +210,11 @@ pub fn accent_background(accent: Rgb, background: Rgb) -> Rgb {
 /// for the inactive one — at 0.6 opacity.
 pub fn accent_foreground(accent: Rgb, active: bool) -> Rgb {
     let white = Rgb(255, 255, 255);
-    let c = if contrast_ratio(accent, white) < 4.5 { Rgb(0, 0, 0) } else { white };
+    let c = if contrast_ratio(accent, white) < 4.5 {
+        Rgb(0, 0, 0)
+    } else {
+        white
+    };
     alpha_blend(c, if active { 1.0 } else { 0.6 }, accent)
 }
 
@@ -236,7 +252,11 @@ struct Khcy {
 
 impl Khcy {
     fn new(color: Rgb) -> Khcy {
-        let (r, g, b) = (kgamma(chan(color.0)), kgamma(chan(color.1)), kgamma(chan(color.2)));
+        let (r, g, b) = (
+            kgamma(chan(color.0)),
+            kgamma(chan(color.1)),
+            kgamma(chan(color.2)),
+        );
         let y = r * YC[0] + g * YC[1] + b * YC[2];
         let p = r.max(g).max(b);
         let n = r.min(g).min(b);
@@ -250,7 +270,11 @@ impl Khcy {
         } else {
             (r - g) / d + 2.0 / 3.0
         };
-        let c = if r == g && g == b { 0.0 } else { ((y - n) / y).max((p - y) / (1.0 - y)) };
+        let c = if r == g && g == b {
+            0.0
+        } else {
+            ((y - n) / y).max((p - y) / (1.0 - y))
+        };
         Khcy { h, c, y }
     }
 
@@ -280,9 +304,17 @@ impl Khcy {
             (6.0 - hs, YC[0] + YC[2] * (6.0 - hs))
         };
         let (tp, to, tn) = if tm >= y {
-            (y + y * c * (1.0 - tm) / tm, y + y * c * (th - tm) / tm, y - y * c)
+            (
+                y + y * c * (1.0 - tm) / tm,
+                y + y * c * (th - tm) / tm,
+                y - y * c,
+            )
         } else {
-            (y + (1.0 - y) * c, y + (1.0 - y) * c * (th - tm) / (1.0 - tm), y - (1.0 - y) * c * tm / (1.0 - tm))
+            (
+                y + (1.0 - y) * c,
+                y + (1.0 - y) * c * (th - tm) / (1.0 - tm),
+                y - (1.0 - y) * c * tm / (1.0 - tm),
+            )
         };
         let f = |v: f64| from_f(kigamma(v));
         if hs < 1.0 {
@@ -347,18 +379,32 @@ const ACCENT_SET_KEYS: &[&str] = &[
 ];
 
 /// Keys the accent replaces entirely.
-const ACCENT_KEYS: &[&str] = &["ForegroundActive", "ForegroundLink", "DecorationFocus", "DecorationHover"];
+const ACCENT_KEYS: &[&str] = &[
+    "ForegroundActive",
+    "ForegroundLink",
+    "DecorationFocus",
+    "DecorationHover",
+];
 
 fn color_of(scheme: &str, group: &str, key: &str) -> Option<Rgb> {
     ini_get(scheme, group, key).and_then(|v| Rgb::parse(&v))
 }
 
 fn set(group: &str, key: &str, c: Rgb) -> IniEdit {
-    IniEdit { group: group.to_string(), key: key.to_string(), value: Some(c.kde()) }
+    IniEdit {
+        group: group.to_string(),
+        key: key.to_string(),
+        value: Some(c.kde()),
+    }
 }
 
 fn truthy(v: Option<String>) -> bool {
-    v.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "yes" | "on"))
+    v.is_some_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "true" | "1" | "yes" | "on"
+        )
+    })
 }
 
 /// Edits on top of the applied scheme with which KDE's `applyScheme`
@@ -374,7 +420,9 @@ pub fn scheme_accent_edits(scheme: &str, accent: Rgb) -> Vec<IniEdit> {
         .unwrap_or_else(|| truthy(ini_get(scheme, "General", "accentActiveTitlebar")));
     let tint_factor = ini_get(scheme, "General", "TintFactor");
     let tints = tint_factor.is_some();
-    let factor = tint_factor.and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.15);
+    let factor = tint_factor
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .unwrap_or(0.15);
     let black = Rgb(0, 0, 0);
     let window_bg = color_of(scheme, "Colors:Window", "BackgroundNormal").unwrap_or(black);
     let mut out = Vec::new();
@@ -389,7 +437,11 @@ pub fn scheme_accent_edits(scheme: &str, accent: Rgb) -> Vec<IniEdit> {
                 if *key == "ForegroundLink" {
                     let bg = color_of(scheme, group, "BackgroundNormal").unwrap_or(black);
                     if contrast_ratio(bg, c) < 5.0 {
-                        c = if luma(c) > luma(bg) { lighten(c) } else { darken(c) };
+                        c = if luma(c) > luma(bg) {
+                            lighten(c)
+                        } else {
+                            darken(c)
+                        };
                     }
                 }
                 out.push(set(group, key, c));
@@ -405,11 +457,19 @@ pub fn scheme_accent_edits(scheme: &str, accent: Rgb) -> Vec<IniEdit> {
             out.push(set(group, "BackgroundNormal", bg));
             out.push(set(group, "BackgroundAlternate", bg));
             out.push(set(group, "ForegroundNormal", accent_foreground(bg, true)));
-            out.push(set(group, "ForegroundInactive", accent_foreground(bg, true)));
+            out.push(set(
+                group,
+                "ForegroundInactive",
+                accent_foreground(bg, true),
+            ));
         }
         if *group == "Colors:Button" {
             let button_bg = color_of(scheme, "Colors:Button", "BackgroundNormal").unwrap_or(black);
-            out.push(set(group, "BackgroundAlternate", accent_background(accent, button_bg)));
+            out.push(set(
+                group,
+                "BackgroundAlternate",
+                accent_background(accent, button_bg),
+            ));
         }
         let inactive = format!("{group}][Inactive");
         if tints && scheme.lines().any(|l| l.trim() == format!("[{inactive}]")) {
@@ -423,9 +483,17 @@ pub fn scheme_accent_edits(scheme: &str, accent: Rgb) -> Vec<IniEdit> {
             let active = accent_background(accent, window_bg);
             let idle = tint(window_bg, accent, factor);
             out.push(set(group, "BackgroundNormal", active));
-            out.push(set(group, "ForegroundNormal", accent_foreground(active, true)));
+            out.push(set(
+                group,
+                "ForegroundNormal",
+                accent_foreground(active, true),
+            ));
             out.push(set(&inactive, "BackgroundNormal", idle));
-            out.push(set(&inactive, "ForegroundNormal", accent_foreground(idle, false)));
+            out.push(set(
+                &inactive,
+                "ForegroundNormal",
+                accent_foreground(idle, false),
+            ));
         }
     }
     if tints || titlebar {
@@ -433,15 +501,27 @@ pub fn scheme_accent_edits(scheme: &str, accent: Rgb) -> Vec<IniEdit> {
             let tinted = tint(window_bg, accent, factor);
             if !titlebar {
                 out.push(set("WM", "activeBackground", tinted));
-                out.push(set("WM", "activeForeground", accent_foreground(tinted, true)));
+                out.push(set(
+                    "WM",
+                    "activeForeground",
+                    accent_foreground(tinted, true),
+                ));
             }
             out.push(set("WM", "inactiveBackground", tinted));
-            out.push(set("WM", "inactiveForeground", accent_foreground(tinted, false)));
+            out.push(set(
+                "WM",
+                "inactiveForeground",
+                accent_foreground(tinted, false),
+            ));
         }
         if titlebar {
             let active = accent_background(accent, window_bg);
             out.push(set("WM", "activeBackground", active));
-            out.push(set("WM", "activeForeground", accent_foreground(active, true)));
+            out.push(set(
+                "WM",
+                "activeForeground",
+                accent_foreground(active, true),
+            ));
         }
     }
     out
@@ -508,7 +588,11 @@ pub fn nearest_gnome(c: Rgb) -> &'static str {
 }
 
 fn gnome_label(id: &str) -> String {
-    GNOME_ACCENTS.iter().find(|(k, _, _)| *k == id).map(|(_, l, _)| tr(l)).unwrap_or_else(|| id.to_string())
+    GNOME_ACCENTS
+        .iter()
+        .find(|(k, _, _)| *k == id)
+        .map(|(_, l, _)| tr(l))
+        .unwrap_or_else(|| id.to_string())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -540,11 +624,19 @@ pub fn nearest_pantheon(c: Rgb) -> &'static str {
         let d = |a: u8, b: u8| (a as i32 - b as i32).pow(2);
         d(c.0, p.0) + d(c.1, p.1) + d(c.2, p.2)
     };
-    PANTHEON_ACCENTS.iter().min_by_key(|(_, _, hex)| dist(hex)).map(|(id, _, _)| *id).unwrap_or("blue")
+    PANTHEON_ACCENTS
+        .iter()
+        .min_by_key(|(_, _, hex)| dist(hex))
+        .map(|(id, _, _)| *id)
+        .unwrap_or("blue")
 }
 
 fn pantheon_label(id: &str) -> String {
-    PANTHEON_ACCENTS.iter().find(|(k, _, _)| *k == id).map(|(_, l, _)| tr(l)).unwrap_or_else(|| id.to_string())
+    PANTHEON_ACCENTS
+        .iter()
+        .find(|(k, _, _)| *k == id)
+        .map(|(_, l, _)| tr(l))
+        .unwrap_or_else(|| id.to_string())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -577,11 +669,13 @@ fn ron_field_span(text: &str, field: &str) -> Option<(usize, usize)> {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth -= 1,
             _ if depth == 1 && text[i..].starts_with(field) => {
-                let before_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let before_ok =
+                    i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
                 let rest = text[i + field.len()..].trim_start();
                 if before_ok && rest.starts_with(':') {
                     let start_raw = text.len() - rest.len() + 1;
-                    let start = start_raw + (text[start_raw..].len() - text[start_raw..].trim_start().len());
+                    let start = start_raw
+                        + (text[start_raw..].len() - text[start_raw..].trim_start().len());
                     // The end is a comma or a closing parenthesis at the same level.
                     let (mut d, mut s, mut j) = (0i32, false, start);
                     while j < bytes.len() {
@@ -630,8 +724,15 @@ pub fn ron_with_field(text: &str, field: &str, value: &str) -> Option<String> {
     }
     let close = text.rfind(')')?;
     let head = text[..close].trim_end();
-    let comma = if head.ends_with(',') || head.ends_with('(') { "" } else { "," };
-    Some(format!("{head}{comma}\n    {field}: {value},\n{}", &text[close..]))
+    let comma = if head.ends_with(',') || head.ends_with('(') {
+        ""
+    } else {
+        ","
+    };
+    Some(format!(
+        "{head}{comma}\n    {field}: {value},\n{}",
+        &text[close..]
+    ))
 }
 
 /// A color in COSMIC builder notation (`Some("#RRGGBBFF")`).
@@ -721,7 +822,9 @@ pub fn wallpaper_accent(img: &image::RgbImage) -> Option<Rgb> {
     }
     let total: f64 = weight.iter().sum();
     let (l, a, b) = if total > n * 0.01 {
-        let i = (0..BINS).max_by(|x, y| weight[*x].total_cmp(&weight[*y])).unwrap_or(0);
+        let i = (0..BINS)
+            .max_by(|x, y| weight[*x].total_cmp(&weight[*y]))
+            .unwrap_or(0);
         let w = weight[i];
         (sum[i].0 / w, sum[i].1 / w, sum[i].2 / w)
     } else {
@@ -806,14 +909,20 @@ pub struct AccentCtx {
 impl AccentCtx {
     pub fn live() -> AccentCtx {
         let de = crate::animations::LookCtx::from_env().de;
-        AccentCtx { scheme: SchemeCtx::live(&de), de }
+        AccentCtx {
+            scheme: SchemeCtx::live(&de),
+            de,
+        }
     }
 
     /// For the "Accent" section of the "Appearance" tab: the desktop is the one selected in
     /// "Current desktop" ([`crate::animations::LookCtx::for_look`]).
     pub fn for_look() -> AccentCtx {
         let de = crate::animations::LookCtx::for_look().de;
-        AccentCtx { scheme: SchemeCtx::live(&de), de }
+        AccentCtx {
+            scheme: SchemeCtx::live(&de),
+            de,
+        }
     }
 
     fn kdeglobals(&self) -> PathBuf {
@@ -830,7 +939,10 @@ impl AccentCtx {
     }
 
     fn config_dir(&self) -> PathBuf {
-        self.kdeglobals().parent().map(PathBuf::from).unwrap_or_default()
+        self.kdeglobals()
+            .parent()
+            .map(PathBuf::from)
+            .unwrap_or_default()
     }
 
     fn lxqt_conf(&self) -> PathBuf {
@@ -865,11 +977,17 @@ pub struct AccentMemo {
 impl AccentMemo {
     fn remember(&mut self, target: &str, prev: Option<String>) {
         if !self.entries.iter().any(|e| e.target == target) {
-            self.entries.push(MemoEntry { target: target.to_string(), prev });
+            self.entries.push(MemoEntry {
+                target: target.to_string(),
+                prev,
+            });
         }
     }
     fn prev(&self, target: &str) -> Option<Option<String>> {
-        self.entries.iter().find(|e| e.target == target).map(|e| e.prev.clone())
+        self.entries
+            .iter()
+            .find(|e| e.target == target)
+            .map(|e| e.prev.clone())
     }
 }
 
@@ -952,7 +1070,8 @@ pub struct AccentState {
 }
 
 fn kdeglobals_text(io: &dyn LookIo, ctx: &AccentCtx) -> String {
-    io.read(&ctx.kdeglobals().to_string_lossy()).unwrap_or_default()
+    io.read(&ctx.kdeglobals().to_string_lossy())
+        .unwrap_or_default()
 }
 
 /// The scheme Rexon's layer applied outside Plasma (`None` — no layer).
@@ -963,7 +1082,10 @@ fn layer_scheme(ctx: &AccentCtx) -> Option<String> {
 fn qt_note(ctx: &AccentCtx) -> String {
     match crate::shell_palette::scheme_way(&ctx.de) {
         SchemeWay::Layer { lxqt } => match layer_scheme(ctx) {
-            Some(s) => trf("KDE and Qt apps get it together with the color scheme “%1”.", &[&s]),
+            Some(s) => trf(
+                "KDE and Qt apps get it together with the color scheme “%1”.",
+                &[&s],
+            ),
             // LXQt without a scheme — the selection color is written into its palette directly.
             None if lxqt => tr("LXQt and its Qt apps get it as the selection color."),
             None => tr("KDE and Qt apps get it once you apply a color scheme in this section."),
@@ -989,9 +1111,18 @@ pub fn note(ctx: &AccentCtx) -> String {
         ),
     };
     let border = border_wm(&ctx.de)
-        .map(|_| trf("In %1 the accent color is the border of the active window.", &[&label]))
+        .map(|_| {
+            trf(
+                "In %1 the accent color is the border of the active window.",
+                &[&label],
+            )
+        })
         .unwrap_or_default();
-    [native, border, qt_note(ctx)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+    [native, border, qt_note(ctx)]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn read_state(io: &dyn LookIo, ctx: &AccentCtx) -> AccentState {
@@ -1017,10 +1148,18 @@ pub fn read_state(io: &dyn LookIo, ctx: &AccentCtx) -> AccentState {
         } else {
             tr("Rexon updates the color when it changes the wallpaper itself; after changing the wallpaper elsewhere, choose “From the wallpaper” again.")
         };
-        note = if note.is_empty() { again } else { format!("{note} {again}") };
+        note = if note.is_empty() {
+            again
+        } else {
+            format!("{note} {again}")
+        };
     }
     let deepin = native_way(&ctx.de) == Native::Deepin;
-    let available = deepin || !matches!(crate::shell_palette::scheme_way(&ctx.de), SchemeWay::Unavailable);
+    let available = deepin
+        || !matches!(
+            crate::shell_palette::scheme_way(&ctx.de),
+            SchemeWay::Unavailable
+        );
     AccentState {
         section: SECTION_KEY.to_string(),
         available,
@@ -1029,10 +1168,20 @@ pub fn read_state(io: &dyn LookIo, ctx: &AccentCtx) -> AccentState {
         modes: vec![
             ModeOption {
                 id: "scheme".into(),
-                label: if plasma { tr("From the color scheme") } else { tr("From the theme") },
+                label: if plasma {
+                    tr("From the color scheme")
+                } else {
+                    tr("From the theme")
+                },
             },
-            ModeOption { id: "wallpaper".into(), label: tr("From the wallpaper") },
-            ModeOption { id: "custom".into(), label: tr("Custom color") },
+            ModeOption {
+                id: "wallpaper".into(),
+                label: tr("From the wallpaper"),
+            },
+            ModeOption {
+                id: "custom".into(),
+                label: tr("Custom color"),
+            },
         ],
         color: color.map(|c| c.hex()).unwrap_or_default(),
         custom,
@@ -1096,12 +1245,19 @@ fn plasma_wallpaper_color(io: &dyn LookIo) -> Option<Rgb> {
 
 /// `kdeglobals [General]` edits for the choice (Rexon's storage everywhere).
 fn kde_edits(change: Change, color: Option<Rgb>) -> Vec<IniEdit> {
-    let e = |key: &str, value: Option<String>| IniEdit { group: "General".into(), key: key.into(), value };
+    let e = |key: &str, value: Option<String>| IniEdit {
+        group: "General".into(),
+        key: key.into(),
+        value,
+    };
     let mut out = vec![e(KDE_ACCENT, color.map(|c| c.kde()))];
     if let Change::Custom(c) = change {
         out.push(e(KDE_LAST_CUSTOM, Some(c.kde())));
     }
-    out.push(e(KDE_FROM_WALLPAPER, (change == Change::Wallpaper).then(|| "true".to_string())));
+    out.push(e(
+        KDE_FROM_WALLPAPER,
+        (change == Change::Wallpaper).then(|| "true".to_string()),
+    ));
     out
 }
 
@@ -1111,15 +1267,23 @@ fn kde_target(key: &str) -> String {
 
 /// Reapply the scheme with Rexon's layer (outside Plasma) — it picks up the accent.
 fn reapply_layer(io: &dyn LookIo, ctx: &AccentCtx) -> Option<Result<(), String>> {
-    let SchemeWay::Layer { lxqt } = crate::shell_palette::scheme_way(&ctx.de) else { return None };
+    let SchemeWay::Layer { lxqt } = crate::shell_palette::scheme_way(&ctx.de) else {
+        return None;
+    };
     let scheme = layer_scheme(ctx)?;
     Some(crate::shell_palette::apply_scheme_layer(io, &ctx.scheme, lxqt, &scheme).map(|_| ()))
 }
 
 /// `plasma-apply-colorscheme --accent-color` (transparent — "from the scheme").
 fn plasma_apply(io: &dyn LookIo, color: Option<Rgb>) -> Result<(), String> {
-    let value = color.map(|c| c.hex()).unwrap_or_else(|| "transparent".into());
-    let (ok, out) = io.run(&argv(&["plasma-apply-colorscheme", "--accent-color", &value]));
+    let value = color
+        .map(|c| c.hex())
+        .unwrap_or_else(|| "transparent".into());
+    let (ok, out) = io.run(&argv(&[
+        "plasma-apply-colorscheme",
+        "--accent-color",
+        &value,
+    ]));
     if ok {
         Ok(())
     } else {
@@ -1141,11 +1305,15 @@ fn cmd(io: &dyn LookIo, args: &[&str]) -> Result<(), String> {
 /// The theme builder of the current mode — as RON text.
 fn cosmic_export(io: &dyn LookIo, ctx: &AccentCtx) -> Result<String, String> {
     if !io.have("cosmic-settings") {
-        return Err(trf("The program %1 is not installed.", &[&"cosmic-settings"]));
+        return Err(trf(
+            "The program %1 is not installed.",
+            &[&"cosmic-settings"],
+        ));
     }
     let path = ctx.cosmic_file().to_string_lossy().into_owned();
     cmd(io, &["cosmic-settings", "appearance", "export", &path])?;
-    io.read(&path).ok_or_else(|| trf("Could not read %1.", &[&path]))
+    io.read(&path)
+        .ok_or_else(|| trf("Could not read %1.", &[&path]))
 }
 
 /// The builder's `accent` field — and cosmic-settings builds the theme itself.
@@ -1167,7 +1335,14 @@ fn cosmic_set(io: &dyn LookIo, ctx: &AccentCtx, value: &str) -> Result<(), Strin
 
 fn deepin_call(io: &dyn LookIo, method: &str, args: &[&str]) -> (bool, String) {
     let dest = format!("--dest={DEEPIN_DEST}");
-    let mut a = vec!["dbus-send", "--session", "--print-reply", dest.as_str(), DEEPIN_PATH, method];
+    let mut a = vec![
+        "dbus-send",
+        "--session",
+        "--print-reply",
+        dest.as_str(),
+        DEEPIN_PATH,
+        method,
+    ];
     a.extend_from_slice(args);
     io.run(&argv(&a))
 }
@@ -1176,12 +1351,23 @@ fn deepin_call(io: &dyn LookIo, method: &str, args: &[&str]) -> (bool, String) {
 fn deepin_colors(io: &dyn LookIo) -> Option<String> {
     let get = format!("{DEEPIN_DEST}.GetActiveColors");
     let (ok, out) = deepin_call(io, &get, &[]);
-    let colors = if ok { parse_dbus_string(&out).filter(|s| !s.trim().is_empty()) } else { None };
+    let colors = if ok {
+        parse_dbus_string(&out).filter(|s| !s.trim().is_empty())
+    } else {
+        None
+    };
     colors.or_else(|| {
         let iface = format!("string:{DEEPIN_DEST}");
-        let (ok, out) =
-            deepin_call(io, "org.freedesktop.DBus.Properties.Get", &[iface.as_str(), "string:QtActiveColor"]);
-        let one = if ok { parse_dbus_string(&out).filter(|s| !s.trim().is_empty()) } else { None };
+        let (ok, out) = deepin_call(
+            io,
+            "org.freedesktop.DBus.Properties.Get",
+            &[iface.as_str(), "string:QtActiveColor"],
+        );
+        let one = if ok {
+            parse_dbus_string(&out).filter(|s| !s.trim().is_empty())
+        } else {
+            None
+        };
         one.map(|c| format!("{c},{c}"))
     })
 }
@@ -1209,8 +1395,15 @@ fn labwc_target() -> String {
 
 /// Active window border steps: a color — our file with the block, `None` — remove
 /// the block (the person keeps their colors). `labwc_prev` — the previous labwc key.
-fn wm_steps(io: &dyn LookIo, ctx: &AccentCtx, color: Option<Rgb>, labwc_prev: Option<String>) -> Vec<LookStep> {
-    let Some(wm) = border_wm(&ctx.de) else { return Vec::new() };
+fn wm_steps(
+    io: &dyn LookIo,
+    ctx: &AccentCtx,
+    color: Option<Rgb>,
+    labwc_prev: Option<String>,
+) -> Vec<LookStep> {
+    let Some(wm) = border_wm(&ctx.de) else {
+        return Vec::new();
+    };
     let look = ctx.look();
     let notify = |args: &[&str]| LookStep::Notify(vec![argv(args)]);
     let mut steps = Vec::new();
@@ -1220,20 +1413,32 @@ fn wm_steps(io: &dyn LookIo, ctx: &AccentCtx, color: Option<Rgb>, labwc_prev: Op
         let value = color.map(|c| c.hex()).or(labwc_prev);
         let after = crate::window_buttons::themerc_with(&before, LABWC_KEY, value.as_deref());
         if after != before {
-            steps.push(LookStep::WriteFile { path, content: after });
+            steps.push(LookStep::WriteFile {
+                path,
+                content: after,
+            });
             steps.push(notify(&["labwc", "--reconfigure"]));
         }
         return steps;
     }
     match color {
         Some(c) => {
-            steps.push(LookStep::Wm(wm_include(&look, wm, WM_TAG, WM_STEM, &move |s| wm_border_content(s, c))));
+            steps.push(LookStep::Wm(wm_include(
+                &look,
+                wm,
+                WM_TAG,
+                WM_STEM,
+                &move |s| wm_border_content(s, c),
+            )));
             if wm == "sway" {
                 // sway does not reread its config by itself, and `reload` restarts
                 // its swaybg over Rexon's wallpaper — so we tell it the color with a command.
                 let text = accent_foreground(c, true).hex();
                 let h = c.hex();
-                steps.push(notify(&["swaymsg", &format!("client.focused {h} {h} {text} {h} {h}")]));
+                steps.push(notify(&[
+                    "swaymsg",
+                    &format!("client.focused {h} {h} {text} {h} {h}"),
+                ]));
             }
         }
         None => {
@@ -1242,7 +1447,10 @@ fn wm_steps(io: &dyn LookIo, ctx: &AccentCtx, color: Option<Rgb>, labwc_prev: Op
                 if let Some(text) = io.read(&t.config) {
                     let back = without_block(&text, t.syntax, WM_TAG);
                     if back != text {
-                        steps.push(LookStep::WriteFile { path: t.config.clone(), content: back });
+                        steps.push(LookStep::WriteFile {
+                            path: t.config.clone(),
+                            content: back,
+                        });
                     }
                 }
             }
@@ -1262,7 +1470,12 @@ fn wm_steps(io: &dyn LookIo, ctx: &AccentCtx, color: Option<Rgb>, labwc_prev: Op
 
 /// Record the choice. `wallpaper` — the current desktop wallpaper picture (for "from
 /// the wallpaper" outside Plasma and if Plasma gave no color). `(succeeded, text)`.
-pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn Fn() -> Option<String>) -> (bool, String) {
+pub fn apply(
+    io: &dyn LookIo,
+    ctx: &AccentCtx,
+    change: Change,
+    wallpaper: &dyn Fn() -> Option<String>,
+) -> (bool, String) {
     let native = native_way(&ctx.de);
     let way = crate::shell_palette::scheme_way(&ctx.de);
     if native != Native::Deepin && matches!(way, SchemeWay::Unavailable) {
@@ -1272,7 +1485,11 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
         Change::Scheme => None,
         Change::Custom(c) => Some(c),
         Change::Wallpaper => {
-            let from_plasma = if native == Native::Plasma { plasma_wallpaper_color(io) } else { None };
+            let from_plasma = if native == Native::Plasma {
+                plasma_wallpaper_color(io)
+            } else {
+                None
+            };
             match from_plasma.or_else(|| wallpaper().and_then(|p| wallpaper_accent_file(&p))) {
                 Some(c) => Some(c),
                 None => {
@@ -1297,14 +1514,18 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
     }
     let gnome_key = native == Native::Gnome && gsettings_has(io, GNOME_SCHEMA, GNOME_KEY);
     let xapp_key = native == Native::Xapp && gsettings_has(io, XAPP_SCHEMA, XAPP_KEY);
-    let pantheon_key = native == Native::Pantheon && gsettings_has(io, PANTHEON_SCHEMA, PANTHEON_KEY);
+    let pantheon_key =
+        native == Native::Pantheon && gsettings_has(io, PANTHEON_SCHEMA, PANTHEON_KEY);
     for (on, schema, key) in [
         (gnome_key, GNOME_SCHEMA, GNOME_KEY),
         (xapp_key, XAPP_SCHEMA, XAPP_KEY),
         (pantheon_key, PANTHEON_SCHEMA, PANTHEON_KEY),
     ] {
         if on {
-            memo.remember(&gsettings_target(schema, key), gsettings_read(io, schema, key));
+            memo.remember(
+                &gsettings_target(schema, key),
+                gsettings_read(io, schema, key),
+            );
         }
     }
     if native == Native::Cosmic && memo.prev(COSMIC_TARGET).is_none() {
@@ -1334,17 +1555,31 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
         memo.remember(WM_TARGET, None);
         if wm == "labwc" {
             let path = crate::window_buttons::labwc_override_path(&ctx.look());
-            let prev = io.read(&path).and_then(|t| crate::window_buttons::themerc_value(&t, LABWC_KEY));
+            let prev = io
+                .read(&path)
+                .and_then(|t| crate::window_buttons::themerc_value(&t, LABWC_KEY));
             memo.remember(&labwc_target(), prev);
         }
     }
     if !save_memo(io, ctx, &memo) {
-        return (false, trf("Couldn't save the accent color: %1 could not be written.", &[&ctx.memo_file().to_string_lossy()]));
+        return (
+            false,
+            trf(
+                "Couldn't save the accent color: %1 could not be written.",
+                &[&ctx.memo_file().to_string_lossy()],
+            ),
+        );
     }
 
     let new_kg = ini_apply(Some(&kg), &edits);
     if new_kg != kg && !io.write(&kg_path.to_string_lossy(), &new_kg) {
-        return (false, trf("Couldn't save the accent color: %1 could not be written.", &[&kg_path.to_string_lossy()]));
+        return (
+            false,
+            trf(
+                "Couldn't save the accent color: %1 could not be written.",
+                &[&kg_path.to_string_lossy()],
+            ),
+        );
     }
 
     let mut parts: Vec<String> = Vec::new();
@@ -1359,15 +1594,20 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
             let value = match color {
                 Some(c) => Some(nearest_gnome(c).to_string()),
                 // "As in the theme": GNOME has no "from the scheme" of its own — what was there before Rexon.
-                None => memo.prev(&gsettings_target(GNOME_SCHEMA, GNOME_KEY)).flatten(),
+                None => memo
+                    .prev(&gsettings_target(GNOME_SCHEMA, GNOME_KEY))
+                    .flatten(),
             };
             if let Some(v) = value {
                 if let Err(why) = gsettings_write(io, GNOME_SCHEMA, GNOME_KEY, &v) {
                     return failed(why);
                 }
                 if color.is_some() {
-                    // TRANSLATORS: %1 is a color name such as “blue”.
-                    parts.push(trf("GTK 4 apps got the closest GNOME accent color: %1.", &[&gnome_label(&v)]));
+                    parts.push(trf(
+                        // TRANSLATORS: %1 is a color name such as “blue”.
+                        "GTK 4 apps got the closest GNOME accent color: %1.",
+                        &[&gnome_label(&v)],
+                    ));
                 }
             }
         }
@@ -1377,7 +1617,9 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
                 return failed(why);
             }
             if color.is_some() {
-                parts.push(tr("GTK 4 apps get it unless the GTK theme sets its own accent color."));
+                parts.push(tr(
+                    "GTK 4 apps get it unless the GTK theme sets its own accent color.",
+                ));
             }
         }
         Native::Pantheon if pantheon_key => {
@@ -1386,17 +1628,24 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
             let value = match change {
                 Change::Wallpaper => Some("automatic".to_string()),
                 Change::Custom(c) => Some(nearest_pantheon(c).to_string()),
-                Change::Scheme => memo.prev(&gsettings_target(PANTHEON_SCHEMA, PANTHEON_KEY)).flatten(),
+                Change::Scheme => memo
+                    .prev(&gsettings_target(PANTHEON_SCHEMA, PANTHEON_KEY))
+                    .flatten(),
             };
             if let Some(v) = value {
                 if let Err(why) = gsettings_write(io, PANTHEON_SCHEMA, PANTHEON_KEY, &v) {
                     return failed(why);
                 }
                 match change {
-                    Change::Wallpaper => parts.push(tr("Pantheon takes its accent color from the wallpaper itself.")),
+                    Change::Wallpaper => parts.push(tr(
+                        "Pantheon takes its accent color from the wallpaper itself.",
+                    )),
                     Change::Custom(_) => {
-                        // TRANSLATORS: %1 is a color name such as “mint”.
-                        parts.push(trf("Pantheon got the closest elementary accent color: %1.", &[&pantheon_label(&v)]))
+                        parts.push(trf(
+                            // TRANSLATORS: %1 is a color name such as “mint”.
+                            "Pantheon got the closest elementary accent color: %1.",
+                            &[&pantheon_label(&v)],
+                        ))
                     }
                     Change::Scheme => {}
                 }
@@ -1405,7 +1654,10 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
         Native::Cosmic => {
             let value = match color {
                 Some(c) => cosmic_accent_value(c),
-                None => memo.prev(COSMIC_TARGET).flatten().unwrap_or_else(|| "None".into()),
+                None => memo
+                    .prev(COSMIC_TARGET)
+                    .flatten()
+                    .unwrap_or_else(|| "None".into()),
             };
             if let Err(why) = cosmic_set(io, ctx, &value) {
                 return failed(why);
@@ -1439,7 +1691,11 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
             let edits: Vec<IniEdit> = LXQT_KEYS
                 .iter()
                 .zip(values)
-                .map(|(k, v)| IniEdit { group: "Palette".into(), key: k.to_string(), value: v })
+                .map(|(k, v)| IniEdit {
+                    group: "Palette".into(),
+                    key: k.to_string(),
+                    value: v,
+                })
                 .collect();
             let new = ini_apply(Some(&lxqt_text), &edits);
             if new != lxqt_text && !io.write(&lxqt_path.to_string_lossy(), &new) {
@@ -1455,14 +1711,21 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
             return failed(why);
         }
         if color.is_some() {
-            parts.push(trf("The border of the active window in %1 got it.", &[&de_label(&ctx.de)]));
+            parts.push(trf(
+                "The border of the active window in %1 got it.",
+                &[&de_label(&ctx.de)],
+            ));
         }
     }
     match reapply_layer(io, ctx) {
-        Some(Ok(())) => parts.push(tr("KDE and Qt apps got it; apps that are already open pick it up after a restart.")),
+        Some(Ok(())) => parts.push(tr(
+            "KDE and Qt apps got it; apps that are already open pick it up after a restart.",
+        )),
         Some(Err(why)) => return (false, why),
         None if matches!(way, SchemeWay::Layer { .. }) && !lxqt_direct => {
-            parts.push(tr("KDE and Qt apps get it once you apply a color scheme in this section."));
+            parts.push(tr(
+                "KDE and Qt apps get it once you apply a color scheme in this section.",
+            ));
         }
         None => {}
     }
@@ -1473,7 +1736,10 @@ pub fn apply(io: &dyn LookIo, ctx: &AccentCtx, change: Change, wallpaper: &dyn F
 pub fn revert(io: &dyn LookIo, ctx: &AccentCtx) -> (bool, String) {
     let memo = read_memo(io, ctx);
     if memo.entries.is_empty() {
-        return (true, tr("Nothing to return: Rexon has not changed the accent color."));
+        return (
+            true,
+            tr("Nothing to return: Rexon has not changed the accent color."),
+        );
     }
     let failed = |why: String| (false, trf("Couldn't return the accent color: %1", &[&why]));
     let kg_path = ctx.kdeglobals();
@@ -1484,9 +1750,17 @@ pub fn revert(io: &dyn LookIo, ctx: &AccentCtx) -> (bool, String) {
     let mut lxqt_edits = Vec::new();
     for e in &memo.entries {
         if let Some(key) = e.target.strip_prefix("kde:") {
-            edits.push(IniEdit { group: "General".into(), key: key.into(), value: e.prev.clone() });
+            edits.push(IniEdit {
+                group: "General".into(),
+                key: key.into(),
+                value: e.prev.clone(),
+            });
         } else if let Some(key) = e.target.strip_prefix("lxqt:") {
-            lxqt_edits.push(IniEdit { group: "Palette".into(), key: key.into(), value: e.prev.clone() });
+            lxqt_edits.push(IniEdit {
+                group: "Palette".into(),
+                key: key.into(),
+                value: e.prev.clone(),
+            });
         } else if let Some(rest) = e.target.strip_prefix("gsettings:") {
             if let Some((schema, key)) = rest.split_once(':') {
                 let res = match &e.prev {
@@ -1516,12 +1790,24 @@ pub fn revert(io: &dyn LookIo, ctx: &AccentCtx) -> (bool, String) {
     }
     let new_kg = ini_apply(Some(&kg), &edits);
     if new_kg != kg && !io.write(&kg_path.to_string_lossy(), &new_kg) {
-        return (false, trf("Couldn't save the accent color: %1 could not be written.", &[&kg_path.to_string_lossy()]));
+        return (
+            false,
+            trf(
+                "Couldn't save the accent color: %1 could not be written.",
+                &[&kg_path.to_string_lossy()],
+            ),
+        );
     }
     if !lxqt_edits.is_empty() {
         let new = ini_apply(Some(&lxqt_text), &lxqt_edits);
         if new != lxqt_text && !io.write(&lxqt_path.to_string_lossy(), &new) {
-            return (false, trf("Couldn't save the accent color: %1 could not be written.", &[&lxqt_path.to_string_lossy()]));
+            return (
+                false,
+                trf(
+                    "Couldn't save the accent color: %1 could not be written.",
+                    &[&lxqt_path.to_string_lossy()],
+                ),
+            );
         }
     }
     if native_way(&ctx.de) == Native::Plasma {
@@ -1533,7 +1819,13 @@ pub fn revert(io: &dyn LookIo, ctx: &AccentCtx) -> (bool, String) {
         return (false, why);
     }
     if !save_memo(io, ctx, &AccentMemo::default()) {
-        return (false, trf("Couldn't save the accent color: %1 could not be written.", &[&ctx.memo_file().to_string_lossy()]));
+        return (
+            false,
+            trf(
+                "Couldn't save the accent color: %1 could not be written.",
+                &[&ctx.memo_file().to_string_lossy()],
+            ),
+        );
     }
     (true, tr("The accent color is back as it was before Rexon."))
 }
@@ -1554,7 +1846,9 @@ pub fn follow_wallpaper(io: &dyn LookIo, ctx: &AccentCtx, picture: &str) -> Opti
         return None;
     }
     let path = picture.to_string();
-    Some(apply(io, ctx, Change::Wallpaper, &move || Some(path.clone())))
+    Some(apply(io, ctx, Change::Wallpaper, &move || {
+        Some(path.clone())
+    }))
 }
 
 /// Open COSMIC "Appearance".
@@ -1582,7 +1876,9 @@ pub fn live_apply(change: &str) -> (bool, String) {
     // The accent changes the theme colors: terminals that take them get a readable pair
     // (under the colors section's record: its "Restore as it was" restores the terminal too).
     if ok {
-        if let Some(line) = crate::terminal_guard::guard_live(&ctx.de, "colors", &tr("Accent color"), None) {
+        if let Some(line) =
+            crate::terminal_guard::guard_live(&ctx.de, "colors", &tr("Accent color"), None)
+        {
             msg.push('\n');
             msg.push_str(&line);
         }
@@ -1596,9 +1892,19 @@ pub fn live_revert() -> (bool, String) {
 
 /// Rexon set the picture `picture` as the wallpaper — see [`follow_wallpaper`].
 pub fn live_follow_wallpaper(picture: &str) {
-    if let Some((ok, msg)) = follow_wallpaper(&crate::animations::SystemIo, &AccentCtx::live(), picture) {
-        let level = if ok { crate::applog::Level::Info } else { crate::applog::Level::Warn };
-        crate::applog::write(level, "accent", &format!("цвет акцента по новым обоям: {msg}"));
+    if let Some((ok, msg)) =
+        follow_wallpaper(&crate::animations::SystemIo, &AccentCtx::live(), picture)
+    {
+        let level = if ok {
+            crate::applog::Level::Info
+        } else {
+            crate::applog::Level::Warn
+        };
+        crate::applog::write(
+            level,
+            "accent",
+            &format!("цвет акцента по новым обоям: {msg}"),
+        );
     }
 }
 
@@ -1625,22 +1931,40 @@ mod tests {
     #[test]
     fn kde_helpers_match_qt() {
         // accentBackground: accent 0.7 over white — the channels are truncated.
-        assert_eq!(accent_background(Rgb(61, 174, 233), Rgb(255, 255, 255)), Rgb(119, 198, 239));
+        assert_eq!(
+            accent_background(Rgb(61, 174, 233), Rgb(255, 255, 255)),
+            Rgb(119, 198, 239)
+        );
         // A light background under the accent — black text, a dark one — white.
         assert_eq!(accent_foreground(Rgb(232, 203, 45), true), Rgb(0, 0, 0));
         assert_eq!(accent_foreground(Rgb(20, 20, 60), true), Rgb(255, 255, 255));
         // Tinting with a share of 0 — the same color.
-        assert_eq!(tint(Rgb(49, 54, 59), Rgb(233, 58, 154), 0.0), Rgb(49, 54, 59));
+        assert_eq!(
+            tint(Rgb(49, 54, 59), Rgb(233, 58, 154), 0.0),
+            Rgb(49, 54, 59)
+        );
         assert!((contrast_ratio(Rgb(0, 0, 0), Rgb(255, 255, 255)) - 21.0).abs() < 1e-9);
     }
 
     #[test]
     fn transparent_accent_means_from_scheme() {
-        assert_eq!(accent_from_kdeglobals("[General]\nAccentColor=0,0,0,0\n"), None);
-        assert_eq!(accent_from_kdeglobals("[General]\nAccentColor=#00000000\n"), None);
+        assert_eq!(
+            accent_from_kdeglobals("[General]\nAccentColor=0,0,0,0\n"),
+            None
+        );
+        assert_eq!(
+            accent_from_kdeglobals("[General]\nAccentColor=#00000000\n"),
+            None
+        );
         assert_eq!(accent_from_kdeglobals("[General]\nColorScheme=X\n"), None);
-        assert_eq!(accent_from_kdeglobals("[General]\nAccentColor=233,58,154\n"), Some(Rgb(233, 58, 154)));
-        assert_eq!(accent_from_kdeglobals("[General]\nAccentColor=#e93a9a\n"), Some(Rgb(233, 58, 154)));
+        assert_eq!(
+            accent_from_kdeglobals("[General]\nAccentColor=233,58,154\n"),
+            Some(Rgb(233, 58, 154))
+        );
+        assert_eq!(
+            accent_from_kdeglobals("[General]\nAccentColor=#e93a9a\n"),
+            Some(Rgb(233, 58, 154))
+        );
     }
 
     #[test]
@@ -1654,7 +1978,13 @@ mod tests {
     #[test]
     fn wallpaper_color_takes_the_dominant_hue() {
         // Three quarters blue sky, a quarter gray asphalt.
-        let img = image::RgbImage::from_fn(40, 40, |_, y| if y < 30 { image::Rgb([40, 110, 220]) } else { image::Rgb([90, 90, 90]) });
+        let img = image::RgbImage::from_fn(40, 40, |_, y| {
+            if y < 30 {
+                image::Rgb([40, 110, 220])
+            } else {
+                image::Rgb([90, 90, 90])
+            }
+        });
         let c = wallpaper_accent(&img).unwrap();
         assert_eq!(nearest_gnome(c), "blue", "{c:?}");
         // A gray picture — a gray accent.
@@ -1671,26 +2001,68 @@ mod tests {
     fn accent_edits_recolor_selection_links_and_focus() {
         let accent = Rgb(233, 58, 154);
         let edits = scheme_accent_edits(PLAIN, accent);
-        let get = |g: &str, k: &str| edits.iter().rev().find(|e| e.group == g && e.key == k).and_then(|e| e.value.clone());
-        assert_eq!(get("Colors:View", "DecorationFocus").as_deref(), Some("233,58,154"));
-        assert_eq!(get("Colors:Window", "ForegroundActive").as_deref(), Some("233,58,154"));
+        let get = |g: &str, k: &str| {
+            edits
+                .iter()
+                .rev()
+                .find(|e| e.group == g && e.key == k)
+                .and_then(|e| e.value.clone())
+        };
+        assert_eq!(
+            get("Colors:View", "DecorationFocus").as_deref(),
+            Some("233,58,154")
+        );
+        assert_eq!(
+            get("Colors:Window", "ForegroundActive").as_deref(),
+            Some("233,58,154")
+        );
         let sel = Rgb::parse(&get("Colors:Selection", "BackgroundNormal").unwrap()).unwrap();
         assert_eq!(sel, accent_background(accent, Rgb(20, 22, 24)));
         // Values written by the real `plasma-apply-colorscheme
         // --accent-color '#e93a9a'` (Plasma 6.8.2) over Breeze Dark: the same
         // view and selection backgrounds as PLAIN.
-        assert_eq!(get("Colors:Selection", "BackgroundNormal").as_deref(), Some("169,47,115"));
-        assert_eq!(get("Colors:Selection", "BackgroundAlternate").as_deref(), Some("169,47,115"));
-        assert_eq!(get("Colors:Selection", "ForegroundNormal").as_deref(), Some("255,255,255"));
-        assert_eq!(get("Colors:Selection", "ForegroundLink").as_deref(), Some("170,42,112"));
-        assert_eq!(get("Colors:View", "ForegroundLink").as_deref(), Some("233,58,154"));
-        assert_eq!(get("Colors:Button", "BackgroundAlternate").as_deref(), Some("175,53,122"));
-        assert!(get("Colors:Header", "DecorationFocus").is_none(), "без своего заголовка группа не появляется");
-        assert!(edits.iter().all(|e| e.group != "WM"), "без подкраски и акцентного заголовка WM не трогается");
+        assert_eq!(
+            get("Colors:Selection", "BackgroundNormal").as_deref(),
+            Some("169,47,115")
+        );
+        assert_eq!(
+            get("Colors:Selection", "BackgroundAlternate").as_deref(),
+            Some("169,47,115")
+        );
+        assert_eq!(
+            get("Colors:Selection", "ForegroundNormal").as_deref(),
+            Some("255,255,255")
+        );
+        assert_eq!(
+            get("Colors:Selection", "ForegroundLink").as_deref(),
+            Some("170,42,112")
+        );
+        assert_eq!(
+            get("Colors:View", "ForegroundLink").as_deref(),
+            Some("233,58,154")
+        );
+        assert_eq!(
+            get("Colors:Button", "BackgroundAlternate").as_deref(),
+            Some("175,53,122")
+        );
+        assert!(
+            get("Colors:Header", "DecorationFocus").is_none(),
+            "без своего заголовка группа не появляется"
+        );
+        assert!(
+            edits.iter().all(|e| e.group != "WM"),
+            "без подкраски и акцентного заголовка WM не трогается"
+        );
         // A scheme with tinting (like Oxygen Dark): window titles — the KDE reference.
         let tinted = "[Colors:Window]\nBackgroundNormal=38,36,35\n\n[General]\nTintFactor=0.15\n";
         let edits = scheme_accent_edits(tinted, accent);
-        let wm = |k: &str| edits.iter().rev().find(|e| e.group == "WM" && e.key == k).and_then(|e| e.value.clone());
+        let wm = |k: &str| {
+            edits
+                .iter()
+                .rev()
+                .find(|e| e.group == "WM" && e.key == k)
+                .and_then(|e| e.value.clone())
+        };
         assert_eq!(wm("inactiveBackground").as_deref(), Some("50,29,37"));
         assert_eq!(wm("inactiveForeground").as_deref(), Some("172,164,167"));
         // Qt palette from the tinted scheme — selection in the accent color.
@@ -1721,7 +2093,10 @@ mod tests {
                 return (true, String::new());
             }
             if a(0) == "dbus-send" && a(5).ends_with("GetActiveColors") {
-                return (true, format!("method return time=1.0\n   string \"{}\"\n", self.deepin));
+                return (
+                    true,
+                    format!("method return time=1.0\n   string \"{}\"\n", self.deepin),
+                );
             }
             if a(1) == "get" {
                 return (true, format!("'{}'\n", self.gnome_value));
@@ -1748,7 +2123,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rexon-accent-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(".config")).unwrap();
-        let get = |k: &str| if k == "HOME" { root.to_string_lossy().into_owned() } else { String::new() };
+        let get = |k: &str| {
+            if k == "HOME" {
+                root.to_string_lossy().into_owned()
+            } else {
+                String::new()
+            }
+        };
         let scheme = SchemeCtx {
             de_id: de.into(),
             home: crate::shell_palette::PaletteHome::from_env(get),
@@ -1756,7 +2137,13 @@ mod tests {
             session_platform_theme: String::new(),
             qt_desktop_installed: false,
         };
-        (root, AccentCtx { de: de.into(), scheme })
+        (
+            root,
+            AccentCtx {
+                de: de.into(),
+                scheme,
+            },
+        )
     }
 
     #[test]
@@ -1764,25 +2151,52 @@ mod tests {
         let (root, ctx) = home("kde", "kde");
         let kg = root.join(".config/kdeglobals");
         std::fs::write(&kg, "[General]\nColorScheme=BreezeDark\n").unwrap();
-        let io = FakeIo { tools: vec!["dbus-send"], calls: RefCell::new(Vec::new()), gnome_value: String::new(), ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["dbus-send"],
+            calls: RefCell::new(Vec::new()),
+            gnome_value: String::new(),
+            ..Default::default()
+        };
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
         let text = std::fs::read_to_string(&kg).unwrap();
-        assert_eq!(ini_get(&text, "General", "AccentColor").as_deref(), Some("233,58,154"));
-        assert_eq!(ini_get(&text, "General", "LastUsedCustomAccentColor").as_deref(), Some("233,58,154"));
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["plasma-apply-colorscheme", "--accent-color", "#e93a9a"]));
+        assert_eq!(
+            ini_get(&text, "General", "AccentColor").as_deref(),
+            Some("233,58,154")
+        );
+        assert_eq!(
+            ini_get(&text, "General", "LastUsedCustomAccentColor").as_deref(),
+            Some("233,58,154")
+        );
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["plasma-apply-colorscheme", "--accent-color", "#e93a9a"])
+        );
         let st = read_state(&io, &ctx);
-        assert_eq!((st.mode.as_str(), st.color.as_str(), st.can_revert), ("custom", "#e93a9a", true));
+        assert_eq!(
+            (st.mode.as_str(), st.color.as_str(), st.can_revert),
+            ("custom", "#e93a9a", true)
+        );
 
         let (ok, _) = apply(&io, &ctx, Change::Scheme, &|| None);
         assert!(ok);
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["plasma-apply-colorscheme", "--accent-color", "transparent"]));
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["plasma-apply-colorscheme", "--accent-color", "transparent"])
+        );
         let st = read_state(&io, &ctx);
-        assert_eq!((st.mode.as_str(), st.custom.as_str()), ("scheme", "#e93a9a"), "свой цвет запомнен");
+        assert_eq!(
+            (st.mode.as_str(), st.custom.as_str()),
+            ("scheme", "#e93a9a"),
+            "свой цвет запомнен"
+        );
 
         let (ok, msg) = revert(&io, &ctx);
         assert!(ok, "{msg}");
-        assert_eq!(std::fs::read_to_string(&kg).unwrap(), "[General]\nColorScheme=BreezeDark\n");
+        assert_eq!(
+            std::fs::read_to_string(&kg).unwrap(),
+            "[General]\nColorScheme=BreezeDark\n"
+        );
         assert!(!ctx.memo_file().exists());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1790,35 +2204,66 @@ mod tests {
     #[test]
     fn gnome_gets_nearest_name_and_qt_waits_for_a_scheme() {
         let (root, ctx) = home("gnome", "gnome");
-        let io = FakeIo { tools: vec!["gsettings"], calls: RefCell::new(Vec::new()), gnome_value: "purple".into(), ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["gsettings"],
+            calls: RefCell::new(Vec::new()),
+            gnome_value: "purple".into(),
+            ..Default::default()
+        };
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(61, 212, 37)), &|| None);
         assert!(ok, "{msg}");
         assert!(
-            io.calls.borrow().iter().any(|c| *c == argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'green'"])),
+            io.calls
+                .borrow()
+                .iter()
+                .any(|c| *c == argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'green'"])),
             "{:?}",
             io.calls.borrow()
         );
-        assert!(io.calls.borrow().iter().all(|c| c[0] != "plasma-apply-colorscheme"));
-        assert!(msg.contains("color scheme"), "без слоя честно сказано, когда получат Qt: {msg}");
+        assert!(io
+            .calls
+            .borrow()
+            .iter()
+            .all(|c| c[0] != "plasma-apply-colorscheme"));
+        assert!(
+            msg.contains("color scheme"),
+            "без слоя честно сказано, когда получат Qt: {msg}"
+        );
         // "As in the theme" — what was there before Rexon.
         let (ok, _) = apply(&io, &ctx, Change::Scheme, &|| None);
         assert!(ok);
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'purple'"]));
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'purple'"])
+        );
         let (ok, _) = revert(&io, &ctx);
         assert!(ok);
-        assert!(!root.join(".config/kdeglobals").exists() || std::fs::read_to_string(root.join(".config/kdeglobals")).unwrap().trim().is_empty());
+        assert!(
+            !root.join(".config/kdeglobals").exists()
+                || std::fs::read_to_string(root.join(".config/kdeglobals"))
+                    .unwrap()
+                    .trim()
+                    .is_empty()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn wallpaper_outside_plasma_needs_a_picture() {
         let (root, ctx) = home("wp", "mate");
-        let io = FakeIo { tools: vec![], calls: RefCell::new(Vec::new()), gnome_value: String::new(), ..Default::default() };
+        let io = FakeIo {
+            tools: vec![],
+            calls: RefCell::new(Vec::new()),
+            gnome_value: String::new(),
+            ..Default::default()
+        };
         let (ok, msg) = apply(&io, &ctx, Change::Wallpaper, &|| None);
         assert!(!ok && msg.contains("wallpaper"), "{msg}");
         assert!(!ctx.memo_file().exists(), "отказ до записи");
         let pic = root.join("wall.png");
-        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60])).save(&pic).unwrap();
+        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60]))
+            .save(&pic)
+            .unwrap();
         let p = pic.to_string_lossy().into_owned();
         let (ok, msg) = apply(&io, &ctx, Change::Wallpaper, &|| Some(p.clone()));
         assert!(ok, "{msg}");
@@ -1829,7 +2274,12 @@ mod tests {
     }
 
     fn calls_with(io: &FakeIo, needle: &str) -> Vec<Vec<String>> {
-        io.calls.borrow().iter().filter(|c| c.iter().any(|a| a.contains(needle))).cloned().collect()
+        io.calls
+            .borrow()
+            .iter()
+            .filter(|c| c.iter().any(|a| a.contains(needle)))
+            .cloned()
+            .collect()
     }
 
     /// Real output of `cosmic-settings appearance export` (1.11.0, a separate
@@ -1838,17 +2288,38 @@ mod tests {
 
     #[test]
     fn ron_accent_field_is_the_top_level_one() {
-        assert_eq!(ron_field(COSMIC_EXPORT, "accent").as_deref(), Some("Some(\"#63D0DFFF\")"));
+        assert_eq!(
+            ron_field(COSMIC_EXPORT, "accent").as_deref(),
+            Some("Some(\"#63D0DFFF\")")
+        );
         // The palette's `accent_blue` and `accent_text` are other fields.
         assert_eq!(ron_field(COSMIC_EXPORT, "accent_blue"), None);
-        let new = ron_with_field(COSMIC_EXPORT, "accent", &cosmic_accent_value(Rgb(233, 58, 154))).unwrap();
-        assert_eq!(ron_field(&new, "accent").as_deref(), Some("Some(\"#E93A9AFF\")"));
-        assert_eq!(new.lines().count(), COSMIC_EXPORT.lines().count(), "прочее не тронуто");
+        let new = ron_with_field(
+            COSMIC_EXPORT,
+            "accent",
+            &cosmic_accent_value(Rgb(233, 58, 154)),
+        )
+        .unwrap();
+        assert_eq!(
+            ron_field(&new, "accent").as_deref(),
+            Some("Some(\"#E93A9AFF\")")
+        );
+        assert_eq!(
+            new.lines().count(),
+            COSMIC_EXPORT.lines().count(),
+            "прочее не тронуто"
+        );
         assert!(new.contains("accent_blue: \"#63D0DFFF\""));
-        assert_eq!(ron_field(&new, "success").as_deref(), Some("Some(\"#5EDB8CFF\")"));
+        assert_eq!(
+            ron_field(&new, "success").as_deref(),
+            Some("Some(\"#5EDB8CFF\")")
+        );
         // A multi-line value and a field that does not exist.
         let multi = "(\n    a: 1,\n    accent: Some((\n        red: 0.5,\n        green: 0.1,\n        blue: 0.2,\n    )),\n    b: \"x)\",\n)";
-        assert_eq!(ron_with_field(multi, "accent", "None").unwrap(), "(\n    a: 1,\n    accent: None,\n    b: \"x)\",\n)");
+        assert_eq!(
+            ron_with_field(multi, "accent", "None").unwrap(),
+            "(\n    a: 1,\n    accent: None,\n    b: \"x)\",\n)"
+        );
         let added = ron_with_field("(\n    a: 1,\n)", "accent", "None").unwrap();
         assert_eq!(ron_field(&added, "accent").as_deref(), Some("None"));
     }
@@ -1856,13 +2327,19 @@ mod tests {
     #[test]
     fn cosmic_rebuilds_its_theme_through_cosmic_settings_and_reverts() {
         let (root, ctx) = home("cosmic", "cosmic");
-        let io = FakeIo { tools: vec!["cosmic-settings"], ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["cosmic-settings"],
+            ..Default::default()
+        };
         *io.cosmic.borrow_mut() = COSMIC_EXPORT.to_string();
         let st = read_state(&io, &ctx);
         assert!(st.available && st.note.contains("COSMIC"), "{}", st.note);
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
-        assert_eq!(ron_field(&io.cosmic.borrow(), "accent").as_deref(), Some("Some(\"#E93A9AFF\")"));
+        assert_eq!(
+            ron_field(&io.cosmic.borrow(), "accent").as_deref(),
+            Some("Some(\"#E93A9AFF\")")
+        );
         assert_eq!(calls_with(&io, "import").len(), 1);
         assert!(!ctx.cosmic_file().exists(), "рабочий файл убран");
         // "As in the theme" — the accent that was there before Rexon.
@@ -1870,12 +2347,19 @@ mod tests {
         assert!(ok);
         let (ok, _) = apply(&io, &ctx, Change::Scheme, &|| None);
         assert!(ok);
-        assert_eq!(ron_field(&io.cosmic.borrow(), "accent").as_deref(), Some("Some(\"#63D0DFFF\")"));
+        assert_eq!(
+            ron_field(&io.cosmic.borrow(), "accent").as_deref(),
+            Some("Some(\"#63D0DFFF\")")
+        );
         let (ok, _) = apply(&io, &ctx, Change::Custom(Rgb(1, 2, 3)), &|| None);
         assert!(ok);
         let (ok, msg) = revert(&io, &ctx);
         assert!(ok, "{msg}");
-        assert_eq!(*io.cosmic.borrow(), COSMIC_EXPORT, "построитель — ровно как был");
+        assert_eq!(
+            *io.cosmic.borrow(),
+            COSMIC_EXPORT,
+            "построитель — ровно как был"
+        );
         // Without cosmic-settings — a refusal before writing.
         let (root2, ctx2) = home("cosmic-none", "cosmic");
         let bare = FakeIo::default();
@@ -1889,18 +2373,38 @@ mod tests {
     #[test]
     fn deepin_sets_active_colors_over_dbus() {
         let (root, ctx) = home("dde", "deepin");
-        let io = FakeIo { tools: vec!["dbus-send"], deepin: "#0081FF,#0081FF".into(), ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["dbus-send"],
+            deepin: "#0081FF,#0081FF".into(),
+            ..Default::default()
+        };
         let st = read_state(&io, &ctx);
-        assert!(st.available && st.on_note, "раздела схем нет — блок над объяснением");
+        assert!(
+            st.available && st.on_note,
+            "раздела схем нет — блок над объяснением"
+        );
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
-        assert!(!msg.contains("color scheme"), "слоя схем в Deepin нет: {msg}");
+        assert!(
+            !msg.contains("color scheme"),
+            "слоя схем в Deepin нет: {msg}"
+        );
         let set = calls_with(&io, "SetActiveColors");
-        assert_eq!(set.last().unwrap().last().unwrap(), "string:#E93A9A,#E93A9A");
+        assert_eq!(
+            set.last().unwrap().last().unwrap(),
+            "string:#E93A9A,#E93A9A"
+        );
         assert_eq!(set.last().unwrap()[3], "--dest=org.deepin.dde.Appearance1");
         let (ok, _) = revert(&io, &ctx);
         assert!(ok);
-        assert_eq!(calls_with(&io, "SetActiveColors").last().unwrap().last().unwrap(), "string:#0081FF,#0081FF");
+        assert_eq!(
+            calls_with(&io, "SetActiveColors")
+                .last()
+                .unwrap()
+                .last()
+                .unwrap(),
+            "string:#0081FF,#0081FF"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1912,21 +2416,46 @@ mod tests {
         assert_eq!(nearest_pantheon(Rgb::parse("#e93a9a").unwrap()), "pink");
         assert_eq!(nearest_pantheon(Rgb::parse("#00d3b8").unwrap()), "mint");
         let (root, ctx) = home("pantheon", "pantheon");
-        let io = FakeIo { tools: vec!["gsettings"], gnome_value: "blue".into(), ..Default::default() };
-        let set = |v: &str| argv(&["gsettings", "set", PANTHEON_SCHEMA, PANTHEON_KEY, &format!("'{v}'")]);
-        let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb::parse("#00d3b8").unwrap()), &|| None);
+        let io = FakeIo {
+            tools: vec!["gsettings"],
+            gnome_value: "blue".into(),
+            ..Default::default()
+        };
+        let set = |v: &str| {
+            argv(&[
+                "gsettings",
+                "set",
+                PANTHEON_SCHEMA,
+                PANTHEON_KEY,
+                &format!("'{v}'"),
+            ])
+        };
+        let (ok, msg) = apply(
+            &io,
+            &ctx,
+            Change::Custom(Rgb::parse("#00d3b8").unwrap()),
+            &|| None,
+        );
         assert!(ok, "{msg}");
         assert_eq!(io.calls.borrow().last().unwrap(), &set("mint"));
         let pic = root.join("wall.png");
-        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60])).save(&pic).unwrap();
+        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60]))
+            .save(&pic)
+            .unwrap();
         let p = pic.to_string_lossy().into_owned();
         let (ok, _) = apply(&io, &ctx, Change::Wallpaper, &|| Some(p.clone()));
         assert!(ok);
         assert!(io.calls.borrow().contains(&set("automatic")));
-        assert!(read_state(&io, &ctx).note.contains("Pantheon follows the wallpaper itself"));
+        assert!(read_state(&io, &ctx)
+            .note
+            .contains("Pantheon follows the wallpaper itself"));
         let (ok, _) = apply(&io, &ctx, Change::Scheme, &|| None);
         assert!(ok);
-        assert_eq!(io.calls.borrow().last().unwrap(), &set("blue"), "как было до Rexon");
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &set("blue"),
+            "как было до Rexon"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1935,19 +2464,32 @@ mod tests {
         let (root, ctx) = home("lxqt", "lxqt");
         let conf = ctx.lxqt_conf();
         std::fs::create_dir_all(conf.parent().unwrap()).unwrap();
-        std::fs::write(&conf, "[General]\ntheme=frost\n\n[Palette]\nhighlight_color=#3daee9\n").unwrap();
+        std::fs::write(
+            &conf,
+            "[General]\ntheme=frost\n\n[Palette]\nhighlight_color=#3daee9\n",
+        )
+        .unwrap();
         let io = FakeIo::default();
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
         assert!(!msg.contains("once you apply"), "{msg}");
         let text = std::fs::read_to_string(&conf).unwrap();
-        assert_eq!(ini_get(&text, "Palette", "highlight_color").as_deref(), Some("#e93a9a"));
+        assert_eq!(
+            ini_get(&text, "Palette", "highlight_color").as_deref(),
+            Some("#e93a9a")
+        );
         // On light pink — black text (the same WCAG rule as KDE's).
-        assert_eq!(ini_get(&text, "Palette", "highlighted_text_color").as_deref(), Some("#000000"));
+        assert_eq!(
+            ini_get(&text, "Palette", "highlighted_text_color").as_deref(),
+            Some("#000000")
+        );
         let (ok, _) = revert(&io, &ctx);
         assert!(ok);
         let text = std::fs::read_to_string(&conf).unwrap();
-        assert_eq!(ini_get(&text, "Palette", "highlight_color").as_deref(), Some("#3daee9"));
+        assert_eq!(
+            ini_get(&text, "Palette", "highlight_color").as_deref(),
+            Some("#3daee9")
+        );
         assert_eq!(ini_get(&text, "Palette", "highlighted_text_color"), None);
         assert_eq!(ini_get(&text, "General", "theme").as_deref(), Some("frost"));
         let _ = std::fs::remove_dir_all(&root);
@@ -1963,15 +2505,24 @@ mod tests {
         let mine = "general {\n    col.active_border = rgba(33ccffee)\n}\n";
         std::fs::write(&conf, mine).unwrap();
         // Notify only what is "in place" (`LookStep::Notify`).
-        let io = FakeIo { tools: vec!["hyprctl", "swaymsg", "labwc"], ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["hyprctl", "swaymsg", "labwc"],
+            ..Default::default()
+        };
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
         assert!(msg.contains("border of the active window"), "{msg}");
         let own = std::fs::read_to_string(root.join(".config/hypr/rexon-accent.conf")).unwrap();
         assert!(own.contains("col.active_border = rgb(e93a9a)"), "{own}");
         let text = std::fs::read_to_string(&conf).unwrap();
-        assert!(text.starts_with(mine) && text.contains("source = "), "{text}");
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["hyprctl", "reload"]));
+        assert!(
+            text.starts_with(mine) && text.contains("source = "),
+            "{text}"
+        );
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["hyprctl", "reload"])
+        );
         let (ok, _) = apply(&io, &ctx, Change::Scheme, &|| None);
         assert!(ok);
         assert_eq!(std::fs::read_to_string(&conf).unwrap(), mine);
@@ -1986,11 +2537,20 @@ mod tests {
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(232, 203, 45)), &|| None);
         assert!(ok, "{msg}");
         let own = std::fs::read_to_string(root.join(".config/sway/rexon-accent.conf")).unwrap();
-        assert!(own.contains("client.focused #e8cb2d #e8cb2d #000000 #e8cb2d #e8cb2d"), "{own}");
+        assert!(
+            own.contains("client.focused #e8cb2d #e8cb2d #000000 #e8cb2d #e8cb2d"),
+            "{own}"
+        );
         let (ok, _) = revert(&io, &ctx);
         assert!(ok);
-        assert_eq!(std::fs::read_to_string(&conf).unwrap(), "client.focused #111111 #222222 #ffffff\n");
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["swaymsg", "client.focused #111111 #222222 #ffffff"]));
+        assert_eq!(
+            std::fs::read_to_string(&conf).unwrap(),
+            "client.focused #111111 #222222 #ffffff\n"
+        );
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["swaymsg", "client.focused #111111 #222222 #ffffff"])
+        );
         let _ = std::fs::remove_dir_all(&root);
 
         // niri: both the GNOME accent (portal) and the focus ring.
@@ -1998,28 +2558,50 @@ mod tests {
         let conf = root.join(".config/niri/config.kdl");
         std::fs::create_dir_all(conf.parent().unwrap()).unwrap();
         std::fs::write(&conf, "layout {\n}\n").unwrap();
-        let gio = FakeIo { tools: vec!["gsettings"], gnome_value: "blue".into(), ..Default::default() };
+        let gio = FakeIo {
+            tools: vec!["gsettings"],
+            gnome_value: "blue".into(),
+            ..Default::default()
+        };
         let (ok, msg) = apply(&gio, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
         let own = std::fs::read_to_string(root.join(".config/niri/rexon-accent.kdl")).unwrap();
         assert!(own.contains("active-color \"#e93a9a\""), "{own}");
-        assert!(gio.calls.borrow().iter().any(|c| *c == argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'pink'"])));
+        assert!(gio
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| *c == argv(&["gsettings", "set", GNOME_SCHEMA, GNOME_KEY, "'pink'"])));
         let _ = std::fs::remove_dir_all(&root);
 
         // labwc: the theme overrides key, rollback — to the previous value.
         let (root, ctx) = home("labwc", "labwc");
         let over = root.join(".config/labwc/themerc-override");
         std::fs::create_dir_all(over.parent().unwrap()).unwrap();
-        std::fs::write(&over, "border.width: 2\nwindow.active.border.color: #aaaaaa\n").unwrap();
+        std::fs::write(
+            &over,
+            "border.width: 2\nwindow.active.border.color: #aaaaaa\n",
+        )
+        .unwrap();
         let (ok, msg) = apply(&io, &ctx, Change::Custom(Rgb(233, 58, 154)), &|| None);
         assert!(ok, "{msg}");
         let text = std::fs::read_to_string(&over).unwrap();
-        assert!(text.contains("window.active.border.color: #e93a9a") && text.contains("border.width: 2"), "{text}");
-        assert_eq!(io.calls.borrow().last().unwrap(), &argv(&["labwc", "--reconfigure"]));
+        assert!(
+            text.contains("window.active.border.color: #e93a9a")
+                && text.contains("border.width: 2"),
+            "{text}"
+        );
+        assert_eq!(
+            io.calls.borrow().last().unwrap(),
+            &argv(&["labwc", "--reconfigure"])
+        );
         let (ok, _) = revert(&io, &ctx);
         assert!(ok);
         let text = std::fs::read_to_string(&over).unwrap();
-        assert!(text.contains("window.active.border.color: #aaaaaa"), "{text}");
+        assert!(
+            text.contains("window.active.border.color: #aaaaaa"),
+            "{text}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2029,7 +2611,11 @@ mod tests {
             let (root, ctx) = home(de, de);
             let st = read_state(&FakeIo::default(), &ctx);
             assert!(st.available);
-            assert!(st.note.contains("GTK Themes") && st.note.contains(&de_label(de)), "{}", st.note);
+            assert!(
+                st.note.contains("GTK Themes") && st.note.contains(&de_label(de)),
+                "{}",
+                st.note
+            );
             let _ = std::fs::remove_dir_all(&root);
         }
     }
@@ -2040,9 +2626,16 @@ mod tests {
         let io = FakeIo::default();
         let red = root.join("red.png");
         let blue = root.join("blue.png");
-        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60])).save(&red).unwrap();
-        image::RgbImage::from_pixel(16, 16, image::Rgb([40, 90, 220])).save(&blue).unwrap();
-        let (red, blue) = (red.to_string_lossy().into_owned(), blue.to_string_lossy().into_owned());
+        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 60]))
+            .save(&red)
+            .unwrap();
+        image::RgbImage::from_pixel(16, 16, image::Rgb([40, 90, 220]))
+            .save(&blue)
+            .unwrap();
+        let (red, blue) = (
+            red.to_string_lossy().into_owned(),
+            blue.to_string_lossy().into_owned(),
+        );
         // A custom color — the wallpaper does not touch it.
         let (ok, _) = apply(&io, &ctx, Change::Custom(Rgb(1, 2, 3)), &|| None);
         assert!(ok);
@@ -2052,7 +2645,10 @@ mod tests {
         let (ok, _) = apply(&io, &ctx, Change::Wallpaper, &move || Some(r.clone()));
         assert!(ok);
         let before = read_state(&io, &ctx).color;
-        assert!(follow_wallpaper(&io, &ctx, &red).is_none(), "та же картинка — делать нечего");
+        assert!(
+            follow_wallpaper(&io, &ctx, &red).is_none(),
+            "та же картинка — делать нечего"
+        );
         let (ok, msg) = follow_wallpaper(&io, &ctx, &blue).unwrap();
         assert!(ok, "{msg}");
         let st = read_state(&io, &ctx);
@@ -2062,7 +2658,11 @@ mod tests {
         assert!(st.note.contains("Rexon updates the color"), "{}", st.note);
         // Plasma handles the color itself.
         let (root2, kde) = home("follow-kde", "kde");
-        std::fs::write(root2.join(".config/kdeglobals"), "[General]\nAccentColor=1,2,3\naccentColorFromWallpaper=true\n").unwrap();
+        std::fs::write(
+            root2.join(".config/kdeglobals"),
+            "[General]\nAccentColor=1,2,3\naccentColorFromWallpaper=true\n",
+        )
+        .unwrap();
         assert!(follow_wallpaper(&io, &kde, &blue).is_none());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&root2);

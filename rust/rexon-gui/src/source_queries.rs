@@ -148,8 +148,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut SourceListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut SourceListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut SourceListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -173,8 +177,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut LibraryAddQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut LibraryAddQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut LibraryAddQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -198,8 +206,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut LibraryEditQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut LibraryEditQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut LibraryEditQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -223,8 +235,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut LibraryRemoveQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut LibraryRemoveQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut LibraryRemoveQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -248,8 +264,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut LibraryRelocateQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut LibraryRelocateQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut LibraryRelocateQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -273,8 +293,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut LibraryAutoDetectQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut LibraryAutoDetectQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut LibraryAutoDetectQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "sourcesChanged"]
@@ -437,8 +461,7 @@ pub mod qobject {
         fn reload(self: Pin<&mut LibraryAutoDetectQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut LibraryAutoDetectQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut LibraryAutoDetectQuery>, token: i64, frame: &QByteArray);
     }
 }
 

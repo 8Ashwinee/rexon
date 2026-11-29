@@ -210,14 +210,15 @@ pub fn ensure_private_dir(dir: &str, uid: u32) -> Result<(), BindError> {
         return Err(refuse("это не каталог".to_string()));
     }
     if meta.uid() != uid {
-        return Err(refuse(format!(
-            "владелец — uid {}, а не {uid}",
-            meta.uid()
-        )));
+        return Err(refuse(format!("владелец — uid {}, а не {uid}", meta.uid())));
     }
     if meta.mode() & 0o077 != 0 {
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| refuse(format!("права {:o} не исправляются: {e}", meta.mode() & 0o777)))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+            refuse(format!(
+                "права {:o} не исправляются: {e}",
+                meta.mode() & 0o777
+            ))
+        })?;
     }
     Ok(())
 }
@@ -308,7 +309,11 @@ pub fn valid_target(section: &str, subpage: &str) -> Option<(String, String)> {
         && crate::app::PAGE_TARGETS
             .iter()
             .map(|(_, s, p)| (*s, *p))
-            .chain(crate::cli::SINGLE_TAB_SECTIONS.iter().map(|(_, s, p)| (*s, *p)))
+            .chain(
+                crate::cli::SINGLE_TAB_SECTIONS
+                    .iter()
+                    .map(|(_, s, p)| (*s, *p)),
+            )
             .any(|(s, p)| s == section && p == subpage);
     let subpage = if known_subpage { subpage } else { "" };
     Some((section.to_string(), subpage.to_string()))
@@ -503,9 +508,9 @@ pub fn knock_expecting_owner(
 ) -> KnockOutcome {
     match exchange(socket_path, &show_request(target), owner_uid) {
         Ok(reply) if knock_accepted(&reply) => KnockOutcome::Raised,
-        Ok(reply) if trimmed(&reply).is_empty() => {
-            KnockOutcome::NoAnswer(format!("слушатель на {socket_path} закрыл соединение без ответа"))
-        }
+        Ok(reply) if trimmed(&reply).is_empty() => KnockOutcome::NoAnswer(format!(
+            "слушатель на {socket_path} закрыл соединение без ответа"
+        )),
         Ok(_) => KnockOutcome::Refused,
         Err(reason) => KnockOutcome::NoAnswer(reason),
     }
@@ -700,7 +705,9 @@ pub fn lock_holder_in(locks: &str, major: u32, minor: u32, ino: u64) -> Option<u
         let maj = u32::from_str_radix(id.next()?, 16).ok()?;
         let min = u32::from_str_radix(id.next()?, 16).ok()?;
         let i: u64 = id.next()?.parse().ok()?;
-        (maj == major && min == minor && i == ino).then(|| f[4].parse().ok()).flatten()
+        (maj == major && min == minor && i == ino)
+            .then(|| f[4].parse().ok())
+            .flatten()
     })
 }
 
@@ -1017,7 +1024,11 @@ impl ActivationListener {
     }
 
     /// Serve requests of holder `holder` until the end of the process.
-    pub fn serve_forever_for<F: FnMut(ListenerAction) -> bool>(&self, holder: Holder, mut handler: F) {
+    pub fn serve_forever_for<F: FnMut(ListenerAction) -> bool>(
+        &self,
+        holder: Holder,
+        mut handler: F,
+    ) {
         loop {
             let _ = self.serve_one_for(holder, &mut handler);
         }
@@ -1096,7 +1107,12 @@ impl FileStamp {
     /// File fingerprint by path (links are resolved). `None` — no file.
     pub fn of(path: &std::path::Path) -> Option<Self> {
         let meta = std::fs::metadata(path).ok()?;
-        Some(Self { dev: meta.dev(), ino: meta.ino(), mtime_sec: meta.mtime(), mtime_nsec: meta.mtime_nsec() })
+        Some(Self {
+            dev: meta.dev(),
+            ino: meta.ino(),
+            mtime_sec: meta.mtime(),
+            mtime_nsec: meta.mtime_nsec(),
+        })
     }
 }
 
@@ -1116,17 +1132,28 @@ pub enum ExeChange {
 /// Decision from observations: `link_target` — contents of the
 /// `/proc/self/exe` link, `running` — fingerprint of the running file, `on_disk` —
 /// fingerprint of the file at the path from the link (without the « (deleted)» tail).
-pub fn exe_change(link_target: &str, running: Option<FileStamp>, on_disk: Option<FileStamp>) -> ExeChange {
+pub fn exe_change(
+    link_target: &str,
+    running: Option<FileStamp>,
+    on_disk: Option<FileStamp>,
+) -> ExeChange {
     let (path, deleted) = match link_target.strip_suffix(DELETED_EXE_SUFFIX) {
         Some(p) => (p, true),
         None => (link_target, false),
     };
     let Some(stamp) = on_disk else {
-        return if deleted { ExeChange::Gone } else { ExeChange::Same };
+        return if deleted {
+            ExeChange::Gone
+        } else {
+            ExeChange::Same
+        };
     };
     let replaced = deleted || running.is_some_and(|r| r != stamp);
     if replaced {
-        ExeChange::Replaced { path: path.to_string(), stamp }
+        ExeChange::Replaced {
+            path: path.to_string(),
+            stamp,
+        }
     } else {
         ExeChange::Same
     }
@@ -1196,7 +1223,8 @@ impl SelfUpdateNotice {
 }
 
 /// The nudge to the «Rexon updated» watcher and waiting for it.
-static SELF_UPDATE_NUDGE: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
+static SELF_UPDATE_NUDGE: (Mutex<bool>, std::sync::Condvar) =
+    (Mutex::new(false), std::sync::Condvar::new());
 
 /// Wake the «Rexon updated» watcher now without waiting for the poll: the privileged session
 /// replied «helper of another build» (the package was updated with the window open,
@@ -1297,8 +1325,10 @@ pub fn said_look_in_tray() -> String {
 /// lines («not creating a second icon» and the lock path) were misleading
 /// here: the person asked for a window, not an icon.
 pub fn said_not_responding() -> String {
-    tr("⚠️  Rexon is already open but doesn't respond to the request to show its window. \
-        Open it from the icon in the system tray or restart Rexon.")
+    tr(
+        "⚠️  Rexon is already open but doesn't respond to the request to show its window. \
+        Open it from the icon in the system tray or restart Rexon.",
+    )
 }
 
 /// What to tell a launch that hit a taken lock: `knock` — the knock's outcome,
@@ -1338,7 +1368,10 @@ pub const STARTUP_ID_ENV: &str = "DESKTOP_STARTUP_ID";
 
 /// Launch ID from the environment; an empty value — there was no launch with a notification.
 pub fn startup_id_from(value: Option<&str>) -> Option<String> {
-    value.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
+    value
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
 }
 
 /// The «launch finished» message per the startup-notification spec:
@@ -1392,7 +1425,10 @@ pub fn send_startup_remove(display: Option<&str>, id: &str) -> Result<(), String
     unsafe {
         let dpy = (lib.XOpenDisplay)(name.as_ref().map_or(std::ptr::null(), |n| n.as_ptr()));
         if dpy.is_null() {
-            return Err(format!("дисплей {} не открылся", display.unwrap_or("$DISPLAY")));
+            return Err(format!(
+                "дисплей {} не открылся",
+                display.unwrap_or("$DISPLAY")
+            ));
         }
         let root = (lib.XDefaultRootWindow)(dpy);
         let begin = (lib.XInternAtom)(dpy, c"_NET_STARTUP_INFO_BEGIN".as_ptr(), xlib::False);

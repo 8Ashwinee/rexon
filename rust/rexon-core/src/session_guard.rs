@@ -115,14 +115,21 @@ pub struct GuardPaths {
 
 impl GuardPaths {
     pub fn new(config_home: impl Into<PathBuf>, state_dir: impl Into<PathBuf>) -> Self {
-        Self { config_home: config_home.into(), state_dir: state_dir.into() }
+        Self {
+            config_home: config_home.into(),
+            state_dir: state_dir.into(),
+        }
     }
 
     /// Paths of the live user.
     pub fn live() -> Self {
         let home = std::env::var("HOME").unwrap_or_default();
-        let state = crate::utils::state_home(std::env::var("XDG_STATE_HOME").ok().as_deref(), &home);
-        Self::new(crate::utils::config_home_env(), Path::new(&state).join("rexon/session-guard"))
+        let state =
+            crate::utils::state_home(std::env::var("XDG_STATE_HOME").ok().as_deref(), &home);
+        Self::new(
+            crate::utils::config_home_env(),
+            Path::new(&state).join("rexon/session-guard"),
+        )
     }
 
     pub fn kwinrc(&self) -> PathBuf {
@@ -132,7 +139,9 @@ impl GuardPaths {
         self.config_home.join(APPLETSRC_NAME)
     }
     pub fn env_script(&self) -> PathBuf {
-        self.config_home.join("plasma-workspace/env").join(ENV_SCRIPT_NAME)
+        self.config_home
+            .join("plasma-workspace/env")
+            .join(ENV_SCRIPT_NAME)
     }
     /// What was saved and why.
     pub fn saved_json(&self) -> PathBuf {
@@ -180,7 +189,8 @@ pub fn local_db_entry(dir_name: &str) -> Option<(String, String)> {
     let rel = parts.next()?;
     let ver = parts.next()?;
     let name = parts.next()?;
-    (!name.is_empty() && !ver.is_empty() && !rel.is_empty()).then(|| (name.to_string(), format!("{ver}-{rel}")))
+    (!name.is_empty() && !ver.is_empty() && !rel.is_empty())
+        .then(|| (name.to_string(), format!("{ver}-{rel}")))
 }
 
 /// The database `files` file → output like `pacman -Ql <pkg>` (`<pkg> /path`), so that
@@ -228,7 +238,10 @@ impl LocalDb {
         self.entries.iter().map(|(n, _, _)| n.clone()).collect()
     }
     pub fn version(&self, package: &str) -> Option<String> {
-        self.entries.iter().find(|(n, _, _)| n == package).map(|(_, v, _)| v.clone())
+        self.entries
+            .iter()
+            .find(|(n, _, _)| n == package)
+            .map(|(_, v, _)| v.clone())
     }
     /// Output «like `pacman -Ql`» for a package, or None.
     pub fn file_list(&self, package: &str) -> Option<String> {
@@ -266,9 +279,16 @@ pub struct AeroParts {
 /// `Id` (`0x62 'I' 'd'`) and a text string. The old form (JSON as text) is also
 /// understood.
 pub fn effect_plugin_id(data: &[u8], file_name: &str) -> String {
-    let stem = file_name.strip_suffix(".so").unwrap_or(file_name).to_string();
+    let stem = file_name
+        .strip_suffix(".so")
+        .unwrap_or(file_name)
+        .to_string();
     let find = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).position(|w| w == needle);
-    let valid = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
+    let valid = |s: &str| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    };
     if let Some(k) = find(data, b"\x67KPlugin") {
         let rest = &data[k..];
         if let Some(i) = find(rest, b"\x62Id") {
@@ -290,8 +310,14 @@ pub fn effect_plugin_id(data: &[u8], file_name: &str) -> String {
     if let Some(k) = find(data, b"\"KPlugin\"") {
         let rest = &data[k..];
         if let Some(i) = find(rest, b"\"Id\"") {
-            let tail = String::from_utf8_lossy(&rest[i + 4..rest.len().min(i + 4 + 256)]).to_string();
-            if let Some(v) = tail.trim_start().strip_prefix(':').map(str::trim_start).and_then(|t| t.strip_prefix('"')) {
+            let tail =
+                String::from_utf8_lossy(&rest[i + 4..rest.len().min(i + 4 + 256)]).to_string();
+            if let Some(v) = tail
+                .trim_start()
+                .strip_prefix(':')
+                .map(str::trim_start)
+                .and_then(|t| t.strip_prefix('"'))
+            {
                 if let Some((id, _)) = v.split_once('"') {
                     if valid(id) {
                         return id.to_string();
@@ -318,14 +344,22 @@ pub fn applet_id_of(path: &str) -> Option<String> {
 }
 
 /// Composition of the suite from the files of its packages.
-pub fn aero_parts(files: &[(String, Vec<String>)], read_file: &dyn Fn(&str) -> Option<Vec<u8>>) -> AeroParts {
+pub fn aero_parts(
+    files: &[(String, Vec<String>)],
+    read_file: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> AeroParts {
     let mut parts = AeroParts::default();
     for (_, list) in files {
         for path in aeroshell::effect_plugin_paths(list) {
             let file_name = path.rsplit('/').next().unwrap_or(&path).to_string();
             let id = read_file(&path)
                 .map(|d| effect_plugin_id(&d, &file_name))
-                .unwrap_or_else(|| file_name.strip_suffix(".so").unwrap_or(&file_name).to_string());
+                .unwrap_or_else(|| {
+                    file_name
+                        .strip_suffix(".so")
+                        .unwrap_or(&file_name)
+                        .to_string()
+                });
             if !parts.effects.iter().any(|e| e.id == id) {
                 parts.effects.push(EffectModule { file_name, id });
             }
@@ -355,7 +389,11 @@ pub enum Verdict {
     /// There is only a risk, or the trouble is not in the suite — notify, change nothing.
     NoticeOnly { why: Vec<String> },
     /// A real drift: what to turn off for this login.
-    Broken { effects: bool, shell: bool, why: Vec<String> },
+    Broken {
+        effects: bool,
+        shell: bool,
+        why: Vec<String>,
+    },
 }
 
 /// Module name from a check problem line (`smodglow.so: undefined symbol: …`).
@@ -366,7 +404,11 @@ fn problem_module(line: &str) -> &str {
 /// Decide by the suite check ([`crate::aeroshell::check_modules_with`]) and
 /// the `ldd -r` of plasmashell ([`crate::aeroshell::ldd_problems`]).
 pub fn decide(report: &Report, plasmashell_problems: &[String], parts: &AeroParts) -> Verdict {
-    if !report.packages.iter().any(|p| p.package.starts_with(aeroshell::SHELL_PACKAGE_PREFIX)) {
+    if !report
+        .packages
+        .iter()
+        .any(|p| p.package.starts_with(aeroshell::SHELL_PACKAGE_PREFIX))
+    {
         return Verdict::NotInstalled;
     }
     let is_effect = |module: &str| parts.effects.iter().any(|e| e.file_name == module);
@@ -406,7 +448,10 @@ pub fn decide(report: &Report, plasmashell_problems: &[String], parts: &AeroPart
             why.push(format!("{}: {line}", p.package));
         }
     }
-    let fork = report.packages.iter().any(|p| p.package.starts_with(aeroshell::LIBPLASMA_FORK_PREFIX));
+    let fork = report
+        .packages
+        .iter()
+        .any(|p| p.package.starts_with(aeroshell::LIBPLASMA_FORK_PREFIX));
     if !plasmashell_problems.is_empty() {
         for line in plasmashell_problems {
             why.push(format!("plasmashell: {line}"));
@@ -417,7 +462,11 @@ pub fn decide(report: &Report, plasmashell_problems: &[String], parts: &AeroPart
         shell |= fork;
     }
     if effects || shell {
-        return Verdict::Broken { effects, shell, why };
+        return Verdict::Broken {
+            effects,
+            shell,
+            why,
+        };
     }
     if report.needs_rebuild || !plasmashell_problems.is_empty() {
         for p in report.packages.iter().filter(|p| p.stale) {
@@ -452,7 +501,11 @@ fn enabled_key(id: &str) -> String {
 /// `saved` — only for keys not there yet (a repeated login does not
 /// overwrite the copy with our own `false`s). An already disabled key is neither touched nor
 /// remembered. → the new text, or None if there is nothing to change.
-pub fn disable_effects(kwinrc: Option<&str>, ids: &[String], saved: &mut Vec<SavedKey>) -> Option<String> {
+pub fn disable_effects(
+    kwinrc: Option<&str>,
+    ids: &[String],
+    saved: &mut Vec<SavedKey>,
+) -> Option<String> {
     let text = kwinrc.unwrap_or_default();
     let mut edits = Vec::new();
     for id in ids {
@@ -462,9 +515,16 @@ pub fn disable_effects(kwinrc: Option<&str>, ids: &[String], saved: &mut Vec<Sav
             continue;
         }
         if !saved.iter().any(|s| s.key == key) {
-            saved.push(SavedKey { key: key.clone(), previous: current });
+            saved.push(SavedKey {
+                key: key.clone(),
+                previous: current,
+            });
         }
-        edits.push(IniEdit { group: KWIN_PLUGINS_GROUP.into(), key, value: Some(OFF.into()) });
+        edits.push(IniEdit {
+            group: KWIN_PLUGINS_GROUP.into(),
+            key,
+            value: Some(OFF.into()),
+        });
     }
     (!edits.is_empty()).then(|| ini_apply(kwinrc, &edits))
 }
@@ -487,7 +547,11 @@ pub fn restore_effects(kwinrc: Option<&str>, saved: &[SavedKey]) -> (Option<Stri
         if s.previous.as_deref() == Some(OFF) {
             continue;
         }
-        edits.push(IniEdit { group: KWIN_PLUGINS_GROUP.into(), key: s.key.clone(), value: s.previous.clone() });
+        edits.push(IniEdit {
+            group: KWIN_PLUGINS_GROUP.into(),
+            key: s.key.clone(),
+            value: s.previous.clone(),
+        });
     }
     ((!edits.is_empty()).then(|| ini_apply(kwinrc, &edits)), kept)
 }
@@ -510,13 +574,22 @@ struct Group {
 }
 
 fn split_groups(text: &str) -> Vec<Group> {
-    let mut out = vec![Group { name: None, lines: Vec::new() }];
+    let mut out = vec![Group {
+        name: None,
+        lines: Vec::new(),
+    }];
     for line in text.lines() {
         let t = line.trim();
         if t.len() >= 2 && t.starts_with('[') && t.ends_with(']') {
-            out.push(Group { name: Some(t[1..t.len() - 1].to_string()), lines: Vec::new() });
+            out.push(Group {
+                name: Some(t[1..t.len() - 1].to_string()),
+                lines: Vec::new(),
+            });
         } else {
-            out.last_mut().expect("преамбула есть всегда").lines.push(line.to_string());
+            out.last_mut()
+                .expect("преамбула есть всегда")
+                .lines
+                .push(line.to_string());
         }
     }
     out
@@ -538,7 +611,8 @@ pub fn layout_uses(appletsrc: &str, ids: &[String]) -> bool {
     split_groups(appletsrc).iter().any(|g| {
         let Some(name) = &g.name else { return false };
         let s = segments(name);
-        let is_item = (s.len() == 2 && s[0] == "Containments") || (s.len() == 4 && s[0] == "Containments" && s[2] == "Applets");
+        let is_item = (s.len() == 2 && s[0] == "Containments")
+            || (s.len() == 4 && s[0] == "Containments" && s[2] == "Applets");
         is_item && group_value(g, "plugin").is_some_and(|p| ids.contains(&p))
     })
 }
@@ -574,7 +648,8 @@ pub fn stock_layout(appletsrc: &str, aero: &[String]) -> Option<String> {
             continue;
         }
         for (i, seg) in s.iter().enumerate() {
-            if (i == 1 || (i == 3 && s[2] == "Applets")) && seg.bytes().all(|b| b.is_ascii_digit()) {
+            if (i == 1 || (i == 3 && s[2] == "Applets")) && seg.bytes().all(|b| b.is_ascii_digit())
+            {
                 max_id = max_id.max(seg.parse().unwrap_or(0));
             }
         }
@@ -601,7 +676,9 @@ pub fn stock_layout(appletsrc: &str, aero: &[String]) -> Option<String> {
                 } else if !kept_containments.iter().any(|c| c == s[1]) {
                     false
                 } else {
-                    !(s.len() >= 4 && s[2] == "Applets" && dropped_applets.iter().any(|(c, a)| c == s[1] && a == s[3]))
+                    !(s.len() >= 4
+                        && s[2] == "Applets"
+                        && dropped_applets.iter().any(|(c, a)| c == s[1] && a == s[3]))
                 }
             }
         };
@@ -638,10 +715,15 @@ pub fn stock_layout(appletsrc: &str, aero: &[String]) -> Option<String> {
     let mut order = Vec::new();
     let mut applets = String::new();
     let mut systray_inner = None;
-    for id in STOCK_PANEL_APPLETS.iter().filter(|id| !aero.iter().any(|a| a == *id)) {
+    for id in STOCK_PANEL_APPLETS
+        .iter()
+        .filter(|id| !aero.iter().any(|a| a == *id))
+    {
         next += 1;
         order.push(next.to_string());
-        applets.push_str(&format!("[Containments][{panel}][Applets][{next}]\nimmutability=1\nplugin={id}\n\n"));
+        applets.push_str(&format!(
+            "[Containments][{panel}][Applets][{next}]\nimmutability=1\nplugin={id}\n\n"
+        ));
         if *id == SYSTRAY_APPLET && !aero.iter().any(|a| a == SYSTRAY_CONTAINMENT) {
             systray_inner = Some(next);
         }
@@ -657,7 +739,10 @@ pub fn stock_layout(appletsrc: &str, aero: &[String]) -> Option<String> {
             "[Containments][{next}]\nactivityId=\nformfactor=2\nimmutability=1\nlastScreen=0\nlocation=4\nplugin={SYSTRAY_CONTAINMENT}\nwallpaperplugin=org.kde.image\n\n"
         ));
     }
-    out.push_str(&format!("[Containments][{panel}][General]\nAppletOrder={}\n", order.join(";")));
+    out.push_str(&format!(
+        "[Containments][{panel}][General]\nAppletOrder={}\n",
+        order.join(";")
+    ));
     Some(out)
 }
 
@@ -739,7 +824,10 @@ fn store_saved(paths: &GuardPaths, saved: &SavedLook) -> Result<(), String> {
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 // ============================================================================
@@ -798,7 +886,11 @@ impl FallbackDone {
 /// ⚠️ The layout can only be edited while plasmashell is not running (it
 /// keeps it in memory and would write over it) — mid-session call
 /// [`request_fallback`].
-pub fn fall_back_to_stock(paths: &GuardPaths, plan: &FallbackPlan, cause: FallbackCause) -> Result<FallbackDone, String> {
+pub fn fall_back_to_stock(
+    paths: &GuardPaths,
+    plan: &FallbackPlan,
+    cause: FallbackCause,
+) -> Result<FallbackDone, String> {
     let mut saved = load_saved(paths).unwrap_or_default();
     if saved.is_empty() {
         saved.cause = cause;
@@ -820,7 +912,9 @@ pub fn fall_back_to_stock(paths: &GuardPaths, plan: &FallbackPlan, cause: Fallba
     if !plan.effects.is_empty() {
         let kwinrc = read_text(&paths.kwinrc());
         let before = saved.effects.len();
-        if let Some(new_text) = disable_effects(kwinrc.as_deref(), &plan.effects, &mut saved.effects) {
+        if let Some(new_text) =
+            disable_effects(kwinrc.as_deref(), &plan.effects, &mut saved.effects)
+        {
             if let Some(original) = &kwinrc {
                 if !paths.saved_kwinrc().exists() {
                     write_atomic(&paths.saved_kwinrc(), original)?;
@@ -832,7 +926,10 @@ pub fn fall_back_to_stock(paths: &GuardPaths, plan: &FallbackPlan, cause: Fallba
                 .effects
                 .iter()
                 .map(|id| enabled_key(id))
-                .filter(|k| ini_get(kwinrc.as_deref().unwrap_or_default(), KWIN_PLUGINS_GROUP, k).as_deref() != Some(OFF))
+                .filter(|k| {
+                    ini_get(kwinrc.as_deref().unwrap_or_default(), KWIN_PLUGINS_GROUP, k).as_deref()
+                        != Some(OFF)
+                })
                 .collect();
         } else if saved.effects.len() != before {
             store_saved(paths, &saved)?;
@@ -892,7 +989,10 @@ pub fn restore_saved(paths: &GuardPaths, scope: RestoreScope) -> Result<RestoreD
     let Some(mut saved) = load_saved(paths) else {
         return Ok(RestoreDone::default());
     };
-    let mut done = RestoreDone { had_saved: !saved.is_empty(), ..Default::default() };
+    let mut done = RestoreDone {
+        had_saved: !saved.is_empty(),
+        ..Default::default()
+    };
 
     if !saved.effects.is_empty() {
         let kwinrc = read_text(&paths.kwinrc());
@@ -900,7 +1000,12 @@ pub fn restore_saved(paths: &GuardPaths, scope: RestoreScope) -> Result<RestoreD
         if let Some(t) = new_text {
             write_atomic(&paths.kwinrc(), &t)?;
         }
-        done.effects = saved.effects.iter().map(|s| s.key.clone()).filter(|k| !kept.contains(k)).collect();
+        done.effects = saved
+            .effects
+            .iter()
+            .map(|s| s.key.clone())
+            .filter(|k| !kept.contains(k))
+            .collect();
         done.kept = kept;
         saved.effects.clear();
         store_saved(paths, &saved)?;
@@ -912,7 +1017,9 @@ pub fn restore_saved(paths: &GuardPaths, scope: RestoreScope) -> Result<RestoreD
             match read_text(&copy) {
                 Some(original) => {
                     if let Some(current) = read_text(&paths.appletsrc()) {
-                        if Some(fingerprint(&current)) != saved.layout_written && current != original {
+                        if Some(fingerprint(&current)) != saved.layout_written
+                            && current != original
+                        {
                             write_atomic(&paths.during_fallback_appletsrc(), &current)?;
                         }
                     }
@@ -948,7 +1055,9 @@ pub fn request_fallback(paths: &GuardPaths, reason: &str) -> Result<(), String> 
 
 /// The rebuild succeeded: restore at the next login, whoever requested the rollback.
 pub fn mark_rebuilt(paths: &GuardPaths) -> Result<(), String> {
-    let Some(mut saved) = load_saved(paths) else { return Ok(()) };
+    let Some(mut saved) = load_saved(paths) else {
+        return Ok(());
+    };
     saved.rebuilt = true;
     store_saved(paths, &saved)
 }
@@ -962,7 +1071,12 @@ pub fn mark_rebuilt(paths: &GuardPaths) -> Result<(), String> {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PendingNotice {
     /// The theme is turned off for this login.
-    TurnedOff { effects: bool, layout: bool, why: Vec<String>, reason: Option<String> },
+    TurnedOff {
+        effects: bool,
+        layout: bool,
+        why: Vec<String>,
+        reason: Option<String>,
+    },
     /// The saved theme was restored.
     Restored,
     /// Only a risk — nothing was changed.
@@ -985,18 +1099,33 @@ pub struct GuardOutcome {
 ///
 /// `risk_fingerprint` — fingerprint of the «risk only» case: we do not speak about the same thing
 /// a second time.
-pub fn guard_with(paths: &GuardPaths, verdict: Verdict, parts: &AeroParts, risk_fingerprint: &str) -> GuardOutcome {
+pub fn guard_with(
+    paths: &GuardPaths,
+    verdict: Verdict,
+    parts: &AeroParts,
+    risk_fingerprint: &str,
+) -> GuardOutcome {
     let mut log = Vec::new();
     let mut notice = None;
     if verdict == Verdict::NotInstalled {
         // The suite was removed, but the saved state remained: restoring a layout with
         // widgets that no longer exist is not allowed; leave it as is.
-        return GuardOutcome { verdict, notice, log: vec!["session-guard: AeroThemePlasma is not installed".into()] };
+        return GuardOutcome {
+            verdict,
+            notice,
+            log: vec!["session-guard: AeroThemePlasma is not installed".into()],
+        };
     }
     let requested = read_text(&paths.request_file());
     if let Some(reason) = &requested {
         let plan = FallbackPlan::whole(parts);
-        match fall_back_to_stock(paths, &plan, FallbackCause::Requested { reason: reason.trim().to_string() }) {
+        match fall_back_to_stock(
+            paths,
+            &plan,
+            FallbackCause::Requested {
+                reason: reason.trim().to_string(),
+            },
+        ) {
             Ok(done) => {
                 let _ = std::fs::remove_file(paths.request_file());
                 log.push(format!("session-guard: requested fallback: {done:?}"));
@@ -1009,7 +1138,11 @@ pub fn guard_with(paths: &GuardPaths, verdict: Verdict, parts: &AeroParts, risk_
             }
             Err(e) => log.push(format!("session-guard: requested fallback failed: {e}")),
         }
-        return GuardOutcome { verdict, notice, log };
+        return GuardOutcome {
+            verdict,
+            notice,
+            log,
+        };
     }
     match &verdict {
         Verdict::NotInstalled => {}
@@ -1039,10 +1172,22 @@ pub fn guard_with(paths: &GuardPaths, verdict: Verdict, parts: &AeroParts, risk_
             }
             log.push(format!("session-guard: notice only: {why:?}"));
         }
-        Verdict::Broken { effects, shell, why } => {
+        Verdict::Broken {
+            effects,
+            shell,
+            why,
+        } => {
             let plan = FallbackPlan {
-                effects: if *effects { parts.effects.iter().map(|e| e.id.clone()).collect() } else { Vec::new() },
-                applets: if *shell { parts.applets.clone() } else { Vec::new() },
+                effects: if *effects {
+                    parts.effects.iter().map(|e| e.id.clone()).collect()
+                } else {
+                    Vec::new()
+                },
+                applets: if *shell {
+                    parts.applets.clone()
+                } else {
+                    Vec::new()
+                },
                 why: why.clone(),
             };
             match fall_back_to_stock(paths, &plan, FallbackCause::Mismatch) {
@@ -1064,7 +1209,11 @@ pub fn guard_with(paths: &GuardPaths, verdict: Verdict, parts: &AeroParts, risk_
             }
         }
     }
-    GuardOutcome { verdict, notice, log }
+    GuardOutcome {
+        verdict,
+        notice,
+        log,
+    }
 }
 
 // ============================================================================
@@ -1108,7 +1257,12 @@ pub enum ScriptChange {
 
 /// Plan: `wanted` — AeroThemePlasma is installed and the check is not turned off;
 /// `program` — the Rexon binary (None — nothing to call, the script is removed).
-pub fn env_script_change(wanted: bool, program: Option<&str>, script_path: &str, existing: Option<&str>) -> ScriptChange {
+pub fn env_script_change(
+    wanted: bool,
+    program: Option<&str>,
+    script_path: &str,
+    existing: Option<&str>,
+) -> ScriptChange {
     match (wanted, program) {
         (true, Some(p)) if p.starts_with('/') => {
             let text = env_script(p, script_path);
@@ -1124,29 +1278,43 @@ pub fn env_script_change(wanted: bool, program: Option<&str>, script_path: &str,
 }
 
 /// Apply the script plan.
-pub fn sync_env_script(paths: &GuardPaths, wanted: bool, program: Option<&str>) -> Result<ScriptChange, String> {
+pub fn sync_env_script(
+    paths: &GuardPaths,
+    wanted: bool,
+    program: Option<&str>,
+) -> Result<ScriptChange, String> {
     let path = paths.env_script();
     let existing = read_text(&path);
-    let change = env_script_change(wanted, program, &path.to_string_lossy(), existing.as_deref());
+    let change = env_script_change(
+        wanted,
+        program,
+        &path.to_string_lossy(),
+        existing.as_deref(),
+    );
     match &change {
         ScriptChange::Nothing => {}
         ScriptChange::Write(text) => write_atomic(&path, text)?,
-        ScriptChange::Remove => std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+        ScriptChange::Remove => {
+            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?
+        }
     }
     Ok(change)
 }
 
 /// The theme check is enabled in settings ([`aeroshell::CHECK_ON_START_SETTING`]).
 pub(crate) fn check_enabled_live() -> bool {
-    let saved = crate::settings::SettingsManager::new()
-        .ok()
-        .and_then(|m| m.get(aeroshell::CHECK_ON_START_SETTING).and_then(serde_json::Value::as_bool));
+    let saved = crate::settings::SettingsManager::new().ok().and_then(|m| {
+        m.get(aeroshell::CHECK_ON_START_SETTING)
+            .and_then(serde_json::Value::as_bool)
+    });
     aeroshell::check_on_start(saved)
 }
 
 /// Whether the AeroThemePlasma shell is installed (from the pacman database, without running pacman).
 pub(crate) fn aero_installed(db: &LocalDb) -> bool {
-    db.entries.iter().any(|(n, _, _)| n.starts_with(aeroshell::SHELL_PACKAGE_PREFIX))
+    db.entries
+        .iter()
+        .any(|(n, _, _)| n.starts_with(aeroshell::SHELL_PACKAGE_PREFIX))
 }
 
 /// Install or remove the script on the live machine. Called together with
@@ -1198,14 +1366,20 @@ fn ldd_live(path: &str) -> Option<String> {
         },
         None,
     );
-    matches!(r.outcome, crate::utils::RunOutcome::Ok | crate::utils::RunOutcome::Failed)
-        .then(|| String::from_utf8_lossy(&r.stdout).to_string())
+    matches!(
+        r.outcome,
+        crate::utils::RunOutcome::Ok | crate::utils::RunOutcome::Failed
+    )
+    .then(|| String::from_utf8_lossy(&r.stdout).to_string())
 }
 
 /// `ldd -r` over all paths at once (a thread per core): one `ldd` takes tens of
 /// milliseconds, one after another over two dozen modules would add up to a second.
 fn ldd_parallel(paths: &[String]) -> std::collections::HashMap<String, String> {
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(16);
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .min(16);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let out = std::sync::Mutex::new(std::collections::HashMap::new());
     std::thread::scope(|s| {
@@ -1214,7 +1388,9 @@ fn ldd_parallel(paths: &[String]) -> std::collections::HashMap<String, String> {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let Some(p) = paths.get(i) else { break };
                 if let Some(text) = ldd_live(p) {
-                    out.lock().expect("замок результатов").insert(p.clone(), text);
+                    out.lock()
+                        .expect("замок результатов")
+                        .insert(p.clone(), text);
                 }
             });
         }
@@ -1232,14 +1408,28 @@ pub fn facts_live() -> Option<LiveFacts> {
     let forks = crate::system_plan::filter_plasma_forks(&db.names());
     let files: Vec<(String, Vec<String>)> = forks
         .iter()
-        .map(|p| (p.clone(), db.file_list(p).map(|o| aeroshell::package_files(&o)).unwrap_or_default()))
+        .map(|p| {
+            (
+                p.clone(),
+                db.file_list(p)
+                    .map(|o| aeroshell::package_files(&o))
+                    .unwrap_or_default(),
+            )
+        })
         .collect();
     let read_file = |p: &str| std::fs::read(p).ok();
     let parts = aero_parts(&files, &read_file);
     let has_ldd = crate::utils::which("ldd", None).is_some();
-    let mut targets: Vec<String> = files.iter().flat_map(|(_, f)| aeroshell::qt_module_paths(f)).collect();
+    let mut targets: Vec<String> = files
+        .iter()
+        .flat_map(|(_, f)| aeroshell::qt_module_paths(f))
+        .collect();
     targets.push(PLASMASHELL_BIN.to_string());
-    let ldd = if has_ldd { ldd_parallel(&targets) } else { Default::default() };
+    let ldd = if has_ldd {
+        ldd_parallel(&targets)
+    } else {
+        Default::default()
+    };
     let file_list = |p: &str| db.file_list(p);
     let kwin = db.version("kwin");
     let plasma = db.version("plasma-workspace");
@@ -1253,14 +1443,22 @@ pub fn facts_live() -> Option<LiveFacts> {
         &read_file,
         &|p| ldd.get(p).cloned(),
     );
-    let plasmashell_problems = ldd.get(PLASMASHELL_BIN).map(|o| aeroshell::ldd_problems(o, &[])).unwrap_or_default();
-    Some(LiveFacts { report, plasmashell_problems, parts })
+    let plasmashell_problems = ldd
+        .get(PLASMASHELL_BIN)
+        .map(|o| aeroshell::ldd_problems(o, &[]))
+        .unwrap_or_default();
+    Some(LiveFacts {
+        report,
+        plasmashell_problems,
+        parts,
+    })
 }
 
 /// The session is Plasma (or nothing has been said about the desktop yet: startplasma may
 /// set the desktop name after the scripts).
 fn plasma_session(xdg_current_desktop: Option<&str>) -> bool {
-    xdg_current_desktop.is_none_or(|d| d.trim().is_empty() || d.split(':').any(|p| p.eq_ignore_ascii_case("KDE")))
+    xdg_current_desktop
+        .is_none_or(|d| d.trim().is_empty() || d.split(':').any(|p| p.eq_ignore_ascii_case("KDE")))
 }
 
 /// `rexon --session-guard [--dry-run]` — called by the script before KWin.
@@ -1280,13 +1478,18 @@ pub fn guard_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
         return 0;
     };
     let verdict = decide(&facts.report, &facts.plasmashell_problems, &facts.parts);
-    out(&format!("session-guard: {verdict:?} in {} ms", started.elapsed().as_millis()));
+    out(&format!(
+        "session-guard: {verdict:?} in {} ms",
+        started.elapsed().as_millis()
+    ));
     if dry_run {
         out(&format!("session-guard: effects {:?}", facts.parts.effects));
         out(&format!("session-guard: applets {:?}", facts.parts.applets));
         return 0;
     }
-    let advice = aeroshell::Advice::Rebuild { packages: facts.report.rebuild.clone() };
+    let advice = aeroshell::Advice::Rebuild {
+        packages: facts.report.rebuild.clone(),
+    };
     let risk_fp = aeroshell::notify_fingerprint(&facts.report, &advice);
     let paths = GuardPaths::live();
     let outcome = guard_with(&paths, verdict, &facts.parts, &risk_fp);
@@ -1302,7 +1505,11 @@ pub fn guard_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
 
 /// Queue the notification and a separate process that shows it once
 /// the notification service comes up (the session watchdog calls this too).
-pub(crate) fn queue_notice_live(paths: &GuardPaths, notice: &PendingNotice, out: &mut dyn FnMut(&str)) {
+pub(crate) fn queue_notice_live(
+    paths: &GuardPaths,
+    notice: &PendingNotice,
+    out: &mut dyn FnMut(&str),
+) {
     if let Ok(text) = serde_json::to_string(notice) {
         if write_atomic(&paths.notice_json(), &text).is_ok() {
             spawn_notice_live(out);
@@ -1314,7 +1521,9 @@ pub(crate) fn queue_notice_live(paths: &GuardPaths, notice: &PendingNotice, out:
 /// (and the `timeout` around the guard) neither waits for it nor kills it.
 fn spawn_notice_live(out: &mut dyn FnMut(&str)) {
     use std::os::unix::process::CommandExt;
-    let Ok(exe) = std::env::current_exe() else { return };
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
     let r = std::process::Command::new(exe)
         .arg(NOTICE_FLAG)
         .stdin(std::process::Stdio::null())
@@ -1344,9 +1553,11 @@ pub fn turned_off_body(reason: Option<&str>) -> String {
              Plasma look for now. Your settings are saved and come back after a rebuild.",
             &[&r],
         ),
-        _ => tr("Plasma was updated, and AeroThemePlasma no longer fits it. To keep the desktop \
+        _ => tr(
+            "Plasma was updated, and AeroThemePlasma no longer fits it. To keep the desktop \
                  working, Rexon switched to the standard Plasma look for now. Your settings are \
-                 saved and come back after a rebuild."),
+                 saved and come back after a rebuild.",
+        ),
     }
 }
 
@@ -1357,13 +1568,24 @@ pub fn turned_off_details(effects: bool, layout: bool, why: &[String]) -> String
         lines.push(tr("The AeroThemePlasma effects are turned off in KWin."));
     }
     if layout {
-        lines.push(tr("The panels are replaced with the standard Plasma panel; your layout is saved."));
+        lines.push(tr(
+            "The panels are replaced with the standard Plasma panel; your layout is saved.",
+        ));
     }
-    lines.push(trf("To bring everything back without rebuilding: rexon %1", &[&RESTORE_FLAG]));
+    lines.push(trf(
+        "To bring everything back without rebuilding: rexon %1",
+        &[&RESTORE_FLAG],
+    ));
     let mut text = lines.join("\n");
     if !why.is_empty() {
         text.push_str("\n\n");
-        text.push_str(&why.iter().take(6).map(|w| format!("• {w}")).collect::<Vec<_>>().join("\n"));
+        text.push_str(
+            &why.iter()
+                .take(6)
+                .map(|w| format!("• {w}"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        );
     }
     text
 }
@@ -1416,7 +1638,10 @@ pub fn restore_report(done: &RestoreDone) -> String {
     }
     let mut lines = vec![tr("Restored the saved Plasma look.")];
     if !done.kept.is_empty() {
-        lines.push(trf("Left as you changed them: %1", &[&done.kept.join(", ")]));
+        lines.push(trf(
+            "Left as you changed them: %1",
+            &[&done.kept.join(", ")],
+        ));
     }
     if done.layout_pending {
         lines.push(tr("The panels come back at the next login."));
@@ -1425,7 +1650,12 @@ pub fn restore_report(done: &RestoreDone) -> String {
 }
 
 /// notify-send with actions; waits for the notification service. → the pressed action.
-fn notify_live(summary: &str, body: &str, actions: &[(&str, String)], wait: bool) -> Option<String> {
+fn notify_live(
+    summary: &str,
+    body: &str,
+    actions: &[(&str, String)],
+    wait: bool,
+) -> Option<String> {
     crate::utils::which("notify-send", None)?;
     let mut argv: Vec<String> = vec![
         "notify-send".into(),
@@ -1447,7 +1677,11 @@ fn notify_live(summary: &str, body: &str, actions: &[(&str, String)], wait: bool
             &crate::utils::RunSpec {
                 argv: argv.clone(),
                 output: crate::utils::RunOutput::Capture,
-                timeout_secs: Some(if wait { aeroshell::NOTIFY_WAIT_SECS } else { 10 }),
+                timeout_secs: Some(if wait {
+                    aeroshell::NOTIFY_WAIT_SECS
+                } else {
+                    10
+                }),
                 ..Default::default()
             },
             None,
@@ -1466,15 +1700,26 @@ fn notify_live(summary: &str, body: &str, actions: &[(&str, String)], wait: bool
 /// `rexon --session-guard-notice` — the notification after login.
 pub fn notice_route_live(out: &mut dyn FnMut(&str)) -> i32 {
     let paths = GuardPaths::live();
-    let Some(text) = read_text(&paths.notice_json()) else { return 0 };
+    let Some(text) = read_text(&paths.notice_json()) else {
+        return 0;
+    };
     let _ = std::fs::remove_file(paths.notice_json());
-    let Ok(notice) = serde_json::from_str::<PendingNotice>(&text) else { return 0 };
+    let Ok(notice) = serde_json::from_str::<PendingNotice>(&text) else {
+        return 0;
+    };
     std::thread::sleep(std::time::Duration::from_secs(NOTICE_DELAY_SECS));
     let actions = [("rebuild", rebuild_button()), ("details", details_button())];
     let (summary, body, details) = match &notice {
-        PendingNotice::TurnedOff { effects, layout, why, reason } => {
-            (turned_off_title(), turned_off_body(reason.as_deref()), turned_off_details(*effects, *layout, why))
-        }
+        PendingNotice::TurnedOff {
+            effects,
+            layout,
+            why,
+            reason,
+        } => (
+            turned_off_title(),
+            turned_off_body(reason.as_deref()),
+            turned_off_details(*effects, *layout, why),
+        ),
         PendingNotice::Restored => {
             notify_live(&restored_title(), &restored_body(), &[], false);
             return 0;
@@ -1482,10 +1727,18 @@ pub fn notice_route_live(out: &mut dyn FnMut(&str)) -> i32 {
         PendingNotice::NextLogin { reason } => (
             next_login_title(),
             next_login_body(reason),
-            trf("To bring everything back without rebuilding: rexon %1", &[&RESTORE_FLAG]),
+            trf(
+                "To bring everything back without rebuilding: rexon %1",
+                &[&RESTORE_FLAG],
+            ),
         ),
         PendingNotice::Risk { why } => {
-            let report_text = why.iter().take(6).map(|w| format!("• {w}")).collect::<Vec<_>>().join("\n");
+            let report_text = why
+                .iter()
+                .take(6)
+                .map(|w| format!("• {w}"))
+                .collect::<Vec<_>>()
+                .join("\n");
             (
                 crate::de_progress::aeroshell_risk_title(),
                 tr("After the system update, AeroThemePlasma is still built for the previous version \
@@ -1552,10 +1805,17 @@ pub(crate) fn reconfigure_kwin_live() {
 
 /// The command «KWin, reread your settings».
 pub fn reconfigure_kwin_argv() -> Vec<String> {
-    ["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
+    [
+        "dbus-send",
+        "--session",
+        "--type=method_call",
+        "--dest=org.kde.KWin",
+        "/KWin",
+        "org.kde.KWin.reconfigure",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
 }
 
 // ============================================================================
@@ -1613,7 +1873,10 @@ pub fn release_for_uninstall(paths: &GuardPaths) -> Result<UninstallRelease, Str
     } else if script.exists() {
         std::fs::remove_file(&script).map_err(|e| format!("{}: {e}", script.display()))?;
     }
-    Ok(UninstallRelease { restored, layout_next_login })
+    Ok(UninstallRelease {
+        restored,
+        layout_next_login,
+    })
 }
 
 /// The guard's command-line routes. None — these are not its flags.
@@ -1660,13 +1923,22 @@ mod tests {
     struct Tmp(PathBuf);
     impl Tmp {
         fn new(tag: &str) -> Self {
-            let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let p = std::env::temp_dir().join(format!("rexon-session-guard-{tag}-{}-{n}", std::process::id()));
+            let n = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let p = std::env::temp_dir().join(format!(
+                "rexon-session-guard-{tag}-{}-{n}",
+                std::process::id()
+            ));
             std::fs::create_dir_all(&p).unwrap();
             Tmp(p)
         }
         fn paths(&self) -> GuardPaths {
-            GuardPaths::new(self.0.join("config"), self.0.join("state/rexon/session-guard"))
+            GuardPaths::new(
+                self.0.join("config"),
+                self.0.join("state/rexon/session-guard"),
+            )
         }
     }
     impl Drop for Tmp {
@@ -1680,7 +1952,13 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
-    fn pkg(name: &str, marker: Marker, built: Option<&str>, inst: Option<&str>, problems: &[&str]) -> PackageVerdict {
+    fn pkg(
+        name: &str,
+        marker: Marker,
+        built: Option<&str>,
+        inst: Option<&str>,
+        problems: &[&str],
+    ) -> PackageVerdict {
         let stale = matches!((built, inst), (Some(b), Some(i)) if b != i) || !problems.is_empty();
         PackageVerdict {
             package: name.into(),
@@ -1694,17 +1972,35 @@ mod tests {
     }
 
     fn report(pkgs: Vec<PackageVerdict>) -> Report {
-        let stale: Vec<String> = pkgs.iter().filter(|p| p.stale).map(|p| p.package.clone()).collect();
-        Report { needs_rebuild: !stale.is_empty(), stale, packages: pkgs, ..Report::empty() }
+        let stale: Vec<String> = pkgs
+            .iter()
+            .filter(|p| p.stale)
+            .map(|p| p.package.clone())
+            .collect();
+        Report {
+            needs_rebuild: !stale.is_empty(),
+            stale,
+            packages: pkgs,
+            ..Report::empty()
+        }
     }
 
     fn parts() -> AeroParts {
         AeroParts {
             effects: vec![
-                EffectModule { file_name: "smodglow.so".into(), id: "smodglow".into() },
-                EffectModule { file_name: "aeroblur.so".into(), id: "aeroblur".into() },
+                EffectModule {
+                    file_name: "smodglow.so".into(),
+                    id: "smodglow".into(),
+                },
+                EffectModule {
+                    file_name: "aeroblur.so".into(),
+                    id: "aeroblur".into(),
+                },
             ],
-            applets: vec!["io.gitgud.wackyideas.SevenStart".into(), "io.gitgud.wackyideas.seventasks".into()],
+            applets: vec![
+                "io.gitgud.wackyideas.SevenStart".into(),
+                "io.gitgud.wackyideas.seventasks".into(),
+            ],
         }
     }
 
@@ -1716,7 +2012,10 @@ mod tests {
 
     #[test]
     fn local_db_entry_splits_name_version_release() {
-        assert_eq!(local_db_entry("kwin-6.8.1-2.1"), Some(("kwin".into(), "6.8.1-2.1".into())));
+        assert_eq!(
+            local_db_entry("kwin-6.8.1-2.1"),
+            Some(("kwin".into(), "6.8.1-2.1".into()))
+        );
         assert_eq!(
             local_db_entry("aerothemeplasma-desktop-git-r123.abc-1"),
             Some(("aerothemeplasma-desktop-git".into(), "r123.abc-1".into()))
@@ -1729,18 +2028,32 @@ mod tests {
     fn local_files_become_ql_lines_and_parse_like_pacman() {
         let files = "%FILES%\nusr/\nusr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so\n\n%BACKUP%\netc/x\tabc\n";
         let ql = local_files_as_ql(KWINC, files);
-        assert_eq!(ql, format!("{KWINC} /usr/\n{KWINC} /usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so\n"));
-        assert_eq!(aeroshell::package_files(&ql), vec!["/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so"]);
+        assert_eq!(
+            ql,
+            format!(
+                "{KWINC} /usr/\n{KWINC} /usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so\n"
+            )
+        );
+        assert_eq!(
+            aeroshell::package_files(&ql),
+            vec!["/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so"]
+        );
     }
 
     #[test]
     fn local_db_reads_versions_and_files_from_disk() {
         let t = Tmp::new("db");
         put(&t.0.join("local/kwin-6.8.1-2.1/desc"), "%NAME%\nkwin\n");
-        put(&t.0.join("local/kwin-6.8.1-2.1/files"), "%FILES%\nusr/bin/kwin_wayland\n");
+        put(
+            &t.0.join("local/kwin-6.8.1-2.1/files"),
+            "%FILES%\nusr/bin/kwin_wayland\n",
+        );
         let db = LocalDb::read(&t.0.join("local"));
         assert_eq!(db.version("kwin").as_deref(), Some("6.8.1-2.1"));
-        assert_eq!(db.file_list("kwin").as_deref(), Some("kwin /usr/bin/kwin_wayland\n"));
+        assert_eq!(
+            db.file_list("kwin").as_deref(),
+            Some("kwin /usr/bin/kwin_wayland\n")
+        );
         assert!(db.file_list("plasma-workspace").is_none());
         assert!(!aero_installed(&db));
     }
@@ -1760,11 +2073,21 @@ mod tests {
     #[test]
     fn applet_ids_from_package_paths() {
         assert_eq!(
-            applet_id_of("/usr/share/plasma/plasmoids/io.gitgud.wackyideas.SevenStart/contents/ui/main.qml").as_deref(),
+            applet_id_of(
+                "/usr/share/plasma/plasmoids/io.gitgud.wackyideas.SevenStart/contents/ui/main.qml"
+            )
+            .as_deref(),
             Some("io.gitgud.wackyideas.SevenStart")
         );
-        assert_eq!(applet_id_of("/usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.systemtray.so").as_deref(), Some("org.kde.plasma.systemtray"));
-        assert_eq!(applet_id_of("/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so"), None);
+        assert_eq!(
+            applet_id_of("/usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.systemtray.so")
+                .as_deref(),
+            Some("org.kde.plasma.systemtray")
+        );
+        assert_eq!(
+            applet_id_of("/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so"),
+            None
+        );
         let files = vec![(
             SHELL.to_string(),
             vec![
@@ -1775,16 +2098,31 @@ mod tests {
         )];
         let p = aero_parts(&files, &|_| None);
         assert_eq!(p.applets, vec!["a.b"]);
-        assert_eq!(p.effects, vec![EffectModule { file_name: "smodglow.so".into(), id: "smodglow".into() }]);
+        assert_eq!(
+            p.effects,
+            vec![EffectModule {
+                file_name: "smodglow.so".into(),
+                id: "smodglow".into()
+            }]
+        );
     }
 
     // ── decision ──
 
     #[test]
     fn not_installed_without_the_shell_package() {
-        let r = report(vec![pkg(KWINC, Marker::KwinEffect, Some("6.7.4"), Some("6.8.1"), &[])]);
+        let r = report(vec![pkg(
+            KWINC,
+            Marker::KwinEffect,
+            Some("6.7.4"),
+            Some("6.8.1"),
+            &[],
+        )]);
         assert_eq!(decide(&r, &[], &parts()), Verdict::NotInstalled);
-        assert_eq!(decide(&Report::empty(), &[], &parts()), Verdict::NotInstalled);
+        assert_eq!(
+            decide(&Report::empty(), &[], &parts()),
+            Verdict::NotInstalled
+        );
     }
 
     #[test]
@@ -1803,39 +2141,97 @@ mod tests {
             pkg(KWINC, Marker::KwinEffect, Some("6.7.4"), Some("6.8.1"), &[]),
         ]);
         match decide(&r, &[], &parts()) {
-            Verdict::Broken { effects: true, shell: false, why } => assert!(why[0].contains("6.7.4"), "{why:?}"),
+            Verdict::Broken {
+                effects: true,
+                shell: false,
+                why,
+            } => assert!(why[0].contains("6.7.4"), "{why:?}"),
             v => panic!("{v:?}"),
         }
     }
 
     #[test]
     fn unresolved_symbol_in_plasmoid_is_shell_side() {
-        let r = report(vec![pkg(SHELL, Marker::None, None, None, &["libseventasks.so: undefined symbol: _ZN6Plasma3FooEv"])]);
-        assert!(matches!(decide(&r, &[], &parts()), Verdict::Broken { effects: false, shell: true, .. }));
+        let r = report(vec![pkg(
+            SHELL,
+            Marker::None,
+            None,
+            None,
+            &["libseventasks.so: undefined symbol: _ZN6Plasma3FooEv"],
+        )]);
+        assert!(matches!(
+            decide(&r, &[], &parts()),
+            Verdict::Broken {
+                effects: false,
+                shell: true,
+                ..
+            }
+        ));
         let r = report(vec![
             pkg(SHELL, Marker::None, None, None, &[]),
-            pkg(KWINC, Marker::KwinEffect, Some("6.8.1"), Some("6.8.1"), &["smodglow.so: libkwin.so.6: not found"]),
+            pkg(
+                KWINC,
+                Marker::KwinEffect,
+                Some("6.8.1"),
+                Some("6.8.1"),
+                &["smodglow.so: libkwin.so.6: not found"],
+            ),
         ]);
-        assert!(matches!(decide(&r, &[], &parts()), Verdict::Broken { effects: true, shell: false, .. }));
+        assert!(matches!(
+            decide(&r, &[], &parts()),
+            Verdict::Broken {
+                effects: true,
+                shell: false,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn stale_libplasma_fork_is_shell_side() {
         let r = report(vec![
             pkg(SHELL, Marker::None, None, None, &[]),
-            pkg(LIBP, Marker::PlasmaLibrary, Some("6.7.4"), Some("6.8.1"), &[]),
+            pkg(
+                LIBP,
+                Marker::PlasmaLibrary,
+                Some("6.7.4"),
+                Some("6.8.1"),
+                &[],
+            ),
         ]);
-        assert!(matches!(decide(&r, &[], &parts()), Verdict::Broken { effects: false, shell: true, .. }));
+        assert!(matches!(
+            decide(&r, &[], &parts()),
+            Verdict::Broken {
+                effects: false,
+                shell: true,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn plasmashell_ldd_counts_only_with_the_fork() {
         let shell_bad = vec!["undefined symbol: _ZN6Plasma6Applet3fooEv".to_string()];
-        let with_fork = report(vec![pkg(SHELL, Marker::None, None, None, &[]), pkg(LIBP, Marker::PlasmaLibrary, Some("6.8.1"), Some("6.8.1"), &[])]);
-        assert!(matches!(decide(&with_fork, &shell_bad, &parts()), Verdict::Broken { shell: true, .. }));
+        let with_fork = report(vec![
+            pkg(SHELL, Marker::None, None, None, &[]),
+            pkg(
+                LIBP,
+                Marker::PlasmaLibrary,
+                Some("6.8.1"),
+                Some("6.8.1"),
+                &[],
+            ),
+        ]);
+        assert!(matches!(
+            decide(&with_fork, &shell_bad, &parts()),
+            Verdict::Broken { shell: true, .. }
+        ));
         // Without the fork the trouble is not in the suite: only a notification.
         let no_fork = report(vec![pkg(SHELL, Marker::None, None, None, &[])]);
-        assert!(matches!(decide(&no_fork, &shell_bad, &parts()), Verdict::NoticeOnly { .. }));
+        assert!(matches!(
+            decide(&no_fork, &shell_bad, &parts()),
+            Verdict::NoticeOnly { .. }
+        ));
     }
 
     #[test]
@@ -1848,7 +2244,10 @@ mod tests {
             &["libnotifications.so: Qt 6.11 private API, installed Qt 6.12"],
         )]);
         assert!(r.at_risk_only());
-        assert!(matches!(decide(&r, &[], &parts()), Verdict::NoticeOnly { .. }));
+        assert!(matches!(
+            decide(&r, &[], &parts()),
+            Verdict::NoticeOnly { .. }
+        ));
     }
 
     // ── kwinrc ──
@@ -1857,17 +2256,36 @@ mod tests {
     fn disable_effects_saves_previous_values_and_skips_already_off() {
         let kwinrc = "[Compositing]\nBackend=OpenGL\n\n[Plugins]\nsmodglowEnabled=true\nfooEnabled=false\naeroblurEnabled=false\n";
         let mut saved = Vec::new();
-        let ids = vec!["smodglow".to_string(), "aeroblur".to_string(), "smodsnap".to_string()];
+        let ids = vec![
+            "smodglow".to_string(),
+            "aeroblur".to_string(),
+            "smodsnap".to_string(),
+        ];
         let out = disable_effects(Some(kwinrc), &ids, &mut saved).unwrap();
-        assert_eq!(ini_get(&out, "Plugins", "smodglowEnabled").as_deref(), Some("false"));
-        assert_eq!(ini_get(&out, "Plugins", "smodsnapEnabled").as_deref(), Some("false"));
-        assert_eq!(ini_get(&out, "Plugins", "fooEnabled").as_deref(), Some("false"));
+        assert_eq!(
+            ini_get(&out, "Plugins", "smodglowEnabled").as_deref(),
+            Some("false")
+        );
+        assert_eq!(
+            ini_get(&out, "Plugins", "smodsnapEnabled").as_deref(),
+            Some("false")
+        );
+        assert_eq!(
+            ini_get(&out, "Plugins", "fooEnabled").as_deref(),
+            Some("false")
+        );
         assert!(out.contains("Backend=OpenGL"));
         assert_eq!(
             saved,
             vec![
-                SavedKey { key: "smodglowEnabled".into(), previous: Some("true".into()) },
-                SavedKey { key: "smodsnapEnabled".into(), previous: None },
+                SavedKey {
+                    key: "smodglowEnabled".into(),
+                    previous: Some("true".into())
+                },
+                SavedKey {
+                    key: "smodsnapEnabled".into(),
+                    previous: None
+                },
             ]
         );
         // A repeat on already disabled keys: nothing to change, the copy is untouched.
@@ -1878,18 +2296,34 @@ mod tests {
 
     #[test]
     fn restore_effects_returns_only_our_false() {
-        let kwinrc = "[Plugins]\nsmodglowEnabled=false\nsmodsnapEnabled=false\naeroblurEnabled=true\n";
+        let kwinrc =
+            "[Plugins]\nsmodglowEnabled=false\nsmodsnapEnabled=false\naeroblurEnabled=true\n";
         let saved = vec![
-            SavedKey { key: "smodglowEnabled".into(), previous: Some("true".into()) },
-            SavedKey { key: "smodsnapEnabled".into(), previous: None },
-            SavedKey { key: "aeroblurEnabled".into(), previous: Some("false".into()) },
+            SavedKey {
+                key: "smodglowEnabled".into(),
+                previous: Some("true".into()),
+            },
+            SavedKey {
+                key: "smodsnapEnabled".into(),
+                previous: None,
+            },
+            SavedKey {
+                key: "aeroblurEnabled".into(),
+                previous: Some("false".into()),
+            },
         ];
         let (out, kept) = restore_effects(Some(kwinrc), &saved);
         let out = out.unwrap();
-        assert_eq!(ini_get(&out, "Plugins", "smodglowEnabled").as_deref(), Some("true"));
+        assert_eq!(
+            ini_get(&out, "Plugins", "smodglowEnabled").as_deref(),
+            Some("true")
+        );
         assert_eq!(ini_get(&out, "Plugins", "smodsnapEnabled"), None);
         // The person enabled it themselves — left alone, and this is reported.
-        assert_eq!(ini_get(&out, "Plugins", "aeroblurEnabled").as_deref(), Some("true"));
+        assert_eq!(
+            ini_get(&out, "Plugins", "aeroblurEnabled").as_deref(),
+            Some("true")
+        );
         assert_eq!(kept, vec!["aeroblurEnabled"]);
     }
 
@@ -1910,18 +2344,29 @@ mod tests {
     fn stock_layout_keeps_desktop_and_wallpaper_and_replaces_panels() {
         let a = parts().applets;
         let out = stock_layout(APPLETSRC, &a).unwrap();
-        assert!(out.contains("[Containments][1]\nactivityId=abc-123"), "{out}");
+        assert!(
+            out.contains("[Containments][1]\nactivityId=abc-123"),
+            "{out}"
+        );
         assert!(out.contains("Image=file:///home/u/win7.jpg"));
         assert!(out.contains("[Containments][1][Applets][10]\nplugin=org.kde.plasma.notes"));
         assert!(!out.contains("wackyideas"), "{out}");
         assert!(!out.contains("[Containments][2]"));
         assert!(out.contains("[ActionPlugins][0]") && out.contains("[ScreenMapping]"));
         // The new panel goes after the highest number (10).
-        assert!(out.contains("[Containments][11]\nactivityId=\nformfactor=2"), "{out}");
+        assert!(
+            out.contains("[Containments][11]\nactivityId=\nformfactor=2"),
+            "{out}"
+        );
         assert!(out.contains("plugin=org.kde.panel"));
-        assert!(out.contains("[Containments][11][Applets][12]\nimmutability=1\nplugin=org.kde.plasma.kickoff"));
+        assert!(out.contains(
+            "[Containments][11][Applets][12]\nimmutability=1\nplugin=org.kde.plasma.kickoff"
+        ));
         assert!(out.contains("AppletOrder=12;13;14;15;16;17"));
-        assert!(out.contains("SystrayContainmentId=18") && out.contains("plugin=org.kde.plasma.private.systemtray"));
+        assert!(
+            out.contains("SystrayContainmentId=18")
+                && out.contains("plugin=org.kde.plasma.private.systemtray")
+        );
         // Without the suite's widgets there is nothing to change.
         assert_eq!(stock_layout(&out, &a), None);
     }
@@ -1956,17 +2401,28 @@ mod tests {
         assert_eq!(read_text(&p.saved_appletsrc()).as_deref(), Some(APPLETSRC));
         assert_eq!(read_text(&p.saved_kwinrc()).as_deref(), Some(kwinrc));
         let now = read_text(&p.kwinrc()).unwrap();
-        assert_eq!(ini_get(&now, "Plugins", "smodglowEnabled").as_deref(), Some("false"));
+        assert_eq!(
+            ini_get(&now, "Plugins", "smodglowEnabled").as_deref(),
+            Some("false")
+        );
         assert!(!read_text(&p.appletsrc()).unwrap().contains("wackyideas"));
 
         let back = restore_saved(&p, RestoreScope::All).unwrap();
         assert!(back.had_saved && back.layout && back.kept.is_empty());
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
         let k = read_text(&p.kwinrc()).unwrap();
-        assert_eq!(ini_get(&k, "Plugins", "smodglowEnabled").as_deref(), Some("true"));
+        assert_eq!(
+            ini_get(&k, "Plugins", "smodglowEnabled").as_deref(),
+            Some("true")
+        );
         assert_eq!(ini_get(&k, "Plugins", "aeroblurEnabled"), None);
-        assert_eq!(ini_get(&k, "Plugins", "blurEnabled").as_deref(), Some("false"));
-        assert!(!p.saved_json().exists() && !p.saved_appletsrc().exists() && !p.saved_kwinrc().exists());
+        assert_eq!(
+            ini_get(&k, "Plugins", "blurEnabled").as_deref(),
+            Some("false")
+        );
+        assert!(
+            !p.saved_json().exists() && !p.saved_appletsrc().exists() && !p.saved_kwinrc().exists()
+        );
 
         // A second restore touches nothing.
         let again = restore_saved(&p, RestoreScope::All).unwrap();
@@ -2003,7 +2459,15 @@ mod tests {
 
         restore_saved(&p, RestoreScope::All).unwrap();
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
-        assert_eq!(ini_get(&read_text(&p.kwinrc()).unwrap(), "Plugins", "smodglowEnabled").as_deref(), Some("true"));
+        assert_eq!(
+            ini_get(
+                &read_text(&p.kwinrc()).unwrap(),
+                "Plugins",
+                "smodglowEnabled"
+            )
+            .as_deref(),
+            Some("true")
+        );
     }
 
     #[test]
@@ -2012,11 +2476,17 @@ mod tests {
         let p = t.paths();
         put(&p.appletsrc(), APPLETSRC);
         fall_back_to_stock(&p, &plan(), FallbackCause::Mismatch).unwrap();
-        let tweaked = format!("{}\n[Containments][99]\nplugin=org.kde.panel\n", read_text(&p.appletsrc()).unwrap());
+        let tweaked = format!(
+            "{}\n[Containments][99]\nplugin=org.kde.panel\n",
+            read_text(&p.appletsrc()).unwrap()
+        );
         put(&p.appletsrc(), &tweaked);
         restore_saved(&p, RestoreScope::All).unwrap();
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
-        assert_eq!(read_text(&p.during_fallback_appletsrc()).as_deref(), Some(tweaked.as_str()));
+        assert_eq!(
+            read_text(&p.during_fallback_appletsrc()).as_deref(),
+            Some(tweaked.as_str())
+        );
     }
 
     #[test]
@@ -2028,7 +2498,15 @@ mod tests {
         fall_back_to_stock(&p, &plan(), FallbackCause::Mismatch).unwrap();
         let done = restore_saved(&p, RestoreScope::EffectsOnly).unwrap();
         assert!(done.layout_pending && !done.layout);
-        assert_eq!(ini_get(&read_text(&p.kwinrc()).unwrap(), "Plugins", "smodglowEnabled").as_deref(), Some("true"));
+        assert_eq!(
+            ini_get(
+                &read_text(&p.kwinrc()).unwrap(),
+                "Plugins",
+                "smodglowEnabled"
+            )
+            .as_deref(),
+            Some("true")
+        );
         assert!(p.saved_appletsrc().exists());
         let done = restore_saved(&p, RestoreScope::All).unwrap();
         assert!(done.layout);
@@ -2040,8 +2518,14 @@ mod tests {
     fn nothing_to_change_leaves_no_state() {
         let t = Tmp::new("nothing");
         let p = t.paths();
-        put(&p.kwinrc(), "[Plugins]\nsmodglowEnabled=false\naeroblurEnabled=false\n");
-        put(&p.appletsrc(), "[Containments][1]\nplugin=org.kde.desktopcontainment\n");
+        put(
+            &p.kwinrc(),
+            "[Plugins]\nsmodglowEnabled=false\naeroblurEnabled=false\n",
+        );
+        put(
+            &p.appletsrc(),
+            "[Containments][1]\nplugin=org.kde.desktopcontainment\n",
+        );
         let done = fall_back_to_stock(&p, &plan(), FallbackCause::Mismatch).unwrap();
         assert!(!done.changed());
         assert!(!p.saved_json().exists());
@@ -2051,7 +2535,11 @@ mod tests {
     // ── the whole guard ──
 
     fn broken() -> Verdict {
-        Verdict::Broken { effects: true, shell: true, why: vec!["x".into()] }
+        Verdict::Broken {
+            effects: true,
+            shell: true,
+            why: vec!["x".into()],
+        }
     }
 
     #[test]
@@ -2061,7 +2549,17 @@ mod tests {
         put(&p.kwinrc(), "[Plugins]\nsmodglowEnabled=true\n");
         put(&p.appletsrc(), APPLETSRC);
         let o = guard_with(&p, broken(), &parts(), "fp");
-        assert!(matches!(o.notice, Some(PendingNotice::TurnedOff { effects: true, layout: true, .. })), "{o:?}");
+        assert!(
+            matches!(
+                o.notice,
+                Some(PendingNotice::TurnedOff {
+                    effects: true,
+                    layout: true,
+                    ..
+                })
+            ),
+            "{o:?}"
+        );
         // A repeated login is still broken — remind again, do not touch the copy.
         let o = guard_with(&p, broken(), &parts(), "fp");
         assert!(matches!(o.notice, Some(PendingNotice::TurnedOff { .. })));
@@ -2070,7 +2568,10 @@ mod tests {
         assert_eq!(o.notice, Some(PendingNotice::Restored));
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
         // And silence after that.
-        assert_eq!(guard_with(&p, Verdict::Healthy, &parts(), "fp").notice, None);
+        assert_eq!(
+            guard_with(&p, Verdict::Healthy, &parts(), "fp").notice,
+            None
+        );
     }
 
     #[test]
@@ -2090,12 +2591,20 @@ mod tests {
         let p = t.paths();
         put(&p.kwinrc(), "[Plugins]\nsmodglowEnabled=true\n");
         put(&p.appletsrc(), APPLETSRC);
-        let v = Verdict::NoticeOnly { why: vec!["risk".into()] };
-        assert!(matches!(guard_with(&p, v.clone(), &parts(), "fp1").notice, Some(PendingNotice::Risk { .. })));
+        let v = Verdict::NoticeOnly {
+            why: vec!["risk".into()],
+        };
+        assert!(matches!(
+            guard_with(&p, v.clone(), &parts(), "fp1").notice,
+            Some(PendingNotice::Risk { .. })
+        ));
         assert_eq!(guard_with(&p, v.clone(), &parts(), "fp1").notice, None);
         assert!(guard_with(&p, v, &parts(), "fp2").notice.is_some());
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
-        assert_eq!(read_text(&p.kwinrc()).as_deref(), Some("[Plugins]\nsmodglowEnabled=true\n"));
+        assert_eq!(
+            read_text(&p.kwinrc()).as_deref(),
+            Some("[Plugins]\nsmodglowEnabled=true\n")
+        );
         assert!(!p.saved_json().exists());
     }
 
@@ -2108,14 +2617,22 @@ mod tests {
         request_fallback(&p, "KWin crashed 3 times").unwrap();
         let o = guard_with(&p, Verdict::Healthy, &parts(), "fp");
         match o.notice {
-            Some(PendingNotice::TurnedOff { reason: Some(r), .. }) => assert_eq!(r, "KWin crashed 3 times"),
+            Some(PendingNotice::TurnedOff {
+                reason: Some(r), ..
+            }) => assert_eq!(r, "KWin crashed 3 times"),
             n => panic!("{n:?}"),
         }
         assert!(!p.request_file().exists());
-        assert_eq!(guard_with(&p, Verdict::Healthy, &parts(), "fp").notice, None);
+        assert_eq!(
+            guard_with(&p, Verdict::Healthy, &parts(), "fp").notice,
+            None
+        );
         assert!(p.saved_appletsrc().exists());
         mark_rebuilt(&p).unwrap();
-        assert_eq!(guard_with(&p, Verdict::Healthy, &parts(), "fp").notice, Some(PendingNotice::Restored));
+        assert_eq!(
+            guard_with(&p, Verdict::Healthy, &parts(), "fp").notice,
+            Some(PendingNotice::Restored)
+        );
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
     }
 
@@ -2124,20 +2641,32 @@ mod tests {
         let t = Tmp::new("effects-broken");
         let p = t.paths();
         put(&p.appletsrc(), APPLETSRC);
-        let v = Verdict::Broken { effects: true, shell: false, why: vec![] };
+        let v = Verdict::Broken {
+            effects: true,
+            shell: false,
+            why: vec![],
+        };
         guard_with(&p, v, &parts(), "fp");
         assert_eq!(read_text(&p.appletsrc()).as_deref(), Some(APPLETSRC));
         let k = read_text(&p.kwinrc()).unwrap();
-        assert_eq!(ini_get(&k, "Plugins", "smodglowEnabled").as_deref(), Some("false"));
+        assert_eq!(
+            ini_get(&k, "Plugins", "smodglowEnabled").as_deref(),
+            Some("false")
+        );
     }
 
     // ── env script ──
 
     #[test]
     fn env_script_text_is_thin_and_safe_to_source() {
-        let s = env_script("/usr/bin/rexon", "/home/u/.config/plasma-workspace/env/rexon-session-guard.sh");
+        let s = env_script(
+            "/usr/bin/rexon",
+            "/home/u/.config/plasma-workspace/env/rexon-session-guard.sh",
+        );
         assert!(s.contains("if [ -x '/usr/bin/rexon' ]; then"));
-        assert!(s.contains("timeout -k 1 3 '/usr/bin/rexon' --session-guard </dev/null >/dev/null 2>&1 || true"));
+        assert!(s.contains(
+            "timeout -k 1 3 '/usr/bin/rexon' --session-guard </dev/null >/dev/null 2>&1 || true"
+        ));
         assert!(s.contains("rm -f '/home/u/.config/plasma-workspace/env/rexon-session-guard.sh'"));
         // Runs in startplasma's shared shell: no exit, no set -e,
         // no environment variables.
@@ -2154,11 +2683,17 @@ mod tests {
         let t = Tmp::new("script");
         let bin = t.0.join("rexon");
         let mark = t.0.join("ran");
-        put(&bin, &format!("#!/bin/sh\necho \"$@\" > '{}'\n", mark.display()));
+        put(
+            &bin,
+            &format!("#!/bin/sh\necho \"$@\" > '{}'\n", mark.display()),
+        );
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         let script = t.0.join("env/rexon-session-guard.sh");
-        put(&script, &env_script(&bin.to_string_lossy(), &script.to_string_lossy()));
+        put(
+            &script,
+            &env_script(&bin.to_string_lossy(), &script.to_string_lossy()),
+        );
         let run = |s: &Path| {
             std::process::Command::new("sh")
                 .arg("-c")
@@ -2180,15 +2715,33 @@ mod tests {
     fn env_script_sync_writes_keeps_and_removes() {
         let t = Tmp::new("sync");
         let p = t.paths();
-        assert!(matches!(sync_env_script(&p, true, Some("/usr/bin/rexon")).unwrap(), ScriptChange::Write(_)));
+        assert!(matches!(
+            sync_env_script(&p, true, Some("/usr/bin/rexon")).unwrap(),
+            ScriptChange::Write(_)
+        ));
         assert!(p.env_script().exists());
-        assert_eq!(sync_env_script(&p, true, Some("/usr/bin/rexon")).unwrap(), ScriptChange::Nothing);
-        assert_eq!(sync_env_script(&p, false, Some("/usr/bin/rexon")).unwrap(), ScriptChange::Remove);
+        assert_eq!(
+            sync_env_script(&p, true, Some("/usr/bin/rexon")).unwrap(),
+            ScriptChange::Nothing
+        );
+        assert_eq!(
+            sync_env_script(&p, false, Some("/usr/bin/rexon")).unwrap(),
+            ScriptChange::Remove
+        );
         assert!(!p.env_script().exists());
-        assert_eq!(sync_env_script(&p, false, None).unwrap(), ScriptChange::Nothing);
+        assert_eq!(
+            sync_env_script(&p, false, None).unwrap(),
+            ScriptChange::Nothing
+        );
         // Nothing to call — the script is not installed.
-        assert_eq!(sync_env_script(&p, true, None).unwrap(), ScriptChange::Nothing);
-        assert_eq!(sync_env_script(&p, true, Some("rexon")).unwrap(), ScriptChange::Nothing);
+        assert_eq!(
+            sync_env_script(&p, true, None).unwrap(),
+            ScriptChange::Nothing
+        );
+        assert_eq!(
+            sync_env_script(&p, true, Some("rexon")).unwrap(),
+            ScriptChange::Nothing
+        );
     }
 
     #[test]
@@ -2202,7 +2755,10 @@ mod tests {
 
     #[test]
     fn cli_route_ignores_foreign_flags() {
-        assert_eq!(cli_route(&["--section=settings".to_string()], &mut |_| {}), None);
+        assert_eq!(
+            cli_route(&["--section=settings".to_string()], &mut |_| {}),
+            None
+        );
     }
 
     #[test]
@@ -2213,9 +2769,13 @@ mod tests {
         assert!(d.contains(RESTORE_FLAG) && d.contains("• a"));
         assert!(restore_report(&RestoreDone::default()).starts_with("Nothing to restore"));
         assert!(after_rebuild_message(true).contains("next login"));
-        assert!(next_login_body("“x” made the Plasma desktop crash").contains("“x” made the Plasma desktop crash"));
+        assert!(next_login_body("“x” made the Plasma desktop crash")
+            .contains("“x” made the Plasma desktop crash"));
         let n = PendingNotice::NextLogin { reason: "r".into() };
-        assert_eq!(serde_json::from_str::<PendingNotice>(&serde_json::to_string(&n).unwrap()).unwrap(), n);
+        assert_eq!(
+            serde_json::from_str::<PendingNotice>(&serde_json::to_string(&n).unwrap()).unwrap(),
+            n
+        );
     }
 
     // ── uninstalling Rexon during a rollback ──
@@ -2233,7 +2793,10 @@ mod tests {
         assert!(!r.restored.had_saved && !r.layout_next_login);
         assert!(!p.env_script().exists() && !p.request_file().exists());
         // Neither a script nor copies — a repeat breaks nothing either.
-        assert_eq!(release_for_uninstall(&p).unwrap(), UninstallRelease::default());
+        assert_eq!(
+            release_for_uninstall(&p).unwrap(),
+            UninstallRelease::default()
+        );
     }
 
     #[test]
@@ -2244,29 +2807,51 @@ mod tests {
         put(&p.appletsrc(), LAYOUT);
         put(&p.env_script(), "guard");
         let plan = FallbackPlan::whole(&parts());
-        let done = fall_back_to_stock(&p, &plan, FallbackCause::Requested { reason: "x".into() }).unwrap();
+        let done =
+            fall_back_to_stock(&p, &plan, FallbackCause::Requested { reason: "x".into() }).unwrap();
         assert!(done.layout_replaced);
         let stock = std::fs::read_to_string(p.appletsrc()).unwrap();
 
         let r = release_for_uninstall(&p).unwrap();
         assert!(r.restored.had_saved && r.layout_next_login, "{r:?}");
         let kwinrc = std::fs::read_to_string(p.kwinrc()).unwrap();
-        assert!(kwinrc.contains("smodglowEnabled=true") && !kwinrc.contains("aeroblurEnabled"), "{kwinrc}");
+        assert!(
+            kwinrc.contains("smodglowEnabled=true") && !kwinrc.contains("aeroblurEnabled"),
+            "{kwinrc}"
+        );
         // Mid-session the layout is untouched; the script without Rexon will restore it.
         assert_eq!(std::fs::read_to_string(p.appletsrc()).unwrap(), stock);
         let script = std::fs::read_to_string(p.env_script()).unwrap();
         assert_eq!(script, restore_once_script(&p));
-        assert!(!script.contains("exit") && !script.contains("set -e") && !script.contains("rexon --"));
+        assert!(
+            !script.contains("exit") && !script.contains("set -e") && !script.contains("rexon --")
+        );
 
         // Next login: startplasma runs the file via `.`.
         let st = std::process::Command::new("sh")
             .arg("-c")
-            .arg(format!(". {} ; echo still-running", sh_quote(&p.env_script().to_string_lossy())))
+            .arg(format!(
+                ". {} ; echo still-running",
+                sh_quote(&p.env_script().to_string_lossy())
+            ))
             .output()
             .unwrap();
-        assert_eq!(String::from_utf8_lossy(&st.stdout).trim(), "still-running", "сценарий не обрывает оболочку");
-        assert_eq!(std::fs::read_to_string(p.appletsrc()).unwrap(), LAYOUT, "раскладка человека вернулась");
-        assert_eq!(std::fs::read_to_string(p.during_fallback_appletsrc()).unwrap(), stock);
-        assert!(!p.env_script().exists() && !p.saved_appletsrc().exists() && !p.saved_json().exists());
+        assert_eq!(
+            String::from_utf8_lossy(&st.stdout).trim(),
+            "still-running",
+            "сценарий не обрывает оболочку"
+        );
+        assert_eq!(
+            std::fs::read_to_string(p.appletsrc()).unwrap(),
+            LAYOUT,
+            "раскладка человека вернулась"
+        );
+        assert_eq!(
+            std::fs::read_to_string(p.during_fallback_appletsrc()).unwrap(),
+            stock
+        );
+        assert!(
+            !p.env_script().exists() && !p.saved_appletsrc().exists() && !p.saved_json().exists()
+        );
     }
 }

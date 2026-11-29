@@ -181,7 +181,11 @@ fn every_window_of_our_qml_mirrors_from_its_root() {
 fn crash_dialog_window_mirrors_from_its_root() {
     let text = source("rust/rexon-gui/src/crash_report.rs");
     let blocks = window_blocks(&text);
-    assert_eq!(blocks.len(), 1, "в разметке окна о крахе ждали ровно одно окно");
+    assert_eq!(
+        blocks.len(),
+        1,
+        "в разметке окна о крахе ждали ровно одно окно"
+    );
     assert_mirrored("crash_report.rs", &blocks[0].1);
 }
 
@@ -211,7 +215,10 @@ fn vendor_wallpaper_tab_stays_left_to_right() {
 #[test]
 fn rexon_text_exists_and_aligns_left_explicitly() {
     let code = squash_code(&source("rust/rexon-gui/qml/RexonText.qml"));
-    assert!(code.contains("Text{"), "RexonText.qml больше не на основе `Text`");
+    assert!(
+        code.contains("Text{"),
+        "RexonText.qml больше не на основе `Text`"
+    );
     assert!(
         code.contains("horizontalAlignment:Text.AlignLeft"),
         "RexonText потерял явное `AlignLeft` — при языке справа налево строки без \
@@ -230,9 +237,18 @@ const MIRRORED_INDICATORS: &[(&str, &[(&str, &str)])] = &[
     (
         "RexonSlider.qml",
         &[
-            ("x:control.mirrored?parent.width-width:0", "заливка не встаёт от правого края"),
-            ("width:control.position*parent.width", "ширина заливки не по `position`"),
-            ("control.mirrored?1-ratio:ratio", "деления не отсчитываются от правого края"),
+            (
+                "x:control.mirrored?parent.width-width:0",
+                "заливка не встаёт от правого края",
+            ),
+            (
+                "width:control.position*parent.width",
+                "ширина заливки не по `position`",
+            ),
+            (
+                "control.mirrored?1-ratio:ratio",
+                "деления не отсчитываются от правого края",
+            ),
         ],
     ),
     (
@@ -242,7 +258,10 @@ const MIRRORED_INDICATORS: &[(&str, &[(&str, &str)])] = &[
                 "x:control.mirrored?control.width-width-control.rightPadding:control.leftPadding",
                 "квадрат флажка не переезжает вправо",
             ),
-            ("leftPadding:control.mirrored?0:", "место под квадрат слева не снимается"),
+            (
+                "leftPadding:control.mirrored?0:",
+                "место под квадрат слева не снимается",
+            ),
             (
                 "rightPadding:control.mirrored?control.indicator.width+control.spacing:0",
                 "место под квадрат справа не даётся",
@@ -252,10 +271,22 @@ const MIRRORED_INDICATORS: &[(&str, &[(&str, &str)])] = &[
     (
         "RexonComboBox.qml",
         &[
-            ("x:control.mirrored?10:control.width-width-10", "стрелка списка не переезжает влево"),
-            ("leftPadding:control.mirrored?28:10", "отступ под стрелку слева не даётся"),
-            ("rightPadding:control.mirrored?10:28", "отступ под стрелку справа не снимается"),
-            ("x:control.mirrored?control.width-width:0", "выпадашка не растёт влево"),
+            (
+                "x:control.mirrored?10:control.width-width-10",
+                "стрелка списка не переезжает влево",
+            ),
+            (
+                "leftPadding:control.mirrored?28:10",
+                "отступ под стрелку слева не даётся",
+            ),
+            (
+                "rightPadding:control.mirrored?10:28",
+                "отступ под стрелку справа не снимается",
+            ),
+            (
+                "x:control.mirrored?control.width-width:0",
+                "выпадашка не растёт влево",
+            ),
         ],
     ),
     (
@@ -352,8 +383,9 @@ fn our_qml_uses_rexon_text_only() {
             .iter()
             .filter(|(n, _, _)| n == name)
             .map(|(_, id, what)| {
-                let (a, b, _) = object_by_id(&text, id)
-                    .unwrap_or_else(|| panic!("{name}: физическая зона «{what}» (`id: {id}`) не найдена"));
+                let (a, b, _) = object_by_id(&text, id).unwrap_or_else(|| {
+                    panic!("{name}: физическая зона «{what}» (`id: {id}`) не найдена")
+                });
                 (a + 1, b + 1)
             })
             .collect();
@@ -369,8 +401,13 @@ fn our_qml_uses_rexon_text_only() {
         );
     }
     // The parsing itself: a bare type is caught, ours and the neighbouring ones are not.
-    assert_eq!(bare_text_lines("Text {\n  contentItem: Text{\n  Label {\n"), vec![1, 2, 3]);
-    assert!(bare_text_lines("RexonText {\nTextMetrics {\nx: Text.AlignLeft\nMyLabel {\n").is_empty());
+    assert_eq!(
+        bare_text_lines("Text {\n  contentItem: Text{\n  Label {\n"),
+        vec![1, 2, 3]
+    );
+    assert!(
+        bare_text_lines("RexonText {\nTextMetrics {\nx: Text.AlignLeft\nMyLabel {\n").is_empty()
+    );
 }
 
 /// Input fields and multi-line text: without an explicit value their alignment
@@ -449,7 +486,6 @@ fn text_edits_set_alignment_explicitly() {
     assert!(!top_level(&block_from(probe, 1)).contains("horizontalAlignment:"));
 }
 
-
 /// Icons with a side: mirroring does not flip them, and Qt does not
 /// flip a label consisting of a single icon without letters (measured with `-reverse`).
 /// «▶» is not included here: in our QML it is the play icon («▶ Preview»,
@@ -468,58 +504,124 @@ const ARROW_USERS: &[(&str, &[(&str, &str)])] = &[
     (
         "RexonImageViewer.qml",
         &[
-            ("propertyRexonArrowsarrows:RexonArrows{mirrored:viewer.mirrored}", "свой RexonArrows по зеркалированию просмотра"),
+            (
+                "propertyRexonArrowsarrows:RexonArrows{mirrored:viewer.mirrored}",
+                "свой RexonArrows по зеркалированию просмотра",
+            ),
             ("text:viewer.arrows.previous", "значок кнопки «назад»"),
             ("text:viewer.arrows.next", "значок кнопки «вперёд»"),
-            ("caseQt.Key_Left:viewer.step(viewer.arrows.leftStep)", "клавиша ←"),
-            ("caseQt.Key_Right:viewer.step(viewer.arrows.rightStep)", "клавиша →"),
-            ("viewer.arrows.keyHint(qsTranslate(\"rexon\",\"Previous(←)\"))", "стрелка в подсказке «назад»"),
-            ("viewer.arrows.keyHint(qsTranslate(\"rexon\",\"Next(→)\"))", "стрелка в подсказке «вперёд»"),
+            (
+                "caseQt.Key_Left:viewer.step(viewer.arrows.leftStep)",
+                "клавиша ←",
+            ),
+            (
+                "caseQt.Key_Right:viewer.step(viewer.arrows.rightStep)",
+                "клавиша →",
+            ),
+            (
+                "viewer.arrows.keyHint(qsTranslate(\"rexon\",\"Previous(←)\"))",
+                "стрелка в подсказке «назад»",
+            ),
+            (
+                "viewer.arrows.keyHint(qsTranslate(\"rexon\",\"Next(→)\"))",
+                "стрелка в подсказке «вперёд»",
+            ),
         ],
     ),
     (
         "DesktopsPage.qml",
         &[
-            ("RexonArrows{mirrored:carousel.LayoutMirroring.enabled}", "свой RexonArrows у листалки снимков"),
+            (
+                "RexonArrows{mirrored:carousel.LayoutMirroring.enabled}",
+                "свой RexonArrows у листалки снимков",
+            ),
             ("text:carousel.arrows.previous", "значок «назад» листалки"),
             ("text:carousel.arrows.next", "значок «вперёд» листалки"),
-            ("RexonArrows{mirrored:zoomBody.LayoutMirroring.enabled}", "свой RexonArrows у просмотра во весь экран"),
+            (
+                "RexonArrows{mirrored:zoomBody.LayoutMirroring.enabled}",
+                "свой RexonArrows у просмотра во весь экран",
+            ),
             ("text:zoomBody.arrows.previous", "значок «назад» просмотра"),
             ("text:zoomBody.arrows.next", "значок «вперёд» просмотра"),
-            ("caseQt.Key_Left:caseQt.Key_A:carousel.step(zoomBody.arrows.leftStep)", "клавиши ←/A"),
-            ("caseQt.Key_Right:caseQt.Key_D:carousel.step(zoomBody.arrows.rightStep)", "клавиши →/D"),
-            ("zoomBody.arrows.keyHint(root.carouselTexts.zoomPrevTooltip)", "стрелка в подсказке «назад»"),
-            ("zoomBody.arrows.keyHint(root.carouselTexts.zoomNextTooltip)", "стрелка в подсказке «вперёд»"),
+            (
+                "caseQt.Key_Left:caseQt.Key_A:carousel.step(zoomBody.arrows.leftStep)",
+                "клавиши ←/A",
+            ),
+            (
+                "caseQt.Key_Right:caseQt.Key_D:carousel.step(zoomBody.arrows.rightStep)",
+                "клавиши →/D",
+            ),
+            (
+                "zoomBody.arrows.keyHint(root.carouselTexts.zoomPrevTooltip)",
+                "стрелка в подсказке «назад»",
+            ),
+            (
+                "zoomBody.arrows.keyHint(root.carouselTexts.zoomNextTooltip)",
+                "стрелка в подсказке «вперёд»",
+            ),
         ],
     ),
     (
         "DayNightSection.qml",
         &[
-            ("RexonArrows{mirrored:headerRow.LayoutMirroring.enabled}", "свой RexonArrows у заголовка раздела"),
-            ("text:section.expanded?\"▾\":arrows.collapsed", "шеврон свёрнутого раздела"),
+            (
+                "RexonArrows{mirrored:headerRow.LayoutMirroring.enabled}",
+                "свой RexonArrows у заголовка раздела",
+            ),
+            (
+                "text:section.expanded?\"▾\":arrows.collapsed",
+                "шеврон свёрнутого раздела",
+            ),
         ],
     ),
     (
         "ComparePage.qml",
         &[
-            ("RexonArrows{mirrored:cardHeader.mirrored}", "свой RexonArrows у шапки карточки"),
-            ("(card.expanded?\"▼\":arrows.collapsedRow)", "треугольник свёрнутой карточки"),
+            (
+                "RexonArrows{mirrored:cardHeader.mirrored}",
+                "свой RexonArrows у шапки карточки",
+            ),
+            (
+                "(card.expanded?\"▼\":arrows.collapsedRow)",
+                "треугольник свёрнутой карточки",
+            ),
             // A desktop name in Latin letters would make the header a left-to-right line, and
             // the triangle would stand at its left end, in the middle of the card.
-            ("(cardHeader.mirrored?\"\\u200f\":\"\")", "знак RLM в начале шапки"),
+            (
+                "(cardHeader.mirrored?\"\\u200f\":\"\")",
+                "знак RLM в начале шапки",
+            ),
         ],
     ),
     (
         "AppearancePage.qml",
         &[
-            ("RexonArrows{mirrored:root.LayoutMirroring.enabled}", "свой RexonArrows у страницы"),
+            (
+                "RexonArrows{mirrored:root.LayoutMirroring.enabled}",
+                "свой RexonArrows у страницы",
+            ),
             // The icons «◀️ ▶️» come from the core; mirroring
             // swaps the buttons but not the icons, so they swap places.
-            ("text:root.arrows.mirrored?page.overlayNextText:page.overlayPrevText", "значок «назад» галереи"),
-            ("text:root.arrows.mirrored?page.overlayPrevText:page.overlayNextText", "значок «вперёд» галереи"),
-            ("text:root.arrows.keyHint(page.detailBackText)", "стрелка «Назад к каталогу»"),
-            ("text:root.arrows.keyHint(page.pagePrevText)", "стрелка «Назад» листалки страниц"),
-            ("text:root.arrows.keyHint(page.pageNextText)", "стрелка «Вперёд» листалки страниц"),
+            (
+                "text:root.arrows.mirrored?page.overlayNextText:page.overlayPrevText",
+                "значок «назад» галереи",
+            ),
+            (
+                "text:root.arrows.mirrored?page.overlayPrevText:page.overlayNextText",
+                "значок «вперёд» галереи",
+            ),
+            (
+                "text:root.arrows.keyHint(page.detailBackText)",
+                "стрелка «Назад к каталогу»",
+            ),
+            (
+                "text:root.arrows.keyHint(page.pagePrevText)",
+                "стрелка «Назад» листалки страниц",
+            ),
+            (
+                "text:root.arrows.keyHint(page.pageNextText)",
+                "стрелка «Вперёд» листалки страниц",
+            ),
         ],
     ),
     (
@@ -529,8 +631,14 @@ const ARROW_USERS: &[(&str, &[(&str, &str)])] = &[
             // flips them itself. An RLM mark makes an untranslated string
             // a right-to-left line; swapping the icon by hand would mean
             // flipping it twice in a translated one.
-            ("text:(root.LayoutMirroring.enabled?\"\\u200f\":\"\")+page.bgPrevText", "знак RLM у «‹ Prev» листалки фонов"),
-            ("text:(root.LayoutMirroring.enabled?\"\\u200f\":\"\")+page.bgNextText", "знак RLM у «Next ›» листалки фонов"),
+            (
+                "text:(root.LayoutMirroring.enabled?\"\\u200f\":\"\")+page.bgPrevText",
+                "знак RLM у «‹ Prev» листалки фонов",
+            ),
+            (
+                "text:(root.LayoutMirroring.enabled?\"\\u200f\":\"\")+page.bgNextText",
+                "знак RLM у «Next ›» листалки фонов",
+            ),
         ],
     ),
 ];
@@ -582,7 +690,10 @@ fn directional_glyphs_live_only_in_rexon_arrows() {
         }
         checked += 1;
     }
-    assert!(checked > 20, "файлов QML проверено {checked} — обход каталога сломался");
+    assert!(
+        checked > 20,
+        "файлов QML проверено {checked} — обход каталога сломался"
+    );
 }
 
 #[test]
@@ -592,12 +703,21 @@ fn rexon_arrows_follow_mirroring() {
         ("propertyboolmirrored:false", "входа `mirrored`"),
         ("previous:arrows.mirrored?\"❯\":\"❮\"", "значка «назад»"),
         ("next:arrows.mirrored?\"❮\":\"❯\"", "значка «вперёд»"),
-        ("collapsed:arrows.mirrored?\"◂\":\"▸\"", "шеврона свёрнутого"),
-        ("collapsedRow:arrows.mirrored?\"◀\":\"▶\"", "треугольника свёрнутой строки"),
+        (
+            "collapsed:arrows.mirrored?\"◂\":\"▸\"",
+            "шеврона свёрнутого",
+        ),
+        (
+            "collapsedRow:arrows.mirrored?\"◀\":\"▶\"",
+            "треугольника свёрнутой строки",
+        ),
         ("leftStep:arrows.mirrored?1:-1", "шага клавиши ←"),
         ("rightStep:-arrows.leftStep", "шага клавиши →"),
         ("functionkeyHint(", "подстановки стрелки в подсказку"),
-        ("returnarrows.mirrored?outer-start-width:start", "отсчёта `placeX` от начала строки"),
+        (
+            "returnarrows.mirrored?outer-start-width:start",
+            "отсчёта `placeX` от начала строки",
+        ),
     ] {
         assert!(code.contains(need), "{ARROWS_FILE}: нет {what} (`{need}`)");
     }
@@ -628,7 +748,12 @@ const ARROW_KEY_EXCEPTIONS: &[(&str, &str)] = &[
     ("LiveModelsProbe.qml", "стенд"),
 ];
 
-const ARROW_KEYS: &[&str] = &["Qt.Key_Left", "Qt.Key_Right", "onLeftPressed", "onRightPressed"];
+const ARROW_KEYS: &[&str] = &[
+    "Qt.Key_Left",
+    "Qt.Key_Right",
+    "onLeftPressed",
+    "onRightPressed",
+];
 
 /// The ← → keys in our QML are parsed only where the step is taken from
 /// `RexonArrows`, or inside a physical zone (there ← is the left edge of the screen or
@@ -665,7 +790,10 @@ fn arrow_keys_are_handled_only_by_known_pagers() {
         }
     }
     // Window title buttons: ← and → on the layout button.
-    assert!(in_zones >= 2, "клавиш внутри физических зон найдено {in_zones} — разбор сломался");
+    assert!(
+        in_zones >= 2,
+        "клавиш внутри физических зон найдено {in_zones} — разбор сломался"
+    );
 }
 
 /// Physical zones: the file, the `id` of the zone root and why the side there is real.
@@ -673,10 +801,22 @@ fn arrow_keys_are_handled_only_by_known_pagers() {
 const PHYSICAL_ZONES: &[(&str, &str, &str)] = &[
     // The window title layout: button groups at the left and right edges of the system's
     // window; ← and «Move left» move a button to the left edge.
-    ("WindowButtonsSection.qml", "titleBar", "кнопки заголовка окна"),
+    (
+        "WindowButtonsSection.qml",
+        "titleBar",
+        "кнопки заголовка окна",
+    ),
     // The «Move left/Move right» and «Add on the left/right» pairs: the left button of the pair is the left one.
-    ("WindowButtonsSection.qml", "moveRow", "кнопки «Левее/Правее»"),
-    ("WindowButtonsSection.qml", "addRow", "кнопки «Добавить слева/справа»"),
+    (
+        "WindowButtonsSection.qml",
+        "moveRow",
+        "кнопки «Левее/Правее»",
+    ),
+    (
+        "WindowButtonsSection.qml",
+        "addRow",
+        "кнопки «Добавить слева/справа»",
+    ),
     // The desktop sample under the screen effect shaders.
     ("ScreenEffectsSection.qml", "sample", "картинка экрана"),
     // The grid of screen corners and edges where a Conky widget goes.
@@ -687,7 +827,11 @@ const PHYSICAL_ZONES: &[(&str, &str, &str)] = &[
     ("SteamShowcaseSection.qml", "preview", "профиль Steam"),
     // The «as in the profile / computed» comparison: the storefront parts are pieces of one
     // picture side by side, the large one on the left, the side one on the right, as in the Steam profile.
-    ("SteamShowcaseSection.qml", "cmpParts", "части витрины рядом"),
+    (
+        "SteamShowcaseSection.qml",
+        "cmpParts",
+        "части витрины рядом",
+    ),
 ];
 
 /// Where mirroring is turned off not by a physical zone — by name: the vendored
@@ -770,8 +914,14 @@ fn physical_zones_stay_left_to_right() {
     }
     // The parsing itself: the `id` of a nested object is not credited to the outer one.
     let probe = "Item {\n    id: outer\n    Row {\n        id: inner\n        x: 1\n    }\n}\n";
-    assert_eq!(object_by_id(probe, "inner").map(|(a, b, _)| (a, b)), Some((2, 5)));
-    assert_eq!(object_by_id(probe, "outer").map(|(a, b, _)| (a, b)), Some((0, 6)));
+    assert_eq!(
+        object_by_id(probe, "inner").map(|(a, b, _)| (a, b)),
+        Some((2, 5))
+    );
+    assert_eq!(
+        object_by_id(probe, "outer").map(|(a, b, _)| (a, b)),
+        Some((0, 6))
+    );
 }
 
 /// Mirroring may be turned off only in the recorded places: a new zone comes
@@ -848,7 +998,9 @@ fn x_binding(lines: &[&str], start: usize) -> String {
         let t = l.trim();
         if k > start {
             let is_prop = t.split(':').next().is_some_and(|h| {
-                !h.is_empty() && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+                !h.is_empty()
+                    && h.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
             }) && t.contains(':');
             if t.is_empty() || t.starts_with("//") || t.starts_with('}') || is_prop {
                 break;
@@ -856,7 +1008,11 @@ fn x_binding(lines: &[&str], start: usize) -> String {
         }
         let code = t.split("//").next().unwrap_or("");
         // `x: 230; y: 34; …` on one line — only the `x` itself.
-        let code = if k == start { code.split(';').next().unwrap_or("") } else { code };
+        let code = if k == start {
+            code.split(';').next().unwrap_or("")
+        } else {
+            code
+        };
         out.extend(code.chars().filter(|c| !c.is_whitespace()));
     }
     out
@@ -886,7 +1042,9 @@ fn manual_x_only_in_known_places() {
                 continue;
             }
             let binding = x_binding(&lines, i);
-            let known = MANUAL_X.iter().position(|(n, b, _)| *n == name && *b == binding);
+            let known = MANUAL_X
+                .iter()
+                .position(|(n, b, _)| *n == name && *b == binding);
             match known {
                 Some(k) => used[k] += 1,
                 None => panic!(
@@ -901,10 +1059,16 @@ fn manual_x_only_in_known_places() {
         }
     }
     for ((name, binding, what), n) in MANUAL_X.iter().zip(&used) {
-        assert!(*n > 0, "{name}: записанной ручной координаты «{what}» (`{binding}`) нет — убрать запись");
+        assert!(
+            *n > 0,
+            "{name}: записанной ручной координаты «{what}» (`{binding}`) нет — убрать запись"
+        );
     }
     // The screen layout and the Steam profile snapshot: picture coordinates.
-    assert!(in_zones >= 10, "ручных `x` в физических зонах найдено {in_zones} — разбор сломался");
+    assert!(
+        in_zones >= 10,
+        "ручных `x` в физических зонах найдено {in_zones} — разбор сломался"
+    );
     // The parsing itself: a continuation of the expression is joined, a neighbouring property is not.
     let probe = ["    x: a", "       ? b : c", "    y: 0"];
     assert_eq!(x_binding(&probe, 0), "x:a?b:c");
@@ -932,7 +1096,10 @@ fn split_views_reorder_panels_when_mirrored() {
              справа налево панели останутся в порядке слева направо"
         );
     }
-    assert!(found >= 1, "ни одного `SplitView` не найдено — разбор сломался");
+    assert!(
+        found >= 1,
+        "ни одного `SplitView` не найдено — разбор сломался"
+    );
 }
 
 /// Where the content width is reduced by the scroll bar for the sake of SIZE, while
@@ -940,7 +1107,11 @@ fn split_views_reorder_panels_when_mirrored() {
 const SCROLLBAR_WIDTH_EXCEPTIONS: &[(&str, &str, &str)] = &[
     // The core needs the viewport width to compute the card; the card itself stands
     // anchored from the start of the line, and right-to-left the bar on the left does not touch it.
-    ("DesktopsPage.qml", "cardScroll", "ширина вьюпорта для расчёта карточки"),
+    (
+        "DesktopsPage.qml",
+        "cardScroll",
+        "ширина вьюпорта для расчёта карточки",
+    ),
 ];
 
 /// A content width "minus the scroll bar" (`width - bar.width`,
@@ -971,8 +1142,10 @@ fn content_width_does_not_subtract_the_scrollbar() {
         let mut ids = Vec::new();
         for (at, _) in by_lines.match_indices("ScrollBar{id:") {
             let tail = &by_lines[at + "ScrollBar{id:".len()..];
-            let id: String =
-                tail.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            let id: String = tail
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
             ids.push(id);
         }
         for id in &ids {
@@ -1001,7 +1174,10 @@ fn content_width_does_not_subtract_the_scrollbar() {
     let mut used = vec![0usize; SCROLLBAR_WIDTH_EXCEPTIONS.len()];
     for name in qml_names() {
         for what in offences(&source(&format!("rust/rexon-gui/qml/{name}"))) {
-            match SCROLLBAR_WIDTH_EXCEPTIONS.iter().position(|(n, id, _)| *n == name && *id == what) {
+            match SCROLLBAR_WIDTH_EXCEPTIONS
+                .iter()
+                .position(|(n, id, _)| *n == name && *id == what)
+            {
                 Some(k) => used[k] += 1,
                 None => panic!(
                     "{name}: ширина содержимого минус полоса прокрутки (`{what}`) — при языке \
@@ -1012,14 +1188,20 @@ fn content_width_does_not_subtract_the_scrollbar() {
         }
     }
     for ((name, id, what), n) in SCROLLBAR_WIDTH_EXCEPTIONS.iter().zip(&used) {
-        assert!(*n > 0, "{name}: записанного исключения «{what}» (`{id}`) больше нет — убрать запись");
+        assert!(
+            *n > 0,
+            "{name}: записанного исключения «{what}» (`{id}`) больше нет — убрать запись"
+        );
     }
     // The parsing itself: all three forms are caught, an anchor margin is not.
     let probe = "ScrollBar {\n    id: bar\n    policy: ScrollBar.AlwaysOn\n}\n\
                  Text { width: f.width\n        - (bar.visible ? bar.width : 0) }\n\
                  Label { width: v.availableWidth - 14 }\n\
                  Item { width: f.width - (f.contentHeight > f.height ? 14 : 0) }\n";
-    assert_eq!(offences(probe), vec!["bar", "availableWidth", "contentHeight"]);
+    assert_eq!(
+        offences(probe),
+        vec!["bar", "availableWidth", "contentHeight"]
+    );
     let fine = "ScrollBar { id: bar }\nText { anchors.rightMargin: bar.visible ? bar.width : 0 }\n\
                 Item { x: (c.availableWidth - h.width) }\n";
     assert!(offences(fine).is_empty());
@@ -1084,8 +1266,9 @@ fn arrows_in_catalog_carry_a_translator_note() {
         let mut msgid = String::new();
         let mut in_id = false;
         for line in entry.lines() {
-            if let Some(rest) =
-                line.strip_prefix("msgid ").or_else(|| line.strip_prefix("msgid_plural "))
+            if let Some(rest) = line
+                .strip_prefix("msgid ")
+                .or_else(|| line.strip_prefix("msgid_plural "))
             {
                 in_id = true;
                 msgid.push_str(rest.trim_matches('"'));
@@ -1101,11 +1284,17 @@ fn arrows_in_catalog_carry_a_translator_note() {
         total += 1;
         // The common note «arrows ← → point the way…» or a custom one, as for the
         // `.rxn` help: «<pre> stay left-to-right…, so keep their arrows ← as they are».
-        if !entry.lines().any(|l| l.starts_with("#.") && l.contains("arrows")) {
+        if !entry
+            .lines()
+            .any(|l| l.starts_with("#.") && l.contains("arrows"))
+        {
             missing.push(msgid);
         }
     }
-    assert!(total > 40, "строк со стрелками в каталоге подозрительно мало ({total}) — сломан разбор?");
+    assert!(
+        total > 40,
+        "строк со стрелками в каталоге подозрительно мало ({total}) — сломан разбор?"
+    );
     assert!(
         missing.is_empty(),
         "строки со стрелкой без пометки переводчику («// TRANSLATORS: arrows ← → point the way \

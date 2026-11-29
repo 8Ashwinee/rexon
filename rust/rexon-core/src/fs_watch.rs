@@ -117,7 +117,12 @@ impl Watch {
         if fd < 0 {
             return None;
         }
-        let mut me = Watch { fd, targets, events, watches: HashMap::new() };
+        let mut me = Watch {
+            fd,
+            targets,
+            events,
+            watches: HashMap::new(),
+        };
         me.rescan();
         Some(me)
     }
@@ -131,7 +136,9 @@ impl Watch {
             if self.watches.values().any(|v| *v == i) || !Path::new(&t.dir).is_dir() {
                 continue;
             }
-            let Ok(path) = std::ffi::CString::new(t.dir.as_str()) else { continue };
+            let Ok(path) = std::ffi::CString::new(t.dir.as_str()) else {
+                continue;
+            };
             // SAFETY: `path` is a live C string until the end of the call.
             let wd = unsafe { libc::inotify_add_watch(self.fd, path.as_ptr(), mask) };
             if wd >= 0 {
@@ -148,7 +155,11 @@ impl Watch {
 
     /// Like [`Self::wait`], but distinguishes an unrelated event from an expired timeout.
     pub fn wait_wake(&mut self, timeout_ms: i32) -> Wake {
-        let mut pfd = libc::pollfd { fd: self.fd, events: libc::POLLIN, revents: 0 };
+        let mut pfd = libc::pollfd {
+            fd: self.fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
         // SAFETY: a single descriptor, the structure lives until the end of the call.
         let n = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
         if n <= 0 {
@@ -168,17 +179,23 @@ impl Watch {
             while off + head <= len {
                 // SAFETY: the kernel writes whole events; alignment is not
                 // guaranteed — we read via a copy.
-                let ev: libc::inotify_event = unsafe { std::ptr::read_unaligned(buf.as_ptr().add(off).cast()) };
+                let ev: libc::inotify_event =
+                    unsafe { std::ptr::read_unaligned(buf.as_ptr().add(off).cast()) };
                 let name_len = ev.len as usize;
                 let raw = &buf[off + head..(off + head + name_len).min(len)];
-                let name = String::from_utf8_lossy(raw.split(|b| *b == 0).next().unwrap_or(&[])).into_owned();
+                let name = String::from_utf8_lossy(raw.split(|b| *b == 0).next().unwrap_or(&[]))
+                    .into_owned();
                 off += head + name_len;
                 changed |= self.on_event(ev.wd, ev.mask, &name);
             }
         }
         // A target directory appeared (or vanished) — re-set the watch.
         self.rescan();
-        if changed { Wake::Relevant } else { Wake::Other }
+        if changed {
+            Wake::Relevant
+        } else {
+            Wake::Other
+        }
     }
 
     /// Account for one kernel event; `true` — it is a change in the targets.
@@ -186,7 +203,11 @@ impl Watch {
         if mask & libc::IN_Q_OVERFLOW != 0 {
             return true;
         }
-        let names = self.watches.get(&wd).and_then(|i| self.targets.get(*i)).map(|t| t.names.as_slice());
+        let names = self
+            .watches
+            .get(&wd)
+            .and_then(|i| self.targets.get(*i))
+            .map(|t| t.names.as_slice());
         let relevant = names.is_some_and(|n| matters(self.events, mask, n, name));
         if mask & libc::IN_IGNORED != 0 {
             self.watches.remove(&wd);
@@ -238,7 +259,10 @@ mod tests {
     }
 
     fn target(dir: &Path, names: &[&str]) -> WatchTarget {
-        WatchTarget { dir: dir.to_string_lossy().into_owned(), names: names.iter().map(|s| s.to_string()).collect() }
+        WatchTarget {
+            dir: dir.to_string_lossy().into_owned(),
+            names: names.iter().map(|s| s.to_string()).collect(),
+        }
     }
 
     #[test]
@@ -247,7 +271,11 @@ mod tests {
         assert!(event_matters(libc::IN_CLOSE_WRITE, &toml, "plugin.toml"));
         assert!(event_matters(libc::IN_MOVED_TO, &toml, "plugin.toml"));
         assert!(!event_matters(libc::IN_CLOSE_WRITE, &toml, "libowe.so"));
-        assert!(event_matters(libc::IN_CREATE | libc::IN_ISDIR, &[], "new-plugin"));
+        assert!(event_matters(
+            libc::IN_CREATE | libc::IN_ISDIR,
+            &[],
+            "new-plugin"
+        ));
         // The directory itself going away and an overflow are always a reason to look.
         assert!(event_matters(libc::IN_DELETE_SELF, &toml, ""));
         assert!(event_matters(libc::IN_MOVE_SELF, &toml, ""));
@@ -291,7 +319,11 @@ mod tests {
         let d = tmp("recreate");
         let sub = d.join("plugins");
         std::fs::create_dir_all(&sub).unwrap();
-        let mut w = Watch::new(vec![target(&d, &["plugins"]), target(&sub, &["plugin.toml"])]).expect("inotify");
+        let mut w = Watch::new(vec![
+            target(&d, &["plugins"]),
+            target(&sub, &["plugin.toml"]),
+        ])
+        .expect("inotify");
         std::fs::write(sub.join("other"), "x").unwrap();
         assert!(!w.wait(200), "постороннее имя — не повод");
         std::fs::remove_dir_all(&sub).unwrap();
@@ -311,7 +343,11 @@ mod tests {
         let d = tmp("rename");
         let sub = d.join("plugins");
         std::fs::create_dir_all(&sub).unwrap();
-        let mut w = Watch::new(vec![target(&d, &["plugins"]), target(&sub, &["plugin.toml"])]).expect("inotify");
+        let mut w = Watch::new(vec![
+            target(&d, &["plugins"]),
+            target(&sub, &["plugin.toml"]),
+        ])
+        .expect("inotify");
         let fresh = d.join("plugins.new");
         std::fs::create_dir_all(&fresh).unwrap();
         assert!(!w.wait(200), "чужое имя в родителе — не повод");
@@ -350,11 +386,16 @@ mod tests {
         let d = tmp("atomic");
         std::fs::write(d.join("settings.ini"), "a").unwrap();
         for events in [ANY_CHANGE, WRITES] {
-            let mut w = Watch::with_events(vec![target(&d, &["settings.ini"])], events).expect("inotify");
+            let mut w =
+                Watch::with_events(vec![target(&d, &["settings.ini"])], events).expect("inotify");
             for round in 0..3 {
                 std::fs::write(d.join(".settings.ini.tmp"), format!("{round}")).unwrap();
                 std::fs::rename(d.join(".settings.ini.tmp"), d.join("settings.ini")).unwrap();
-                assert_eq!(w.wait_wake(500), Wake::Relevant, "замена №{round}, набор {events:#x}");
+                assert_eq!(
+                    w.wait_wake(500),
+                    Wake::Relevant,
+                    "замена №{round}, набор {events:#x}"
+                );
                 while w.wait_wake(100) != Wake::Timeout {}
             }
         }
@@ -368,7 +409,8 @@ mod tests {
         let d = tmp("delete");
         std::fs::write(d.join("a"), "x").unwrap();
         let mut any = Watch::new(vec![target(&d, &["a"])]).expect("inotify");
-        let mut writes = Watch::with_events(vec![target(&d, &["a"])], WRITES | libc::IN_DELETE).expect("inotify");
+        let mut writes = Watch::with_events(vec![target(&d, &["a"])], WRITES | libc::IN_DELETE)
+            .expect("inotify");
         let mut quiet = Watch::with_events(vec![target(&d, &["a"])], WRITES).expect("inotify");
         std::fs::remove_file(d.join("a")).unwrap();
         assert_eq!(any.wait_wake(500), Wake::Relevant);
@@ -387,8 +429,11 @@ mod tests {
         let d = tmp("vanish");
         let sub = d.join("gtk-3.0");
         std::fs::create_dir_all(&sub).unwrap();
-        let mut w = Watch::with_events(vec![target(&d, &["kdeglobals"]), target(&sub, &["settings.ini"])], WRITES)
-            .expect("inotify");
+        let mut w = Watch::with_events(
+            vec![target(&d, &["kdeglobals"]), target(&sub, &["settings.ini"])],
+            WRITES,
+        )
+        .expect("inotify");
         std::fs::remove_dir_all(&sub).unwrap();
         assert_eq!(w.wait_wake(500), Wake::Other);
         std::fs::create_dir_all(&sub).unwrap();
@@ -404,13 +449,17 @@ mod tests {
         let d = tmp("moved");
         let sub = d.join("dconf");
         std::fs::create_dir_all(&sub).unwrap();
-        let mut w =
-            Watch::with_events(vec![target(&d, &[]), target(&sub, &["user"])], WRITES).expect("inotify");
+        let mut w = Watch::with_events(vec![target(&d, &[]), target(&sub, &["user"])], WRITES)
+            .expect("inotify");
         std::fs::rename(&sub, d.join("dconf.old")).unwrap();
         while w.wait_wake(200) != Wake::Timeout {}
         // Writing to the moved directory is no longer our target.
         std::fs::write(d.join("dconf.old").join("user"), "x").unwrap();
-        assert_ne!(w.wait_wake(200), Wake::Relevant, "слежка уехала вместе с каталогом");
+        assert_ne!(
+            w.wait_wake(200),
+            Wake::Relevant,
+            "слежка уехала вместе с каталогом"
+        );
         std::fs::create_dir_all(&sub).unwrap();
         while w.wait_wake(200) != Wake::Timeout {}
         std::fs::write(sub.join("user"), "x").unwrap();
@@ -446,7 +495,12 @@ mod tests {
         assert!(matters(WRITES, libc::IN_Q_OVERFLOW, &["a".to_string()], ""));
         assert!(!matters(WRITES, libc::IN_DELETE_SELF, &[], ""));
         assert!(!matters(WRITES, libc::IN_MOVE_SELF, &[], ""));
-        assert!(matters(ANY_CHANGE, libc::IN_MOVE_SELF, &["a".to_string()], ""));
+        assert!(matters(
+            ANY_CHANGE,
+            libc::IN_MOVE_SELF,
+            &["a".to_string()],
+            ""
+        ));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

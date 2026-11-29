@@ -279,10 +279,7 @@ pub mod qobject {
         /// must stay exactly as it was.
         #[qinvokable]
         #[cxx_name = "setAuthorAvatars"]
-        fn set_author_avatars(
-            self: Pin<&mut RemoteListModel>,
-            avatars: &QMap_QString_QVariant,
-        );
+        fn set_author_avatars(self: Pin<&mut RemoteListModel>, avatars: &QMap_QString_QVariant);
 
         /// Put a result page. A seam for batch 3 (there the page will be supplied
         /// by a Rust query) and an entry for the bench: the JSON is an array of
@@ -502,9 +499,7 @@ impl RemoteRow {
             Some(RoleValue::Number(number)) => QVariant::from(&number),
             // We do not expose a 64-bit integer to QML (`qvalue::u64_to_qml`): bytes
             // and sizes are far from 2^53.
-            Some(RoleValue::Unsigned(number)) => {
-                QVariant::from(&crate::qvalue::u64_to_qml(number))
-            }
+            Some(RoleValue::Unsigned(number)) => QVariant::from(&crate::qvalue::u64_to_qml(number)),
             Some(RoleValue::Flag(flag)) => QVariant::from(&flag),
             Some(RoleValue::Json(value)) => crate::qvalue::json_to_variant(value),
             Some(RoleValue::Key) => QVariant::from(&QString::from(&self.key())),
@@ -560,7 +555,10 @@ pub enum ModelEvent {
     /// Emitted by QAbstractItemModel itself in endResetModel.
     ModelReset,
     /// Emitted by QAbstractItemModel itself in endInsertRows.
-    RowsInserted { first: usize, last: usize },
+    RowsInserted {
+        first: usize,
+        last: usize,
+    },
     CountChanged,
     HasMoreChanged(bool),
     ReqFetchMore(usize),
@@ -924,13 +922,15 @@ pub mod acquisition {
         }
         // retain rather than iteration: the entry of a dead receiver is removed
         // here.
-        reg.entries.retain(|(_, deliver)| match deliver(source_id, item_id, state, transfer) {
-            Ok(()) => {
-                delivered += 1;
-                true
-            }
-            Err(()) => false,
-        });
+        reg.entries.retain(
+            |(_, deliver)| match deliver(source_id, item_id, state, transfer) {
+                Ok(()) => {
+                    delivered += 1;
+                    true
+                }
+                Err(()) => false,
+            },
+        );
         delivered
     }
 
@@ -938,7 +938,11 @@ pub mod acquisition {
     /// clean store — otherwise an unfinished download of the previous scenario
     /// would mix into the results of the next one).
     pub fn forget_in_flight() {
-        registry().lock().expect("реестр склада не отравлен").in_flight.clear();
+        registry()
+            .lock()
+            .expect("реестр склада не отравлен")
+            .in_flight
+            .clear();
     }
 
     /// The original's `mergeRemoteRow`: while an item is downloading, fresh
@@ -949,8 +953,9 @@ pub mod acquisition {
             return;
         }
         let reg = registry().lock().expect("реестр склада не отравлен");
-        if let Some((state, transfer)) =
-            reg.in_flight.get(&(row.source_id.clone(), row.item_id.clone()))
+        if let Some((state, transfer)) = reg
+            .in_flight
+            .get(&(row.source_id.clone(), row.item_id.clone()))
         {
             row.acquisition_state = *state;
             row.set_transfer(*transfer);
@@ -1000,8 +1005,11 @@ impl cxx_qt::Initialize for qobject::RemoteListModel {
             let source = source_id.to_string();
             let item = item_id.to_string();
             match handle.queue(move |mut model| {
-                let events =
-                    model.as_mut().rust_mut().rows.set_acquisition(&source, &item, state, transfer);
+                let events = model
+                    .as_mut()
+                    .rust_mut()
+                    .rows
+                    .set_acquisition(&source, &item, state, transfer);
                 model.emit_events(&events);
             }) {
                 Ok(()) => Ok(()),
@@ -1185,12 +1193,7 @@ impl qobject::RemoteListModel {
         self.data(&index, role)
     }
 
-    fn publish_acquisition_state(
-        &self,
-        source_id: &QString,
-        item_id: &QString,
-        state: i32,
-    ) -> i32 {
+    fn publish_acquisition_state(&self, source_id: &QString, item_id: &QString, state: i32) -> i32 {
         acquisition::set(&source_id.to_string(), &item_id.to_string(), state) as i32
     }
 
@@ -1222,11 +1225,8 @@ impl qobject::RemoteListModel {
         let range = self.rows.insert_range(rows.len());
         let events = unsafe {
             if let Some((first, last)) = range {
-                self.as_mut().begin_insert_rows(
-                    &QModelIndex::default(),
-                    first as i32,
-                    last as i32,
-                );
+                self.as_mut()
+                    .begin_insert_rows(&QModelIndex::default(), first as i32, last as i32);
             }
             let events = self.as_mut().rust_mut().rows.append_rows(rows, has_more);
             if range.is_some() {
@@ -1426,12 +1426,7 @@ pub mod golden {
     pub fn names_of(step: &Step) -> Vec<(String, String)> {
         step.names
             .iter()
-            .map(|(key, value)| {
-                (
-                    key.clone(),
-                    value.as_str().unwrap_or_default().to_string(),
-                )
-            })
+            .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_string()))
             .collect()
     }
 
@@ -1579,26 +1574,32 @@ pub mod selftest {
         }));
 
         let sink = Arc::clone(journal);
-        guards.push(pin().on_data_changed(move |_, top_left, bottom_right, roles| {
-            // Roles arrive as numbers — we translate them into names IN THE SAME way
-            // the golden file prints them. An empty or multi-role set will not turn
-            // into one role here: it will get into the journal as "wide" and will not
-            // match the reference.
-            let names: Vec<&'static str> = (0..roles.len())
-                .filter_map(|i| roles.get(i).copied())
-                .filter_map(|role| {
-                    usize::try_from(role - ROLE_BASE)
-                        .ok()
-                        .and_then(|slot| ROLE_NAMES.get(slot).copied())
-                })
-                .collect();
-            let role = if names.len() == 1 { names[0] } else { "<широкий>" };
-            sink.lock().expect("журнал").push(ModelEvent::DataChanged {
-                first: top_left.row() as usize,
-                last: bottom_right.row() as usize,
-                role,
-            });
-        }));
+        guards.push(
+            pin().on_data_changed(move |_, top_left, bottom_right, roles| {
+                // Roles arrive as numbers — we translate them into names IN THE SAME way
+                // the golden file prints them. An empty or multi-role set will not turn
+                // into one role here: it will get into the journal as "wide" and will not
+                // match the reference.
+                let names: Vec<&'static str> = (0..roles.len())
+                    .filter_map(|i| roles.get(i).copied())
+                    .filter_map(|role| {
+                        usize::try_from(role - ROLE_BASE)
+                            .ok()
+                            .and_then(|slot| ROLE_NAMES.get(slot).copied())
+                    })
+                    .collect();
+                let role = if names.len() == 1 {
+                    names[0]
+                } else {
+                    "<широкий>"
+                };
+                sink.lock().expect("журнал").push(ModelEvent::DataChanged {
+                    first: top_left.row() as usize,
+                    last: bottom_right.row() as usize,
+                    role,
+                });
+            }),
+        );
 
         guards
     }
@@ -1692,8 +1693,7 @@ pub mod selftest {
                 "setAuthorAvatars" => {
                     let mut avatars = QMap::<QMapPair_QString_QVariant>::default();
                     for (key, value) in golden::names_of(step) {
-                        avatars
-                            .insert(QString::from(&key), QVariant::from(&QString::from(&value)));
+                        avatars.insert(QString::from(&key), QVariant::from(&QString::from(&value)));
                     }
                     model.set_author_avatars(&avatars);
                 }
@@ -1730,7 +1730,9 @@ pub mod selftest {
             report.events += actual.len();
             report.wide_updates += actual
                 .iter()
-                .filter(|e| matches!(e, ModelEvent::DataChanged { role, .. } if *role == "<широкий>"))
+                .filter(
+                    |e| matches!(e, ModelEvent::DataChanged { role, .. } if *role == "<широкий>"),
+                )
                 .count();
             let want = &expected[index];
             report.check(actual == *want, || {
@@ -1749,7 +1751,11 @@ pub mod selftest {
                 format!("{at}: count {} вместо {}", model.count(), want.count)
             });
             report.check(model.has_more() == want.has_more, || {
-                format!("{at}: hasMore {} вместо {}", model.has_more(), want.has_more)
+                format!(
+                    "{at}: hasMore {} вместо {}",
+                    model.has_more(),
+                    want.has_more
+                )
             });
             let root = QModelIndex::default();
             report.check(model.can_fetch_more(&root) == want.can_fetch_more, || {
@@ -1788,9 +1794,10 @@ pub mod selftest {
                 format!("{at}: get(-1) разошёлся")
             });
             // A role that does not exist must give -1 and an empty QVariant.
-            report.check(model.role_number(&QString::from("такойРолиНет")) == -1, || {
-                format!("{at}: несуществующая роль дала не -1")
-            });
+            report.check(
+                model.role_number(&QString::from("такойРолиНет")) == -1,
+                || format!("{at}: несуществующая роль дала не -1"),
+            );
         }
 
         for model in models {
@@ -1834,11 +1841,7 @@ pub mod selftest {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(80));
             let result = worker.queue(|model| {
-                model.set_acquisition_state(
-                    &QString::from("wallhaven"),
-                    &QString::from("late"),
-                    3,
-                );
+                model.set_acquisition_state(&QString::from("wallhaven"), &QString::from("late"), 3);
             });
             tx.send(result.is_ok()).ok();
         });
@@ -1846,9 +1849,10 @@ pub mod selftest {
         report.check(rx.recv().unwrap_or(false), || {
             "живая модель: постановка в очередь не удалась".to_string()
         });
-        report.check(role_text(&alive.pinned(), 0, "acquisitionState") == "3", || {
-            "живая модель: ответ из фонового потока не доехал".to_string()
-        });
+        report.check(
+            role_text(&alive.pinned(), 0, "acquisitionState") == "3",
+            || "живая модель: ответ из фонового потока не доехал".to_string(),
+        );
         alive.destroy();
 
         // ── 2. The model DIED, the answer is still in flight ──────────────
@@ -1865,11 +1869,7 @@ pub mod selftest {
             // queue(...).ok() — without unwrap() and without is_destroyed(): between
             // the check and the queueing the object may die.
             let outcome = match worker.queue(|model| {
-                model.set_acquisition_state(
-                    &QString::from("wallhaven"),
-                    &QString::from("late"),
-                    3,
-                );
+                model.set_acquisition_state(&QString::from("wallhaven"), &QString::from("late"), 3);
             }) {
                 Ok(()) => "доставлено".to_string(),
                 Err(ThreadingQueueError::ObjectDestroyed) => "объект уничтожен".to_string(),
@@ -1922,9 +1922,10 @@ pub mod selftest {
         report.check(delivered == 1, || {
             format!("склад: рассылка дошла до {delivered} моделей, ожидалась ровно одна живая")
         });
-        report.check(role_text(&live.pinned(), 0, "acquisitionState") == "2", || {
-            "склад: живая модель не получила состояние".to_string()
-        });
+        report.check(
+            role_text(&live.pinned(), 0, "acquisitionState") == "2",
+            || "склад: живая модель не получила состояние".to_string(),
+        );
         live.destroy();
         let registered_after = acquisition::registered();
         report.check(registered_after == 0, || {
@@ -2079,7 +2080,11 @@ mod tests {
             }],
             false,
         );
-        let t = acquisition::Transfer { active: true, received: 10, total: 0 };
+        let t = acquisition::Transfer {
+            active: true,
+            received: 10,
+            total: 0,
+        };
         let events = rows.set_acquisition("we", "1", 2, t);
         let roles: Vec<&str> = events
             .iter()
@@ -2088,12 +2093,25 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(roles, ["acquisitionState", "downloadTransferActive", "downloadReceivedBytes"]);
-        assert!(rows.set_acquisition("we", "1", 2, t).is_empty(), "то же — без событий");
+        assert_eq!(
+            roles,
+            [
+                "acquisitionState",
+                "downloadTransferActive",
+                "downloadReceivedBytes"
+            ]
+        );
+        assert!(
+            rows.set_acquisition("we", "1", 2, t).is_empty(),
+            "то же — без событий"
+        );
         let row = rows.row(0).expect("строка");
         assert_eq!((row.width, row.download_received_bytes), (1920, 10));
         assert_eq!(row.key(), "we\u{0}1");
-        assert_eq!(row.to_json().as_object().map(|m| m.len()), Some(GOLDEN_ROLES));
+        assert_eq!(
+            row.to_json().as_object().map(|m| m.len()),
+            Some(GOLDEN_ROLES)
+        );
     }
 
     #[test]

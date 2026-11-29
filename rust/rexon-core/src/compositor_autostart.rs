@@ -220,7 +220,10 @@ pub fn shell_quote(arg: &str) -> String {
 
 /// argv → a shell command line.
 pub fn shell_command(argv: &[String]) -> String {
-    argv.iter().map(|a| shell_quote(a)).collect::<Vec<_>>().join(" ")
+    argv.iter()
+        .map(|a| shell_quote(a))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A KDL string in quotes.
@@ -237,7 +240,11 @@ fn wayfire_key(id: &str) -> String {
 ///
 /// `id` is needed only by Wayfire — the section keys must differ.
 pub fn launch_line(syntax: Syntax, id: &str, argv: &[String]) -> Result<Vec<String>, Refusal> {
-    if argv.is_empty() || argv.iter().any(|a| a.contains('\n') || a.contains('\r') || a.contains('\0')) {
+    if argv.is_empty()
+        || argv
+            .iter()
+            .any(|a| a.contains('\n') || a.contains('\r') || a.contains('\0'))
+    {
         return Err(Refusal::BadCharacters);
     }
     let sh = shell_command(argv);
@@ -252,7 +259,13 @@ pub fn launch_line(syntax: Syntax, id: &str, argv: &[String]) -> Result<Vec<Stri
             // `;` anyway) — a word with a comma goes in quotes.
             let words: Vec<String> = argv
                 .iter()
-                .map(|a| if a.contains(',') { format!("'{}'", a.replace('\'', "'\\''")) } else { shell_quote(a) })
+                .map(|a| {
+                    if a.contains(',') {
+                        format!("'{}'", a.replace('\'', "'\\''"))
+                    } else {
+                        shell_quote(a)
+                    }
+                })
                 .collect();
             let sh = words.join(" ");
             // sway unquotes a single quoted word itself, and
@@ -274,7 +287,9 @@ pub fn launch_line(syntax: Syntax, id: &str, argv: &[String]) -> Result<Vec<Stri
         }
         Syntax::HyprLua => {
             let lua = sh.replace('\\', "\\\\").replace('"', "\\\"");
-            vec![format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"{lua}\") end)")]
+            vec![format!(
+                "hl.on(\"hyprland.start\", function() hl.exec_cmd(\"{lua}\") end)"
+            )]
         }
         Syntax::NiriKdl => {
             let args: Vec<String> = argv.iter().map(|a| kdl_string(a)).collect();
@@ -403,7 +418,11 @@ fn insertion_point(text: &str, syntax: Syntax) -> Result<Option<usize>, Refusal>
             // After a top-level `return` Lua accepts no statements.
             if line_spans(text).iter().any(|&(s, e)| {
                 let l = &text[s..e];
-                l.starts_with("return") && l[6..].chars().next().is_none_or(|c| !c.is_alphanumeric() && c != '_')
+                l.starts_with("return")
+                    && l[6..]
+                        .chars()
+                        .next()
+                        .is_none_or(|c| !c.is_alphanumeric() && c != '_')
             }) {
                 return Err(Refusal::Unsupported);
             }
@@ -419,7 +438,11 @@ fn insertion_point(text: &str, syntax: Syntax) -> Result<Option<usize>, Refusal>
             let mut header_inside = false;
             for (s, e) in line_spans(text) {
                 let l = text[s..e].trim_end_matches(['\n', '\r']);
-                let at_end = if text[s..e].ends_with('\n') { Some(e) } else { None };
+                let at_end = if text[s..e].ends_with('\n') {
+                    Some(e)
+                } else {
+                    None
+                };
                 if let Some(end) = &open_end {
                     if l == end {
                         if header_inside {
@@ -500,8 +523,7 @@ pub fn upsert_text(
             body_text.push('\n');
         }
     }
-    let wf_new_section = syntax == Syntax::WayfireIni
-        && !existing.is_some_and(wayfire_has_section);
+    let wf_new_section = syntax == Syntax::WayfireIni && !existing.is_some_and(wayfire_has_section);
     if wf_new_section {
         body_text.push_str("[autostart]\n");
     }
@@ -538,7 +560,11 @@ pub fn upsert_text(
         return Ok(TextEdit::Write(out));
     }
 
-    let at = if new_file { None } else { insertion_point(text, syntax)? };
+    let at = if new_file {
+        None
+    } else {
+        insertion_point(text, syntax)?
+    };
     let added_nl = at.is_none() && !text.is_empty() && !text.ends_with('\n');
     let mut block = begin_line(syntax, id, added_nl, new_file);
     block.push('\n');
@@ -616,9 +642,17 @@ pub fn remove_text(existing: &str, syntax: Syntax, id: &str) -> TextEdit {
                 let rest = &tail[first..];
                 let missing: String = preamble
                     .split_inclusive('\n')
-                    .filter(|l| !rest.split_inclusive('\n').any(|r| r.trim_end() == l.trim_end()))
+                    .filter(|l| {
+                        !rest
+                            .split_inclusive('\n')
+                            .any(|r| r.trim_end() == l.trim_end())
+                    })
                     .collect();
-                let sep = if first == tail.len() && !tail.ends_with('\n') { "\n" } else { "" };
+                let sep = if first == tail.len() && !tail.ends_with('\n') {
+                    "\n"
+                } else {
+                    ""
+                };
                 format!("{}{sep}{missing}{rest}", &tail[..first])
             }
             None => format!("{preamble}{tail}"),
@@ -643,7 +677,11 @@ fn inherit_flags(tail: &str, syntax: Syntax, add_nl: bool, add_new: bool) -> Opt
     let flags = rest[id.len()..].split(" >>>").next().unwrap_or("");
     let nl = flags.contains(FLAG_NL.trim()) || add_nl;
     let new = flags.contains(FLAG_NEW.trim()) || add_new;
-    Some(format!("{}{}", begin_line(syntax, id, nl, new), &tail[line.len()..]))
+    Some(format!(
+        "{}{}",
+        begin_line(syntax, id, nl, new),
+        &tail[line.len()..]
+    ))
 }
 
 // ============================================================================
@@ -688,10 +726,20 @@ impl SessionEnv {
         let home = get("HOME").unwrap_or_default();
         let config_home = crate::utils::config_home(get("XDG_CONFIG_HOME").as_deref(), &home);
         let config_dirs = get("XDG_CONFIG_DIRS")
-            .map(|v| v.split(':').filter(|s| !s.is_empty()).map(str::to_string).collect())
+            .map(|v| {
+                v.split(':')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
             .unwrap_or_else(|| vec!["/etc/xdg".to_string()]);
         let current_desktop = get("XDG_CURRENT_DESKTOP")
-            .map(|v| v.split(':').filter(|s| !s.is_empty()).map(str::to_string).collect())
+            .map(|v| {
+                v.split(':')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
             .unwrap_or_default();
         let vars = LIVE_VARS
             .iter()
@@ -700,7 +748,11 @@ impl SessionEnv {
         let path = std::env::var("PATH").ok();
         let installed = Compositor::ALL
             .into_iter()
-            .filter(|c| c.binaries().iter().any(|b| crate::utils::which(b, path.as_deref()).is_some()))
+            .filter(|c| {
+                c.binaries()
+                    .iter()
+                    .any(|b| crate::utils::which(b, path.as_deref()).is_some())
+            })
             .collect();
         SessionEnv {
             home,
@@ -714,15 +766,33 @@ impl SessionEnv {
     }
 
     fn var(&self, k: &str) -> Option<&str> {
-        self.vars.get(k).map(String::as_str).filter(|v| !v.is_empty())
+        self.vars
+            .get(k)
+            .map(String::as_str)
+            .filter(|v| !v.is_empty())
     }
 }
 
 /// Full desktops that execute XDG records themselves (with their own session
 /// manager or via systemd). Case-insensitive comparison.
 const XDG_DESKTOPS: &[&str] = &[
-    "KDE", "GNOME", "X-Cinnamon", "Cinnamon", "XFCE", "MATE", "Budgie", "LXQt", "LXDE",
-    "COSMIC", "Pantheon", "Unity", "Deepin", "DDE", "Enlightenment", "Lumina", "UKUI",
+    "KDE",
+    "GNOME",
+    "X-Cinnamon",
+    "Cinnamon",
+    "XFCE",
+    "MATE",
+    "Budgie",
+    "LXQt",
+    "LXDE",
+    "COSMIC",
+    "Pantheon",
+    "Unity",
+    "Deepin",
+    "DDE",
+    "Enlightenment",
+    "Lumina",
+    "UKUI",
 ];
 
 /// Whose session is running now.
@@ -740,7 +810,11 @@ pub enum CurrentSession {
 /// and Xfce on Wayland run on top of labwc, LXQt — on top of any of the six, and
 /// their autostart is executed by their own session manager.
 pub fn current_session(env: &SessionEnv) -> CurrentSession {
-    let has_name = |n: &str| env.current_desktop.iter().any(|d| d.eq_ignore_ascii_case(n));
+    let has_name = |n: &str| {
+        env.current_desktop
+            .iter()
+            .any(|d| d.eq_ignore_ascii_case(n))
+    };
     if XDG_DESKTOPS.iter().any(|n| has_name(n)) {
         return CurrentSession::FullDesktop;
     }
@@ -775,7 +849,12 @@ fn join(dir: &str, rel: &str) -> String {
 
 /// The compositor's main file — in the same lookup order as the compositor's own.
 pub fn resolve_target(c: Compositor, env: &SessionEnv) -> Target {
-    let existing = |path: String, syntax: Syntax| Target { path, syntax, create_with: None, exists: true };
+    let existing = |path: String, syntax: Syntax| Target {
+        path,
+        syntax,
+        create_with: None,
+        exists: true,
+    };
     let missing = |path: String, syntax: Syntax, create_with: Option<Vec<String>>| Target {
         path,
         syntax,
@@ -794,16 +873,32 @@ pub fn resolve_target(c: Compositor, env: &SessionEnv) -> Target {
             if let Some(p) = cands.iter().find(|p| is_file(p)) {
                 return existing(p.clone(), Syntax::Sway);
             }
-            let system = [join(&env.sysconf, "sway/config"), join(&env.sysconf, "i3/config")]
-                .into_iter()
-                .find(|p| is_file(p));
-            let preamble = system.map(|s| vec![format!("include {}", crate::themes::sway_path(&s))]);
-            missing(join(&env.config_home, "sway/config"), Syntax::Sway, preamble)
+            let system = [
+                join(&env.sysconf, "sway/config"),
+                join(&env.sysconf, "i3/config"),
+            ]
+            .into_iter()
+            .find(|p| is_file(p));
+            let preamble =
+                system.map(|s| vec![format!("include {}", crate::themes::sway_path(&s))]);
+            missing(
+                join(&env.config_home, "sway/config"),
+                Syntax::Sway,
+                preamble,
+            )
         }
         Compositor::Hyprland => {
             if let Some(p) = env.var("HYPRLAND_CONFIG") {
-                let syntax = if p.ends_with(".lua") { Syntax::HyprLua } else { Syntax::HyprConf };
-                return if is_file(p) { existing(p.to_string(), syntax) } else { missing(p.to_string(), syntax, None) };
+                let syntax = if p.ends_with(".lua") {
+                    Syntax::HyprLua
+                } else {
+                    Syntax::HyprConf
+                };
+                return if is_file(p) {
+                    existing(p.to_string(), syntax)
+                } else {
+                    missing(p.to_string(), syntax, None)
+                };
             }
             // 0.55+: first `hyprland.lua`, without it — the old `hyprland.conf`.
             let lua = join(&env.config_home, "hypr/hyprland.lua");
@@ -821,11 +916,19 @@ pub fn resolve_target(c: Compositor, env: &SessionEnv) -> Target {
                 .var("NIRI_CONFIG")
                 .map(str::to_string)
                 .unwrap_or_else(|| join(&env.config_home, "niri/config.kdl"));
-            if is_file(&p) { existing(p, Syntax::NiriKdl) } else { missing(p, Syntax::NiriKdl, None) }
+            if is_file(&p) {
+                existing(p, Syntax::NiriKdl)
+            } else {
+                missing(p, Syntax::NiriKdl, None)
+            }
         }
         Compositor::River => {
             let p = join(&env.config_home, "river/init");
-            if is_file(&p) { existing(p, Syntax::Shell) } else { missing(p, Syntax::Shell, None) }
+            if is_file(&p) {
+                existing(p, Syntax::Shell)
+            } else {
+                missing(p, Syntax::Shell, None)
+            }
         }
         Compositor::Labwc => {
             let p = join(&env.config_home, "labwc/autostart");
@@ -834,7 +937,11 @@ pub fn resolve_target(c: Compositor, env: &SessionEnv) -> Target {
             }
             // labwc reads the FIRST `autostart` found: our own file would shadow
             // the system one, so the created one first executes it.
-            let system = env.config_dirs.iter().map(|d| join(d, "labwc/autostart")).find(|p| is_file(p));
+            let system = env
+                .config_dirs
+                .iter()
+                .map(|d| join(d, "labwc/autostart"))
+                .find(|p| is_file(p));
             let preamble = match system {
                 Some(s) => vec![format!(". {}", shell_quote(&s))],
                 None => Vec::new(),
@@ -846,10 +953,18 @@ pub fn resolve_target(c: Compositor, env: &SessionEnv) -> Target {
                 Some(p) => p.to_string(),
                 None => {
                     let vendored = join(&env.config_home, "wayfire/wayfire.ini");
-                    if is_file(&vendored) { vendored } else { join(&env.config_home, "wayfire.ini") }
+                    if is_file(&vendored) {
+                        vendored
+                    } else {
+                        join(&env.config_home, "wayfire.ini")
+                    }
                 }
             };
-            if is_file(&p) { existing(p, Syntax::WayfireIni) } else { missing(p, Syntax::WayfireIni, Some(Vec::new())) }
+            if is_file(&p) {
+                existing(p, Syntax::WayfireIni)
+            } else {
+                missing(p, Syntax::WayfireIni, Some(Vec::new()))
+            }
         }
     }
 }
@@ -869,13 +984,19 @@ fn all_candidates(c: Compositor, env: &SessionEnv) -> Vec<(String, Syntax)> {
         ],
         Compositor::Hyprland => vec![
             (join(&env.config_home, "hypr/hyprland.lua"), Syntax::HyprLua),
-            (join(&env.config_home, "hypr/hyprland.conf"), Syntax::HyprConf),
+            (
+                join(&env.config_home, "hypr/hyprland.conf"),
+                Syntax::HyprConf,
+            ),
         ],
         Compositor::Niri => vec![(join(&env.config_home, "niri/config.kdl"), Syntax::NiriKdl)],
         Compositor::River => vec![],
         Compositor::Labwc => vec![],
         Compositor::Wayfire => vec![
-            (join(&env.config_home, "wayfire/wayfire.ini"), Syntax::WayfireIni),
+            (
+                join(&env.config_home, "wayfire/wayfire.ini"),
+                Syntax::WayfireIni,
+            ),
             (join(&env.config_home, "wayfire.ini"), Syntax::WayfireIni),
         ],
     };
@@ -895,9 +1016,13 @@ fn precheck(c: Compositor, target: &Target, text: Option<&str>) -> Result<(), Re
             // and it must remain executable.
             let first = t.lines().next().unwrap_or("");
             let shell = first.starts_with("#!")
-                && ["sh", "bash", "dash", "zsh", "ksh", "mksh", "ash"].iter().any(|s| {
-                    first.split(|ch: char| ch == '/' || ch.is_whitespace()).any(|w| w == *s)
-                });
+                && ["sh", "bash", "dash", "zsh", "ksh", "mksh", "ash"]
+                    .iter()
+                    .any(|s| {
+                        first
+                            .split(|ch: char| ch == '/' || ch.is_whitespace())
+                            .any(|w| w == *s)
+                    });
             if !shell {
                 return Err(Refusal::Unsupported);
             }
@@ -925,7 +1050,10 @@ fn precheck(c: Compositor, target: &Target, text: Option<&str>) -> Result<(), Re
                             None => break,
                         }
                     }
-                    if !value.split(|ch: char| ch.is_whitespace() || ch == '\\').any(|w| w == "autostart") {
+                    if !value
+                        .split(|ch: char| ch.is_whitespace() || ch == '\\')
+                        .any(|w| w == "autostart")
+                    {
                         return Err(Refusal::PluginOff);
                     }
                 }
@@ -986,7 +1114,11 @@ pub fn ensure_block(
         TextEdit::Unchanged => Ok(Change::Unchanged),
         TextEdit::Write(t) => {
             write_file(path, &t)?;
-            Ok(if existing.is_none() { Change::Created } else { Change::Written })
+            Ok(if existing.is_none() {
+                Change::Created
+            } else {
+                Change::Written
+            })
         }
         TextEdit::Delete => Ok(Change::Unchanged),
     }
@@ -1037,12 +1169,19 @@ pub struct SyncReport {
 impl SyncReport {
     /// Compositors in whose configs the block is.
     pub fn covered(&self) -> Vec<Compositor> {
-        self.outcomes.iter().filter(|o| o.result.is_ok()).map(|o| o.compositor).collect()
+        self.outcomes
+            .iter()
+            .filter(|o| o.result.is_ok())
+            .map(|o| o.compositor)
+            .collect()
     }
 
     /// Names for `NotShowIn=`.
     pub fn not_show_in(&self) -> Vec<&'static str> {
-        self.covered().into_iter().flat_map(|c| c.desktop_names().iter().copied()).collect()
+        self.covered()
+            .into_iter()
+            .flat_map(|c| c.desktop_names().iter().copied())
+            .collect()
     }
 
     /// The refusal for the current session's compositor — a sentence for the person, or
@@ -1101,7 +1240,12 @@ pub fn sync_command(env: &SessionEnv, id: &str, argv: Option<&[String]>) -> Sync
 
 /// [`sync_command`] with a choice of which configs to touch ([`Scope`]). `None`
 /// removes the line from everywhere with any `scope`.
-pub fn sync_command_in(env: &SessionEnv, id: &str, argv: Option<&[String]>, scope: Scope) -> SyncReport {
+pub fn sync_command_in(
+    env: &SessionEnv,
+    id: &str,
+    argv: Option<&[String]>,
+    scope: Scope,
+) -> SyncReport {
     let mut report = SyncReport::default();
     let Some(argv) = argv else {
         remove_everywhere(env, id);
@@ -1146,7 +1290,13 @@ fn sync_one(env: &SessionEnv, c: Compositor, id: &str, argv: &[String]) -> Outco
         let body = line.clone()?;
         let text = std::fs::read_to_string(&target.path).ok();
         precheck(c, &target, text.as_deref())?;
-        ensure_block(&target.path, target.syntax, id, &body, target.create_with.as_deref())
+        ensure_block(
+            &target.path,
+            target.syntax,
+            id,
+            &body,
+            target.create_with.as_deref(),
+        )
     })();
     // A line that did not go into the main file may have remained in another
     // candidate (the Hyprland format changed) — do not keep two.
@@ -1155,7 +1305,12 @@ fn sync_one(env: &SessionEnv, c: Compositor, id: &str, argv: &[String]) -> Outco
             let _ = remove_block(&p, s, id);
         }
     }
-    Outcome { compositor: c, path: target.path, result, manual_line }
+    Outcome {
+        compositor: c,
+        path: target.path,
+        result,
+        manual_line,
+    }
 }
 
 /// Compositors in whose configs (any of the candidate files) the block `id` is.
@@ -1214,7 +1369,11 @@ pub fn works_in_current_session(
         }
     }
     let hidden = desktop_text
-        .map(|t| not_show_in_of(t).iter().any(|n| c.desktop_names().contains(&n.as_str())))
+        .map(|t| {
+            not_show_in_of(t)
+                .iter()
+                .any(|n| c.desktop_names().contains(&n.as_str()))
+        })
         .unwrap_or(false);
     !hidden && session_runs_it()
 }
@@ -1249,7 +1408,12 @@ fn not_show_in_of(desktop: &str) -> Vec<String> {
     desktop
         .lines()
         .find_map(|l| l.strip_prefix("NotShowIn="))
-        .map(|v| v.split(';').filter(|s| !s.is_empty()).map(str::to_string).collect())
+        .map(|v| {
+            v.split(';')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -1382,11 +1546,17 @@ pub struct DesktopMirror {
 /// BEFORE writing the `.desktop` and write [`DesktopMirror::desktop`] to disk.
 pub fn mirror_desktop(env: &SessionEnv, id: &str, desktop: &str) -> DesktopMirror {
     let Some(argv) = desktop_argv(desktop) else {
-        return DesktopMirror { desktop: desktop.to_string(), report: SyncReport::default() };
+        return DesktopMirror {
+            desktop: desktop.to_string(),
+            report: SyncReport::default(),
+        };
     };
     let report = sync_command(env, id, Some(&argv));
     let names = report.not_show_in();
-    DesktopMirror { desktop: with_not_show_in(desktop, &names), report }
+    DesktopMirror {
+        desktop: with_not_show_in(desktop, &names),
+        report,
+    }
 }
 
 // ============================================================================
@@ -1404,7 +1574,13 @@ pub const ID_ENGINE: &str = "wallpaper-engine";
 
 /// All Rexon block markers — for removal when Rexon is uninstalled: program launch
 /// lines and session variables ([`ID_SESSION_ENV`]).
-pub const REXON_IDS: &[&str] = &[ID_TRAY, ID_SPLASH, ID_APPDEFAULTS, ID_ENGINE, ID_SESSION_ENV];
+pub const REXON_IDS: &[&str] = &[
+    ID_TRAY,
+    ID_SPLASH,
+    ID_APPDEFAULTS,
+    ID_ENGINE,
+    ID_SESSION_ENV,
+];
 
 /// [`mirror_desktop`] on the live machine. Returns the final record text
 /// and the refusal for the current session (`None` — it will work here).
@@ -1422,7 +1598,12 @@ pub fn remove_live(id: &str) {
 
 /// [`works_in_current_session`] on the live machine.
 pub fn works_live(id: &str, desktop_text: Option<&str>) -> bool {
-    works_in_current_session(&SessionEnv::live(), id, desktop_text, xdg_autostart_target_active)
+    works_in_current_session(
+        &SessionEnv::live(),
+        id,
+        desktop_text,
+        xdg_autostart_target_active,
+    )
 }
 
 /// Refresh the compositor lines from the existing XDG records of Rexon programs.
@@ -1452,9 +1633,18 @@ pub fn rexon_autostart_entries(env: &SessionEnv) -> Vec<(&'static str, String)> 
     let cfg = &env.config_home;
     vec![
         (ID_TRAY, crate::tray::autostart_path(Some(cfg), &env.home)),
-        (ID_SPLASH, crate::session_splash::autostart_path(Some(cfg), &env.home)),
-        (ID_APPDEFAULTS, format!("{cfg}/autostart/rexon-appdefaults.desktop")),
-        (ID_ENGINE, crate::we_client::autostart_desktop_path(Some(cfg), &env.home)),
+        (
+            ID_SPLASH,
+            crate::session_splash::autostart_path(Some(cfg), &env.home),
+        ),
+        (
+            ID_APPDEFAULTS,
+            format!("{cfg}/autostart/rexon-appdefaults.desktop"),
+        ),
+        (
+            ID_ENGINE,
+            crate::we_client::autostart_desktop_path(Some(cfg), &env.home),
+        ),
     ]
 }
 
@@ -1623,7 +1813,12 @@ pub const ID_SESSION_ENV: &str = "session-env";
 /// X11 desktops that do not read `environment.d` (`XDG_CURRENT_DESKTOP`).
 const X11_ENV_DESKTOPS: &str = "*X-Cinnamon*|*MATE*|*XFCE*|*Budgie*";
 /// Their session binaries: if at least one exists, `~/.xprofile` is needed.
-const X11_ENV_SESSION_BINS: &[&str] = &["cinnamon-session", "mate-session", "xfce4-session", "budgie-desktop"];
+const X11_ENV_SESSION_BINS: &[&str] = &[
+    "cinnamon-session",
+    "mate-session",
+    "xfce4-session",
+    "budgie-desktop",
+];
 
 /// Variables from `~/.config/environment.d/rexon-*.conf` (files by name,
 /// inside — in order; a repeated key — the last one wins).
@@ -1657,7 +1852,9 @@ fn rexon_env_dir_vars(dir: &str) -> Vec<(String, String)> {
     files.sort();
     let mut out: Vec<(String, String)> = Vec::new();
     for f in files {
-        let Ok(text) = std::fs::read_to_string(join(dir, &f)) else { continue };
+        let Ok(text) = std::fs::read_to_string(join(dir, &f)) else {
+            continue;
+        };
         for (k, v) in parse_environment_d(&text) {
             out.retain(|(ek, _)| *ek != k);
             out.push((k, v));
@@ -1710,27 +1907,40 @@ pub fn desktop_bound_vars(config_home: &str) -> Vec<(String, String)> {
 
 /// Units whose drop-in carries the desktop-bound variables, and the program
 /// that says the desktop is installed.
-pub const SESSION_UNITS: &[(&str, &str)] = &[("org.gnome.Shell@.service", "gnome-shell"), ("niri.service", "niri")];
+pub const SESSION_UNITS: &[(&str, &str)] = &[
+    ("org.gnome.Shell@.service", "gnome-shell"),
+    ("niri.service", "niri"),
+];
 
 /// Name of Rexon's drop-in file in `<unit>.d/`.
 pub const SESSION_UNIT_DROPIN: &str = "rexon-session-env.conf";
 
 /// Where Rexon's drop-in for `unit` lies.
 pub fn session_unit_dropin_path(config_home: &str, unit: &str) -> String {
-    join(config_home, &format!("systemd/user/{unit}.d/{SESSION_UNIT_DROPIN}"))
+    join(
+        config_home,
+        &format!("systemd/user/{unit}.d/{SESSION_UNIT_DROPIN}"),
+    )
 }
 
 /// `Environment="K=V"` with systemd's quoting: `\` and `"` escaped, `%` doubled
 /// (it starts a specifier otherwise).
 fn systemd_environment_line(k: &str, v: &str) -> String {
-    let v = v.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%");
+    let v = v
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('%', "%%");
     format!("Environment=\"{k}={v}\"")
 }
 
 /// The drop-ins this machine needs: one per installed desktop of
 /// [`SESSION_UNITS`], with the [`desktop_bound_vars`]. No such variables —
 /// none (existing ones are then removed by [`sync_session_env`]).
-pub fn session_unit_targets(env: &SessionEnv, bound: &[(String, String)], has_bin: &dyn Fn(&str) -> bool) -> Vec<EnvTarget> {
+pub fn session_unit_targets(
+    env: &SessionEnv,
+    bound: &[(String, String)],
+    has_bin: &dyn Fn(&str) -> bool,
+) -> Vec<EnvTarget> {
     if bound.is_empty() {
         return Vec::new();
     }
@@ -1817,8 +2027,14 @@ pub fn session_env_targets(
     // X11 sessions through a login screen: `~/.xprofile`, only for its own desktops
     // (Plasma and GNOME on X11 read it too — they do not need the variables).
     if X11_ENV_SESSION_BINS.iter().any(|b| has_bin(b)) {
-        let mut body = vec![format!("case \"$XDG_CURRENT_DESKTOP\" in"), format!("    {X11_ENV_DESKTOPS})")];
-        body.extend(vars.iter().map(|(k, v)| format!("        export {k}={}", shell_quote(v))));
+        let mut body = vec![
+            format!("case \"$XDG_CURRENT_DESKTOP\" in"),
+            format!("    {X11_ENV_DESKTOPS})"),
+        ];
+        body.extend(
+            vars.iter()
+                .map(|(k, v)| format!("        export {k}={}", shell_quote(v))),
+        );
         body.push("        ;;".into());
         body.push("esac".into());
         out.push(EnvTarget {
@@ -1831,8 +2047,14 @@ pub fn session_env_targets(
     }
     // labwc sessions of XFCE and Budgie: each has its own environment file.
     for (rel, sample) in [
-        ("xfce4/labwc/environment", "/usr/share/xfce4/labwc/labwc-environment"),
-        ("budgie-desktop/labwc/environment", "/usr/share/budgie-desktop/labwc/environment"),
+        (
+            "xfce4/labwc/environment",
+            "/usr/share/xfce4/labwc/labwc-environment",
+        ),
+        (
+            "budgie-desktop/labwc/environment",
+            "/usr/share/budgie-desktop/labwc/environment",
+        ),
     ] {
         if is_file(sample) {
             out.push(EnvTarget {
@@ -1861,7 +2083,13 @@ pub fn session_env_targets(
         let t = resolve_target(Compositor::Hyprland, env);
         let body = hypr_env_body(t.syntax, vars);
         if !body.is_empty() {
-            out.push(EnvTarget { path: t.path, syntax: t.syntax, body, seed: None, create: false });
+            out.push(EnvTarget {
+                path: t.path,
+                syntax: t.syntax,
+                body,
+                seed: None,
+                create: false,
+            });
         }
     }
     out
@@ -1871,12 +2099,23 @@ pub fn session_env_targets(
 fn session_env_candidates(env: &SessionEnv) -> Vec<(String, Syntax)> {
     let mut out = vec![
         (join(&env.home, ".xprofile"), Syntax::Shell),
-        (join(&env.config_home, "xfce4/labwc/environment"), Syntax::Shell),
-        (join(&env.config_home, "budgie-desktop/labwc/environment"), Syntax::Shell),
+        (
+            join(&env.config_home, "xfce4/labwc/environment"),
+            Syntax::Shell,
+        ),
+        (
+            join(&env.config_home, "budgie-desktop/labwc/environment"),
+            Syntax::Shell,
+        ),
         (join(&env.config_home, "labwc/environment"), Syntax::Shell),
     ];
     out.extend(all_candidates(Compositor::Hyprland, env));
-    out.extend(SESSION_UNITS.iter().map(|(unit, _)| (session_unit_dropin_path(&env.config_home, unit), Syntax::Shell)));
+    out.extend(SESSION_UNITS.iter().map(|(unit, _)| {
+        (
+            session_unit_dropin_path(&env.config_home, unit),
+            Syntax::Shell,
+        )
+    }));
     out
 }
 
@@ -1885,14 +2124,24 @@ fn session_env_candidates(env: &SessionEnv) -> Vec<(String, Syntax)> {
 fn all_session_env_targets(env: &SessionEnv, has_bin: &dyn Fn(&str) -> bool) -> Vec<EnvTarget> {
     let vars = rexon_environment_vars(&env.config_home);
     let mut targets = session_env_targets(env, &vars, has_bin, &|p| is_file(p));
-    targets.extend(session_unit_targets(env, &desktop_bound_vars(&env.config_home), has_bin));
+    targets.extend(session_unit_targets(
+        env,
+        &desktop_bound_vars(&env.config_home),
+        has_bin,
+    ));
     targets
 }
 
 /// Install the block `id` with the body `body`, replacing the previous one ENTIRELY (a regular
 /// block edit keeps lines that do not look like a launch line — for
 /// variables these would be repeats).
-fn replace_block(path: &str, syntax: Syntax, id: &str, body: &[String], create: bool) -> Result<Change, Refusal> {
+fn replace_block(
+    path: &str,
+    syntax: Syntax,
+    id: &str,
+    body: &[String],
+    create: bool,
+) -> Result<Change, Refusal> {
     let existing = match std::fs::read_to_string(path) {
         Ok(t) => Some(t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -1912,7 +2161,11 @@ fn replace_block(path: &str, syntax: Syntax, id: &str, body: &[String], create: 
     match upsert_text(base.as_deref(), syntax, id, body, &[])? {
         TextEdit::Write(t) if existing.as_deref() != Some(t.as_str()) => {
             write_file(path, &t)?;
-            Ok(if existing.is_none() { Change::Created } else { Change::Written })
+            Ok(if existing.is_none() {
+                Change::Created
+            } else {
+                Change::Written
+            })
         }
         _ => Ok(Change::Unchanged),
     }
@@ -1921,7 +2174,10 @@ fn replace_block(path: &str, syntax: Syntax, id: &str, body: &[String], create: 
 /// Mirror Rexon's variables from `environment.d` to where sessions
 /// without systemd read them (see the table above). No variables — the blocks are removed.
 /// The result for each file where something was done.
-pub fn sync_session_env(env: &SessionEnv, has_bin: &dyn Fn(&str) -> bool) -> Vec<(String, Result<Change, Refusal>)> {
+pub fn sync_session_env(
+    env: &SessionEnv,
+    has_bin: &dyn Fn(&str) -> bool,
+) -> Vec<(String, Result<Change, Refusal>)> {
     let targets = all_session_env_targets(env, has_bin);
     let mut out = Vec::new();
     for t in &targets {
@@ -1935,7 +2191,10 @@ pub fn sync_session_env(env: &SessionEnv, has_bin: &dyn Fn(&str) -> bool) -> Vec
                 }
             }
         }
-        out.push((t.path.clone(), replace_block(&t.path, t.syntax, ID_SESSION_ENV, &t.body, t.create)));
+        out.push((
+            t.path.clone(),
+            replace_block(&t.path, t.syntax, ID_SESSION_ENV, &t.body, t.create),
+        ));
     }
     for (p, syntax) in session_env_candidates(env) {
         if targets.iter().any(|t| t.path == p) {
@@ -1952,7 +2211,9 @@ pub fn sync_session_env(env: &SessionEnv, has_bin: &dyn Fn(&str) -> bool) -> Vec
 /// [`sync_session_env`] on the live machine.
 pub fn sync_session_env_live() -> Vec<(String, Result<Change, Refusal>)> {
     let path = std::env::var("PATH").ok();
-    let out = sync_session_env(&SessionEnv::live(), &|b| crate::utils::which(b, path.as_deref()).is_some());
+    let out = sync_session_env(&SessionEnv::live(), &|b| {
+        crate::utils::which(b, path.as_deref()).is_some()
+    });
     if needs_daemon_reload(&out) {
         // A running user manager keeps the unit files it has loaded: without the
         // reload a drop-in written now would be missed if this manager outlives
@@ -1970,7 +2231,9 @@ pub fn sync_session_env_live() -> Vec<(String, Result<Change, Refusal>)> {
 
 /// Whether [`sync_session_env`] changed one of the unit drop-ins.
 pub fn needs_daemon_reload(results: &[(String, Result<Change, Refusal>)]) -> bool {
-    results.iter().any(|(p, r)| is_session_unit_dropin(p) && matches!(r, Ok(c) if *c != Change::Unchanged))
+    results
+        .iter()
+        .any(|(p, r)| is_session_unit_dropin(p) && matches!(r, Ok(c) if *c != Change::Unchanged))
 }
 
 /// Paths [`sync_session_env_live`] may touch (captured before
@@ -1980,7 +2243,10 @@ pub fn session_env_paths_live() -> Vec<String> {
     let env = SessionEnv::live();
     let path = std::env::var("PATH").ok();
     let has = |b: &str| crate::utils::which(b, path.as_deref()).is_some();
-    let mut out: Vec<String> = all_session_env_targets(&env, &has).into_iter().map(|t| t.path).collect();
+    let mut out: Vec<String> = all_session_env_targets(&env, &has)
+        .into_iter()
+        .map(|t| t.path)
+        .collect();
     for (p, _) in session_env_candidates(&env) {
         if !out.contains(&p) {
             out.push(p);
@@ -1992,7 +2258,8 @@ pub fn session_env_paths_live() -> Vec<String> {
 /// Whether writing at this path concerns session variables (`environment.d`
 /// or Rexon's desktop-bound directory — both are mirrored).
 pub fn is_environment_d_path(path: &str) -> bool {
-    path.contains("/environment.d/") || path.contains(&format!("/{}/", crate::themes::DESKTOP_BOUND_ENV_DIR))
+    path.contains("/environment.d/")
+        || path.contains(&format!("/{}/", crate::themes::DESKTOP_BOUND_ENV_DIR))
 }
 
 #[cfg(test)]
@@ -2005,17 +2272,32 @@ mod tests {
         let (was, fixed) =
             super::repaired_exec(old, "/usr/lib/rexon/rexon-main-window", &have).expect("чинится");
         assert_eq!(was, "/usr/local/bin/rexon");
-        assert!(fixed.contains("\nExec=/usr/lib/rexon/rexon-main-window --tray\n"), "{fixed}");
-        assert!(fixed.contains("NotShowIn=sway;labwc;"), "прочие строки не трогаются");
+        assert!(
+            fixed.contains("\nExec=/usr/lib/rexon/rexon-main-window --tray\n"),
+            "{fixed}"
+        );
+        assert!(
+            fixed.contains("NotShowIn=sway;labwc;"),
+            "прочие строки не трогаются"
+        );
         // A working record is not touched.
         assert!(super::repaired_exec(&fixed, "/x/other", &|_| true).is_none());
         // A replacement that does not exist either is not written.
         assert!(super::repaired_exec(old, "/nope/rexon", &|_| false).is_none());
         // A path with a space — in quotes, the flags are preserved.
         let ad = "[Desktop Entry]\nExec=/usr/local/bin/rexon --apply-defaults\nTryExec=/usr/local/bin/rexon\n";
-        let (_, f) = super::repaired_exec(ad, "\"/opt/My Rexon/rexon-main-window\"", &|p| p.starts_with("/opt/")).unwrap();
-        assert!(f.contains("Exec=\"/opt/My Rexon/rexon-main-window\" --apply-defaults\n"), "{f}");
-        assert!(f.contains("TryExec=/opt/My Rexon/rexon-main-window\n"), "{f}");
+        let (_, f) = super::repaired_exec(ad, "\"/opt/My Rexon/rexon-main-window\"", &|p| {
+            p.starts_with("/opt/")
+        })
+        .unwrap();
+        assert!(
+            f.contains("Exec=\"/opt/My Rexon/rexon-main-window\" --apply-defaults\n"),
+            "{f}"
+        );
+        assert!(
+            f.contains("TryExec=/opt/My Rexon/rexon-main-window\n"),
+            "{f}"
+        );
     }
 
     use super::*;
@@ -2031,7 +2313,10 @@ mod tests {
         // Is the key escaped once more in the file? desktop_exec_arg already returns
         // the key value — parsing must return the path as it was.
         assert_eq!(exec_argv(&exec), Some(s(&[path, "--tray"])));
-        assert_eq!(exec_argv("rexon %U --x 100%%"), Some(s(&["rexon", "--x", "100%"])));
+        assert_eq!(
+            exec_argv("rexon %U --x 100%%"),
+            Some(s(&["rexon", "--x", "100%"]))
+        );
         assert_eq!(exec_argv("\"unterminated"), None);
     }
 
@@ -2047,17 +2332,36 @@ mod tests {
     fn not_show_in_placed_and_replaced() {
         let d = "[Desktop Entry]\nType=Application\nName=X\nExec=x\n";
         let one = with_not_show_in(d, &["sway", "niri"]);
-        assert_eq!(one, "[Desktop Entry]\nType=Application\nNotShowIn=sway;niri;\nName=X\nExec=x\n");
+        assert_eq!(
+            one,
+            "[Desktop Entry]\nType=Application\nNotShowIn=sway;niri;\nName=X\nExec=x\n"
+        );
         assert_eq!(with_not_show_in(&one, &[]), d);
-        assert_eq!(with_not_show_in(&one, &["niri"]), with_not_show_in(d, &["niri"]));
+        assert_eq!(
+            with_not_show_in(&one, &["niri"]),
+            with_not_show_in(d, &["niri"])
+        );
     }
 
     #[test]
     fn hyprlua_return_refused() {
-        let r = upsert_text(Some("hl.config({})\nreturn cfg\n"), Syntax::HyprLua, "t", &s(&["x"]), &[]);
+        let r = upsert_text(
+            Some("hl.config({})\nreturn cfg\n"),
+            Syntax::HyprLua,
+            "t",
+            &s(&["x"]),
+            &[],
+        );
         assert_eq!(r, Err(Refusal::Unsupported));
         // `returns_x = 1` is not `return`.
-        assert!(upsert_text(Some("returns_x = 1\n"), Syntax::HyprLua, "t", &s(&["x"]), &[]).is_ok());
+        assert!(upsert_text(
+            Some("returns_x = 1\n"),
+            Syntax::HyprLua,
+            "t",
+            &s(&["x"]),
+            &[]
+        )
+        .is_ok());
     }
 
     /// D1 (desktop check of 02.10.2026): Rexon's variables reach
@@ -2070,10 +2374,22 @@ mod tests {
         let cfg = format!("{home}/.config");
         std::fs::create_dir_all(format!("{cfg}/environment.d")).unwrap();
         std::fs::create_dir_all(format!("{cfg}/hypr")).unwrap();
-        std::fs::write(format!("{cfg}/environment.d/rexon-qt-style.conf"), "QT_QPA_PLATFORMTHEME=qt6ct\n").unwrap();
-        std::fs::write(format!("{cfg}/environment.d/rexon-cursor.conf"), "XCURSOR_THEME=Bibata\nXCURSOR_SIZE=32\n").unwrap();
+        std::fs::write(
+            format!("{cfg}/environment.d/rexon-qt-style.conf"),
+            "QT_QPA_PLATFORMTHEME=qt6ct\n",
+        )
+        .unwrap();
+        std::fs::write(
+            format!("{cfg}/environment.d/rexon-cursor.conf"),
+            "XCURSOR_THEME=Bibata\nXCURSOR_SIZE=32\n",
+        )
+        .unwrap();
         std::fs::write(format!("{cfg}/environment.d/other.conf"), "FOO=bar\n").unwrap();
-        std::fs::write(format!("{cfg}/hypr/hyprland.conf"), "monitor=,preferred,auto,1\n").unwrap();
+        std::fs::write(
+            format!("{cfg}/hypr/hyprland.conf"),
+            "monitor=,preferred,auto,1\n",
+        )
+        .unwrap();
         let sample = format!("{home}/sample-env");
         std::fs::write(&sample, "XKB_DEFAULT_LAYOUT=us\n").unwrap();
         let env = SessionEnv {
@@ -2093,11 +2409,17 @@ mod tests {
         );
         let vars = rexon_environment_vars(&cfg);
         let only_xfce = |b: &str| b == "xfce4-session";
-        let targets = session_env_targets(&env, &vars, &only_xfce, &|p| p == "/usr/share/xfce4/labwc/labwc-environment");
+        let targets = session_env_targets(&env, &vars, &only_xfce, &|p| {
+            p == "/usr/share/xfce4/labwc/labwc-environment"
+        });
         let paths: Vec<&str> = targets.iter().map(|t| t.path.as_str()).collect();
         assert_eq!(
             paths,
-            [format!("{home}/.xprofile").as_str(), format!("{cfg}/xfce4/labwc/environment").as_str(), format!("{cfg}/hypr/hyprland.conf").as_str()]
+            [
+                format!("{home}/.xprofile").as_str(),
+                format!("{cfg}/xfce4/labwc/environment").as_str(),
+                format!("{cfg}/hypr/hyprland.conf").as_str()
+            ]
         );
         assert_eq!(
             targets[0].body,
@@ -2111,11 +2433,27 @@ mod tests {
                 "esac",
             ])
         );
-        assert_eq!(targets[1].body, s(&["XCURSOR_THEME=Bibata", "XCURSOR_SIZE=32", "QT_QPA_PLATFORMTHEME=qt6ct"]));
+        assert_eq!(
+            targets[1].body,
+            s(&[
+                "XCURSOR_THEME=Bibata",
+                "XCURSOR_SIZE=32",
+                "QT_QPA_PLATFORMTHEME=qt6ct"
+            ])
+        );
         // Hyprland's cursor is in its own block; here only the rest.
         assert_eq!(targets[2].body, s(&["env = QT_QPA_PLATFORMTHEME,qt6ct"]));
         // Not a single desktop without environment.d — nowhere and no need.
-        assert!(session_env_targets(&SessionEnv { installed: vec![], ..env.clone() }, &vars, &|_| false, &|_| false).is_empty());
+        assert!(session_env_targets(
+            &SessionEnv {
+                installed: vec![],
+                ..env.clone()
+            },
+            &vars,
+            &|_| false,
+            &|_| false
+        )
+        .is_empty());
 
         // Writing to disk: the .xprofile file is created, the Hyprland config is appended to.
         let r = sync_session_env(&env, &|b| b == "mate-session");
@@ -2123,14 +2461,28 @@ mod tests {
         let xp = std::fs::read_to_string(format!("{home}/.xprofile")).unwrap();
         assert!(xp.contains("export QT_QPA_PLATFORMTHEME=qt6ct\n"), "{xp}");
         let hy = std::fs::read_to_string(format!("{cfg}/hypr/hyprland.conf")).unwrap();
-        assert!(hy.starts_with("monitor=,preferred,auto,1\n") && hy.contains("\nenv = QT_QPA_PLATFORMTHEME,qt6ct\n"), "{hy}");
+        assert!(
+            hy.starts_with("monitor=,preferred,auto,1\n")
+                && hy.contains("\nenv = QT_QPA_PLATFORMTHEME,qt6ct\n"),
+            "{hy}"
+        );
         // A repeat — not a byte; a value change — without repeated lines.
         let again = sync_session_env(&env, &|b| b == "mate-session");
-        assert!(again.iter().all(|(_, x)| *x == Ok(Change::Unchanged)), "{again:?}");
-        std::fs::write(format!("{cfg}/environment.d/rexon-qt-style.conf"), "QT_STYLE_OVERRIDE=kvantum\n").unwrap();
+        assert!(
+            again.iter().all(|(_, x)| *x == Ok(Change::Unchanged)),
+            "{again:?}"
+        );
+        std::fs::write(
+            format!("{cfg}/environment.d/rexon-qt-style.conf"),
+            "QT_STYLE_OVERRIDE=kvantum\n",
+        )
+        .unwrap();
         sync_session_env(&env, &|b| b == "mate-session");
         let hy = std::fs::read_to_string(format!("{cfg}/hypr/hyprland.conf")).unwrap();
-        assert!(!hy.contains("QT_QPA_PLATFORMTHEME") && hy.matches("QT_STYLE_OVERRIDE").count() == 1, "{hy}");
+        assert!(
+            !hy.contains("QT_QPA_PLATFORMTHEME") && hy.matches("QT_STYLE_OVERRIDE").count() == 1,
+            "{hy}"
+        );
         // No variables left — the blocks are removed, the created .xprofile is deleted,
         // the Hyprland config is back byte for byte.
         for f in ["rexon-qt-style.conf", "rexon-cursor.conf"] {
@@ -2138,7 +2490,10 @@ mod tests {
         }
         sync_session_env(&env, &|b| b == "mate-session");
         assert!(!std::path::Path::new(&format!("{home}/.xprofile")).exists());
-        assert_eq!(std::fs::read_to_string(format!("{cfg}/hypr/hyprland.conf")).unwrap(), "monitor=,preferred,auto,1\n");
+        assert_eq!(
+            std::fs::read_to_string(format!("{cfg}/hypr/hyprland.conf")).unwrap(),
+            "monitor=,preferred,auto,1\n"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2151,13 +2506,22 @@ mod tests {
         let cfg = dir.to_string_lossy().into_owned();
         std::fs::create_dir_all(format!("{cfg}/rexon/session-env")).unwrap();
         std::fs::create_dir_all(format!("{cfg}/environment.d")).unwrap();
-        std::fs::write(format!("{cfg}/rexon/session-env/rexon-qt-style.conf"), "QT_QPA_PLATFORMTHEME=qt6ct\nA=old\n").unwrap();
+        std::fs::write(
+            format!("{cfg}/rexon/session-env/rexon-qt-style.conf"),
+            "QT_QPA_PLATFORMTHEME=qt6ct\nA=old\n",
+        )
+        .unwrap();
         std::fs::write(format!("{cfg}/environment.d/rexon-x.conf"), "A=new\n").unwrap();
         assert_eq!(
             rexon_environment_vars(&cfg),
-            [("QT_QPA_PLATFORMTHEME".to_string(), "qt6ct".to_string()), ("A".to_string(), "new".to_string())]
+            [
+                ("QT_QPA_PLATFORMTHEME".to_string(), "qt6ct".to_string()),
+                ("A".to_string(), "new".to_string())
+            ]
         );
-        assert!(is_environment_d_path(&format!("{cfg}/rexon/session-env/rexon-qt-style.conf")));
+        assert!(is_environment_d_path(&format!(
+            "{cfg}/rexon/session-env/rexon-qt-style.conf"
+        )));
         assert!(!is_environment_d_path(&format!("{cfg}/rexon/other.json")));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2174,26 +2538,53 @@ mod tests {
         let cfg = format!("{home}/.config");
         std::fs::create_dir_all(format!("{cfg}/rexon/session-env")).unwrap();
         std::fs::create_dir_all(format!("{cfg}/environment.d")).unwrap();
-        std::fs::write(format!("{cfg}/rexon/session-env/rexon-qt-style.conf"), "QT_QPA_PLATFORMTHEME=qt6ct\nX=a%b\\c \"q\" d\n").unwrap();
+        std::fs::write(
+            format!("{cfg}/rexon/session-env/rexon-qt-style.conf"),
+            "QT_QPA_PLATFORMTHEME=qt6ct\nX=a%b\\c \"q\" d\n",
+        )
+        .unwrap();
         // A shared variable is already in the manager's environment — not repeated.
-        std::fs::write(format!("{cfg}/environment.d/rexon-cursor.conf"), "XCURSOR_THEME=Bibata\n").unwrap();
-        let env = SessionEnv { home: home.clone(), config_home: cfg.clone(), sysconf: "/nonexistent".into(), ..Default::default() };
+        std::fs::write(
+            format!("{cfg}/environment.d/rexon-cursor.conf"),
+            "XCURSOR_THEME=Bibata\n",
+        )
+        .unwrap();
+        let env = SessionEnv {
+            home: home.clone(),
+            config_home: cfg.clone(),
+            sysconf: "/nonexistent".into(),
+            ..Default::default()
+        };
         let gnome = session_unit_dropin_path(&cfg, "org.gnome.Shell@.service");
         let niri = session_unit_dropin_path(&cfg, "niri.service");
-        assert_eq!(gnome, format!("{cfg}/systemd/user/org.gnome.Shell@.service.d/rexon-session-env.conf"));
+        assert_eq!(
+            gnome,
+            format!("{cfg}/systemd/user/org.gnome.Shell@.service.d/rexon-session-env.conf")
+        );
         assert!(is_session_unit_dropin(&gnome) && is_session_unit_dropin(&niri));
         assert!(!is_session_unit_dropin(&format!("{home}/.xprofile")));
 
         let bound = desktop_bound_vars(&cfg);
         assert_eq!(
             bound,
-            [("QT_QPA_PLATFORMTHEME".to_string(), "qt6ct".to_string()), ("X".to_string(), "a%b\\c \"q\" d".to_string())]
+            [
+                ("QT_QPA_PLATFORMTHEME".to_string(), "qt6ct".to_string()),
+                ("X".to_string(), "a%b\\c \"q\" d".to_string())
+            ]
         );
         let targets = session_unit_targets(&env, &bound, &|b| b == "gnome-shell");
-        assert_eq!(targets.iter().map(|t| t.path.as_str()).collect::<Vec<_>>(), [gnome.as_str()], "niri is not installed");
+        assert_eq!(
+            targets.iter().map(|t| t.path.as_str()).collect::<Vec<_>>(),
+            [gnome.as_str()],
+            "niri is not installed"
+        );
         assert_eq!(
             targets[0].body,
-            s(&["[Service]", "Environment=\"QT_QPA_PLATFORMTHEME=qt6ct\"", "Environment=\"X=a%%b\\\\c \\\"q\\\" d\""])
+            s(&[
+                "[Service]",
+                "Environment=\"QT_QPA_PLATFORMTHEME=qt6ct\"",
+                "Environment=\"X=a%%b\\\\c \\\"q\\\" d\""
+            ])
         );
         assert!(session_unit_targets(&env, &[], &|_| true).is_empty());
 
@@ -2203,8 +2594,17 @@ mod tests {
         assert!(needs_daemon_reload(&r), "{r:?}");
         for p in [&gnome, &niri] {
             let text = std::fs::read_to_string(p).unwrap();
-            assert!(text.contains("\n[Service]\nEnvironment=\"QT_QPA_PLATFORMTHEME=qt6ct\"\n"), "{text}");
-            assert!(text.lines().all(|l| l.is_empty() || l.starts_with('#') || l.starts_with('[') || l.starts_with("Environment=")), "{text}");
+            assert!(
+                text.contains("\n[Service]\nEnvironment=\"QT_QPA_PLATFORMTHEME=qt6ct\"\n"),
+                "{text}"
+            );
+            assert!(
+                text.lines().all(|l| l.is_empty()
+                    || l.starts_with('#')
+                    || l.starts_with('[')
+                    || l.starts_with("Environment=")),
+                "{text}"
+            );
         }
         let again = sync_session_env(&env, &both);
         assert!(!needs_daemon_reload(&again), "{again:?}");
@@ -2212,7 +2612,11 @@ mod tests {
         // The variable moved to the shared file (no own-Qt desktop any more) —
         // the manager carries it, the drop-ins are deleted.
         std::fs::remove_file(format!("{cfg}/rexon/session-env/rexon-qt-style.conf")).unwrap();
-        std::fs::write(format!("{cfg}/environment.d/rexon-qt-style.conf"), "QT_QPA_PLATFORMTHEME=qt6ct\n").unwrap();
+        std::fs::write(
+            format!("{cfg}/environment.d/rexon-qt-style.conf"),
+            "QT_QPA_PLATFORMTHEME=qt6ct\n",
+        )
+        .unwrap();
         assert!(desktop_bound_vars(&cfg).is_empty());
         let r = sync_session_env(&env, &both);
         assert!(needs_daemon_reload(&r), "{r:?}");
@@ -2224,6 +2628,9 @@ mod tests {
     #[test]
     fn session_env_hyprland_lua_syntax() {
         let vars = vec![("QT_QPA_PLATFORMTHEME".to_string(), "qt6ct".to_string())];
-        assert_eq!(hypr_env_body(Syntax::HyprLua, &vars), s(&["hl.env(\"QT_QPA_PLATFORMTHEME\", \"qt6ct\")"]));
+        assert_eq!(
+            hypr_env_body(Syntax::HyprLua, &vars),
+            s(&["hl.env(\"QT_QPA_PLATFORMTHEME\", \"qt6ct\")"])
+        );
     }
 }

@@ -79,8 +79,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::animations::{
-    gsettings_get, gsettings_set, kconfig_value, kwin_reconfigure, kwrite, parse_state_line, read_own_wm_file,
-    run_steps, state_line, uses_gtk_ini, wm_include, xfconf_get, xfconf_set, LookCtx, LookIo, LookStep,
+    gsettings_get, gsettings_set, kconfig_value, kwin_reconfigure, kwrite, parse_state_line,
+    read_own_wm_file, run_steps, state_line, uses_gtk_ini, wm_include, xfconf_get, xfconf_set,
+    LookCtx, LookIo, LookStep,
 };
 use crate::i18n::{n_, tr, trf};
 use crate::themes::WmSyntax;
@@ -122,15 +123,29 @@ pub const MANAGED: &[(&str, &str)] = &[
     ("below", n_("Keep below others")),
     ("above", n_("Keep above others")),
     ("shade", n_("Roll up into title bar")),
-    ("exclude_capture", n_("Hide from screenshots and screen recordings")),
+    (
+        "exclude_capture",
+        n_("Hide from screenshots and screen recordings"),
+    ),
     ("spacer", n_("Spacer")),
 ];
 
 /// The button set of the KDE «Window Decorations» module — the yardstick of "what is missing" in
 /// the other environments («Roll up into title bar» is not part of it: KWin does not
 /// have it).
-const KDE_SET: &[&str] =
-    &["menu", "appmenu", "sticky", "minimize", "maximize", "close", "help", "below", "above", "exclude_capture", "spacer"];
+const KDE_SET: &[&str] = &[
+    "menu",
+    "appmenu",
+    "sticky",
+    "minimize",
+    "maximize",
+    "close",
+    "help",
+    "below",
+    "above",
+    "exclude_capture",
+    "spacer",
+];
 
 impl Btn {
     fn id(&self) -> &str {
@@ -267,7 +282,9 @@ fn xfwm_char(b: &Btn) -> String {
         Btn::Close => "C".into(),
         Btn::Sticky => "T".into(),
         Btn::Shade => "S".into(),
-        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => String::new(),
+        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => {
+            String::new()
+        }
         Btn::Other(s) => s.clone(),
     }
 }
@@ -292,7 +309,9 @@ fn openbox_char(b: &Btn) -> String {
         Btn::Close => "C".into(),
         Btn::Shade => "S".into(),
         Btn::Sticky => "D".into(),
-        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => String::new(),
+        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => {
+            String::new()
+        }
         Btn::Other(s) => s.clone(),
     }
 }
@@ -317,7 +336,9 @@ fn labwc_token(b: &Btn) -> String {
         Btn::Close => "close".into(),
         Btn::Shade => "shade".into(),
         Btn::Sticky => "desk".into(),
-        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => String::new(),
+        Btn::Above | Btn::AppMenu | Btn::Help | Btn::Below | Btn::ExcludeCapture | Btn::Spacer => {
+            String::new()
+        }
         Btn::Other(s) => s.clone(),
     }
 }
@@ -337,25 +358,52 @@ fn labwc_btn(t: &str) -> Btn {
 /// Parsing the native record. For KDE — `left` and `right` separately.
 pub fn parse(codec: Codec, left: &str, right: &str) -> Layout {
     match codec {
-        Codec::Kde => Layout { left: left.chars().map(kde_btn).collect(), right: right.chars().map(kde_btn).collect() },
+        Codec::Kde => Layout {
+            left: left.chars().map(kde_btn).collect(),
+            right: right.chars().map(kde_btn).collect(),
+        },
         Codec::Gnome => {
             let (l, r) = left.split_once(':').unwrap_or(("", left));
-            let side = |s: &str| s.split(',').map(str::trim).filter(|t| !t.is_empty()).map(gnome_btn).collect();
-            Layout { left: side(l), right: side(r) }
+            let side = |s: &str| {
+                s.split(',')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(gnome_btn)
+                    .collect()
+            };
+            Layout {
+                left: side(l),
+                right: side(r),
+            }
         }
         Codec::Xfwm => {
             let (l, r) = left.split_once('|').unwrap_or(("", left));
-            Layout { left: l.chars().map(xfwm_btn).collect(), right: r.chars().map(xfwm_btn).collect() }
+            Layout {
+                left: l.chars().map(xfwm_btn).collect(),
+                right: r.chars().map(xfwm_btn).collect(),
+            }
         }
         // Without `L` Openbox draws no title and puts the buttons in a row on the left.
         Codec::Openbox => {
             let (l, r) = left.trim().split_once('L').unwrap_or((left.trim(), ""));
-            Layout { left: l.chars().map(openbox_btn).collect(), right: r.chars().map(openbox_btn).collect() }
+            Layout {
+                left: l.chars().map(openbox_btn).collect(),
+                right: r.chars().map(openbox_btn).collect(),
+            }
         }
         Codec::Labwc => {
             let (l, r) = left.split_once(':').unwrap_or(("", left));
-            let side = |s: &str| s.split(',').map(str::trim).filter(|t| !t.is_empty()).map(labwc_btn).collect();
-            Layout { left: side(l), right: side(r) }
+            let side = |s: &str| {
+                s.split(',')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(labwc_btn)
+                    .collect()
+            };
+            Layout {
+                left: side(l),
+                right: side(r),
+            }
         }
     }
 }
@@ -368,20 +416,44 @@ pub fn format(codec: Codec, layout: &Layout) -> (String, String) {
             layout.right.iter().map(kde_char).collect(),
         ),
         Codec::Gnome => {
-            let side = |v: &[Btn]| v.iter().map(gnome_token).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(",");
-            (format!("{}:{}", side(&layout.left), side(&layout.right)), String::new())
+            let side = |v: &[Btn]| {
+                v.iter()
+                    .map(gnome_token)
+                    .filter(|t| !t.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            (
+                format!("{}:{}", side(&layout.left), side(&layout.right)),
+                String::new(),
+            )
         }
         Codec::Xfwm => {
             let side = |v: &[Btn]| v.iter().map(xfwm_char).collect::<String>();
-            (format!("{}|{}", side(&layout.left), side(&layout.right)), String::new())
+            (
+                format!("{}|{}", side(&layout.left), side(&layout.right)),
+                String::new(),
+            )
         }
         Codec::Openbox => {
             let side = |v: &[Btn]| v.iter().map(openbox_char).collect::<String>();
-            (format!("{}L{}", side(&layout.left), side(&layout.right)), String::new())
+            (
+                format!("{}L{}", side(&layout.left), side(&layout.right)),
+                String::new(),
+            )
         }
         Codec::Labwc => {
-            let side = |v: &[Btn]| v.iter().map(labwc_token).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(",");
-            (format!("{}:{}", side(&layout.left), side(&layout.right)), String::new())
+            let side = |v: &[Btn]| {
+                v.iter()
+                    .map(labwc_token)
+                    .filter(|t| !t.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            (
+                format!("{}:{}", side(&layout.left), side(&layout.right)),
+                String::new(),
+            )
         }
     }
 }
@@ -416,8 +488,17 @@ fn is_control(b: &Btn) -> bool {
 
 /// What is chosen in the layout: managed buttons by side, as they stand.
 pub fn choice_of(layout: &Layout) -> Choice {
-    let ids = |v: &[Btn]| v.iter().map(Btn::id).filter(|id| !id.is_empty()).map(str::to_string).collect();
-    Choice { left: ids(&layout.left), right: ids(&layout.right) }
+    let ids = |v: &[Btn]| {
+        v.iter()
+            .map(Btn::id)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    Choice {
+        left: ids(&layout.left),
+        right: ids(&layout.right),
+    }
 }
 
 /// Which side the control buttons are on: `left` — as in macOS, `right` —
@@ -441,10 +522,32 @@ pub fn side_of(layout: &Layout) -> &'static str {
 /// KDE default layout `MSE|HIAX`; the menu and the "pins" — in the order of the
 /// KDE module.
 const LEFT_ORDER: &[&str] = &[
-    "close", "minimize", "maximize", "help", "menu", "appmenu", "sticky", "shade", "below", "above", "exclude_capture", "spacer",
+    "close",
+    "minimize",
+    "maximize",
+    "help",
+    "menu",
+    "appmenu",
+    "sticky",
+    "shade",
+    "below",
+    "above",
+    "exclude_capture",
+    "spacer",
 ];
 const RIGHT_ORDER: &[&str] = &[
-    "menu", "appmenu", "sticky", "shade", "below", "above", "exclude_capture", "spacer", "help", "minimize", "maximize", "close",
+    "menu",
+    "appmenu",
+    "sticky",
+    "shade",
+    "below",
+    "above",
+    "exclude_capture",
+    "spacer",
+    "help",
+    "minimize",
+    "maximize",
+    "close",
 ];
 
 /// Buttons that a ready-made layout puts on the control buttons' side
@@ -452,7 +555,11 @@ const RIGHT_ORDER: &[&str] = &[
 const CONTROL_SIDE: &[&str] = &["shade", "help", "minimize", "maximize", "close"];
 
 fn order_index(side: &str, id: &str) -> usize {
-    let order = if side == "left" { LEFT_ORDER } else { RIGHT_ORDER };
+    let order = if side == "left" {
+        LEFT_ORDER
+    } else {
+        RIGHT_ORDER
+    };
     order.iter().position(|x| *x == id).unwrap_or(order.len())
 }
 
@@ -460,16 +567,36 @@ fn order_index(side: &str, id: &str) -> usize {
 /// "pins" — on the opposite one.
 pub fn preset(side: &str, buttons: &[String]) -> Choice {
     let has = |id: &str| buttons.iter().any(|b| b == id);
-    let other = if side == "left" { RIGHT_ORDER } else { LEFT_ORDER };
-    let own = if side == "left" { LEFT_ORDER } else { RIGHT_ORDER };
-    let controls: Vec<String> =
-        own.iter().filter(|i| CONTROL_SIDE.contains(i) && has(i)).map(|i| i.to_string()).collect();
-    let extras: Vec<String> =
-        other.iter().filter(|i| !CONTROL_SIDE.contains(i) && has(i)).map(|i| i.to_string()).collect();
-    if side == "left" {
-        Choice { left: controls, right: extras }
+    let other = if side == "left" {
+        RIGHT_ORDER
     } else {
-        Choice { left: extras, right: controls }
+        LEFT_ORDER
+    };
+    let own = if side == "left" {
+        LEFT_ORDER
+    } else {
+        RIGHT_ORDER
+    };
+    let controls: Vec<String> = own
+        .iter()
+        .filter(|i| CONTROL_SIDE.contains(i) && has(i))
+        .map(|i| i.to_string())
+        .collect();
+    let extras: Vec<String> = other
+        .iter()
+        .filter(|i| !CONTROL_SIDE.contains(i) && has(i))
+        .map(|i| i.to_string())
+        .collect();
+    if side == "left" {
+        Choice {
+            left: controls,
+            right: extras,
+        }
+    } else {
+        Choice {
+            left: extras,
+            right: controls,
+        }
     }
 }
 
@@ -489,7 +616,10 @@ pub fn toggle(choice: &Choice, side: &str, id: &str, on: bool) -> Choice {
     if on {
         let rank = order_index(side, id);
         let list = c.side_mut(side);
-        let at = list.iter().position(|b| order_index(side, b) > rank).unwrap_or(list.len());
+        let at = list
+            .iter()
+            .position(|b| order_index(side, b) > rank)
+            .unwrap_or(list.len());
         list.insert(at, id.to_string());
     }
     c
@@ -508,7 +638,14 @@ fn is_side(place: &str) -> bool {
 /// button (beyond the length — to the end) — or to the shelf (remove). A button stands in
 /// one place: a placed one leaves the old one. A spacer is not a button: there can be
 /// any number of them, from the shelf it is always taken new.
-pub fn move_button(choice: &Choice, id: &str, from: &str, from_index: usize, to: &str, to_index: usize) -> Choice {
+pub fn move_button(
+    choice: &Choice,
+    id: &str,
+    from: &str,
+    from_index: usize,
+    to: &str,
+    to_index: usize,
+) -> Choice {
     let mut c = choice.clone();
     if is_side(from) {
         let list = c.side_mut(from);
@@ -538,8 +675,17 @@ pub fn move_button(choice: &Choice, id: &str, from: &str, from_index: usize, to:
 /// the place further left or right along the title bar (the outermost button of a side crosses
 /// over the title to the other side, next to the title), [`SHELF`] — remove. The answer is
 /// the new choice and where the button is now (`None` — on the shelf or there is no step).
-pub fn nudge(choice: &Choice, side: &str, index: usize, dir: &str) -> (Choice, Option<(String, usize)>) {
-    let list = if side == "left" { &choice.left } else { &choice.right };
+pub fn nudge(
+    choice: &Choice,
+    side: &str,
+    index: usize,
+    dir: &str,
+) -> (Choice, Option<(String, usize)>) {
+    let list = if side == "left" {
+        &choice.left
+    } else {
+        &choice.right
+    };
     let Some(id) = list.get(index).cloned() else {
         return (choice.clone(), None);
     };
@@ -553,7 +699,10 @@ pub fn nudge(choice: &Choice, side: &str, index: usize, dir: &str) -> (Choice, O
         _ => return (choice.clone(), Some((side.to_string(), index))),
     };
     match target {
-        Some((to, at)) => (move_button(choice, &id, side, index, to, at), Some((to.to_string(), at))),
+        Some((to, at)) => (
+            move_button(choice, &id, side, index, to, at),
+            Some((to.to_string(), at)),
+        ),
         None => (move_button(choice, &id, side, index, SHELF, 0), None),
     }
 }
@@ -629,7 +778,10 @@ fn build_side(chosen: &[String], current: &[Btn], left: bool) -> Vec<Btn> {
 
 /// A layout by the choice; foreign buttons stay on their sides.
 pub fn build(choice: &Choice, current: &Layout) -> Layout {
-    Layout { left: build_side(&choice.left, &current.left, true), right: build_side(&choice.right, &current.right, false) }
+    Layout {
+        left: build_side(&choice.left, &current.left, true),
+        right: build_side(&choice.right, &current.right, false),
+    }
 }
 
 /// Which buttons the environment supports.
@@ -647,7 +799,10 @@ pub fn build(choice: &Choice, current: &Layout) -> Layout {
 pub fn supported_buttons(de: &str) -> Vec<&'static str> {
     match de {
         "kde" => KDE_SET.to_vec(),
-        "mate" => vec!["menu", "appmenu", "sticky", "minimize", "maximize", "close", "above", "shade", "spacer"],
+        "mate" => vec![
+            "menu", "appmenu", "sticky", "minimize", "maximize", "close", "above", "shade",
+            "spacer",
+        ],
         "xfce" => vec!["menu", "sticky", "minimize", "maximize", "close", "shade"],
         "cinnamon-mint" => vec!["menu", "minimize", "maximize", "close", "spacer"],
         "openbox" | "labwc" => vec!["menu", "sticky", "minimize", "maximize", "close", "shade"],
@@ -671,13 +826,25 @@ pub fn unavailable_note(de: &str) -> String {
     }
     let list = missing.join(", ");
     match de {
-        "mate" => trf("Marco, the MATE window manager, has no such title bar buttons: %1.", &[&list]),
-        "xfce" => trf("xfwm4, the Xfce window manager, has no such title bar buttons: %1.", &[&list]),
-        "cinnamon-mint" => trf("Muffin, the Cinnamon window manager, has no such title bar buttons: %1.", &[&list]),
+        "mate" => trf(
+            "Marco, the MATE window manager, has no such title bar buttons: %1.",
+            &[&list],
+        ),
+        "xfce" => trf(
+            "xfwm4, the Xfce window manager, has no such title bar buttons: %1.",
+            &[&list],
+        ),
+        "cinnamon-mint" => trf(
+            "Muffin, the Cinnamon window manager, has no such title bar buttons: %1.",
+            &[&list],
+        ),
         "openbox" => trf("Openbox has no such title bar buttons: %1.", &[&list]),
         "labwc" => trf("labwc has no such title bar buttons: %1.", &[&list]),
         "cosmic" => String::new(),
-        _ => trf("Title bars drawn by GTK have no such buttons: %1.", &[&list]),
+        _ => trf(
+            "Title bars drawn by GTK have no such buttons: %1.",
+            &[&list],
+        ),
     }
 }
 
@@ -701,7 +868,10 @@ pub fn wm_key(io: &dyn LookIo, ctx: &LookCtx) -> String {
         return ctx.de.clone();
     }
     let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
-    let wm = crate::qt_settings::session_title_wm("lxqt", &ctx.config_home, &dirs, ctx.wayland, &|p| io.read(p));
+    let wm =
+        crate::qt_settings::session_title_wm("lxqt", &ctx.config_home, &dirs, ctx.wayland, &|p| {
+            io.read(p)
+        });
     match wm {
         Some(TitleWm::Openbox) => "openbox",
         Some(TitleWm::Labwc) => "labwc",
@@ -732,9 +902,14 @@ fn rc_layout_node(de: &str) -> Option<(crate::qt_settings::TitleWm, &'static [&'
 }
 
 /// The manager's own `rc.xml`, its text (the personal one or the system sample).
-fn rc_xml_of(io: &dyn LookIo, ctx: &LookCtx, wm: crate::qt_settings::TitleWm) -> (String, Option<String>) {
+fn rc_xml_of(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    wm: crate::qt_settings::TitleWm,
+) -> (String, Option<String>) {
     let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
-    let (own, text, _) = crate::qt_settings::rc_xml_source(wm, &ctx.config_home, &dirs, &|p| io.read(p));
+    let (own, text, _) =
+        crate::qt_settings::rc_xml_source(wm, &ctx.config_home, &dirs, &|p| io.read(p));
     (own, text)
 }
 
@@ -750,7 +925,10 @@ pub fn rc_refusal(io: &dyn LookIo, ctx: &LookCtx) -> Option<String> {
     Some(if text.is_none() {
         trf("%1 has no settings file to change: %2 doesn't exist, and there is no system one to start from.", &[&label, &own])
     } else {
-        trf("The %1 settings file %2 can't be read, so Rexon leaves it as it is.", &[&label, &own])
+        trf(
+            "The %1 settings file %2 can't be read, so Rexon leaves it as it is.",
+            &[&label, &own],
+        )
     })
 }
 
@@ -769,7 +947,9 @@ fn gsettings_key(de: &str) -> (&'static str, &'static str) {
 
 fn gtk_ini_layout(io: &dyn LookIo, ctx: &LookCtx) -> Option<String> {
     let path = crate::gtk_sanitizer::gtk_ini_path(&ctx.config_home, "3.0");
-    crate::gtk_sanitizer::read_ini_settings(io.read(&path).as_deref()).get("gtk-decoration-layout").cloned()
+    crate::gtk_sanitizer::read_ini_settings(io.read(&path).as_deref())
+        .get("gtk-decoration-layout")
+        .cloned()
 }
 
 fn cosmic_path(ctx: &LookCtx, key: &str) -> String {
@@ -782,12 +962,22 @@ pub fn read_layout(io: &dyn LookIo, ctx: &LookCtx) -> Layout {
     match de {
         "kde" => parse(
             Codec::Kde,
-            &kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft").unwrap_or_else(|| "MSE".into()),
-            &kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "ButtonsOnRight").unwrap_or_else(|| "HIAX".into()),
+            &kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft")
+                .unwrap_or_else(|| "MSE".into()),
+            &kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "ButtonsOnRight")
+                .unwrap_or_else(|| "HIAX".into()),
         ),
-        "xfce" => parse(Codec::Xfwm, &xfconf_get(io, "xfwm4", "/general/button_layout").unwrap_or_else(|| "O|SHMC".into()), ""),
+        "xfce" => parse(
+            Codec::Xfwm,
+            &xfconf_get(io, "xfwm4", "/general/button_layout").unwrap_or_else(|| "O|SHMC".into()),
+            "",
+        ),
         "cosmic" => {
-            let on = |k: &str| io.read(&cosmic_path(ctx, k)).map(|t| t.trim() != "false").unwrap_or(true);
+            let on = |k: &str| {
+                io.read(&cosmic_path(ctx, k))
+                    .map(|t| t.trim() != "false")
+                    .unwrap_or(true)
+            };
             let mut right = Vec::new();
             if on("show_minimize") {
                 right.push(Btn::Minimize);
@@ -796,11 +986,18 @@ pub fn read_layout(io: &dyn LookIo, ctx: &LookCtx) -> Layout {
                 right.push(Btn::Maximize);
             }
             right.push(Btn::Close);
-            Layout { left: Vec::new(), right }
+            Layout {
+                left: Vec::new(),
+                right,
+            }
         }
         "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "mate" => {
             let (schema, key) = gsettings_key(de);
-            parse(Codec::Gnome, &gsettings_get(io, schema, key).unwrap_or_else(|| GTK_DEFAULT.into()), "")
+            parse(
+                Codec::Gnome,
+                &gsettings_get(io, schema, key).unwrap_or_else(|| GTK_DEFAULT.into()),
+                "",
+            )
         }
         "openbox" | "labwc" => {
             let (wm, node) = rc_layout_node(de).expect("у openbox и labwc раскладка в rc.xml");
@@ -813,7 +1010,11 @@ pub fn read_layout(io: &dyn LookIo, ctx: &LookCtx) -> Layout {
                 None => default_layout(de),
             }
         }
-        _ => parse(Codec::Gnome, &gtk_ini_layout(io, ctx).unwrap_or_else(|| GTK_DEFAULT.into()), ""),
+        _ => parse(
+            Codec::Gnome,
+            &gtk_ini_layout(io, ctx).unwrap_or_else(|| GTK_DEFAULT.into()),
+            "",
+        ),
     }
 }
 
@@ -842,20 +1043,43 @@ pub fn plan_layout(io: &dyn LookIo, ctx: &LookCtx, new: &Layout) -> Vec<LookStep
             let (l, r) = format(Codec::Kde, new);
             let (ol, or) = format(Codec::Kde, &old);
             if l != ol {
-                steps.push(kwrite("kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", Some(&l), false));
+                steps.push(kwrite(
+                    "kwinrc",
+                    "org.kde.kdecoration2",
+                    "ButtonsOnLeft",
+                    Some(&l),
+                    false,
+                ));
             }
             if r != or {
-                steps.push(kwrite("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", Some(&r), false));
+                steps.push(kwrite(
+                    "kwinrc",
+                    "org.kde.kdecoration2",
+                    "ButtonsOnRight",
+                    Some(&r),
+                    false,
+                ));
             }
             steps.push(kwin_reconfigure());
         }
-        "xfce" => steps.push(xfconf_set("xfwm4", "/general/button_layout", "string", &format(Codec::Xfwm, new).0)),
+        "xfce" => steps.push(xfconf_set(
+            "xfwm4",
+            "/general/button_layout",
+            "string",
+            &format(Codec::Xfwm, new).0,
+        )),
         "cosmic" => {
             // COSMIC has only two check boxes — the side is not compared.
             let has = |l: &Layout, b: &Btn| l.right.contains(b) || l.left.contains(b);
-            for (key, b) in [("show_minimize", Btn::Minimize), ("show_maximize", Btn::Maximize)] {
+            for (key, b) in [
+                ("show_minimize", Btn::Minimize),
+                ("show_maximize", Btn::Maximize),
+            ] {
                 if has(new, &b) != has(&old, &b) {
-                    steps.push(LookStep::WriteFile { path: cosmic_path(ctx, key), content: has(new, &b).to_string() });
+                    steps.push(LookStep::WriteFile {
+                        path: cosmic_path(ctx, key),
+                        content: has(new, &b).to_string(),
+                    });
                 }
             }
         }
@@ -865,30 +1089,49 @@ pub fn plan_layout(io: &dyn LookIo, ctx: &LookCtx, new: &Layout) -> Vec<LookStep
             let value = format(codec(de), new).0;
             // The file does not parse (or Openbox has none at all) — no steps,
             // the refusal with the reason is given by [`rc_refusal`].
-            let Some(content) = crate::qt_settings::rc_xml_with_theme_value(text.as_deref(), wm, node, &value) else {
+            let Some(content) =
+                crate::qt_settings::rc_xml_with_theme_value(text.as_deref(), wm, node, &value)
+            else {
                 return Vec::new();
             };
             steps.push(LookStep::WriteFile { path: own, content });
-            steps.push(LookStep::Notify(vec![crate::animations::argv(&[wm.program(), "--reconfigure"])]));
+            steps.push(LookStep::Notify(vec![crate::animations::argv(&[
+                wm.program(),
+                "--reconfigure",
+            ])]));
             // GTK programs with their own title bar — the same shared layer.
-            steps.push(LookStep::GtkIni { key: "gtk-decoration-layout".into(), value: gtk_layout(new) });
+            steps.push(LookStep::GtkIni {
+                key: "gtk-decoration-layout".into(),
+                value: gtk_layout(new),
+            });
         }
         "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "mate" => {
             let (schema, key) = gsettings_key(de);
             let value = format!("'{}'", format(Codec::Gnome, new).0);
             steps.push(gsettings_set(schema, key, &value));
             if de == "budgie" {
-                steps.push(gsettings_set("org.gnome.desktop.wm.preferences", "button-layout", &value));
+                steps.push(gsettings_set(
+                    "org.gnome.desktop.wm.preferences",
+                    "button-layout",
+                    &value,
+                ));
             }
             if de == "mate" {
-                steps.push(gsettings_set("org.mate.interface", "gtk-decoration-layout", &format!("'{}'", gtk_layout(new))));
+                steps.push(gsettings_set(
+                    "org.mate.interface",
+                    "gtk-decoration-layout",
+                    &format!("'{}'", gtk_layout(new)),
+                ));
             }
         }
         _ => {
             // A compositor without title bars: buttons are drawn only by GTK programs.
             // The GNOME key is read by the GTK portal — write it if there is gsettings
             // (failure is no problem: settings.ini is already written).
-            steps.push(LookStep::GtkIni { key: "gtk-decoration-layout".into(), value: gtk_layout(new) });
+            steps.push(LookStep::GtkIni {
+                key: "gtk-decoration-layout".into(),
+                value: gtk_layout(new),
+            });
             if io.have("gsettings") {
                 steps.push(LookStep::Notify(vec![crate::animations::argv(&[
                     "gsettings",
@@ -902,7 +1145,10 @@ pub fn plan_layout(io: &dyn LookIo, ctx: &LookCtx, new: &Layout) -> Vec<LookStep
     }
     if de == "kde" {
         // GTK programs with CSD — the same shared layer, without kde-gtk-config.
-        steps.push(LookStep::GtkIni { key: "gtk-decoration-layout".into(), value: gtk_layout(new) });
+        steps.push(LookStep::GtkIni {
+            key: "gtk-decoration-layout".into(),
+            value: gtk_layout(new),
+        });
     }
     steps
 }
@@ -915,8 +1161,18 @@ pub fn plan_layout(io: &dyn LookIo, ctx: &LookCtx, new: &Layout) -> Vec<LookStep
 /// `kwinrc [org.kde.kdecoration2]` key, default value, label). Keys
 /// and defaults — from `kwindecorationsettings.kcfg` of KWin 6.8.
 pub const FLAGS: &[(&str, &str, bool, &str)] = &[
-    ("close_on_double_click", "CloseOnDoubleClickOnMenu", false, n_("Close windows by double-clicking the window menu button")),
-    ("show_tooltips", "ShowToolTips", true, n_("Show title bar button tooltips")),
+    (
+        "close_on_double_click",
+        "CloseOnDoubleClickOnMenu",
+        false,
+        n_("Close windows by double-clicking the window menu button"),
+    ),
+    (
+        "show_tooltips",
+        "ShowToolTips",
+        true,
+        n_("Show title bar button tooltips"),
+    ),
     (
         "always_show_exclude_capture",
         "AlwaysShowExcludeFromCapture",
@@ -943,7 +1199,10 @@ pub struct FlagOption {
 /// KConfig boolean value (`true`, `1`, `on`, `yes` — true).
 fn kconfig_bool(raw: Option<String>, default: bool) -> bool {
     match raw {
-        Some(v) => matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes"),
+        Some(v) => matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "true" | "1" | "on" | "yes"
+        ),
         None => default,
     }
 }
@@ -1006,14 +1265,19 @@ pub fn plan_flag(io: &dyn LookIo, ctx: &LookCtx, id: &str, on: bool) -> Vec<Look
     let Some((_, key, default, _)) = FLAGS.iter().find(|(fid, ..)| *fid == id) else {
         return Vec::new();
     };
-    if id == "always_show_exclude_capture" && !has_button(&read_layout(io, ctx), &Btn::ExcludeCapture) {
+    if id == "always_show_exclude_capture"
+        && !has_button(&read_layout(io, ctx), &Btn::ExcludeCapture)
+    {
         return Vec::new();
     }
     if flag_value(io, ctx, key, *default) == on {
         return Vec::new();
     }
     let value = (on != *default).then_some(if on { "true" } else { "false" });
-    vec![kwrite("kwinrc", DECO_GROUP, key, value, true), kwin_reconfigure()]
+    vec![
+        kwrite("kwinrc", DECO_GROUP, key, value, true),
+        kwin_reconfigure(),
+    ]
 }
 
 /// Returning the check boxes to the default: remove the written keys.
@@ -1089,7 +1353,10 @@ pub fn themerc_with(text: &str, key: &str, value: Option<&str>) -> String {
         .lines()
         .filter(|line| {
             let t = line.trim();
-            t.starts_with('#') || t.split_once(':').map(|(k, _)| k.trim() != key).unwrap_or(true)
+            t.starts_with('#')
+                || t.split_once(':')
+                    .map(|(k, _)| k.trim() != key)
+                    .unwrap_or(true)
         })
         .map(str::to_string)
         .collect();
@@ -1159,10 +1426,17 @@ pub fn sway_border_defaults(config: Option<&str>) -> (String, String) {
 /// Border options: (id, label).
 pub fn border_options(de: &str) -> Vec<(String, String)> {
     match de {
-        "kde" => KDE_BORDERS.iter().map(|(id, l)| (id.to_string(), tr(l))).collect(),
+        "kde" => KDE_BORDERS
+            .iter()
+            .map(|(id, l)| (id.to_string(), tr(l)))
+            .collect(),
         "hyprland" | "niri" | "sway" | "labwc" => {
             let mut v = vec![("default".to_string(), tr("As in the config"))];
-            v.extend(PX_BORDERS.iter().map(|p| (p.to_string(), trf("%1 px", &[p]))));
+            v.extend(
+                PX_BORDERS
+                    .iter()
+                    .map(|p| (p.to_string(), trf("%1 px", &[p]))),
+            );
             v
         }
         _ => Vec::new(),
@@ -1172,11 +1446,14 @@ pub fn border_options(de: &str) -> Vec<(String, String)> {
 pub fn read_border(io: &dyn LookIo, ctx: &LookCtx) -> String {
     match ctx.de.as_str() {
         "kde" => {
-            let auto = kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "BorderSizeAuto").map(|v| v != "false").unwrap_or(true);
+            let auto = kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "BorderSizeAuto")
+                .map(|v| v != "false")
+                .unwrap_or(true);
             if auto {
                 "auto".into()
             } else {
-                kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "BorderSize").unwrap_or_else(|| "Normal".into())
+                kconfig_value(io, ctx, "kwinrc", "org.kde.kdecoration2", "BorderSize")
+                    .unwrap_or_else(|| "Normal".into())
             }
         }
         "hyprland" | "niri" | "sway" => read_own_wm_file(io, ctx, &ctx.de, BORDER_STEM)
@@ -1193,11 +1470,21 @@ pub fn read_border(io: &dyn LookIo, ctx: &LookCtx) -> String {
 
 /// Our border file for the compositor.
 pub fn border_content(de: &str, syntax: WmSyntax, value: &str) -> String {
-    border_content_styled(de, syntax, value, &("normal".to_string(), "normal".to_string()))
+    border_content_styled(
+        de,
+        syntax,
+        value,
+        &("normal".to_string(), "normal".to_string()),
+    )
 }
 
 /// The same with the ready sway border styles ([`sway_border_styles`]).
-pub fn border_content_styled(de: &str, syntax: WmSyntax, value: &str, sway: &(String, String)) -> String {
+pub fn border_content_styled(
+    de: &str,
+    syntax: WmSyntax,
+    value: &str,
+    sway: &(String, String),
+) -> String {
     let c = syntax.comment();
     let mut st = BTreeMap::new();
     st.insert("border".to_string(), value.to_string());
@@ -1225,43 +1512,76 @@ pub fn plan_border(io: &dyn LookIo, ctx: &LookCtx, value: &str) -> Vec<LookStep>
     match ctx.de.as_str() {
         "kde" => {
             if value == "auto" {
-                steps.push(kwrite("kwinrc", "org.kde.kdecoration2", "BorderSizeAuto", None, true));
+                steps.push(kwrite(
+                    "kwinrc",
+                    "org.kde.kdecoration2",
+                    "BorderSizeAuto",
+                    None,
+                    true,
+                ));
             } else {
-                steps.push(kwrite("kwinrc", "org.kde.kdecoration2", "BorderSizeAuto", Some("false"), true));
-                steps.push(kwrite("kwinrc", "org.kde.kdecoration2", "BorderSize", Some(value), false));
+                steps.push(kwrite(
+                    "kwinrc",
+                    "org.kde.kdecoration2",
+                    "BorderSizeAuto",
+                    Some("false"),
+                    true,
+                ));
+                steps.push(kwrite(
+                    "kwinrc",
+                    "org.kde.kdecoration2",
+                    "BorderSize",
+                    Some(value),
+                    false,
+                ));
             }
             steps.push(kwin_reconfigure());
         }
         "hyprland" | "niri" => {
             let de = ctx.de.clone();
             let v = value.to_string();
-            steps.push(LookStep::Wm(wm_include(ctx, &ctx.de, BORDER_TAG, BORDER_STEM, &move |s| border_content(&de, s, &v))));
+            steps.push(LookStep::Wm(wm_include(
+                ctx,
+                &ctx.de,
+                BORDER_TAG,
+                BORDER_STEM,
+                &move |s| border_content(&de, s, &v),
+            )));
         }
         "sway" => {
             // The style (with or without a title) — the one in the person's config.
-            let config = crate::animations::wm_targets(ctx, "sway", BORDER_STEM, &|_| String::new())
-                .into_iter()
-                .find_map(|t| io.read(&t.config));
+            let config =
+                crate::animations::wm_targets(ctx, "sway", BORDER_STEM, &|_| String::new())
+                    .into_iter()
+                    .find_map(|t| io.read(&t.config));
             let styles = sway_border_styles(config.as_deref());
             let v = value.to_string();
             let inc_styles = styles.clone();
-            steps.push(LookStep::Wm(wm_include(ctx, "sway", BORDER_TAG, BORDER_STEM, &move |s| {
-                border_content_styled("sway", s, &v, &inc_styles)
-            })));
+            steps.push(LookStep::Wm(wm_include(
+                ctx,
+                "sway",
+                BORDER_TAG,
+                BORDER_STEM,
+                &move |s| border_content_styled("sway", s, &v, &inc_styles),
+            )));
             // sway does not re-read its config by itself, and `default_border` applies
             // only to new windows (sway(5)). We tell the running sway the same thing
             // by commands: to new windows — `default_border`, to open ones —
             // `border`. Not `swaymsg reload`: it restarts sway's own swaybg,
             // and the background from its config lies ON TOP of Rexon's wallpaper (checked
             // on sway 1.12 headless). No session — silently skipped.
-            let notify = |cmd: String| LookStep::Notify(vec![crate::animations::argv(&["swaymsg", &cmd])]);
+            let notify =
+                |cmd: String| LookStep::Notify(vec![crate::animations::argv(&["swaymsg", &cmd])]);
             if value == "default" {
                 let (tiled, floating) = sway_border_defaults(config.as_deref());
                 steps.push(notify(format!("default_border {tiled}")));
                 steps.push(notify(format!("default_floating_border {floating}")));
             } else {
                 steps.push(notify(format!("default_border {} {value}", styles.0)));
-                steps.push(notify(format!("default_floating_border {} {value}", styles.1)));
+                steps.push(notify(format!(
+                    "default_floating_border {} {value}",
+                    styles.1
+                )));
                 for (criteria, style) in [("[tiling]", &styles.0), ("[floating]", &styles.1)] {
                     steps.push(notify(format!("{criteria} border {style} {value}")));
                 }
@@ -1270,10 +1590,20 @@ pub fn plan_border(io: &dyn LookIo, ctx: &LookCtx, value: &str) -> Vec<LookStep>
         "labwc" => {
             let path = labwc_override_path(ctx);
             let before = io.read(&path).unwrap_or_default();
-            let after = themerc_with(&before, LABWC_BORDER_KEY, (value != "default").then_some(value));
-            steps.push(LookStep::WriteFile { path, content: after });
+            let after = themerc_with(
+                &before,
+                LABWC_BORDER_KEY,
+                (value != "default").then_some(value),
+            );
+            steps.push(LookStep::WriteFile {
+                path,
+                content: after,
+            });
             // labwc(1): `--reconfigure` re-reads the config and the theme.
-            steps.push(LookStep::Notify(vec![crate::animations::argv(&["labwc", "--reconfigure"])]));
+            steps.push(LookStep::Notify(vec![crate::animations::argv(&[
+                "labwc",
+                "--reconfigure",
+            ])]));
         }
         _ => {}
     }
@@ -1349,7 +1679,11 @@ fn shelf_of(de: &str, choice: &Choice) -> Vec<ShelfButton> {
                 glyph: glyph(id).to_string(),
                 placed: *id != "spacer" && choice.all().iter().any(|b| b == id),
                 available,
-                reason: if available { String::new() } else { missing_reason(de) },
+                reason: if available {
+                    String::new()
+                } else {
+                    missing_reason(de)
+                },
             }
         })
         .collect()
@@ -1364,7 +1698,9 @@ fn current_text(io: &dyn LookIo, ctx: &LookCtx, layout: &Layout) -> String {
         }
         "cosmic" => String::new(),
         "openbox" | "labwc" => format(codec(&ctx.de), layout).0,
-        de if !uses_gtk_ini(de) || matches!(de, "gnome" | "budgie" | "pantheon") => format(codec(de), layout).0,
+        de if !uses_gtk_ini(de) || matches!(de, "gnome" | "budgie" | "pantheon") => {
+            format(codec(de), layout).0
+        }
         _ => format(Codec::Gnome, layout).0,
     }
 }
@@ -1418,9 +1754,18 @@ pub fn read_state(io: &dyn LookIo, ctx: &LookCtx) -> ButtonsState {
     let layout = read_layout(io, ctx);
     let choice = choice_of(&layout);
     let rebuilt = build(&choice, &layout);
-    let custom = if rebuilt != layout { current_text(io, ctx, &layout) } else { String::new() };
+    let custom = if rebuilt != layout {
+        current_text(io, ctx, &layout)
+    } else {
+        String::new()
+    };
     let supported = supported_buttons(de);
-    let known = |v: &[String]| v.iter().filter(|b| supported.contains(&b.as_str())).cloned().collect::<Vec<_>>();
+    let known = |v: &[String]| {
+        v.iter()
+            .filter(|b| supported.contains(&b.as_str()))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
     ButtonsState {
         de: ctx.de.clone(),
         has_side: de != "cosmic",
@@ -1428,7 +1773,10 @@ pub fn read_state(io: &dyn LookIo, ctx: &LookCtx) -> ButtonsState {
         buttons: MANAGED
             .iter()
             .filter(|(id, _)| supported.contains(id))
-            .map(|(id, l)| ButtonOption { id: id.to_string(), label: tr(l) })
+            .map(|(id, l)| ButtonOption {
+                id: id.to_string(),
+                label: tr(l),
+            })
             .collect(),
         left: known(&choice.left),
         right: known(&choice.right),
@@ -1440,10 +1788,19 @@ pub fn read_state(io: &dyn LookIo, ctx: &LookCtx) -> ButtonsState {
         flags_note: flags_note(de),
         has_border: border_supported(de),
         border: read_border(io, ctx),
-        border_options: border_options(de).into_iter().map(|(id, label)| ButtonOption { id, label }).collect(),
+        border_options: border_options(de)
+            .into_iter()
+            .map(|(id, label)| ButtonOption { id, label })
+            .collect(),
         border_note: border_note(de),
         drag: de != "cosmic",
-        shelf: shelf_of(de, &Choice { left: known(&choice.left), right: known(&choice.right) }),
+        shelf: shelf_of(
+            de,
+            &Choice {
+                left: known(&choice.left),
+                right: known(&choice.right),
+            },
+        ),
     }
 }
 
@@ -1504,8 +1861,16 @@ pub fn apply_toggle(io: &dyn LookIo, ctx: &LookCtx, side: &str, id: &str, on: bo
 fn shown_choice(io: &dyn LookIo, ctx: &LookCtx) -> Choice {
     let supported = supported_buttons(&ctx.de);
     let c = choice_of(&read_layout(io, ctx));
-    let known = |v: &[String]| v.iter().filter(|b| supported.contains(&b.as_str())).cloned().collect();
-    Choice { left: known(&c.left), right: known(&c.right) }
+    let known = |v: &[String]| {
+        v.iter()
+            .filter(|b| supported.contains(&b.as_str()))
+            .cloned()
+            .collect()
+    };
+    Choice {
+        left: known(&c.left),
+        right: known(&c.right),
+    }
 }
 
 /// Drag and drop ([`move_button`]); a button the environment does not have
@@ -1524,12 +1889,22 @@ pub fn apply_move(
         return missing_reason(&ctx.de);
     }
     let current = shown_choice(io, ctx);
-    apply_choice(io, ctx, &move_button(&current, id, from, from_index, to, to_index))
+    apply_choice(
+        io,
+        ctx,
+        &move_button(&current, id, from, from_index, to, to_index),
+    )
 }
 
 /// A step with the "left / right / to the shelf" buttons ([`nudge`]): the message and where
 /// the button is now (so that the selection follows it).
-pub fn apply_nudge(io: &dyn LookIo, ctx: &LookCtx, side: &str, index: usize, dir: &str) -> (String, Option<(String, usize)>) {
+pub fn apply_nudge(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    side: &str,
+    index: usize,
+    dir: &str,
+) -> (String, Option<(String, usize)>) {
     let ctx = &wm_ctx(io, ctx);
     let (next, at) = nudge(&shown_choice(io, ctx), side, index, dir);
     (apply_choice(io, ctx, &next), at)
@@ -1558,7 +1933,10 @@ pub fn default_layout(de: &str) -> Layout {
         "cinnamon-mint" => parse(Codec::Gnome, ":minimize,maximize,close", ""),
         "mate" => parse(Codec::Gnome, "menu:minimize,maximize,close", ""),
         "budgie" => parse(Codec::Gnome, "appmenu:minimize,maximize,close", ""),
-        "cosmic" => Layout { left: Vec::new(), right: vec![Btn::Minimize, Btn::Maximize, Btn::Close] },
+        "cosmic" => Layout {
+            left: Vec::new(),
+            right: vec![Btn::Minimize, Btn::Maximize, Btn::Close],
+        },
         // Defaults of the managers themselves: Openbox — `NLIMC` (its system
         // rc.xml), labwc — `icon:iconify,max,close` (labwc-config(5)).
         "openbox" => parse(Codec::Openbox, "NLIMC", ""),
@@ -1572,7 +1950,14 @@ pub fn default_layout(de: &str) -> Layout {
 /// KDE — by deleting the keys, for the rest — by writing the default layout.
 pub fn reset_layout_steps(io: &dyn LookIo, ctx: &LookCtx) -> Vec<LookStep> {
     let de = ctx.de.as_str();
-    let reset = |schema: &str, key: &str| LookStep::Cmd(crate::animations::argv(&["gsettings", "reset", schema, key]));
+    let reset = |schema: &str, key: &str| {
+        LookStep::Cmd(crate::animations::argv(&[
+            "gsettings",
+            "reset",
+            schema,
+            key,
+        ]))
+    };
     let default_gtk = gtk_layout(&default_layout(de));
     match de {
         "kde" => {
@@ -1586,7 +1971,10 @@ pub fn reset_layout_steps(io: &dyn LookIo, ctx: &LookCtx) -> Vec<LookStep> {
                 return steps;
             }
             steps.push(kwin_reconfigure());
-            steps.push(LookStep::GtkIni { key: "gtk-decoration-layout".into(), value: default_gtk });
+            steps.push(LookStep::GtkIni {
+                key: "gtk-decoration-layout".into(),
+                value: default_gtk,
+            });
             steps
         }
         "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "mate" => {
@@ -1604,7 +1992,14 @@ pub fn reset_layout_steps(io: &dyn LookIo, ctx: &LookCtx) -> Vec<LookStep> {
             if xfconf_get(io, "xfwm4", "/general/button_layout").is_none() {
                 return Vec::new();
             }
-            vec![LookStep::Cmd(crate::animations::argv(&["xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout", "-r"]))]
+            vec![LookStep::Cmd(crate::animations::argv(&[
+                "xfconf-query",
+                "-c",
+                "xfwm4",
+                "-p",
+                "/general/button_layout",
+                "-r",
+            ]))]
         }
         _ => plan_layout(io, ctx, &default_layout(de)),
     }
@@ -1660,7 +2055,14 @@ mod tests {
             let layout = parse(codec, l, r);
             let rebuilt = build(&choice_of(&layout), &layout);
             assert_eq!(rebuilt, layout, "{l} {r}");
-            assert_eq!(format(codec, &rebuilt), if codec == Codec::Kde { (l.into(), r.into()) } else { (l.into(), String::new()) });
+            assert_eq!(
+                format(codec, &rebuilt),
+                if codec == Codec::Kde {
+                    (l.into(), r.into())
+                } else {
+                    (l.into(), String::new())
+                }
+            );
         }
     }
 
@@ -1669,18 +2071,42 @@ mod tests {
     #[test]
     fn two_sided_layout_is_kept() {
         let p = parse(Codec::Gnome, "close:maximize", "");
-        assert_eq!(choice_of(&p), Choice { left: ids(&["close"]), right: ids(&["maximize"]) });
-        let wanted = Choice { left: ids(&["close", "minimize", "maximize", "menu"]), right: vec![] };
-        assert_eq!(format(Codec::Gnome, &build(&wanted, &p)).0, "close,minimize,maximize,menu:");
+        assert_eq!(
+            choice_of(&p),
+            Choice {
+                left: ids(&["close"]),
+                right: ids(&["maximize"])
+            }
+        );
+        let wanted = Choice {
+            left: ids(&["close", "minimize", "maximize", "menu"]),
+            right: vec![],
+        };
+        assert_eq!(
+            format(Codec::Gnome, &build(&wanted, &p)).0,
+            "close,minimize,maximize,menu:"
+        );
         // Buttons on both sides in any combination.
-        let both = Choice { left: ids(&["close", "minimize"]), right: ids(&["maximize", "menu"]) };
-        assert_eq!(format(Codec::Gnome, &build(&both, &p)).0, "close,minimize:maximize,menu");
-        assert_eq!(gtk_layout(&build(&both, &p)), "close,minimize:maximize,menu");
+        let both = Choice {
+            left: ids(&["close", "minimize"]),
+            right: ids(&["maximize", "menu"]),
+        };
+        assert_eq!(
+            format(Codec::Gnome, &build(&both, &p)).0,
+            "close,minimize:maximize,menu"
+        );
+        assert_eq!(
+            gtk_layout(&build(&both, &p)),
+            "close,minimize:maximize,menu"
+        );
     }
 
     #[test]
     fn two_sided_layout_in_every_codec() {
-        let both = Choice { left: ids(&["close", "minimize"]), right: ids(&["maximize", "menu"]) };
+        let both = Choice {
+            left: ids(&["close", "minimize"]),
+            right: ids(&["maximize", "menu"]),
+        };
         // KDE: ButtonsOnLeft / ButtonsOnRight; S, E and H are managed now —
         // not chosen means removed.
         let kde = build(&both, &parse(Codec::Kde, "MSE", "HIAX"));
@@ -1688,7 +2114,13 @@ mod tests {
         // GNOME / Cinnamon / MATE / Budgie / Pantheon: «a,b:c,d».
         let g = build(&both, &parse(Codec::Gnome, ":minimize,maximize,close", ""));
         assert_eq!(format(Codec::Gnome, &g).0, "close,minimize:maximize,menu");
-        let mate = build(&Choice { left: ids(&["close", "sticky"]), right: ids(&["above"]) }, &parse(Codec::Gnome, "menu:minimize,maximize,close", ""));
+        let mate = build(
+            &Choice {
+                left: ids(&["close", "sticky"]),
+                right: ids(&["above"]),
+            },
+            &parse(Codec::Gnome, "menu:minimize,maximize,close", ""),
+        );
         assert_eq!(format(Codec::Gnome, &mate).0, "close,stick:above");
         // XFCE: «ab|cd»; S («Roll up into title bar») is managed — not chosen.
         let x = build(&both, &parse(Codec::Xfwm, "O|SHMC", ""));
@@ -1698,18 +2130,45 @@ mod tests {
     #[test]
     fn presets_and_toggle() {
         let all = ids(&["menu", "minimize", "maximize", "close"]);
-        assert_eq!(preset("right", &all), Choice { left: ids(&["menu"]), right: ids(&["minimize", "maximize", "close"]) });
-        assert_eq!(preset("left", &all), Choice { left: ids(&["close", "minimize", "maximize"]), right: ids(&["menu"]) });
+        assert_eq!(
+            preset("right", &all),
+            Choice {
+                left: ids(&["menu"]),
+                right: ids(&["minimize", "maximize", "close"])
+            }
+        );
+        assert_eq!(
+            preset("left", &all),
+            Choice {
+                left: ids(&["close", "minimize", "maximize"]),
+                right: ids(&["menu"])
+            }
+        );
         // Putting the menu on the left in Pantheon: it does not appear on the right.
-        let c = Choice { left: ids(&["close"]), right: ids(&["maximize"]) };
+        let c = Choice {
+            left: ids(&["close"]),
+            right: ids(&["maximize"]),
+        };
         let c = toggle(&c, "left", "menu", true);
-        assert_eq!(c, Choice { left: ids(&["close", "menu"]), right: ids(&["maximize"]) });
+        assert_eq!(
+            c,
+            Choice {
+                left: ids(&["close", "menu"]),
+                right: ids(&["maximize"])
+            }
+        );
         // «Minimize» on the left goes between «Close» and the menu, in order.
         let c = toggle(&c, "left", "minimize", true);
         assert_eq!(c.left, ids(&["close", "minimize", "menu"]));
         // Moving to the other side: it leaves the left and takes its place on the right at the edge.
         let c = toggle(&c, "right", "close", true);
-        assert_eq!(c, Choice { left: ids(&["minimize", "menu"]), right: ids(&["maximize", "close"]) });
+        assert_eq!(
+            c,
+            Choice {
+                left: ids(&["minimize", "menu"]),
+                right: ids(&["maximize", "close"])
+            }
+        );
         // Removal.
         let c = toggle(&c, "right", "maximize", false);
         assert_eq!(c.right, ids(&["close"]));
@@ -1750,7 +2209,10 @@ mod tests {
         let io = GsIo(std::cell::RefCell::new("close:maximize".into()));
         let ctx = LookCtx::new("pantheon", "/home/t", None);
         let st = read_state(&io, &ctx);
-        assert_eq!((st.left.clone(), st.right.clone()), (ids(&["close"]), ids(&["maximize"])));
+        assert_eq!(
+            (st.left.clone(), st.right.clone()),
+            (ids(&["close"]), ids(&["maximize"]))
+        );
         assert_eq!(st.side, "left");
         assert_eq!(st.custom, "", "раскладка передаётся выбором дословно");
         apply_toggle(&io, &ctx, "left", "menu", true);
@@ -1771,10 +2233,20 @@ mod tests {
         let mac = build(&preset("left", &selected), &kde);
         assert_eq!(format(Codec::Kde, &mac), ("XIAH".into(), "MSE".into()));
         assert_eq!(gtk_layout(&mac), "close,minimize,maximize:menu");
-        assert_eq!(format(Codec::Kde, &build(&preset("right", &selected), &mac)), ("MSE".into(), "HIAX".into()));
+        assert_eq!(
+            format(Codec::Kde, &build(&preset("right", &selected), &mac)),
+            ("MSE".into(), "HIAX".into())
+        );
         // A foreign button (GTK `icon`) stays on its side.
         let gnome = parse(Codec::Gnome, "icon:close", "");
-        assert_eq!(format(Codec::Gnome, &build(&preset("left", &ids(&["close", "minimize"])), &gnome)).0, "icon,close,minimize:");
+        assert_eq!(
+            format(
+                Codec::Gnome,
+                &build(&preset("left", &ids(&["close", "minimize"])), &gnome)
+            )
+            .0,
+            "icon,close,minimize:"
+        );
         // GNOME does not keep `appmenu` in its set — and the snapshot does not
         // lose it: it stays in front, where it stood.
         let io = GsIo(std::cell::RefCell::new("appmenu:close".into()));
@@ -1784,8 +2256,14 @@ mod tests {
         // xfwm4: «Roll up into title bar» — next to the control buttons, as in `O|SHMC`.
         let x = parse(Codec::Xfwm, "O|SHMC", "");
         let all = choice_of(&x).all();
-        assert_eq!(format(Codec::Xfwm, &build(&preset("right", &all), &x)).0, "O|SHMC");
-        assert_eq!(format(Codec::Xfwm, &build(&preset("left", &all), &x)).0, "CHMS|O");
+        assert_eq!(
+            format(Codec::Xfwm, &build(&preset("right", &all), &x)).0,
+            "O|SHMC"
+        );
+        assert_eq!(
+            format(Codec::Xfwm, &build(&preset("left", &all), &x)).0,
+            "CHMS|O"
+        );
     }
 
     /// All buttons of the KDE module (11, with the spacer) survive parsing and building;
@@ -1794,19 +2272,50 @@ mod tests {
     fn all_kde_buttons_and_spacer() {
         let kde = parse(Codec::Kde, "MN_SE", "HB_FIAX");
         let c = choice_of(&kde);
-        assert_eq!(c.left, ids(&["menu", "appmenu", "spacer", "sticky", "exclude_capture"]));
-        assert_eq!(c.right, ids(&["help", "below", "spacer", "above", "minimize", "maximize", "close"]));
+        assert_eq!(
+            c.left,
+            ids(&["menu", "appmenu", "spacer", "sticky", "exclude_capture"])
+        );
+        assert_eq!(
+            c.right,
+            ids(&["help", "below", "spacer", "above", "minimize", "maximize", "close"])
+        );
         assert_eq!(build(&c, &kde), kde);
-        assert_eq!(format(Codec::Kde, &build(&c, &kde)), ("MN_SE".into(), "HB_FIAX".into()));
+        assert_eq!(
+            format(Codec::Kde, &build(&c, &kde)),
+            ("MN_SE".into(), "HB_FIAX".into())
+        );
         let off = toggle(&c, "left", "spacer", false);
-        assert_eq!(off.left, ids(&["menu", "appmenu", "sticky", "exclude_capture"]));
-        assert!(off.right.contains(&"spacer".to_string()), "справа промежуток остался");
+        assert_eq!(
+            off.left,
+            ids(&["menu", "appmenu", "sticky", "exclude_capture"])
+        );
+        assert!(
+            off.right.contains(&"spacer".to_string()),
+            "справа промежуток остался"
+        );
         let on = toggle(&off, "left", "spacer", true);
         assert_eq!(on.left.last().map(String::as_str), Some("spacer"));
         // Help goes next to the control buttons, «Keep below others» — among the "pins".
-        let c = toggle(&Choice { left: vec![], right: ids(&["minimize", "maximize", "close"]) }, "right", "help", true);
+        let c = toggle(
+            &Choice {
+                left: vec![],
+                right: ids(&["minimize", "maximize", "close"]),
+            },
+            "right",
+            "help",
+            true,
+        );
         assert_eq!(c.right, ids(&["help", "minimize", "maximize", "close"]));
-        let c = toggle(&Choice { left: ids(&["menu", "sticky"]), right: vec![] }, "left", "below", true);
+        let c = toggle(
+            &Choice {
+                left: ids(&["menu", "sticky"]),
+                right: vec![],
+            },
+            "left",
+            "below",
+            true,
+        );
         assert_eq!(c.left, ids(&["menu", "sticky", "below"]));
     }
 
@@ -1815,12 +2324,21 @@ mod tests {
     /// KDE — «Roll up into title bar» (KWin has no letter for it).
     #[test]
     fn codecs_skip_buttons_they_lack() {
-        let l = Layout { left: vec![Btn::Help, Btn::Menu, Btn::Shade], right: vec![Btn::Below, Btn::Spacer, Btn::ExcludeCapture, Btn::Close] };
+        let l = Layout {
+            left: vec![Btn::Help, Btn::Menu, Btn::Shade],
+            right: vec![Btn::Below, Btn::Spacer, Btn::ExcludeCapture, Btn::Close],
+        };
         assert_eq!(format(Codec::Gnome, &l).0, "menu,shade:spacer,close");
         assert_eq!(format(Codec::Xfwm, &l).0, "OS|C");
         assert_eq!(format(Codec::Kde, &l), ("HM".into(), "B_EX".into()));
-        assert_eq!(parse(Codec::Gnome, "appmenu,spacer:shade,above,stick", "").left, vec![Btn::AppMenu, Btn::Spacer]);
-        assert_eq!(parse(Codec::Xfwm, "OS|T", "").left, vec![Btn::Menu, Btn::Shade]);
+        assert_eq!(
+            parse(Codec::Gnome, "appmenu,spacer:shade,above,stick", "").left,
+            vec![Btn::AppMenu, Btn::Spacer]
+        );
+        assert_eq!(
+            parse(Codec::Xfwm, "OS|T", "").left,
+            vec![Btn::Menu, Btn::Shade]
+        );
         assert_eq!(format(Codec::Openbox, &l).0, "NSLC");
         assert_eq!(format(Codec::Labwc, &l).0, "menu,shade:close");
     }
@@ -1843,17 +2361,29 @@ mod tests {
         }
         let ob = parse(Codec::Openbox, "NDLSIMC", "");
         assert_eq!(ob.left, vec![Btn::Menu, Btn::Sticky]);
-        assert_eq!(ob.right, vec![Btn::Shade, Btn::Minimize, Btn::Maximize, Btn::Close]);
+        assert_eq!(
+            ob.right,
+            vec![Btn::Shade, Btn::Minimize, Btn::Maximize, Btn::Close]
+        );
         // Without `L` Openbox puts everything on the left.
         assert_eq!(parse(Codec::Openbox, "NIMC", "").right, Vec::<Btn>::new());
         let lw = parse(Codec::Labwc, "icon:iconify,max,close", "");
         assert_eq!(lw.left, vec![Btn::Other("icon".into())]);
         // "As in macOS": control buttons on the left, the menu — on the right.
-        let mac = build(&preset("left", &ids(&["menu", "minimize", "maximize", "close"])), &parse(Codec::Openbox, "NLIMC", ""));
+        let mac = build(
+            &preset("left", &ids(&["menu", "minimize", "maximize", "close"])),
+            &parse(Codec::Openbox, "NLIMC", ""),
+        );
         assert_eq!(format(Codec::Openbox, &mac).0, "CIMLN");
-        let mac = build(&preset("left", &ids(&["minimize", "maximize", "close"])), &lw);
+        let mac = build(
+            &preset("left", &ids(&["minimize", "maximize", "close"])),
+            &lw,
+        );
         assert_eq!(format(Codec::Labwc, &mac).0, "icon,close,iconify,max:");
-        assert_eq!(default_layout("openbox"), parse(Codec::Openbox, "NLIMC", ""));
+        assert_eq!(
+            default_layout("openbox"),
+            parse(Codec::Openbox, "NLIMC", "")
+        );
         assert_eq!(default_layout("labwc"), lw);
     }
 
@@ -1863,17 +2393,41 @@ mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         assert_eq!(unavailable_note("kde"), "");
         let mate = unavailable_note("mate");
-        assert!(mate.contains("Marco") && mate.contains("Context help") && mate.contains("Keep below others"), "{mate}");
-        assert!(!mate.contains("Spacer") && !mate.contains("Application menu"), "{mate}");
+        assert!(
+            mate.contains("Marco")
+                && mate.contains("Context help")
+                && mate.contains("Keep below others"),
+            "{mate}"
+        );
+        assert!(
+            !mate.contains("Spacer") && !mate.contains("Application menu"),
+            "{mate}"
+        );
         let x = unavailable_note("xfce");
-        assert!(x.contains("xfwm4") && x.contains("Spacer") && x.contains("Keep above others"), "{x}");
+        assert!(
+            x.contains("xfwm4") && x.contains("Spacer") && x.contains("Keep above others"),
+            "{x}"
+        );
         assert!(unavailable_note("cinnamon-mint").contains("Muffin"));
         assert!(unavailable_note("gnome").contains("GTK"));
         // Each environment has only the buttons its record supports.
         let ob = unavailable_note("openbox");
-        assert!(ob.contains("Openbox") && ob.contains("Keep above others") && !ob.contains("Roll up"), "{ob}");
+        assert!(
+            ob.contains("Openbox") && ob.contains("Keep above others") && !ob.contains("Roll up"),
+            "{ob}"
+        );
         assert!(unavailable_note("labwc").starts_with("labwc"));
-        for de in ["kde", "mate", "xfce", "cinnamon-mint", "gnome", "cosmic", "sway", "openbox", "labwc"] {
+        for de in [
+            "kde",
+            "mate",
+            "xfce",
+            "cinnamon-mint",
+            "gnome",
+            "cosmic",
+            "sway",
+            "openbox",
+            "labwc",
+        ] {
             for id in supported_buttons(de) {
                 assert!(MANAGED.iter().any(|(m, _)| *m == id), "{de}: {id}");
             }
@@ -1886,7 +2440,10 @@ mod tests {
     fn deepin_note_is_honest() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let n = note("deepin");
-        assert!(n.contains("Deepin's window frames") && !n.contains("draws no title bars"), "{n}");
+        assert!(
+            n.contains("Deepin's window frames") && !n.contains("draws no title bars"),
+            "{n}"
+        );
     }
 
     /// A file-backed `LookIo`: what is written is what is read; commands go to the log.
@@ -1923,16 +2480,27 @@ mod tests {
         assert!(border_supported("sway"));
         assert_eq!(sway_border_styles(None), ("normal".into(), "normal".into()));
         assert_eq!(
-            sway_border_styles(Some("# default_border pixel 1\ndefault_border none\ndefault_floating_border normal 3\n")),
+            sway_border_styles(Some(
+                "# default_border pixel 1\ndefault_border none\ndefault_floating_border normal 3\n"
+            )),
             ("pixel".into(), "normal".into())
         );
         let io = FileIo::default();
         let ctx = LookCtx::new("sway", "/h", Some("/c"));
         io.write("/c/sway/config", "default_border pixel 2\n");
-        assert_eq!(apply_border(&io, &ctx, "4"), tr("Title bar settings applied."));
+        assert_eq!(
+            apply_border(&io, &ctx, "4"),
+            tr("Title bar settings applied.")
+        );
         let own = io.read("/c/sway/rexon-borders.conf").unwrap();
-        assert!(own.contains("default_border pixel 4\ndefault_floating_border normal 4\n"), "{own}");
-        assert!(io.read("/c/sway/config").unwrap().contains("include /c/sway/rexon-borders.conf"));
+        assert!(
+            own.contains("default_border pixel 4\ndefault_floating_border normal 4\n"),
+            "{own}"
+        );
+        assert!(io
+            .read("/c/sway/config")
+            .unwrap()
+            .contains("include /c/sway/rexon-borders.conf"));
         assert_eq!(read_border(&io, &ctx), "4");
         {
             let ran = io.ran.borrow();
@@ -1948,14 +2516,19 @@ mod tests {
         // "As in the config" returns the values from the person's config (sway's
         // default is `normal 2`), also without re-reading.
         io.ran.borrow_mut().clear();
-        assert_eq!(apply_border(&io, &ctx, "default"), tr("Title bar settings applied."));
+        assert_eq!(
+            apply_border(&io, &ctx, "default"),
+            tr("Title bar settings applied.")
+        );
         let ran = io.ran.borrow();
         let has = |c: &str| ran.contains(&vec!["swaymsg".to_string(), c.to_string()]);
         assert!(!has("reload"), "{ran:?}");
         assert!(has("default_border pixel 2"), "{ran:?}");
         assert!(has("default_floating_border normal 2"), "{ran:?}");
         assert_eq!(
-            sway_border_defaults(Some("default_border none\ndefault_floating_border pixel 3\n")),
+            sway_border_defaults(Some(
+                "default_border none\ndefault_floating_border pixel 3\n"
+            )),
             ("none".into(), "pixel 3".into())
         );
         assert_eq!(border_note("sway"), tr("Only the width changes: whether windows have a title bar stays as set in the sway config."));
@@ -1972,16 +2545,28 @@ mod tests {
         let io = FileIo::default();
         let ctx = LookCtx::new("sway", "/h", Some("/c"));
         io.write("/etc/sway/config", "set $mod Mod4\nbindsym $mod+q kill\n");
-        assert_eq!(apply_border(&io, &ctx, "4"), tr("Title bar settings applied."));
+        assert_eq!(
+            apply_border(&io, &ctx, "4"),
+            tr("Title bar settings applied.")
+        );
         let cfg = io.read("/c/sway/config").unwrap();
-        assert!(cfg.starts_with("set $mod Mod4\nbindsym $mod+q kill\n"), "{cfg}");
+        assert!(
+            cfg.starts_with("set $mod Mod4\nbindsym $mod+q kill\n"),
+            "{cfg}"
+        );
         assert!(cfg.contains("include /c/sway/rexon-borders.conf"), "{cfg}");
-        assert_eq!(io.read("/etc/sway/config").unwrap(), "set $mod Mod4\nbindsym $mod+q kill\n");
+        assert_eq!(
+            io.read("/etc/sway/config").unwrap(),
+            "set $mod Mod4\nbindsym $mod+q kill\n"
+        );
 
         let io = FileIo::default();
         io.write("/etc/sway/config", "set $mod Mod4\n");
         io.write("/c/i3/config", "bindsym Mod4+q kill\n");
-        assert_ne!(apply_border(&io, &ctx, "4"), tr("Title bar settings applied."));
+        assert_ne!(
+            apply_border(&io, &ctx, "4"),
+            tr("Title bar settings applied.")
+        );
         assert!(io.read("/c/sway/config").is_none(), "конфиг i3 заслонён");
     }
 
@@ -1992,13 +2577,25 @@ mod tests {
         let io = FileIo::default();
         let ctx = LookCtx::new("labwc", "/h", Some("/c"));
         let path = "/c/labwc/themerc-override";
-        io.write(path, "# мои правки\nwindow.active.title.bg.color: #222222\nborder.width: 1\n");
+        io.write(
+            path,
+            "# мои правки\nwindow.active.title.bg.color: #222222\nborder.width: 1\n",
+        );
         assert_eq!(read_border(&io, &ctx), "1");
         apply_border(&io, &ctx, "3");
-        assert_eq!(io.read(path).unwrap(), "# мои правки\nwindow.active.title.bg.color: #222222\nborder.width: 3\n");
-        assert!(io.ran.borrow().contains(&vec!["labwc".to_string(), "--reconfigure".to_string()]));
+        assert_eq!(
+            io.read(path).unwrap(),
+            "# мои правки\nwindow.active.title.bg.color: #222222\nborder.width: 3\n"
+        );
+        assert!(io
+            .ran
+            .borrow()
+            .contains(&vec!["labwc".to_string(), "--reconfigure".to_string()]));
         apply_border(&io, &ctx, "default");
-        assert_eq!(io.read(path).unwrap(), "# мои правки\nwindow.active.title.bg.color: #222222\n");
+        assert_eq!(
+            io.read(path).unwrap(),
+            "# мои правки\nwindow.active.title.bg.color: #222222\n"
+        );
         assert_eq!(read_border(&io, &ctx), "default");
     }
 
@@ -2009,7 +2606,11 @@ mod tests {
     fn title_bar_notes_are_honest() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         for de in ["sway", "labwc", "lxqt", "wayfire"] {
-            assert!(!note(de).contains("draws no title bars"), "{de}: {}", note(de));
+            assert!(
+                !note(de).contains("draws no title bars"),
+                "{de}: {}",
+                note(de)
+            );
         }
         assert!(note("sway").contains("no buttons"));
         // labwc and Openbox write their own buttons — no caveat; LXQt with
@@ -2028,30 +2629,63 @@ mod tests {
     }
 
     fn ch(l: &[&str], r: &[&str]) -> Choice {
-        Choice { left: ids(l), right: ids(r) }
+        Choice {
+            left: ids(l),
+            right: ids(r),
+        }
     }
 
     /// Drag and drop as in the KDE module: within a side, between sides, from
     /// the shelf and to the shelf; the position is the place in the side already without the button.
     #[test]
     fn move_button_like_kde_drag() {
-        let kde = ch(&["menu", "sticky", "exclude_capture"], &["help", "minimize", "maximize", "close"]);
+        let kde = ch(
+            &["menu", "sticky", "exclude_capture"],
+            &["help", "minimize", "maximize", "close"],
+        );
         // Within a side: «Close» to the start of the right one.
-        assert_eq!(move_button(&kde, "close", "right", 3, "right", 0).right, ids(&["close", "help", "minimize", "maximize"]));
+        assert_eq!(
+            move_button(&kde, "close", "right", 3, "right", 0).right,
+            ids(&["close", "help", "minimize", "maximize"])
+        );
         // Forward along the side: «Window menu» after «On all desktops».
-        assert_eq!(move_button(&kde, "menu", "left", 0, "left", 1).left, ids(&["sticky", "menu", "exclude_capture"]));
+        assert_eq!(
+            move_button(&kde, "menu", "left", 0, "left", 1).left,
+            ids(&["sticky", "menu", "exclude_capture"])
+        );
         // Between sides: «Context help» to the end of the left one.
         let c = move_button(&kde, "help", "right", 0, "left", 9);
-        assert_eq!(c, ch(&["menu", "sticky", "exclude_capture", "help"], &["minimize", "maximize", "close"]));
+        assert_eq!(
+            c,
+            ch(
+                &["menu", "sticky", "exclude_capture", "help"],
+                &["minimize", "maximize", "close"]
+            )
+        );
         // To the shelf — remove.
-        assert_eq!(move_button(&kde, "sticky", "left", 1, SHELF, 0).left, ids(&["menu", "exclude_capture"]));
+        assert_eq!(
+            move_button(&kde, "sticky", "left", 1, SHELF, 0).left,
+            ids(&["menu", "exclude_capture"])
+        );
         // From the shelf — a new button at the position.
-        assert_eq!(move_button(&kde, "above", SHELF, 0, "right", 1).right, ids(&["help", "above", "minimize", "maximize", "close"]));
+        assert_eq!(
+            move_button(&kde, "above", SHELF, 0, "right", 1).right,
+            ids(&["help", "above", "minimize", "maximize", "close"])
+        );
         // An already placed one from the shelf is moved, not duplicated.
         let c = move_button(&kde, "close", SHELF, 0, "left", 0);
-        assert_eq!(c, ch(&["close", "menu", "sticky", "exclude_capture"], &["help", "minimize", "maximize"]));
+        assert_eq!(
+            c,
+            ch(
+                &["close", "menu", "sticky", "exclude_capture"],
+                &["help", "minimize", "maximize"]
+            )
+        );
         // A stale position — the first such button is taken.
-        assert_eq!(move_button(&kde, "close", "right", 0, SHELF, 0).right, ids(&["help", "minimize", "maximize"]));
+        assert_eq!(
+            move_button(&kde, "close", "right", 0, SHELF, 0).right,
+            ids(&["help", "minimize", "maximize"])
+        );
     }
 
     /// A spacer is not a button: from the shelf it is always new, to the shelf goes the one
@@ -2063,9 +2697,18 @@ mod tests {
         assert_eq!(two.right, ids(&["spacer", "close", "spacer"]));
         assert_eq!(two.left, ids(&["menu", "spacer"]));
         assert_eq!(move_button(&two, "spacer", "right", 2, SHELF, 0), c);
-        assert_eq!(move_button(&c, "spacer", "left", 1, "right", 2), ch(&["menu"], &["spacer", "close", "spacer"]));
-        assert_eq!(add_button(&c, "spacer", "left").left, ids(&["menu", "spacer", "spacer"]));
-        assert_eq!(add_button(&c, "spacer", "right").right, ids(&["spacer", "spacer", "close"]));
+        assert_eq!(
+            move_button(&c, "spacer", "left", 1, "right", 2),
+            ch(&["menu"], &["spacer", "close", "spacer"])
+        );
+        assert_eq!(
+            add_button(&c, "spacer", "left").left,
+            ids(&["menu", "spacer", "spacer"])
+        );
+        assert_eq!(
+            add_button(&c, "spacer", "right").right,
+            ids(&["spacer", "spacer", "close"])
+        );
     }
 
     /// Steps with buttons: across the title to the other side, at the window edge — stop.
@@ -2082,20 +2725,42 @@ mod tests {
         assert_eq!(n, ch(&["sticky", "menu"], &["minimize", "close"]));
         assert_eq!(at, Some(("left".into(), 1)));
         // Window edge.
-        assert_eq!(nudge(&c, "left", 0, "left"), (c.clone(), Some(("left".into(), 0))));
-        assert_eq!(nudge(&c, "right", 1, "right"), (c.clone(), Some(("right".into(), 1))));
+        assert_eq!(
+            nudge(&c, "left", 0, "left"),
+            (c.clone(), Some(("left".into(), 0)))
+        );
+        assert_eq!(
+            nudge(&c, "right", 1, "right"),
+            (c.clone(), Some(("right".into(), 1)))
+        );
         // To the shelf and past the list.
-        assert_eq!(nudge(&c, "right", 1, SHELF), (ch(&["menu", "sticky"], &["minimize"]), None));
+        assert_eq!(
+            nudge(&c, "right", 1, SHELF),
+            (ch(&["menu", "sticky"], &["minimize"]), None)
+        );
         assert_eq!(nudge(&c, "right", 7, "left"), (c.clone(), None));
     }
 
     /// Moving is reduced to the native strings of each window manager.
     #[test]
     fn moves_format_for_every_wm() {
-        let c = move_button(&ch(&["menu"], &["minimize", "maximize", "close"]), "close", "right", 2, "left", 0);
+        let c = move_button(
+            &ch(&["menu"], &["minimize", "maximize", "close"]),
+            "close",
+            "right",
+            2,
+            "left",
+            0,
+        );
         let layout = build(&c, &Layout::default());
-        assert_eq!(format(Codec::Kde, &layout), ("XM".to_string(), "IA".to_string()));
-        assert_eq!(format(Codec::Gnome, &layout).0, "close,menu:minimize,maximize");
+        assert_eq!(
+            format(Codec::Kde, &layout),
+            ("XM".to_string(), "IA".to_string())
+        );
+        assert_eq!(
+            format(Codec::Gnome, &layout).0,
+            "close,menu:minimize,maximize"
+        );
         assert_eq!(format(Codec::Xfwm, &layout).0, "CO|HM");
         assert_eq!(format(Codec::Openbox, &layout).0, "CNLIM");
         assert_eq!(format(Codec::Labwc, &layout).0, "close,menu:iconify,max");
@@ -2109,13 +2774,20 @@ mod tests {
         let c = ch(&["menu", "spacer"], &["close"]);
         let kde = shelf_of("kde", &c);
         assert_eq!(kde.len(), 11);
-        assert!(kde.iter().all(|b| b.available && !b.glyph.is_empty() || b.id == "spacer"));
+        assert!(kde
+            .iter()
+            .all(|b| b.available && !b.glyph.is_empty() || b.id == "spacer"));
         assert!(kde.iter().find(|b| b.id == "menu").unwrap().placed);
         assert!(!kde.iter().find(|b| b.id == "spacer").unwrap().placed);
         let xfce = shelf_of("xfce", &c);
         assert_eq!(xfce.len(), 12, "сверх KDE — «свернуть в заголовок»");
         let help = xfce.iter().find(|b| b.id == "help").unwrap();
         assert!(!help.available && help.reason.contains("xfwm4"), "{help:?}");
-        assert!(shelf_of("gnome", &c).iter().find(|b| b.id == "sticky").unwrap().reason.contains("GTK"));
+        assert!(shelf_of("gnome", &c)
+            .iter()
+            .find(|b| b.id == "sticky")
+            .unwrap()
+            .reason
+            .contains("GTK"));
     }
 }

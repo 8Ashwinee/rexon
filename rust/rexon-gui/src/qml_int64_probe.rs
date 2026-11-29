@@ -652,10 +652,14 @@ fn compile_targets() -> String {
         &base,
         rexon_core::qml_modules::PAGE_HOST_QML,
     )];
-    let mut stack = vec![std::path::PathBuf::from(rexon_core::remote_l10n::default_qml_dir(&base))];
+    let mut stack = vec![std::path::PathBuf::from(
+        rexon_core::remote_l10n::default_qml_dir(&base),
+    )];
     let mut vendor = Vec::new();
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
@@ -819,9 +823,9 @@ pub fn run() -> ! {
         // module.
         let raw = unsafe { engine.as_mut().get_unchecked_mut() } as *mut QQmlApplicationEngine;
         unsafe { crate::we_env::prepare_engine(raw.cast()) };
-        engine.as_mut().load(&QUrl::from(
-            format!("file://{}", runner.display()).as_str(),
-        ));
+        engine
+            .as_mut()
+            .load(&QUrl::from(format!("file://{}", runner.display()).as_str()));
     }
     let code = match app.as_mut() {
         Some(app) => app.exec(),

@@ -210,7 +210,12 @@ impl Revoker {
 
     /// The same with a different inactivity limit (for tests and debugging).
     pub fn with_idle_limit(now: Duration, idle_limit: Duration) -> Self {
-        Revoker { idle_limit, revoked: None, in_flight: 0, last_action: now }
+        Revoker {
+            idle_limit,
+            revoked: None,
+            in_flight: 0,
+            last_action: now,
+        }
     }
 
     /// The privilege was granted again (the password was asked once more). Running
@@ -229,7 +234,10 @@ impl Revoker {
 
     /// Check for inactivity at moment `now`.
     pub fn tick(&mut self, now: Duration) {
-        if self.revoked.is_none() && self.in_flight == 0 && now.saturating_sub(self.last_action) >= self.idle_limit {
+        if self.revoked.is_none()
+            && self.in_flight == 0
+            && now.saturating_sub(self.last_action) >= self.idle_limit
+        {
             self.revoke(Reason::Idle);
         }
     }
@@ -300,13 +308,19 @@ impl Revoker {
 // ============================================================================
 
 fn clock_read(id: libc::clockid_t) -> Duration {
-    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     // SAFETY: clock_gettime writes only into the structure passed in.
     let rc = unsafe { libc::clock_gettime(id, &mut ts) };
     if rc != 0 {
         return Duration::ZERO;
     }
-    Duration::new(ts.tv_sec.max(0) as u64, ts.tv_nsec.clamp(0, 999_999_999) as u32)
+    Duration::new(
+        ts.tv_sec.max(0) as u64,
+        ts.tv_nsec.clamp(0, 999_999_999) as u32,
+    )
 }
 
 /// `CLOCK_MONOTONIC`: stands still during sleep, so inactivity does not
@@ -359,8 +373,18 @@ pub struct Loginctl<I: SystemIo>(pub I);
 
 impl<I: SystemIo> SessionQuery for Loginctl<I> {
     fn query(&self, session: &str) -> SessionAnswer {
-        let argv: Vec<String> =
-            [LOGINCTL, "show-session", session, "-p", "Active", "-p", "LockedHint"].iter().map(|s| s.to_string()).collect();
+        let argv: Vec<String> = [
+            LOGINCTL,
+            "show-session",
+            session,
+            "-p",
+            "Active",
+            "-p",
+            "LockedHint",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
         let out = self.0.run(&argv, Some(5), true);
         match out.rc() {
             None => SessionAnswer::Silent,
@@ -378,7 +402,9 @@ pub fn parse_active_locked(text: &str) -> SessionAnswer {
     let mut active = None;
     let mut locked = false;
     for line in text.lines() {
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         match k.trim() {
             "Active" => active = Some(v.trim() == "yes"),
             "LockedHint" => locked = v.trim() == "yes",
@@ -421,7 +447,14 @@ impl<Q: SessionQuery, G: SuspendGauge> LogindWatch<Q, G> {
             return None;
         }
         let slept_before = gauge.slept_total();
-        Some(LogindWatch { query, gauge, session: session.to_string(), was_locked: None, slept_before, silent: 0 })
+        Some(LogindWatch {
+            query,
+            gauge,
+            session: session.to_string(),
+            was_locked: None,
+            slept_before,
+            silent: 0,
+        })
     }
 }
 
@@ -678,11 +711,17 @@ mod tests {
     // ── logind watcher ──
 
     #[derive(Clone, Default)]
-    struct Script(Rc<RefCell<VecDeque<SessionAnswer>>>, Rc<RefCell<Vec<String>>>);
+    struct Script(
+        Rc<RefCell<VecDeque<SessionAnswer>>>,
+        Rc<RefCell<Vec<String>>>,
+    );
     impl SessionQuery for Script {
         fn query(&self, session: &str) -> SessionAnswer {
             self.1.borrow_mut().push(session.to_string());
-            self.0.borrow_mut().pop_front().unwrap_or(SessionAnswer::Silent)
+            self.0
+                .borrow_mut()
+                .pop_front()
+                .unwrap_or(SessionAnswer::Silent)
         }
     }
 
@@ -708,8 +747,14 @@ mod tests {
 
     #[test]
     fn parse_loginctl_output() {
-        assert_eq!(parse_active_locked("Active=yes\nState=active\nLockedHint=no\n"), seen(true, false));
-        assert_eq!(parse_active_locked("LockedHint=yes\nActive=yes\n"), seen(true, true));
+        assert_eq!(
+            parse_active_locked("Active=yes\nState=active\nLockedHint=no\n"),
+            seen(true, false)
+        );
+        assert_eq!(
+            parse_active_locked("LockedHint=yes\nActive=yes\n"),
+            seen(true, true)
+        );
         assert_eq!(parse_active_locked("Active=no\n"), seen(false, false));
         assert_eq!(parse_active_locked(""), SessionAnswer::Gone);
     }
@@ -727,7 +772,12 @@ mod tests {
 
     #[test]
     fn lock_is_caught_on_edge() {
-        let (mut w, q, _) = watch(&[seen(true, false), seen(true, false), seen(true, true), seen(true, true)]);
+        let (mut w, q, _) = watch(&[
+            seen(true, false),
+            seen(true, false),
+            seen(true, true),
+            seen(true, true),
+        ]);
         assert!(w.poll().is_empty());
         assert!(w.poll().is_empty());
         assert_eq!(w.poll(), vec![Event::ScreenLocked]);
@@ -737,7 +787,12 @@ mod tests {
 
     #[test]
     fn stuck_locked_hint_at_start_is_ignored() {
-        let (mut w, _, _) = watch(&[seen(true, true), seen(true, true), seen(true, false), seen(true, true)]);
+        let (mut w, _, _) = watch(&[
+            seen(true, true),
+            seen(true, true),
+            seen(true, false),
+            seen(true, true),
+        ]);
         assert!(w.poll().is_empty());
         assert!(w.poll().is_empty());
         assert!(w.poll().is_empty());
@@ -753,8 +808,13 @@ mod tests {
 
     #[test]
     fn silent_logind_tolerated_once() {
-        let (mut w, _, _) =
-            watch(&[seen(true, false), SessionAnswer::Silent, seen(true, false), SessionAnswer::Silent, SessionAnswer::Silent]);
+        let (mut w, _, _) = watch(&[
+            seen(true, false),
+            SessionAnswer::Silent,
+            seen(true, false),
+            SessionAnswer::Silent,
+            SessionAnswer::Silent,
+        ]);
         assert!(w.poll().is_empty());
         assert!(w.poll().is_empty());
         assert!(w.poll().is_empty());
@@ -764,7 +824,12 @@ mod tests {
 
     #[test]
     fn sleep_is_caught_by_clock_gap() {
-        let (mut w, _, g) = watch(&[seen(true, false), seen(true, false), seen(true, false), seen(true, false)]);
+        let (mut w, _, g) = watch(&[
+            seen(true, false),
+            seen(true, false),
+            seen(true, false),
+            seen(true, false),
+        ]);
         assert!(w.poll().is_empty());
         g.0.set(g.0.get() + Duration::from_millis(3)); // read jitter is not sleep
         assert!(w.poll().is_empty());

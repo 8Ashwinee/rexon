@@ -87,7 +87,10 @@ fn read_log(path: &Path) -> Vec<String> {
 fn rebuild(io: &dx::LiveDeOpsIo, packages: &[String]) -> (dx::DeOpOutcome, Arc<Recorder>) {
     let rec = Arc::new(Recorder::default());
     let sink: Arc<dyn dx::DeOpSink> = rec.clone();
-    (dx::rebuild_aeroshell_with(io, sink, dx::CancelToken::new(), packages), rec)
+    (
+        dx::rebuild_aeroshell_with(io, sink, dx::CancelToken::new(), packages),
+        rec,
+    )
 }
 
 #[test]
@@ -149,14 +152,20 @@ fn live_aeroshell_on_fake_pacman_and_yay() {
     // Fake pkexec: needed only as "something to ask for the password with".
     write_script(
         &bin.join("pkexec"),
-        &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 0\n", pkexec_log.display()),
+        &format!(
+            "#!/bin/sh\necho \"$*\" >> '{}'\nexit 0\n",
+            pkexec_log.display()
+        ),
     );
     std::os::unix::fs::symlink("/usr/bin/env", bin.join("env")).unwrap();
 
     let path = bin.display().to_string();
     set_env("PATH", &path);
     set_env("HOME", &home.display().to_string());
-    set_env("XDG_CONFIG_HOME", &home.join(".config").display().to_string());
+    set_env(
+        "XDG_CONFIG_HOME",
+        &home.join(".config").display().to_string(),
+    );
     set_env("LANG", "ru_RU.UTF-8");
 
     // ⛔ Guard: the fakes are in the stand directory, the real builders are not visible.
@@ -200,11 +209,17 @@ fn live_aeroshell_on_fake_pacman_and_yay() {
     let lines = rec.messages(aeroshell::REBUILD_LINE_STAGE);
     assert_eq!(
         lines,
-        [format!("==> Making package: {PACKAGE}"), "locale=C".to_string()]
+        [
+            format!("==> Making package: {PACKAGE}"),
+            "locale=C".to_string()
+        ]
     );
     assert_eq!(rec.messages("done"), [aeroshell::rebuild_done_message()]);
     // The fake lock is free — there was no waiting on someone else's transaction.
-    assert!(rec.messages(plan::PKG_LOCK_WAIT_STAGE).is_empty(), "стенд ждал замок");
+    assert!(
+        rec.messages(plan::PKG_LOCK_WAIT_STAGE).is_empty(),
+        "стенд ждал замок"
+    );
 
     // ── Password refused ───────────────────────────────────────────────
     std::fs::write(&yay_log, "").unwrap();
@@ -218,8 +233,20 @@ fn live_aeroshell_on_fake_pacman_and_yay() {
     std::fs::write(&scenario, "rc=1\n").unwrap();
     let (failed, _) = rebuild(&io, &report.rebuild);
     assert!(!failed.ok);
-    assert!(failed.message.starts_with(&aeroshell::rebuild_failed_head()), "{}", failed.message);
-    assert!(failed.message.ends_with("==> ERROR: A failure occurred in build()."), "{}", failed.message);
+    assert!(
+        failed
+            .message
+            .starts_with(&aeroshell::rebuild_failed_head()),
+        "{}",
+        failed.message
+    );
+    assert!(
+        failed
+            .message
+            .ends_with("==> ERROR: A failure occurred in build()."),
+        "{}",
+        failed.message
+    );
 
     assert!(read_log(&pkexec_log).is_empty(), "стенд позвал pkexec");
     let _ = std::fs::remove_dir_all(&root);

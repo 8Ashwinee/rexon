@@ -53,9 +53,8 @@ macro_rules! impl_select_storage_base {
             /// property was written, so only a pointer cast remains here.
             fn list_model(
                 &self,
-            ) -> ::core::option::Option<
-                &$crate::wallpaper_list_model::qobject::WallpaperListModel,
-            > {
+            ) -> ::core::option::Option<&$crate::wallpaper_list_model::qobject::WallpaperListModel>
+            {
                 if self.model.is_null() {
                     return ::core::option::Option::None;
                 }
@@ -76,9 +75,7 @@ macro_rules! impl_select_storage_base {
             unsafe fn list_model_pin<'a>(
                 &self,
             ) -> ::core::option::Option<
-                ::core::pin::Pin<
-                    &'a mut $crate::wallpaper_list_model::qobject::WallpaperListModel,
-                >,
+                ::core::pin::Pin<&'a mut $crate::wallpaper_list_model::qobject::WallpaperListModel>,
             > {
                 if self.model.is_null() {
                     return ::core::option::Option::None;
@@ -157,7 +154,9 @@ macro_rules! impl_select_storage_base {
             /// from `reset_rows` (called by the list query, not by the storage); a full
             /// recompute is safe there.
             fn watch_model(mut self: ::core::pin::Pin<&mut Self>) {
-                ::cxx_qt::CxxQtType::rust_mut(self.as_mut()).model_watch.clear();
+                ::cxx_qt::CxxQtType::rust_mut(self.as_mut())
+                    .model_watch
+                    .clear();
                 /// Storage address for the handlers. The connection lives no longer than
                 /// the storage: the guards lie in its own field and break it on Drop; the
                 /// connection is direct, with no deferred calls.
@@ -197,7 +196,9 @@ macro_rules! impl_select_storage_base {
                 if self.state.selection_mode == value {
                     return;
                 }
-                ::cxx_qt::CxxQtType::rust_mut(self.as_mut()).state.selection_mode = value;
+                ::cxx_qt::CxxQtType::rust_mut(self.as_mut())
+                    .state
+                    .selection_mode = value;
                 self.as_mut().selection_mode_changed();
                 self.notify_active_changed();
             }
@@ -210,7 +211,9 @@ macro_rules! impl_select_storage_base {
                 if self.state.anchor_index == value {
                     return;
                 }
-                ::cxx_qt::CxxQtType::rust_mut(self.as_mut()).state.anchor_index = value;
+                ::cxx_qt::CxxQtType::rust_mut(self.as_mut())
+                    .state
+                    .anchor_index = value;
                 self.anchor_index_changed();
             }
 
@@ -227,8 +230,7 @@ macro_rules! impl_select_storage_base {
                     return false;
                 }
                 if row >= 0 {
-                    if let ::core::option::Option::Some(model) =
-                        (unsafe { self.list_model_pin() })
+                    if let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
                     {
                         model.set_selected(row, true);
                     }
@@ -249,8 +251,7 @@ macro_rules! impl_select_storage_base {
                 row: i32,
                 selected: bool,
             ) -> bool {
-                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
-                else {
+                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() }) else {
                     return false;
                 };
                 let changed = model.set_selected(row, selected);
@@ -260,8 +261,7 @@ macro_rules! impl_select_storage_base {
             }
 
             pub fn toggle_selected(mut self: ::core::pin::Pin<&mut Self>, row: i32) -> bool {
-                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
-                else {
+                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() }) else {
                     return false;
                 };
                 let changed = model.toggle_selected(row);
@@ -279,8 +279,7 @@ macro_rules! impl_select_storage_base {
                 to: i32,
                 selected: bool,
             ) -> bool {
-                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
-                else {
+                let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() }) else {
                     return false;
                 };
                 let changed = model.select_range(from, to, selected);
@@ -297,8 +296,7 @@ macro_rules! impl_select_storage_base {
             /// invokable is virtual in the original: the subclass does its own thing
             /// and calls this.
             pub fn clear_base(mut self: ::core::pin::Pin<&mut Self>) {
-                if let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
-                {
+                if let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() }) {
                     model.clear_selection();
                 }
                 self.as_mut().notify_selected_count();
@@ -311,8 +309,7 @@ macro_rules! impl_select_storage_base {
                 mut self: ::core::pin::Pin<&mut Self>,
                 keys: &::cxx_qt_lib::QStringList,
             ) {
-                if let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() })
-                {
+                if let ::core::option::Option::Some(model) = (unsafe { self.list_model_pin() }) {
                     model.set_selected_keys(keys);
                 }
                 self.as_mut().notify_selected_count();
@@ -322,7 +319,10 @@ macro_rules! impl_select_storage_base {
             pub fn selected_keys(&self) -> ::cxx_qt_lib::QStringList {
                 match self.list_model() {
                     ::core::option::Option::Some(model) => ::cxx_qt_lib::QStringList::from_iter(
-                        model.selected_keys_vec().iter().map(::cxx_qt_lib::QString::from),
+                        model
+                            .selected_keys_vec()
+                            .iter()
+                            .map(::cxx_qt_lib::QString::from),
                     ),
                     ::core::option::Option::None => ::cxx_qt_lib::QStringList::default(),
                 }

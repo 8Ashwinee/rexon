@@ -45,8 +45,8 @@ use cxx_qt_lib::{
 
 use rexon_core::wallpaper_engine::{host_exit, HostMode};
 use rexon_gui::wallpaper_host::{
-    host_placement, install_host_log, install_panic_guard, keep_alive_without_windows, prepare_qpa_platform,
-    take_mode, verdict, PLACEMENT_OFFSCREEN, USAGE,
+    host_placement, install_host_log, install_panic_guard, keep_alive_without_windows,
+    prepare_qpa_platform, take_mode, verdict, PLACEMENT_OFFSCREEN, USAGE,
 };
 // The link to the crate library is mandatory, not decorative: without it
 // rustc does not pull in the rlib, and with it the cxx-qt static archives
@@ -86,15 +86,23 @@ fn run() -> i32 {
     // The log — before parsing the mode: the `-START` lines and plan refusals
     // are already events. The help and invalid options above are command
     // output, not the log.
-    install_host_log(rest.iter().any(|a| a == "--selftest" || a.starts_with("--selftest=")));
+    install_host_log(
+        rest.iter()
+            .any(|a| a == "--selftest" || a.starts_with("--selftest=")),
+    );
     let cinnamon_layer_shell = rexon_gui::wallpaper_host::cinnamon_layer::init_fact();
     // Showing frames into a file is ordered only by a shell extension. On
     // Cinnamon with layer-shell Rexon puts the wallpaper as a desktop layer,
     // and such a start is a second host next to ours (a copy of the extension
     // from an earlier version). Code 0: an extension of any version treats
     // this as "removed by ourselves" and stays silent.
-    let stream = rexon_core::wallpaper_mmap::env_output_path(std::env::var("REXON_WP_OUTPUT").ok().as_deref()).is_some();
-    if mode != HostMode::Waywallen && rexon_core::wallpaper_engine::stream_host_refused(stream, cinnamon_layer_shell) {
+    let stream = rexon_core::wallpaper_mmap::env_output_path(
+        std::env::var("REXON_WP_OUTPUT").ok().as_deref(),
+    )
+    .is_some();
+    if mode != HostMode::Waywallen
+        && rexon_core::wallpaper_engine::stream_host_refused(stream, cinnamon_layer_shell)
+    {
         rexon_core::log_warn!(
             "wallpaper-host",
             "расширение оболочки просит обои кадрами, а на Cinnamon с layer-shell их показывает Rexon слоем стола — второй хост не поднимаю"
@@ -230,7 +238,11 @@ fn run_qml(plan: QmlPlan) -> i32 {
         .as_mut()
         .on_object_created(move |_engine, object, url| {
             if object.is_null() {
-                rexon_core::log_error!("wallpaper-host", "{tag}-ERROR QML не загрузился: {}", url.to_string());
+                rexon_core::log_error!(
+                    "wallpaper-host",
+                    "{tag}-ERROR QML не загрузился: {}",
+                    url.to_string()
+                );
             } else {
                 seen.store(true, std::sync::atomic::Ordering::SeqCst);
             }
@@ -273,7 +285,8 @@ fn apply_qt_identity(app: std::pin::Pin<&mut QGuiApplication>, entry_module: &st
     app.as_mut()
         .set_application_name(&QString::from(identity.application_name));
     if let Some(name) = identity.display_name {
-        app.as_mut().set_application_display_name(&QString::from(name));
+        app.as_mut()
+            .set_application_display_name(&QString::from(name));
     }
     if let Some(name) = identity.organization_name {
         app.as_mut().set_organization_name(&QString::from(name));

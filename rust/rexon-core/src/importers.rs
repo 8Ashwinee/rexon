@@ -67,10 +67,10 @@
 //! front; non-UTF-8 XML and exotic non-letter unprintable characters in repr
 //! are outside the fixtures (see `py_repr`).
 
-use quick_xml::events::Event;
-use quick_xml::Reader;
 use crate::i18n::{n_, ntr, tr, trc, trf};
 use crate::wincursor::{self, Role};
+use quick_xml::events::Event;
+use quick_xml::Reader;
 use serde_json::{json, Map, Value};
 
 // ============================================================================
@@ -86,7 +86,10 @@ pub struct ImpError {
 
 impl ImpError {
     fn new(kind: &str, message: impl Into<String>) -> Self {
-        ImpError { kind: kind.to_string(), message: message.into() }
+        ImpError {
+            kind: kind.to_string(),
+            message: message.into(),
+        }
     }
 }
 
@@ -252,7 +255,11 @@ fn py_rstrip(s: &str) -> &str {
 /// non-ASCII characters stay as is; exotic unprintable ones outside C0/DEL
 /// are not escaped — they don't occur in the fixtures).
 fn py_repr(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -381,13 +388,43 @@ pub(crate) fn slug60(s: &str) -> String {
 /// `ъ`/`ь` give an empty string: they aren't needed in an id.
 fn cyrillic_latin(c: char) -> Option<&'static str> {
     Some(match c {
-        'а' => "a", 'б' => "b", 'в' => "v", 'г' => "g", 'ґ' => "g", 'д' => "d",
-        'е' => "e", 'ё' => "yo", 'є' => "ye", 'ж' => "zh", 'з' => "z", 'и' => "i",
-        'і' => "i", 'ї' => "yi", 'й' => "y", 'к' => "k", 'л' => "l", 'м' => "m",
-        'н' => "n", 'о' => "o", 'п' => "p", 'р' => "r", 'с' => "s", 'т' => "t",
-        'у' => "u", 'ў' => "u", 'ф' => "f", 'х' => "kh", 'ц' => "ts", 'ч' => "ch",
-        'ш' => "sh", 'щ' => "shch", 'ъ' | 'ь' => "", 'ы' => "y", 'э' => "e",
-        'ю' => "yu", 'я' => "ya",
+        'а' => "a",
+        'б' => "b",
+        'в' => "v",
+        'г' => "g",
+        'ґ' => "g",
+        'д' => "d",
+        'е' => "e",
+        'ё' => "yo",
+        'є' => "ye",
+        'ж' => "zh",
+        'з' => "z",
+        'и' => "i",
+        'і' => "i",
+        'ї' => "yi",
+        'й' => "y",
+        'к' => "k",
+        'л' => "l",
+        'м' => "m",
+        'н' => "n",
+        'о' => "o",
+        'п' => "p",
+        'р' => "r",
+        'с' => "s",
+        'т' => "t",
+        'у' => "u",
+        'ў' => "u",
+        'ф' => "f",
+        'х' => "kh",
+        'ц' => "ts",
+        'ч' => "ch",
+        'ш' => "sh",
+        'щ' => "shch",
+        'ъ' | 'ь' => "",
+        'ы' => "y",
+        'э' => "e",
+        'ю' => "yu",
+        'я' => "ya",
         _ => return None,
     })
 }
@@ -409,8 +446,7 @@ fn bytes_split_ws(b: &[u8]) -> Vec<&[u8]> {
 
 /// `base64.b64encode` (standard alphabet, no line breaks).
 fn b64encode(data: &[u8]) -> String {
-    const AL: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const AL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -419,8 +455,16 @@ fn b64encode(data: &[u8]) -> String {
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(AL[(n >> 18) as usize & 63] as char);
         out.push(AL[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { AL[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { AL[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            AL[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            AL[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -509,9 +553,7 @@ impl Ini {
                                 CurSect::Default => &mut defaults,
                                 CurSect::Idx(i) => &mut sections[*i].1,
                             };
-                            if let Some(e) =
-                                store.iter_mut().find(|(k, _)| k == opt)
-                            {
+                            if let Some(e) = store.iter_mut().find(|(k, _)| k == opt) {
                                 e.1.push(String::new());
                             }
                         }
@@ -520,8 +562,7 @@ impl Ini {
                 continue;
             }
 
-            let cur_indent_level =
-                raw.chars().position(|c| !py_space(c)).unwrap_or(0);
+            let cur_indent_level = raw.chars().position(|c| !py_space(c)).unwrap_or(0);
 
             // a value continuation line?
             let is_continue = cursect.is_some()
@@ -636,8 +677,7 @@ impl Ini {
 
     /// `config.options(section)`: DEFAULT keys, then its own (dict order).
     fn options(&self, section: &str) -> Vec<String> {
-        let mut out: Vec<String> =
-            self.defaults.iter().map(|(k, _)| k.clone()).collect();
+        let mut out: Vec<String> = self.defaults.iter().map(|(k, _)| k.clone()).collect();
         if let Some((_, opts)) = self.sections.iter().find(|(n, _)| n == section) {
             for (k, _) in opts {
                 if !out.contains(k) {
@@ -650,12 +690,8 @@ impl Ini {
 
     fn raw_lookup(&self, section: &str, option_lower: &str) -> Option<&str> {
         if section != "DEFAULT" {
-            if let Some((_, opts)) =
-                self.sections.iter().find(|(n, _)| n == section)
-            {
-                if let Some((_, v)) =
-                    opts.iter().find(|(k, _)| k == option_lower)
-                {
+            if let Some((_, opts)) = self.sections.iter().find(|(n, _)| n == section) {
+                if let Some((_, v)) = opts.iter().find(|(k, _)| k == option_lower) {
                     return Some(v);
                 }
             } else {
@@ -670,12 +706,7 @@ impl Ini {
 
     /// `config.get(section, option, fallback=...)` with BasicInterpolation.
     /// NoSection/NoOption → fallback; interpolation errors propagate.
-    fn get_fb(
-        &self,
-        section: &str,
-        option: &str,
-        fallback: &str,
-    ) -> Result<String, ImpError> {
+    fn get_fb(&self, section: &str, option: &str, fallback: &str) -> Result<String, ImpError> {
         let opt_lower = option.to_lowercase();
         if section != "DEFAULT" && !self.has_section(section) {
             return Ok(fallback.to_string());
@@ -738,10 +769,7 @@ impl Ini {
                     let Some((var_raw, m_end)) = matched else {
                         return Err(ImpError::new(
                             "InterpolationSyntaxError",
-                            format!(
-                                "bad interpolation variable reference {}",
-                                py_repr(rest)
-                            ),
+                            format!("bad interpolation variable reference {}", py_repr(rest)),
                         ));
                     };
                     let var = var_raw.to_lowercase();
@@ -760,9 +788,7 @@ impl Ini {
                         ));
                     };
                     if v.contains('%') {
-                        self.interpolate_some(
-                            section, option, accum, &v, rawval, depth + 1,
-                        )?;
+                        self.interpolate_some(section, option, accum, &v, rawval, depth + 1)?;
                     } else {
                         accum.push_str(&v);
                     }
@@ -798,7 +824,9 @@ fn clsid_finditer(content: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut i = 0usize;
     'search: while i < lb.len() {
-        let Some(rel) = find_sub(&lb[i..], b"[clsid") else { break };
+        let Some(rel) = find_sub(&lb[i..], b"[clsid") else {
+            break;
+        };
         let start = i + rel;
         let mut p = start + b"[clsid".len();
         // \\? — optional backslash
@@ -856,8 +884,7 @@ fn clsid_finditer(content: &str) -> Vec<(String, String)> {
             i = start + 1;
             continue 'search;
         }
-        let guid =
-            String::from_utf8_lossy(&cb[guid_start..guid_end]).into_owned();
+        let guid = String::from_utf8_lossy(&cb[guid_start..guid_end]).into_owned();
         let value = String::from_utf8_lossy(&cb[val_start..p]).into_owned();
         out.push((guid, value));
         i = p; // finditer — non-overlapping
@@ -870,9 +897,7 @@ fn is_ascii_py_space(c: u8) -> bool {
 }
 
 fn find_sub(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|w| w == needle)
+    haystack.windows(needle.len()).position(|w| w == needle)
 }
 
 /// A gadget.xml element in document order (like `root.iter()`):
@@ -893,13 +918,17 @@ fn parse_gadget_xml(bytes: &[u8]) -> Result<Vec<XmlElem>, ()> {
     // stack: indices of open elements in out + a "already has a child" flag
     let mut stack: Vec<(usize, bool)> = Vec::new();
     let push_elem = |out: &mut Vec<XmlElem>,
-                         stack: &mut Vec<(usize, bool)>,
-                         tag: String,
-                         name_attr: Option<String>| {
+                     stack: &mut Vec<(usize, bool)>,
+                     tag: String,
+                     name_attr: Option<String>| {
         if let Some(top) = stack.last_mut() {
             top.1 = true; // the parent got a child → text is closed
         }
-        out.push(XmlElem { tag, name_attr, text: None });
+        out.push(XmlElem {
+            tag,
+            name_attr,
+            text: None,
+        });
         out.len() - 1
     };
     loop {
@@ -924,10 +953,7 @@ fn parse_gadget_xml(bytes: &[u8]) -> Result<Vec<XmlElem>, ()> {
                 if let Some(&(idx, has_child)) = stack.last() {
                     if !has_child {
                         let t = e.decode().map_err(|_| ())?;
-                        out[idx]
-                            .text
-                            .get_or_insert_with(String::new)
-                            .push_str(&t);
+                        out[idx].text.get_or_insert_with(String::new).push_str(&t);
                     }
                 }
             }
@@ -953,10 +979,7 @@ fn parse_gadget_xml(bytes: &[u8]) -> Result<Vec<XmlElem>, ()> {
                 if let Some(&(idx, has_child)) = stack.last() {
                     if !has_child {
                         let s = String::from_utf8_lossy(e.as_ref()).into_owned();
-                        out[idx]
-                            .text
-                            .get_or_insert_with(String::new)
-                            .push_str(&s);
+                        out[idx].text.get_or_insert_with(String::new).push_str(&s);
                     }
                 }
             }
@@ -1028,7 +1051,10 @@ const ICON_MAP: &[(&str, &[&str])] = &[
     ("network neighborhood", &["network-workgroup"]),
     ("internet", &["internet-web-browser", "web-browser"]),
     ("internet explorer", &["internet-web-browser"]),
-    ("control panel", &["preferences-system", "preferences-desktop"]),
+    (
+        "control panel",
+        &["preferences-system", "preferences-desktop"],
+    ),
     ("folder", &["folder"]),
     ("folder_open", &["folder-open"]),
     ("open folder", &["folder-open"]),
@@ -1074,41 +1100,70 @@ const ICON_CONTEXTS: &[(&str, &[&str])] = &[
     (
         "places",
         &[
-            "computer", "user-desktop", "user-trash", "user-trash-full",
-            "folder", "folder-open", "folder-documents", "folder-music",
-            "folder-pictures", "folder-videos", "folder-download",
-            "folder-downloads", "network-workgroup", "network-server",
-            "user-home", "go-home",
+            "computer",
+            "user-desktop",
+            "user-trash",
+            "user-trash-full",
+            "folder",
+            "folder-open",
+            "folder-documents",
+            "folder-music",
+            "folder-pictures",
+            "folder-videos",
+            "folder-download",
+            "folder-downloads",
+            "network-workgroup",
+            "network-server",
+            "user-home",
+            "go-home",
         ],
     ),
     (
         "devices",
         &[
-            "drive-harddisk", "media-optical", "drive-optical",
-            "media-floppy", "drive-removable-media", "printer",
+            "drive-harddisk",
+            "media-optical",
+            "drive-optical",
+            "media-floppy",
+            "drive-removable-media",
+            "printer",
         ],
     ),
     (
         "apps",
         &[
-            "internet-web-browser", "web-browser", "preferences-system",
-            "preferences-desktop", "application-x-executable",
+            "internet-web-browser",
+            "web-browser",
+            "preferences-system",
+            "preferences-desktop",
+            "application-x-executable",
             "system-search",
         ],
     ),
     (
         "actions",
         &[
-            "edit-copy", "edit-cut", "edit-paste", "edit-delete",
-            "edit-undo", "edit-redo", "edit-find", "view-refresh",
-            "go-previous", "go-next", "go-up",
+            "edit-copy",
+            "edit-cut",
+            "edit-paste",
+            "edit-delete",
+            "edit-undo",
+            "edit-redo",
+            "edit-find",
+            "view-refresh",
+            "go-previous",
+            "go-next",
+            "go-up",
         ],
     ),
     (
         "status",
         &[
-            "dialog-error", "dialog-warning", "dialog-information",
-            "dialog-question", "security-high",
+            "dialog-error",
+            "dialog-warning",
+            "dialog-information",
+            "dialog-question",
+            "security-high",
         ],
     ),
     ("mimetypes", &["text-x-generic", "x-office-document"]),
@@ -1200,7 +1255,10 @@ pub fn msstyles_can_import(io: &mut dyn ImpIo, path: &str) -> bool {
 /// `WindowsCursorImporter.can_import`.
 pub fn cursor_can_import(io: &mut dyn ImpIo, path: &str) -> bool {
     let ext = ext_lower(path);
-    if matches!(ext.as_str(), ".cur" | ".ani" | ".inf" | ".crs" | ".curxptheme") {
+    if matches!(
+        ext.as_str(),
+        ".cur" | ".ani" | ".inf" | ".crs" | ".curxptheme"
+    ) {
         return true;
     }
     // An archive is a cursor set only if it contains .cur/.ani (any other ZIP is
@@ -1222,15 +1280,15 @@ pub fn cursor_can_import(io: &mut dyn ImpIo, path: &str) -> bool {
 /// `WindowsIconImporter.can_import`.
 pub fn icon_can_import(io: &mut dyn ImpIo, path: &str) -> bool {
     let ext = ext_lower(path);
-    if matches!(ext.as_str(), ".ico" | ".icl" | ".iconpackage" | ".ip" | ".7tsp") {
+    if matches!(
+        ext.as_str(),
+        ".ico" | ".icl" | ".iconpackage" | ".ip" | ".7tsp"
+    ) {
         return true;
     }
     if matches!(ext.as_str(), ".dll" | ".exe") {
         if io.which("wrestool") {
-            let r = io.run(
-                vec!["wrestool".into(), "-l".into(), path.into()],
-                10,
-            );
+            let r = io.run(vec!["wrestool".into(), "-l".into(), path.into()], 10);
             // A deliberate divergence from the Python original: there
             // `"group_icon" in r.stdout.lower()` — str-in-bytes → TypeError
             // on non-empty stdout; fixed here (stdout is decoded).
@@ -1269,7 +1327,10 @@ pub const IMPORT_GROUPS: &[(&str, &[&str])] = &[
     // cursor sites: zip/rar/7z; RW-Designer: a zip with a .crs roles file). The
     // importer won't accept any other archive: `cursor_can_import` looks inside.
     (n_("Cursor Sets"), &["zip", "rar", "7z", "crs"]),
-    (n_("DreamScene Video Wallpapers"), &["dream", "wmv", "mpeg", "mpg"]),
+    (
+        n_("DreamScene Video Wallpapers"),
+        &["dream", "wmv", "mpeg", "mpg"],
+    ),
     (n_("Desktop Gadgets"), &["gadget"]),
 ];
 
@@ -1328,9 +1389,7 @@ pub fn windows_theme_can_import(io: &mut dyn ImpIo, path: &str) -> bool {
         ".cur" | ".ani" | ".inf" | ".crs" | ".curxptheme" | ".zip" | ".rar" | ".7z" => {
             cursor_can_import(io, path)
         }
-        ".ico" | ".icl" | ".iconpackage" | ".ip" | ".7tsp" => {
-            icon_can_import(io, path)
-        }
+        ".ico" | ".icl" | ".iconpackage" | ".ip" | ".7tsp" => icon_can_import(io, path),
         _ => false,
     }
 }
@@ -1347,13 +1406,9 @@ pub fn windows_theme_import_to_rxn(
 ) -> Result<String, ImpError> {
     let ext = ext_lower(path);
     match ext.as_str() {
-        ".themepack" | ".deskthemepack" => {
-            themepack_import_to_rxn(io, path, output_dir)
-        }
+        ".themepack" | ".deskthemepack" => themepack_import_to_rxn(io, path, output_dir),
         ".theme" => theme_file_import_to_rxn(io, path, output_dir),
-        ".wmv" | ".mpeg" | ".mpg" | ".dream" => {
-            dreamscene_import_to_rxn(io, path, output_dir)
-        }
+        ".wmv" | ".mpeg" | ".mpg" | ".dream" => dreamscene_import_to_rxn(io, path, output_dir),
         ".gadget" => gadget_import_to_rxn(io, path, output_dir),
         ".msstyles" => msstyles_import_to_rxn(io, path, output_dir),
         ".cur" | ".ani" | ".inf" | ".crs" | ".curxptheme" | ".zip" | ".rar" | ".7z" => {
@@ -1416,7 +1471,10 @@ fn themepack_inner(
             .ok;
     }
     if !ok {
-        return Err(rerr(trf("Couldn't unpack the .themepack. %1", &[&legacy_hint(HINT_CABEXTRACT)])));
+        return Err(rerr(trf(
+            "Couldn't unpack the .themepack. %1",
+            &[&legacy_hint(HINT_CABEXTRACT)],
+        )));
     }
 
     // ── 2. Find and parse the .theme ──
@@ -1509,8 +1567,7 @@ fn themepack_inner(
                 for (root, _dirs, files) in io.walk(&extract_dir) {
                     for f in &files {
                         if f.to_lowercase() == base {
-                            themepack_icons
-                                .insert(icon_name.clone(), join(&root, f));
+                            themepack_icons.insert(icon_name.clone(), join(&root, f));
                         }
                     }
                 }
@@ -1559,10 +1616,7 @@ fn themepack_inner(
         let mut dest_name = format!("wallpaper_{}{}", i + 1, ext);
         let dest = join(&data_dir, &dest_name);
         if wp_path.to_lowercase().ends_with(".bmp") {
-            let r = io.run(
-                vec!["convert".into(), wp_path.clone(), dest.clone()],
-                15,
-            );
+            let r = io.run(vec!["convert".into(), wp_path.clone(), dest.clone()], 15);
             if !r.ok {
                 io.copy_file(wp_path, &dest.replace(".png", ".bmp"));
                 dest_name = dest_name.replace(".png", ".bmp");
@@ -1675,10 +1729,14 @@ fn themepack_inner(
     let preview_dest = join(&rxn_dir, "preview.png");
     let r = io.run(
         vec![
-            "convert".into(), preview_src.clone(),
-            "-resize".into(), "620x348^".into(),
-            "-gravity".into(), "center".into(),
-            "-extent".into(), "620x348".into(),
+            "convert".into(),
+            preview_src.clone(),
+            "-resize".into(),
+            "620x348^".into(),
+            "-gravity".into(),
+            "center".into(),
+            "-extent".into(),
+            "620x348".into(),
             preview_dest.clone(),
         ],
         15,
@@ -1696,7 +1754,11 @@ fn themepack_inner(
 
     let mut desc_parts = vec![tr("Imported from a Windows .themepack")];
     if !wallpapers.is_empty() {
-        desc_parts.push(ntr("%n wallpaper", "%n wallpapers", wallpapers.len() as u64));
+        desc_parts.push(ntr(
+            "%n wallpaper",
+            "%n wallpapers",
+            wallpapers.len() as u64,
+        ));
     }
     if has_icons {
         let icon_count = all_icons.len() + themepack_icons.len();
@@ -1722,7 +1784,10 @@ fn themepack_inner(
     }
     if !icons_manifest.is_empty() {
         manifest.insert("icons".into(), json!(icons_manifest));
-        manifest.insert("icon_theme_dir".into(), json!(format!("data/{icon_dir_name}")));
+        manifest.insert(
+            "icon_theme_dir".into(),
+            json!(format!("data/{icon_dir_name}")),
+        );
     }
     if !accent_color.is_empty() {
         manifest.insert("accent_color".into(), json!(accent_color));
@@ -1737,7 +1802,11 @@ fn themepack_inner(
         Some(o) => o.to_string(),
         None => {
             let d = dirname(themepack_path);
-            if d.is_empty() { ".".to_string() } else { d }
+            if d.is_empty() {
+                ".".to_string()
+            } else {
+                d
+            }
         }
     };
     let rxn_path = join(&out_dir, &format!("{safe_id}.rxn"));
@@ -1752,13 +1821,19 @@ fn themepack_inner(
 pub fn themepack_wallpaper_names(theme_text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for line in theme_text.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let key = key.trim().to_lowercase();
         let is_item = key.starts_with("item") && key.ends_with("path");
         if key != "wallpaper" && !is_item {
             continue;
         }
-        let value = value.trim().trim_matches('"').replace('\\', "/").to_lowercase();
+        let value = value
+            .trim()
+            .trim_matches('"')
+            .replace('\\', "/")
+            .to_lowercase();
         let name = value.rsplit('/').next().unwrap_or("").to_string();
         if !name.is_empty() && !out.contains(&name) {
             out.push(name);
@@ -1825,8 +1900,7 @@ fn theme_file_inner(
 
     // Wallpapers next to the .theme file (> 50 KB)
     let theme_dir = dirname(theme_path);
-    const IMG_EXTS: &[&str] =
-        &[".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tiff"];
+    const IMG_EXTS: &[&str] = &[".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tiff"];
     let mut wallpapers: Vec<String> = Vec::new();
     for (root, _dirs, files) in io.walk(&theme_dir) {
         for f in &files {
@@ -1881,10 +1955,14 @@ fn theme_file_inner(
     let preview = join(&rxn_dir, "preview.png");
     io.run(
         vec![
-            "convert".into(), wallpapers[0].clone(),
-            "-resize".into(), "620x348^".into(),
-            "-gravity".into(), "center".into(),
-            "-extent".into(), "620x348".into(),
+            "convert".into(),
+            wallpapers[0].clone(),
+            "-resize".into(),
+            "620x348^".into(),
+            "-gravity".into(),
+            "center".into(),
+            "-extent".into(),
+            "620x348".into(),
             preview.clone(),
         ],
         15,
@@ -1933,7 +2011,11 @@ fn theme_file_inner(
         Some(o) => o.to_string(),
         None => {
             let d = dirname(theme_path);
-            if d.is_empty() { ".".to_string() } else { d }
+            if d.is_empty() {
+                ".".to_string()
+            } else {
+                d
+            }
         }
     };
     let rxn_path = join(&out_dir, &format!("{safe_id}.rxn"));
@@ -1999,12 +2081,17 @@ fn dreamscene_inner(
     let preview = join(&rxn_dir, "preview.png");
     io.run(
         vec![
-            "ffmpeg".into(), "-i".into(), dest.clone(),
-            "-ss".into(), "00:00:02".into(), "-vframes".into(), "1".into(),
+            "ffmpeg".into(),
+            "-i".into(),
+            dest.clone(),
+            "-ss".into(),
+            "00:00:02".into(),
+            "-vframes".into(),
+            "1".into(),
             "-vf".into(),
-            "scale=620:348:force_original_aspect_ratio=increase,crop=620:348"
-                .into(),
-            "-y".into(), preview,
+            "scale=620:348:force_original_aspect_ratio=increase,crop=620:348".into(),
+            "-y".into(),
+            preview,
         ],
         30,
     );
@@ -2027,7 +2114,11 @@ fn dreamscene_inner(
         Some(o) => o.to_string(),
         None => {
             let d = dirname(video_path);
-            if d.is_empty() { ".".to_string() } else { d }
+            if d.is_empty() {
+                ".".to_string()
+            } else {
+                d
+            }
         }
     };
     let rxn_path = join(&out_dir, &format!("dreamscene-{safe_id}.rxn"));
@@ -2145,7 +2236,11 @@ fn gadget_inner(
         Some(o) => o.to_string(),
         None => {
             let d = dirname(gadget_path);
-            if d.is_empty() { ".".to_string() } else { d }
+            if d.is_empty() {
+                ".".to_string()
+            } else {
+                d
+            }
         }
     };
     let rxn_path = join(&out_dir, &format!("gadget-{safe_id}.rxn"));
@@ -2259,7 +2354,10 @@ pub fn cursor_set_traits(files: &[Vec<u8>]) -> wincursor::CursorTraits {
     files
         .iter()
         .filter_map(|b| wincursor::cursor_file_traits(b))
-        .fold(wincursor::CursorTraits::default(), wincursor::CursorTraits::merge)
+        .fold(
+            wincursor::CursorTraits::default(),
+            wincursor::CursorTraits::merge,
+        )
 }
 
 /// Converter version of a "from Windows" cursor theme from its manifest;
@@ -2299,16 +2397,24 @@ const DEFAULT_CURSOR_AUTHOR: &str = "Windows Cursors";
 /// readme, descriptors and the cursors themselves) and limits — so `.rxn`
 /// doesn't bloat with junk.
 const ORIGINAL_EXTS: &[&str] = &[
-    ".cur", ".ani", ".inf", ".crs", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".bmp",
-    ".ico", ".url", ".theme", ".htm", ".html",
+    ".cur", ".ani", ".inf", ".crs", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico",
+    ".url", ".theme", ".htm", ".html",
 ];
 const MAX_ORIGINAL_BYTES: u64 = 16 << 20;
 const MAX_ORIGINALS_TOTAL: u64 = 128 << 20;
 
 /// Roles on the set's cover — in this order, as many as there are (up to 10).
 const PREVIEW_ROLES: &[Role] = &[
-    Role::Arrow, Role::Help, Role::AppStarting, Role::Wait, Role::Crosshair,
-    Role::IBeam, Role::Hand, Role::NWPen, Role::No, Role::SizeAll,
+    Role::Arrow,
+    Role::Help,
+    Role::AppStarting,
+    Role::Wait,
+    Role::Crosshair,
+    Role::IBeam,
+    Role::Hand,
+    Role::NWPen,
+    Role::No,
+    Role::SizeAll,
 ];
 
 fn is_cursor_file(name: &str) -> bool {
@@ -2326,12 +2432,21 @@ fn list_other_archive(io: &mut dyn ImpIo, path: &str) -> Option<Vec<String>> {
     if io.which("bsdtar") {
         let r = io.run(vec!["bsdtar".into(), "-tf".into(), path.into()], 30);
         return Some(
-            String::from_utf8_lossy(&r.stdout).lines().map(str::to_string).collect(),
+            String::from_utf8_lossy(&r.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect(),
         );
     }
     if io.which("7z") {
         let r = io.run(
-            vec!["7z".into(), "l".into(), "-ba".into(), "-slt".into(), path.into()],
+            vec![
+                "7z".into(),
+                "l".into(),
+                "-ba".into(),
+                "-slt".into(),
+                path.into(),
+            ],
             30,
         );
         return Some(
@@ -2350,12 +2465,24 @@ fn extract_other_archive(io: &mut dyn ImpIo, archive: &str, dest: &str) {
     io.makedirs(dest);
     if io.which("bsdtar") {
         io.run(
-            vec!["bsdtar".into(), "-xf".into(), archive.into(), "-C".into(), dest.into()],
+            vec![
+                "bsdtar".into(),
+                "-xf".into(),
+                archive.into(),
+                "-C".into(),
+                dest.into(),
+            ],
             300,
         );
     } else if io.which("7z") {
         io.run(
-            vec!["7z".into(), "x".into(), "-y".into(), format!("-o{dest}"), archive.into()],
+            vec![
+                "7z".into(),
+                "x".into(),
+                "-y".into(),
+                format!("-o{dest}"),
+                archive.into(),
+            ],
             300,
         );
     }
@@ -2387,7 +2514,10 @@ pub fn cursor_import_to_rxn(
     theme_name: &str,
     output_dir: Option<&str>,
 ) -> Result<String, ImpError> {
-    let source = CursorSource { name: theme_name.to_string(), ..Default::default() };
+    let source = CursorSource {
+        name: theme_name.to_string(),
+        ..Default::default()
+    };
     cursor_import_with_source(io, source_path, &source, output_dir)
 }
 
@@ -2417,12 +2547,16 @@ pub fn cursor_retranslate_dir(
     output_dir: &str,
 ) -> Result<String, ImpError> {
     let manifest_path = join(rxn_dir, "manifest.json");
-    let text = io.read_text(&manifest_path).ok_or_else(|| oserr(&manifest_path))?;
+    let text = io
+        .read_text(&manifest_path)
+        .ok_or_else(|| oserr(&manifest_path))?;
     let m: Value = serde_json::from_str(&text)
         .map_err(|e| verr(trf("manifest.json can't be read: %1", &[&e])))?;
     let originals = join(rxn_dir, "originals");
     if m.get("source").and_then(Value::as_str) != Some("windows") || !io.is_dir(&originals) {
-        return Err(verr(tr("This cursor theme has no Windows originals to convert again")));
+        return Err(verr(tr(
+            "This cursor theme has no Windows originals to convert again",
+        )));
     }
     let field = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let author = field("author");
@@ -2430,7 +2564,11 @@ pub fn cursor_retranslate_dir(
         name: field("name"),
         site: field("source_site"),
         url: field("source_url"),
-        author: if author == DEFAULT_CURSOR_AUTHOR { String::new() } else { author },
+        author: if author == DEFAULT_CURSOR_AUTHOR {
+            String::new()
+        } else {
+            author
+        },
         license: field("license"),
         id: field("id"),
     };
@@ -2468,7 +2606,12 @@ fn collect_set_dirs(io: &mut dyn ImpIo, root: &str) -> Vec<SetDir> {
             continue;
         }
         let has_descriptor = plain.iter().any(|f| is_descriptor(f));
-        out.push(SetDir { dir, files: plain, cursors, has_descriptor });
+        out.push(SetDir {
+            dir,
+            files: plain,
+            cursors,
+            has_descriptor,
+        });
     }
     out
 }
@@ -2485,7 +2628,12 @@ fn one_set_dir(io: &mut dyn ImpIo, dir: &str) -> SetDir {
     plain.sort();
     let cursors = plain.iter().filter(|f| is_cursor_file(f)).count();
     let has_descriptor = plain.iter().any(|f| is_descriptor(f));
-    SetDir { dir: dir.to_string(), files: plain, cursors, has_descriptor }
+    SetDir {
+        dir: dir.to_string(),
+        files: plain,
+        cursors,
+        has_descriptor,
+    }
 }
 
 /// Pick the set's folder: with a descriptor, of "regular" size (Bibata and
@@ -2545,7 +2693,10 @@ fn cursor_inner(
         source_path.to_string()
     } else if ext == ".zip" || ext == ".curxptheme" {
         if !io.zip_open(source_path) {
-            return Err(verr(trf("Couldn't unpack the archive: %1", &[&basename(source_path)])));
+            return Err(verr(trf(
+                "Couldn't unpack the archive: %1",
+                &[&basename(source_path)],
+            )));
         }
         let dest = join(work_dir, "src");
         io.extract_zip(source_path, &dest);
@@ -2596,7 +2747,12 @@ fn cursor_inner(
     }
 
     // Descriptors by precedence: the one the person named, install.inf, other .inf, .crs.
-    let mut descriptors: Vec<String> = set.files.iter().filter(|f| is_descriptor(f)).cloned().collect();
+    let mut descriptors: Vec<String> = set
+        .files
+        .iter()
+        .filter(|f| is_descriptor(f))
+        .cloned()
+        .collect();
     descriptors.sort_by_key(|f| {
         let l = f.to_lowercase();
         (
@@ -2609,7 +2765,9 @@ fn cursor_inner(
     let mut scheme = wincursor::SchemeInfo::default();
     let mut used_descriptor: Option<String> = None;
     for d in &descriptors {
-        let Some(bytes) = io.read_bytes(&join(&set.dir, d)) else { continue };
+        let Some(bytes) = io.read_bytes(&join(&set.dir, d)) else {
+            continue;
+        };
         let text = wincursor::decode_text(&bytes);
         let s = if d.to_lowercase().ends_with(".crs") {
             wincursor::roles_from_crs(&text)
@@ -2651,18 +2809,24 @@ fn cursor_inner(
         return Err(verr(tr("No .cur/.ani cursors found")));
     }
 
-    let theme_name = [source.name.as_str(), scheme.name.as_deref().unwrap_or(""), fallback_name.as_str()]
-        .iter()
-        .map(|s| s.trim())
-        .find(|s| !s.is_empty())
-        .unwrap_or("Imported Cursors")
-        .to_string();
+    let theme_name = [
+        source.name.as_str(),
+        scheme.name.as_deref().unwrap_or(""),
+        fallback_name.as_str(),
+    ]
+    .iter()
+    .map(|s| s.trim())
+    .find(|s| !s.is_empty())
+    .unwrap_or("Imported Cursors")
+    .to_string();
 
     // ── 3. Conversion to Xcursor ──
-    let safe_id = icon_set_dir(match source.id.strip_prefix("wincur-").unwrap_or(&source.id) {
-        "" => slug60(&theme_name),
-        id => id.to_string(),
-    });
+    let safe_id = icon_set_dir(
+        match source.id.strip_prefix("wincur-").unwrap_or(&source.id) {
+            "" => slug60(&theme_name),
+            id => id.to_string(),
+        },
+    );
     // The theme is written straight into data/ of the future .rxn: a copy via
     // copy_tree would turn synonym links into full copies of the animations.
     let rxn_dir = join(work_dir, "rxn");
@@ -2702,7 +2866,11 @@ fn cursor_inner(
         if done.iter().any(|(r, ..)| *r == role) {
             continue;
         }
-        if let Some(fb) = role.fallbacks().iter().find(|fb| done.iter().any(|(r, ..)| r == *fb)) {
+        if let Some(fb) = role
+            .fallbacks()
+            .iter()
+            .find(|fb| done.iter().any(|(r, ..)| r == *fb))
+        {
             let target = fb.xcursor_names()[0];
             for n in role.xcursor_names() {
                 io.symlink(target, &join(&cursors_dir, n));
@@ -2852,7 +3020,12 @@ pub fn icon_import_to_rxn(
     let has_icotool = io.which("icotool");
     let has_wrestool = io.which("wrestool");
     let result = icon_inner(
-        io, source_path, theme_name, output_dir, &work_dir, has_icotool,
+        io,
+        source_path,
+        theme_name,
+        output_dir,
+        &work_dir,
+        has_icotool,
         has_wrestool,
     );
     io.remove_tree(&work_dir);
@@ -2879,8 +3052,7 @@ fn icon_inner(
     if io.is_dir(source_path) {
         for f in io.listdir(source_path) {
             if f.to_lowercase().ends_with(".ico") {
-                ico_files
-                    .insert(stem(&f).to_lowercase(), join(source_path, &f));
+                ico_files.insert(stem(&f).to_lowercase(), join(source_path, &f));
             }
         }
         if theme_name.is_empty() {
@@ -2894,22 +3066,28 @@ fn icon_inner(
         }
     } else if ext == ".icl" || ext == ".dll" || ext == ".exe" {
         if !has_wrestool {
-            return Err(rerr(trf("wrestool not found. %1", &[&legacy_hint(HINT_ICOUTILS)])));
+            return Err(rerr(trf(
+                "wrestool not found. %1",
+                &[&legacy_hint(HINT_ICOUTILS)],
+            )));
         }
         let extract_dir = join(work_dir, "extracted");
         io.makedirs(&extract_dir);
         io.run(
             vec![
-                "wrestool".into(), "-x".into(), "-t".into(),
-                "group_icon".into(), "-o".into(), extract_dir.clone(),
+                "wrestool".into(),
+                "-x".into(),
+                "-t".into(),
+                "group_icon".into(),
+                "-o".into(),
+                extract_dir.clone(),
                 source_path.into(),
             ],
             30,
         );
         for f in io.listdir(&extract_dir) {
             if f.to_lowercase().ends_with(".ico") {
-                ico_files
-                    .insert(stem(&f).to_lowercase(), join(&extract_dir, &f));
+                ico_files.insert(stem(&f).to_lowercase(), join(&extract_dir, &f));
             }
         }
         if theme_name.is_empty() {
@@ -2927,7 +3105,8 @@ fn icon_inner(
             if !io
                 .run(
                     vec![
-                        "7z".into(), "x".into(),
+                        "7z".into(),
+                        "x".into(),
                         format!("-o{extract_dir}"),
                         source_path.into(),
                     ],
@@ -2967,10 +3146,7 @@ fn icon_inner(
     // here a correct makedirs(..., exist_ok=True), the tail of the import is ported.
     for size in ICON_SIZES {
         for (ctx, _) in ICON_CONTEXTS {
-            io.makedirs(&join(
-                &join(&theme_base, &format!("{size}x{size}")),
-                ctx,
-            ));
+            io.makedirs(&join(&join(&theme_base, &format!("{size}x{size}")), ctx));
         }
     }
 
@@ -2998,8 +3174,11 @@ fn icon_inner(
             io.makedirs(&tmp_extract);
             io.run(
                 vec![
-                    "icotool".into(), "-x".into(), "-o".into(),
-                    tmp_extract.clone(), ico_path.clone(),
+                    "icotool".into(),
+                    "-x".into(),
+                    "-o".into(),
+                    tmp_extract.clone(),
+                    ico_path.clone(),
                 ],
                 10,
             );
@@ -3014,10 +3193,7 @@ fn icon_inner(
                         || png_file.contains(&format!("_{size}x"))
                     {
                         let dest = join(
-                            &join(
-                                &join(&theme_base, &format!("{size}x{size}")),
-                                ctx,
-                            ),
+                            &join(&join(&theme_base, &format!("{size}x{size}")), ctx),
                             &format!("{}.png", linux_names[0]),
                         );
                         io.copy_file(&join(&tmp_extract, &png_file), &dest);
@@ -3059,8 +3235,7 @@ fn icon_inner(
         // Symlinks for alternative names
         for alt in &linux_names[1..] {
             for size in ICON_SIZES {
-                let size_ctx =
-                    join(&join(&theme_base, &format!("{size}x{size}")), ctx);
+                let size_ctx = join(&join(&theme_base, &format!("{size}x{size}")), ctx);
                 let src = join(&size_ctx, &format!("{}.png", linux_names[0]));
                 let dst = join(&size_ctx, &format!("{alt}.png"));
                 if io.exists(&src) && !io.exists(&dst) {
@@ -3077,8 +3252,7 @@ fn icon_inner(
     let mut dirs_list: Vec<String> = Vec::new();
     for size in ICON_SIZES {
         for (ctx, _) in ICON_CONTEXTS {
-            let ctx_dir =
-                join(&join(&theme_base, &format!("{size}x{size}")), ctx);
+            let ctx_dir = join(&join(&theme_base, &format!("{size}x{size}")), ctx);
             if !io.listdir(&ctx_dir).is_empty() {
                 dirs_list.push(format!("{size}x{size}/{ctx}"));
             }
@@ -3095,10 +3269,7 @@ fn icon_inner(
         // str.capitalize(): first letter up, the rest down
         let mut chars = ctx.chars();
         let ctx_cap = match chars.next() {
-            Some(c) => {
-                c.to_uppercase().collect::<String>()
-                    + &chars.as_str().to_lowercase()
-            }
+            Some(c) => c.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase(),
             None => String::new(),
         };
         index_content.push_str(&format!(
@@ -3122,10 +3293,14 @@ fn icon_inner(
         vec![
             "convert".into(),
             format!("{first_ico}[0]"),
-            "-resize".into(), "128x128".into(),
-            "-gravity".into(), "center".into(),
-            "-background".into(), "none".into(),
-            "-extent".into(), "620x348".into(),
+            "-resize".into(),
+            "128x128".into(),
+            "-gravity".into(),
+            "center".into(),
+            "-background".into(),
+            "none".into(),
+            "-extent".into(),
+            "620x348".into(),
             preview,
         ],
         15,
@@ -3176,8 +3351,7 @@ pub fn msstyles_import_to_rxn(
 ) -> Result<String, ImpError> {
     let work_dir = io.mkdtemp("rexon_msstyles_");
     let has_wrestool = io.which("wrestool");
-    let result =
-        msstyles_inner(io, source_path, output_dir, &work_dir, has_wrestool);
+    let result = msstyles_inner(io, source_path, output_dir, &work_dir, has_wrestool);
     io.remove_tree(&work_dir);
     result
 }
@@ -3199,15 +3373,25 @@ fn msstyles_inner(
     if has_wrestool {
         io.run(
             vec![
-                "wrestool".into(), "-x".into(), "-t".into(), "bitmap".into(),
-                "-o".into(), bitmaps_dir.clone(), source_path.into(),
+                "wrestool".into(),
+                "-x".into(),
+                "-t".into(),
+                "bitmap".into(),
+                "-o".into(),
+                bitmaps_dir.clone(),
+                source_path.into(),
             ],
             30,
         );
         io.run(
             vec![
-                "wrestool".into(), "-x".into(), "-t".into(), "14".into(),
-                "-o".into(), bitmaps_dir.clone(), source_path.into(),
+                "wrestool".into(),
+                "-x".into(),
+                "-t".into(),
+                "14".into(),
+                "-o".into(),
+                bitmaps_dir.clone(),
+                source_path.into(),
             ],
             30,
         );
@@ -3218,8 +3402,10 @@ fn msstyles_inner(
     if io.listdir(&bitmaps_dir).is_empty() && io.which("7z") {
         io.run(
             vec![
-                "7z".into(), "x".into(),
-                format!("-o{bitmaps_dir}"), source_path.into(),
+                "7z".into(),
+                "x".into(),
+                format!("-o{bitmaps_dir}"),
+                source_path.into(),
             ],
             30,
         );
@@ -3238,14 +3424,13 @@ fn msstyles_inner(
     }
 
     // (file name, full path)
-    let bitmaps: Vec<(String, String)> =
-        list_bitmap_dir(io, &bitmaps_dir, used_7z)
-            .into_iter()
-            .filter(|(f, _)| {
-                let l = f.to_lowercase();
-                l.ends_with(".png") || l.ends_with(".bmp")
-            })
-            .collect();
+    let bitmaps: Vec<(String, String)> = list_bitmap_dir(io, &bitmaps_dir, used_7z)
+        .into_iter()
+        .filter(|(f, _)| {
+            let l = f.to_lowercase();
+            l.ends_with(".png") || l.ends_with(".bmp")
+        })
+        .collect();
     if bitmaps.is_empty() {
         return Err(verr(trf(
             "No bitmap resources found in the .msstyles. %1",
@@ -3272,9 +3457,7 @@ fn msstyles_inner(
         // startpanel→pane, taskitemactive→taskitem); here — the longest one.
         let mut best: Option<(&str, &str)> = None;
         for (part_key, part_type) in PART_MAP {
-            if clean.contains(part_key)
-                && best.is_none_or(|(bk, _)| part_key.len() > bk.len())
-            {
+            if clean.contains(part_key) && best.is_none_or(|(bk, _)| part_key.len() > bk.len()) {
                 best = Some((part_key, part_type));
             }
         }
@@ -3332,15 +3515,16 @@ fn msstyles_inner(
     // 3c. Plasma Theme
     if !plasma_parts.is_empty() {
         let plasma_dir = join(&join(&data_dir, "plasma"), &safe_id);
-        generate_plasma_theme(
-            io, &plasma_dir, &safe_id, &theme_name, &plasma_parts,
-        );
+        generate_plasma_theme(io, &plasma_dir, &safe_id, &theme_name, &plasma_parts);
         bundle.push(("theme-kde-plasma", "data/plasma"));
     }
 
     // 3d. Color palette
-    let head: Vec<String> =
-        bitmaps.iter().take(5).map(|(_, full)| full.clone()).collect();
+    let head: Vec<String> = bitmaps
+        .iter()
+        .take(5)
+        .map(|(_, full)| full.clone())
+        .collect();
     let colors = extract_dominant_colors(io, &head);
     if !colors.is_empty() {
         let colors_dir = join(&data_dir, "colors");
@@ -3355,15 +3539,17 @@ fn msstyles_inner(
 
     // Preview collage
     let preview = join(&rxn_dir, "preview.png");
-    let preview_srcs: Vec<String> =
-        bitmaps.iter().take(6).map(|(_, full)| full.clone()).collect();
+    let preview_srcs: Vec<String> = bitmaps
+        .iter()
+        .take(6)
+        .map(|(_, full)| full.clone())
+        .collect();
     if !preview_srcs.is_empty() {
         let mut argv: Vec<String> = vec!["convert".into()];
         argv.extend(preview_srcs.iter().take(4).cloned());
         argv.extend(
             [
-                "+append", "-resize", "620x348^", "-gravity", "center",
-                "-extent", "620x348",
+                "+append", "-resize", "620x348^", "-gravity", "center", "-extent", "620x348",
             ]
             .iter()
             .map(|s| (*s).to_string()),
@@ -3403,7 +3589,11 @@ fn msstyles_inner(
         Some(o) => o.to_string(),
         None => {
             let d = dirname(source_path);
-            if d.is_empty() { ".".to_string() } else { d }
+            if d.is_empty() {
+                ".".to_string()
+            } else {
+                d
+            }
         }
     };
     let rxn_path = join(&out_dir, &format!("msstyles-{safe_id}.rxn"));
@@ -3415,11 +3605,7 @@ fn msstyles_inner(
 /// A deliberate divergence from the Python original: there after the 7z
 /// fallback the search was NON-recursive (os.listdir), although 7z puts PE
 /// resources into subfolders; here after 7z the directory is walked recursively (os.walk).
-fn list_bitmap_dir(
-    io: &mut dyn ImpIo,
-    bitmaps_dir: &str,
-    used_7z: bool,
-) -> Vec<(String, String)> {
+fn list_bitmap_dir(io: &mut dyn ImpIo, bitmaps_dir: &str, used_7z: bool) -> Vec<(String, String)> {
     if used_7z {
         let mut out = Vec::new();
         for (root, _dirs, files) in io.walk(bitmaps_dir) {
@@ -3462,12 +3648,7 @@ fn strip_to_last_sep(clean: &str) -> String {
 }
 
 /// `MSStyImporter._generate_aurorae_theme` (text 1-to-1).
-fn generate_aurorae_theme(
-    io: &mut dyn ImpIo,
-    aurorae_dir: &str,
-    theme_id: &str,
-    theme_name: &str,
-) {
+fn generate_aurorae_theme(io: &mut dyn ImpIo, aurorae_dir: &str, theme_id: &str, theme_name: &str) {
     let rc_content = format!(
         "[General]\nName={theme_name}\nComment=Imported from Windows XP .msstyles\nAnimation=0\nActiveTextColor=255,255,255\nInactiveTextColor=180,180,180\nUseTextShadow=true\nTextShadowColor=0,0,0\nHaloActive=true\nHaloInactive=false\n\n[Layout]\nTitleEdgeTop=4\nTitleEdgeBottom=2\nTitleEdgeLeft=4\nTitleEdgeRight=4\nTitleBorderBottom=2\nTitleHeight=22\nButtonWidth=22\nButtonHeight=18\nPaddingTop=0\nPaddingBottom=0\nPaddingLeft=0\nPaddingRight=0\n"
     );
@@ -3507,9 +3688,13 @@ fn generate_plasma_theme(
                 let dst = join(&icons_dir, "start.png");
                 io.run(
                     vec![
-                        "convert".into(), src.clone(),
-                        "-crop".into(), "0x33%+0+0".into(),
-                        "+repage".into(), "-resize".into(), "48x48".into(),
+                        "convert".into(),
+                        src.clone(),
+                        "-crop".into(),
+                        "0x33%+0+0".into(),
+                        "+repage".into(),
+                        "-resize".into(),
+                        "48x48".into(),
                         dst.clone(),
                     ],
                     10,
@@ -3560,12 +3745,7 @@ fn generate_plasma_theme(
         if part_type == "plasma-start-menu" || part_type == "plasma-panel" {
             let dst = join(&dialogs_dir, "background.png");
             io.copy_file(src, &dst);
-            wrap_png_as_svg(
-                io,
-                &dst,
-                &join(&dialogs_dir, "background.svg"),
-                "dialog",
-            );
+            wrap_png_as_svg(io, &dst, &join(&dialogs_dir, "background.svg"), "dialog");
             break;
         }
     }
@@ -3578,7 +3758,9 @@ fn wrap_png_as_svg(io: &mut dyn ImpIo, png_path: &str, svg_path: &str, hint: &st
     }
     let r = io.run(
         vec![
-            "identify".into(), "-format".into(), "%w %h".into(),
+            "identify".into(),
+            "-format".into(),
+            "%w %h".into(),
             png_path.into(),
         ],
         5,
@@ -3654,9 +3836,7 @@ fn generate_gtk_css(
     // gtk-4.0 symlinks (try/except: a failure of the first skips the second)
     let gtk4_dir = join(&dirname(gtk_dir), "gtk-4.0");
     io.makedirs(&gtk4_dir);
-    if io.symlink(&join(gtk_dir, "gtk.css"), &join(&gtk4_dir, "gtk.css"))
-        && io.is_dir(assets_dir)
-    {
+    if io.symlink(&join(gtk_dir, "gtk.css"), &join(&gtk4_dir, "gtk.css")) && io.is_dir(assets_dir) {
         io.symlink(assets_dir, &join(&gtk4_dir, "assets"));
     }
 }
@@ -3665,10 +3845,7 @@ fn generate_gtk_css(
 /// A deliberate divergence from the Python original: there f"#{bytes}" gave
 /// strings like "#b'336699'" → ValueError in int(..., 16) while generating
 /// the scheme; here convert's stdout is decoded as text.
-fn extract_dominant_colors(
-    io: &mut dyn ImpIo,
-    bitmaps: &[String],
-) -> Vec<String> {
+fn extract_dominant_colors(io: &mut dyn ImpIo, bitmaps: &[String]) -> Vec<String> {
     let mut colors = Vec::new();
     for full in bitmaps {
         if !io.is_file(full) {
@@ -3676,9 +3853,13 @@ fn extract_dominant_colors(
         }
         let r = io.run(
             vec![
-                "convert".into(), full.clone(),
-                "-resize".into(), "1x1!".into(),
-                "-format".into(), "%[hex:u]".into(), "info:".into(),
+                "convert".into(),
+                full.clone(),
+                "-resize".into(),
+                "1x1!".into(),
+                "-format".into(),
+                "%[hex:u]".into(),
+                "info:".into(),
             ],
             5,
         );
@@ -3706,9 +3887,7 @@ fn generate_kde_colorscheme(
     let hex_to_rgb = |h: &str| -> Result<String, ImpError> {
         let h = h.trim_start_matches('#');
         let cs: Vec<char> = h.chars().collect();
-        let sub = |a: usize, b: usize| -> String {
-            cs.iter().skip(a).take(b - a).collect()
-        };
+        let sub = |a: usize, b: usize| -> String { cs.iter().skip(a).take(b - a).collect() };
         let r = py_int_base16(&sub(0, 2))?;
         let g = py_int_base16(&sub(2, 4))?;
         let b = py_int_base16(&sub(4, 6))?;
@@ -3879,7 +4058,11 @@ pub fn packages_phrase(variants: &[&[&str]], family: &str) -> String {
             .iter()
             .map(|t| {
                 let pkg = crate::utils::tool_package_name(t, family);
-                if pkg.is_empty() { (*t).to_string() } else { pkg }
+                if pkg.is_empty() {
+                    (*t).to_string()
+                } else {
+                    pkg
+                }
             })
             .collect();
         let listed: Vec<String> = names
@@ -3891,8 +4074,11 @@ pub fn packages_phrase(variants: &[&[&str]], family: &str) -> String {
             // TRANSLATORS: %1 is a quoted package name: “the “icoutils” package”.
             trf("the %1 package", &[&listed[0]])
         } else {
-            // TRANSLATORS: %1 is a list of quoted package names joined with “and”.
-            trf("the %1 packages", &[&listed.join(&trc("joining package names", " and "))])
+            trf(
+                // TRANSLATORS: %1 is a list of quoted package names joined with “and”.
+                "the %1 packages",
+                &[&listed.join(&trc("joining package names", " and "))],
+            )
         });
     }
     parts.join(&trc("joining package alternatives", " or "))
@@ -3994,11 +4180,19 @@ pub fn friendly_error_text(text: &str, family: &str) -> Option<String> {
             continue;
         };
         let hint = crate::utils::tool_package_hint(binary, family);
-        let repl = if hint.is_empty() { tr("The required program is missing") } else { hint };
+        let repl = if hint.is_empty() {
+            tr("The required program is missing")
+        } else {
+            hint
+        };
         out = out.replace(&legacy, &repl);
         changed = true;
     }
-    if changed { Some(out) } else { None }
+    if changed {
+        Some(out)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -4031,7 +4225,10 @@ mod skipped_notes_tests {
 
         let shown = with_skipped_notes("Тема", &warnings);
         assert!(shown.starts_with("Тема"), "имя темы потерялось: {shown}");
-        assert!(shown.contains(&warnings[0]), "предупреждение не дошло: {shown}");
+        assert!(
+            shown.contains(&warnings[0]),
+            "предупреждение не дошло: {shown}"
+        );
         // No warnings — the text doesn't change by a single character.
         assert_eq!(with_skipped_notes("Тема", &[]), "Тема");
     }
@@ -4063,8 +4260,8 @@ mod cursor_tests {
     struct Tmp(PathBuf);
     impl Tmp {
         fn new(name: &str) -> Tmp {
-            let p = std::env::temp_dir()
-                .join(format!("rexon-curtest-{}-{name}", std::process::id()));
+            let p =
+                std::env::temp_dir().join(format!("rexon-curtest-{}-{name}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap();
             Tmp(p)
@@ -4089,7 +4286,11 @@ mod cursor_tests {
 
     /// Animation: 3 frames, seq 0,1,2,1, delays 6/12/3/60 sixtieths.
     fn ani3() -> Vec<u8> {
-        let fr = [cur32(32, 1, 2, 10), cur32(32, 3, 4, 20), cur32(32, 5, 6, 30)];
+        let fr = [
+            cur32(32, 1, 2, 10),
+            cur32(32, 3, 4, 20),
+            cur32(32, 5, 6, 30),
+        ];
         ani(&fr, 10, Some(&[6, 12, 3, 60]), Some(&[0, 1, 2, 1]), 4)
     }
 
@@ -4157,23 +4358,46 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         assert_eq!(w["frames"]["Arrow"], 4);
         assert_eq!(
             w["originals"],
-            json!(["Help.cur", "Pointer.ani", "README.txt", "Standard.ani", "Work In Progress.ani", "install.inf"])
+            json!([
+                "Help.cur",
+                "Pointer.ani",
+                "README.txt",
+                "Standard.ani",
+                "Work In Progress.ani",
+                "install.inf"
+            ])
         );
-        assert_eq!(std::fs::read(u.join("originals/Standard.ani")).unwrap(), ani3());
+        assert_eq!(
+            std::fs::read(u.join("originals/Standard.ani")).unwrap(),
+            ani3()
+        );
         assert!(!u.join("originals/junk.exe").exists());
         assert!(u.join("preview.png").is_file());
 
         let cur = u.join("data/blue-trans/cursors");
         // Arrow: all 4 steps, delays in ms, hotspots of the frames.
         let imgs = xcur(&cur.join("default"));
-        let at32: Vec<_> = imgs.iter().filter(|i| i.nominal == 32).map(|i| (i.hot_x, i.hot_y, i.delay)).collect();
-        assert_eq!(at32, vec![(1, 2, 100), (3, 4, 200), (5, 6, 50), (3, 4, 1000)]);
+        let at32: Vec<_> = imgs
+            .iter()
+            .filter(|i| i.nominal == 32)
+            .map(|i| (i.hot_x, i.hot_y, i.delay))
+            .collect();
+        assert_eq!(
+            at32,
+            vec![(1, 2, 100), (3, 4, 200), (5, 6, 50), (3, 4, 1000)]
+        );
         // A synonym after unpacking is again a link to the main file.
-        assert_eq!(std::fs::read_link(cur.join("left_ptr")).unwrap(), Path::new("default"));
+        assert_eq!(
+            std::fs::read_link(cur.join("left_ptr")).unwrap(),
+            Path::new("default")
+        );
         // Crosshair — Pointer.ani per .inf, not per file name.
         assert_eq!(xcur(&cur.join("crosshair"))[1].hot_x, 15);
         // "Busy" is empty in the set — its names point to "working in background".
-        assert_eq!(std::fs::read_link(cur.join("wait")).unwrap(), Path::new("progress"));
+        assert_eq!(
+            std::fs::read_link(cur.join("wait")).unwrap(),
+            Path::new("progress")
+        );
         let theme = std::fs::read_to_string(u.join("data/blue-trans/index.theme")).unwrap();
         assert!(theme.contains("Name=Blue Trans\n"), "{theme}");
         assert!(!theme.contains("Inherits=default"), "{theme}");
@@ -4227,7 +4451,8 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
             let mut v = Vec::new();
             let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut v));
             for n in names {
-                z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+                z.start_file(*n, zip::write::SimpleFileOptions::default())
+                    .unwrap();
             }
             z.finish().unwrap();
             v
@@ -4248,7 +4473,8 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         t.put("dl/Rammstein.ani", &ani3());
         t.put("dl/other.cur", &cur32(32, 0, 0, 0));
         let mut io = LiveImpIo::new(None);
-        let rxn = cursor_import_to_rxn(&mut io, &t.s("dl/Rammstein.ani"), "", Some(&t.s("dl"))).unwrap();
+        let rxn =
+            cursor_import_to_rxn(&mut io, &t.s("dl/Rammstein.ani"), "", Some(&t.s("dl"))).unwrap();
         let u = t.path("u");
         unpack(&rxn, &u);
         let m = manifest(&u);
@@ -4266,7 +4492,10 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         let m2 = manifest(&u2);
         assert_eq!(m2["id"], m["id"]);
         assert_eq!(m2["author"], "Wehrwolfmann");
-        assert_eq!(m2["windows_cursors"]["roles"], m["windows_cursors"]["roles"]);
+        assert_eq!(
+            m2["windows_cursors"]["roles"],
+            m["windows_cursors"]["roles"]
+        );
         assert_eq!(
             std::fs::read(u2.join("data/rammstein/cursors/default")).unwrap(),
             std::fs::read(u.join("data/rammstein/cursors/default")).unwrap()
@@ -4274,7 +4503,10 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         // A theme without originals can't be re-converted — a refusal, not a panic.
         std::fs::remove_dir_all(u.join("originals")).unwrap();
         let e = cursor_retranslate_dir(&mut io, &u.to_string_lossy(), &t.s("again")).unwrap_err();
-        assert_eq!(e.message, "This cursor theme has no Windows originals to convert again");
+        assert_eq!(
+            e.message,
+            "This cursor theme has no Windows originals to convert again"
+        );
     }
 
     #[test]
@@ -4290,11 +4522,20 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         let u = t.path("u");
         unpack(&rxn, &u);
         let m = manifest(&u);
-        assert_eq!(m["windows_cursors"]["originals"], json!(["busy.ani", "pointer.cur"]));
-        assert_eq!(m["windows_cursors"]["roles"], json!({"Arrow": "pointer.cur"}));
+        assert_eq!(
+            m["windows_cursors"]["originals"],
+            json!(["busy.ani", "pointer.cur"])
+        );
+        assert_eq!(
+            m["windows_cursors"]["roles"],
+            json!({"Arrow": "pointer.cur"})
+        );
         let skipped = m["windows_cursors"]["skipped"].as_array().unwrap();
         assert_eq!(skipped.len(), 1);
-        assert!(skipped[0].as_str().unwrap().starts_with("busy.ani: "), "{skipped:?}");
+        assert!(
+            skipped[0].as_str().unwrap().starts_with("busy.ani: "),
+            "{skipped:?}"
+        );
     }
 
     #[test]
@@ -4315,10 +4556,19 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
 
     #[test]
     fn rar_and_7z_need_an_unpacker_and_say_so() {
-        let refusal = require_tools(import_kind("/x/set.rar", "cursor"), "arch", &|_| false).unwrap_err();
+        let refusal =
+            require_tools(import_kind("/x/set.rar", "cursor"), "arch", &|_| false).unwrap_err();
         assert!(refusal.contains("unpacking the archive"), "{refusal}");
-        assert!(require_tools(import_kind("/x/set.zip", "cursor"), "arch", &|_| false).unwrap().is_empty());
-        assert!(require_tools(import_kind("/x/a.ani", "cursor"), "arch", &|_| false).unwrap().is_empty());
+        assert!(
+            require_tools(import_kind("/x/set.zip", "cursor"), "arch", &|_| false)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            require_tools(import_kind("/x/a.ani", "cursor"), "arch", &|_| false)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     /// `.7z` with a real unpacker — only where it exists.
@@ -4362,7 +4612,11 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
             let mut io = LiveImpIo::new(None);
             let started = std::time::Instant::now();
             let r = cursor_import_to_rxn(&mut io, set, "", Some(&out));
-            println!("{set} → {r:?} io_err={:?} за {:?}", io.io_err, started.elapsed());
+            println!(
+                "{set} → {r:?} io_err={:?} за {:?}",
+                io.io_err,
+                started.elapsed()
+            );
             assert!(r.is_ok() && io.io_err.is_none());
         }
     }
@@ -4376,8 +4630,17 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         assert!(versions.windows(2).all(|w| w[0] < w[1]), "{versions:?}");
         assert_eq!(versions.last().copied(), Some(CURSOR_CONVERTER_VERSION));
         // Current themes (version 2) have no reason to be re-converted.
-        let any = wincursor::CursorTraits { animated: true, hotspot_off_center: true, paletted: true };
-        assert!(!cursor_retranslate_due(CURSOR_CONVERTER_VERSION, CURSOR_CONVERTER_VERSION, CURSOR_CONVERTER_CHANGES, &any));
+        let any = wincursor::CursorTraits {
+            animated: true,
+            hotspot_off_center: true,
+            paletted: true,
+        };
+        assert!(!cursor_retranslate_due(
+            CURSOR_CONVERTER_VERSION,
+            CURSOR_CONVERTER_VERSION,
+            CURSOR_CONVERTER_CHANGES,
+            &any
+        ));
     }
 
     #[test]
@@ -4385,8 +4648,15 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         use wincursor::CursorTraits as T;
         // Fake: version 3 fixes only animated ones.
         let changes = [(2, CursorFixScope::All), (3, CursorFixScope::Animated)];
-        let animated = T { animated: true, ..T::default() };
-        let still = T { hotspot_off_center: true, paletted: true, ..T::default() };
+        let animated = T {
+            animated: true,
+            ..T::default()
+        };
+        let still = T {
+            hotspot_off_center: true,
+            paletted: true,
+            ..T::default()
+        };
         assert!(cursor_retranslate_due(2, 3, &changes, &animated));
         assert!(!cursor_retranslate_due(2, 3, &changes, &still));
         // From version 1 — through "all cursors" of version 2.
@@ -4414,12 +4684,20 @@ work = \"Work in Progress.ani\"\r\nbusy = \"\"\r\ncross = \"Pointer.ani\"\r\n";
         assert_eq!(cursor_manifest_converter(&m), Some(3));
         assert_eq!(m["windows_cursors"]["roles"], json!({"Arrow": "a.cur"}));
         // No field — converted before versions existed.
-        assert_eq!(cursor_manifest_converter(&json!({"type": "theme-cursors", "source": "windows"})), Some(1));
+        assert_eq!(
+            cursor_manifest_converter(&json!({"type": "theme-cursors", "source": "windows"})),
+            Some(1)
+        );
         // Not from Windows — none of our business.
-        assert_eq!(cursor_manifest_converter(&json!({"type": "theme-cursors"})), None);
-        assert_eq!(cursor_manifest_converter(&json!({"type": "theme-icons", "source": "windows"})), None);
+        assert_eq!(
+            cursor_manifest_converter(&json!({"type": "theme-cursors"})),
+            None
+        );
+        assert_eq!(
+            cursor_manifest_converter(&json!({"type": "theme-icons", "source": "windows"})),
+            None
+        );
     }
-
 }
 
 #[cfg(test)]
@@ -4428,7 +4706,10 @@ mod slug_tests {
 
     #[test]
     fn slug60_latin_unchanged() {
-        assert_eq!(slug60("The Witcher 3 — Geralt Theme"), "the-witcher-3-geralt-theme");
+        assert_eq!(
+            slug60("The Witcher 3 — Geralt Theme"),
+            "the-witcher-3-geralt-theme"
+        );
     }
 
     /// A set from Windows named like the shared `hicolor` gets its own folder.
@@ -4449,7 +4730,10 @@ mod slug_tests {
     #[test]
     fn slug60_no_latin_gets_stable_hash() {
         let a = slug60("和风");
-        assert!(a.starts_with("theme-") && a.len() == "theme-".len() + 8, "{a}");
+        assert!(
+            a.starts_with("theme-") && a.len() == "theme-".len() + 8,
+            "{a}"
+        );
         assert_eq!(a, slug60("和风"));
         assert_ne!(a, slug60("風"));
         assert_eq!(slug60("   "), "");
@@ -4461,7 +4745,12 @@ mod slug_tests {
         let theme = "[Control Panel\\Desktop]\r\nWallpaper=%SystemRoot%\\Web\\Wallpaper\\Img0.JPG\r\n\
                      TileWallpaper=0\r\n[Slideshow]\r\nInterval=1800000\r\n\
                      Item0Path=DesktopBackground\\img0.jpg\r\nItem1Path=\"DesktopBackground\\b 2.png\"\r\n";
-        assert_eq!(crate::importers::themepack_wallpaper_names(theme), vec!["img0.jpg".to_string(), "b 2.png".to_string()]);
-        assert!(crate::importers::themepack_wallpaper_names("[Theme]\r\nDisplayName=X\r\n").is_empty());
+        assert_eq!(
+            crate::importers::themepack_wallpaper_names(theme),
+            vec!["img0.jpg".to_string(), "b 2.png".to_string()]
+        );
+        assert!(
+            crate::importers::themepack_wallpaper_names("[Theme]\r\nDisplayName=X\r\n").is_empty()
+        );
     }
 }

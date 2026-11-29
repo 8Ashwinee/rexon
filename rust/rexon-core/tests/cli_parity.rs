@@ -122,7 +122,10 @@ fn every_service_flag_has_exit_code() {
 /// one of them opens the default section.
 #[test]
 fn each_single_tab_flag_opens_its_section() {
-    let ours: Vec<String> = app::SINGLE_TAB_FLAGS.iter().map(|(f, _)| f.to_string()).collect();
+    let ours: Vec<String> = app::SINGLE_TAB_FLAGS
+        .iter()
+        .map(|(f, _)| f.to_string())
+        .collect();
     assert_eq!(
         ours,
         strings(&golden()["single_tab_flags"]),
@@ -163,12 +166,23 @@ fn launcher_names_translated_like_product() {
 /// catalog (08.11.2026: without it the menu was English with Rexon in Russian).
 #[test]
 fn qt_translation_catalogs_match_the_golden() {
-    let ours: Vec<String> = cli::QT_TRANSLATION_CATALOGS.iter().map(|c| c.to_string()).collect();
+    let ours: Vec<String> = cli::QT_TRANSLATION_CATALOGS
+        .iter()
+        .map(|c| c.to_string())
+        .collect();
     let quick = "qtdeclarative";
     let without_quick: Vec<String> = ours.iter().filter(|c| *c != quick).cloned().collect();
     assert_eq!(without_quick, strings(&golden()["qt_translation_catalogs"]));
-    assert_eq!(ours.iter().filter(|c| *c == quick).count(), 1, "каталог Qt Quick обязан грузиться");
-    assert_eq!(ours.first().map(String::as_str), Some("qtbase"), "qtbase — первым");
+    assert_eq!(
+        ours.iter().filter(|c| *c == quick).count(),
+        1,
+        "каталог Qt Quick обязан грузиться"
+    );
+    assert_eq!(
+        ours.first().map(String::as_str),
+        Some("qtbase"),
+        "qtbase — первым"
+    );
 }
 
 /// The separator — as in the golden file. The fallback language is DELIBERATELY not the old one:
@@ -215,8 +229,15 @@ fn button_translation_via_catalog_not_callback() {
     );
     // Edit menu of QML fields: where `qtdeclarative` has no translation (Qt 6.12:
     // ru, zh_CN), the labels are taken from `qtbase` (the `QLineEdit` context).
-    for needle in ["RexonQuickEditMenuTranslator", "\"SelectAllAction\"", "\"QLineEdit\""] {
-        assert!(SHIM_CPP.contains(needle), "в шиме нет {needle}: меню правки QML снова английское");
+    for needle in [
+        "RexonQuickEditMenuTranslator",
+        "\"SelectAllAction\"",
+        "\"QLineEdit\"",
+    ] {
+        assert!(
+            SHIM_CPP.contains(needle),
+            "в шиме нет {needle}: меню правки QML снова английское"
+        );
     }
 }
 
@@ -226,8 +247,14 @@ fn button_translation_via_catalog_not_callback() {
 fn every_window_installs_qt_catalogs() {
     const MAIN: &str = include_str!("../../rexon-gui/src/bin/main_window.rs");
     const CRASH: &str = include_str!("../../rexon-gui/src/crash_report.rs");
-    assert!(MAIN.contains("rexon_gui::install_qt_translations("), "главное окно");
-    assert!(CRASH.contains("crate::install_qt_translations("), "окно о крахе");
+    assert!(
+        MAIN.contains("rexon_gui::install_qt_translations("),
+        "главное окно"
+    );
+    assert!(
+        CRASH.contains("crate::install_qt_translations("),
+        "окно о крахе"
+    );
 }
 
 // ============================================================================
@@ -273,5 +300,9 @@ fn drain_requests_stop_before_waiting() {
 
     exit_guard::stop_background_workers(10, false);
     assert_eq!(asked.load(Ordering::SeqCst), 1, "просьбу дёрнули не первой");
-    assert_eq!(waited.load(Ordering::SeqCst), 2, "пул досчитали не последним");
+    assert_eq!(
+        waited.load(Ordering::SeqCst),
+        2,
+        "пул досчитали не последним"
+    );
 }

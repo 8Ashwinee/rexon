@@ -59,7 +59,10 @@ fn de_tables_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn generate_svg_byte_for_byte() {
     let _lang = i18n_pin::ru();
     let fx = fixture();
@@ -80,7 +83,11 @@ fn file_names_match_python() {
     let names = fx["names"].as_object().unwrap();
     for (de, want) in names {
         assert_eq!(json!(sc::auto_name(de)), want["auto"], "auto_name({de})");
-        assert_eq!(json!(sc::custom_name(de)), want["custom"], "custom_name({de})");
+        assert_eq!(
+            json!(sc::custom_name(de)),
+            want["custom"],
+            "custom_name({de})"
+        );
         assert_eq!(
             json!(sc::placeholder_name(de)),
             want["placeholder"],
@@ -90,7 +97,10 @@ fn file_names_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn screenshot_tools_argv_match_python() {
     let _lang = i18n_pin::ru();
     let fx = fixture();
@@ -111,8 +121,15 @@ fn screenshot_tools_argv_match_python() {
     // Only maim (5th) is available — it is chosen.
     let sel = sc::select_screenshot_tool(&d, "kde", |c| c == "maim").unwrap();
     assert_eq!(sel[0], "maim");
-    assert_eq!(sel, want["kde"][4].as_array().unwrap().iter()
-        .map(|v| v.as_str().unwrap().to_string()).collect::<Vec<_>>());
+    assert_eq!(
+        sel,
+        want["kde"][4]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    );
     // scrot and spectacle are available → the first in order is taken (spectacle).
     let sel2 = sc::select_screenshot_tool(&d, "kde", |c| c == "scrot" || c == "spectacle").unwrap();
     assert_eq!(sel2[0], "spectacle");
@@ -158,7 +175,11 @@ fn save_ext_and_dest_match_python() {
     let d = dir(&fx);
     for (ct_key, want) in fx["save_cases"].as_object().unwrap() {
         // The "None" key in the reference = Python None.
-        let ct: Option<&str> = if ct_key == "None" { None } else { Some(ct_key.as_str()) };
+        let ct: Option<&str> = if ct_key == "None" {
+            None
+        } else {
+            Some(ct_key.as_str())
+        };
         assert_eq!(json!(sc::save_ext(ct)), want["ext"], "save_ext({ct_key})");
         assert_eq!(
             json!(sc::save_dest(&d, "kde", ct)),
@@ -286,7 +307,10 @@ fn wikimedia_html_instead_of_json() {
 /// same decisions and THE SAME reason TEXTS as in Python (the user sees them).
 /// The battery has a live case «an HTML page instead of an image».
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn validate_image_response_matches_python() {
     let _lang = i18n_pin::ru();
     for c in fixture()["validate_image"].as_array().unwrap() {
@@ -310,13 +334,20 @@ fn validate_image_response_matches_python() {
 fn retry_wait_matches_python() {
     for (attempt, want) in fixture()["retry_wait"].as_object().unwrap() {
         let a: u32 = attempt.parse().unwrap();
-        assert_eq!(sc::retry_wait_secs(a), want.as_u64().unwrap(), "attempt {a}");
+        assert_eq!(
+            sc::retry_wait_secs(a),
+            want.as_u64().unwrap(),
+            "attempt {a}"
+        );
     }
 }
 
 /// Auto-download file tag: the first URL has no suffix, then `_1`, `_2`…
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn auto_download_tag_matches_python() {
     let _lang = i18n_pin::ru();
     for (key, want) in fixture()["auto_download_tags"].as_object().unwrap() {
@@ -337,7 +368,10 @@ fn auto_download_tag_matches_python() {
 /// (non-deterministic), so it is compared as a set; separately we check that
 /// the core plan follows the `SCREENSHOT_URLS` order.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn auto_download_plan_matches_python() {
     let _lang = i18n_pin::ru();
     let fx = fixture();
@@ -392,7 +426,11 @@ fn auto_download_plan_matches_python() {
     let mut last = 0usize;
     for t in &plan.tasks {
         let pos = de_order.iter().position(|d| *d == t.de).unwrap();
-        assert!(pos >= last, "план вышел из порядка SCREENSHOT_URLS: {}", t.de);
+        assert!(
+            pos >= last,
+            "план вышел из порядка SCREENSHOT_URLS: {}",
+            t.de
+        );
         last = pos;
     }
 }
@@ -489,7 +527,10 @@ impl NetIo for ScriptedNet {
         self.urls.push(url.to_string());
         match answer(url) {
             Answer::Body(_, b) => Ok(b),
-            Answer::Status(code) => Err(NetError::Status { code, reason: String::new() }),
+            Answer::Status(code) => Err(NetError::Status {
+                code,
+                reason: String::new(),
+            }),
         }
     }
 
@@ -502,7 +543,10 @@ impl NetIo for ScriptedNet {
                 self.open = Some((b, 0));
                 Ok(n)
             }
-            Answer::Status(code) => Err(NetError::Status { code, reason: String::new() }),
+            Answer::Status(code) => Err(NetError::Status {
+                code,
+                reason: String::new(),
+            }),
         }
     }
 
@@ -555,19 +599,29 @@ fn run(de: &str) -> (Result<String, String>, ScriptedNet) {
 
 /// The direct address returns the image right away — the API is not touched at all.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn download_direct_image() {
     let _lang = i18n_pin::ru();
     let (got, io) = run("kde");
     assert_eq!(got, Ok("image/png".to_string()));
-    assert_eq!(io.urls, vec!["direct://kde"], "лишних запросов быть не должно");
+    assert_eq!(
+        io.urls,
+        vec!["direct://kde"],
+        "лишних запросов быть не должно"
+    );
     assert!(io.slept.is_empty(), "успех с первой попытки не ждёт");
 }
 
 /// The direct address returns an HTML page → we resolve the real address via
 /// the Commons API (LIVE response) → the image arrives from the CDN.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn download_falls_back_to_commons_api() {
     let _lang = i18n_pin::ru();
     let (got, io) = run("gnome");
@@ -576,42 +630,59 @@ fn download_falls_back_to_commons_api() {
     assert!(io.urls[1].contains("api.php"));
     assert!(io.urls[2].starts_with("https://upload.wikimedia.org/"));
     // «Not an image» is not a network failure: there is nothing to retry.
-    assert!(io.slept.is_empty(), "HTML вместо картинки повторять незачем");
+    assert!(
+        io.slept.is_empty(),
+        "HTML вместо картинки повторять незачем"
+    );
 }
 
 /// The API answers «no such file on Commons» — the buyer gets the reason of
 /// the FIRST failure, not details about the API.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn download_reports_first_failure_when_commons_has_no_file() {
     let _lang = i18n_pin::ru();
     let (got, io) = run("xfce");
     assert_eq!(
         got,
-        Err("Не удалось загрузить скриншот: Не изображение: text/html; charset=UTF-8"
-            .to_string())
+        Err("Не удалось загрузить скриншот: Не изображение: text/html; charset=UTF-8".to_string())
     );
     assert_eq!(io.urls.len(), 2, "прямой и API, CDN-адреса нет");
 }
 
 /// The image arrived, but is too small — the same text as in the original.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn download_rejects_too_small_image() {
     let _lang = i18n_pin::ru();
     let (got, _) = run("mate");
-    assert_eq!(got, Err("Не удалось загрузить скриншот: Файл слишком мал".to_string()));
+    assert_eq!(
+        got,
+        Err("Не удалось загрузить скриншот: Файл слишком мал".to_string())
+    );
 }
 
 /// 403 on the direct address is not retried (access denied — the second time
 /// will be the same), and the API response turned out not to be an object →
 /// refusal with the reason of the first failure.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn download_forbidden_is_not_retried() {
     let _lang = i18n_pin::ru();
     let (got, io) = run("budgie");
-    assert_eq!(got, Err("Не удалось загрузить скриншот: HTTP 403".to_string()));
+    assert_eq!(
+        got,
+        Err("Не удалось загрузить скриншот: HTTP 403".to_string())
+    );
     assert_eq!(io.urls.len(), 2);
     assert!(io.slept.is_empty(), "403 повторять бессмысленно");
 }
@@ -621,7 +692,8 @@ fn download_forbidden_is_not_retried() {
 // ============================================================================
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// Screenshot labels and the unrecognised desktop in English — without
@@ -643,7 +715,10 @@ fn english_screenshots_have_no_russian() {
     for t in &texts {
         assert!(!has_cyrillic(t), "{t}");
     }
-    assert_eq!(sc::PlaceholderState::Loading.caption(), "Loading screenshot…");
+    assert_eq!(
+        sc::PlaceholderState::Loading.caption(),
+        "Loading screenshot…"
+    );
     assert_eq!(sc::display_name(""), "YOUR DESKTOP");
     assert!(sc::is_unknown_de_display("YOUR DESKTOP"));
     let unknown = sc::display_name("unknown");
@@ -652,23 +727,36 @@ fn english_screenshots_have_no_russian() {
         "Restored 2 apps for your desktop"
     );
     assert_eq!(
-        sc::place_de_name("Wallpapers on %1 need a background program.", "%1", &unknown),
+        sc::place_de_name(
+            "Wallpapers on %1 need a background program.",
+            "%1",
+            &unknown
+        ),
         "Wallpapers on your desktop need a background program."
     );
     assert_eq!(
         sc::place_de_name("Current desktop: <b>%1</b>", "%1", &unknown),
         "Current desktop: <b>YOUR DESKTOP</b>"
     );
-    assert_eq!(sc::place_de_name("Apps for %1", "%1", "KDE Plasma"), "Apps for KDE Plasma");
+    assert_eq!(
+        sc::place_de_name("Apps for %1", "%1", "KDE Plasma"),
+        "Apps for KDE Plasma"
+    );
 }
 
 /// The same labels in Russian — word for word as before moving to the catalog
 /// (snapshot `ca42e74^`), the cases of the unrecognised desktop are the former ones.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_screenshot_texts_as_before() {
     let _lang = i18n_pin::ru();
-    assert_eq!(sc::PlaceholderState::Loading.caption(), "Скриншот загружается…");
+    assert_eq!(
+        sc::PlaceholderState::Loading.caption(),
+        "Скриншот загружается…"
+    );
     assert_eq!(
         sc::PlaceholderState::NoInternet.caption(),
         "Скриншот появится, когда будет интернет"

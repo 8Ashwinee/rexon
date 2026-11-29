@@ -186,7 +186,10 @@ pub struct Project {
 impl Project {
     /// A property by name.
     pub fn property(&self, name: &str) -> Option<&UserProperty> {
-        self.properties.iter().find(|(k, _)| k == name).map(|(_, p)| p)
+        self.properties
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, p)| p)
     }
 
     /// The WE format `{key: {value: X}}` for `applyUserProperties` in JS.
@@ -341,14 +344,36 @@ fn present(raw: Option<&Value>) -> Option<Value> {
 
 /// Property fields that are parsed explicitly (the rest go to `extra`).
 const PROPERTY_CONSUMED: &[&str] = &[
-    "type", "value", "text", "order", "index", "condition", "min", "max", "step",
-    "precision", "fraction", "options", "mode", "fileType",
+    "type",
+    "value",
+    "text",
+    "order",
+    "index",
+    "condition",
+    "min",
+    "max",
+    "step",
+    "precision",
+    "fraction",
+    "options",
+    "mode",
+    "fileType",
 ];
 
 /// Project fields that are parsed explicitly (the rest go to `extra`).
 const PROJECT_CONSUMED: &[&str] = &[
-    "type", "file", "title", "description", "preview", "tags", "contentrating",
-    "visibility", "workshopid", "workshopurl", "version", "general",
+    "type",
+    "file",
+    "title",
+    "description",
+    "preview",
+    "tags",
+    "contentrating",
+    "visibility",
+    "workshopid",
+    "workshopurl",
+    "version",
+    "general",
 ];
 
 fn extra_of(raw: &Map<String, Value>, consumed: &[&str]) -> Map<String, Value> {
@@ -378,7 +403,10 @@ pub fn parse_user_property(name: &str, raw: &Value) -> UserProperty {
                     label: str_field(od.get("label"), ""),
                     // `o.get("value", "")` — no field → an empty string,
                     // an explicit `null` → `null`.
-                    value: od.get("value").cloned().unwrap_or(Value::String(String::new())),
+                    value: od
+                        .get("value")
+                        .cloned()
+                        .unwrap_or(Value::String(String::new())),
                 });
             }
         }
@@ -437,7 +465,10 @@ pub fn parse_project(raw: &Value) -> Result<(Project, Vec<String>), ParseError> 
     // Tags — only from an array, scalars are converted to strings (⚠ rule #16:
     // the original iterated a string character by character and a dict by keys).
     let tags = match obj.get("tags") {
-        Some(Value::Array(items)) => items.iter().filter_map(|t| opt_str_field(Some(t))).collect(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|t| opt_str_field(Some(t)))
+            .collect(),
         _ => Vec::new(),
     };
 
@@ -477,8 +508,7 @@ pub fn parse_project(raw: &Value) -> Result<(Project, Vec<String>), ParseError> 
 
 /// Parse the text of `project.json`.
 pub fn parse_project_text(text: &str) -> Result<(Project, Vec<String>), ParseError> {
-    let raw: Value =
-        serde_json::from_str(text).map_err(|e| ParseError::NotJson(e.to_string()))?;
+    let raw: Value = serde_json::from_str(text).map_err(|e| ParseError::NotJson(e.to_string()))?;
     parse_project(&raw)
 }
 

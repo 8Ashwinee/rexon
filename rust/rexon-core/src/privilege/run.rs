@@ -129,12 +129,23 @@ impl RunOutcome {
         use crate::utils::RunOutcome as Rc;
         let (outcome, returncode, stderr) = match self {
             RunOutcome::Legacy(_) => return None,
-            RunOutcome::Done(o) => (if o.ok { Rc::Ok } else { Rc::Failed }, o.code, String::new()),
-            RunOutcome::Failed(ClientError::NotAuthorized { code }) => (Rc::Failed, Some(*code), self.failure_text()),
+            RunOutcome::Done(o) => (
+                if o.ok { Rc::Ok } else { Rc::Failed },
+                o.code,
+                String::new(),
+            ),
+            RunOutcome::Failed(ClientError::NotAuthorized { code }) => {
+                (Rc::Failed, Some(*code), self.failure_text())
+            }
             RunOutcome::Failed(ClientError::Spawn(_)) => (Rc::Error, None, self.failure_text()),
             RunOutcome::Failed(_) => (Rc::Failed, Some(1), self.failure_text()),
         };
-        Some(crate::system_exec::RunOut { outcome, returncode, stdout, stderr })
+        Some(crate::system_exec::RunOut {
+            outcome,
+            returncode,
+            stdout,
+            stderr,
+        })
     }
 
     /// The refusal text for the person in the window's language
@@ -167,7 +178,8 @@ pub fn legacy_command(op: &PrivOp, helpers: &Helpers) -> Option<LegacyCommand> {
     if let Some(argv) = op.pkexec_argv(helpers) {
         return Some(LegacyCommand::Argv(argv));
     }
-    op.fallback_script().map(|(prefix, text)| LegacyCommand::Script { prefix, text })
+    op.fallback_script()
+        .map(|(prefix, text)| LegacyCommand::Script { prefix, text })
 }
 
 /// Interpreting a client error per rule Z5.
@@ -177,7 +189,8 @@ fn classify(err: ClientError) -> RunOutcome {
     }
     match err {
         ClientError::Refused { message_key }
-            if message_key == helper::NOT_SUPPORTED_YET || message_key == helper::NOT_FOR_HELPER =>
+            if message_key == helper::NOT_SUPPORTED_YET
+                || message_key == helper::NOT_FOR_HELPER =>
         {
             RunOutcome::Legacy(LegacyReason::NotSupported(message_key))
         }
@@ -208,7 +221,11 @@ pub struct Runner {
 
 impl Runner {
     pub fn new(backend: Box<dyn Backend>) -> Self {
-        Self { backend: Mutex::new(backend), session_seen: AtomicBool::new(false), shutdown_pending: AtomicBool::new(false) }
+        Self {
+            backend: Mutex::new(backend),
+            session_seen: AtomicBool::new(false),
+            shutdown_pending: AtomicBool::new(false),
+        }
     }
 
     fn backend(&self) -> MutexGuard<'_, Box<dyn Backend>> {
@@ -224,11 +241,17 @@ impl Runner {
         if self.shutdown_pending.swap(false, Ordering::SeqCst) {
             backend.shutdown();
         }
-        self.session_seen.store(backend.has_session(), Ordering::SeqCst);
+        self.session_seen
+            .store(backend.has_session(), Ordering::SeqCst);
     }
 
     /// Execute an operation (see [`run`]).
-    pub fn run(&self, op: &PrivOp, fds: Vec<OwnedFd>, progress: &mut dyn FnMut(&str)) -> RunOutcome {
+    pub fn run(
+        &self,
+        op: &PrivOp,
+        fds: Vec<OwnedFd>,
+        progress: &mut dyn FnMut(&str),
+    ) -> RunOutcome {
         if let Err(key) = helper::executes(op) {
             return RunOutcome::Legacy(LegacyReason::NotSupported(key.to_string()));
         }
@@ -246,7 +269,10 @@ impl Runner {
                 // A helper from another build — the package was updated while the window
                 // was open: the same "Rexon was updated" notification as the binary
                 // guard's, right away rather than at its poll (B13).
-                if matches!(e, ClientError::BuildMismatch { .. } | ClientError::HelperOtherBuild { .. }) {
+                if matches!(
+                    e,
+                    ClientError::BuildMismatch { .. } | ClientError::HelperOtherBuild { .. }
+                ) {
                     crate::single_instance::nudge_self_update_watch();
                 }
                 classify(e)
@@ -268,7 +294,8 @@ impl Runner {
                 self.session_seen.load(Ordering::SeqCst)
             }
             Err(TryLockError::WouldBlock) => {
-                !self.shutdown_pending.load(Ordering::SeqCst) && self.session_seen.load(Ordering::SeqCst)
+                !self.shutdown_pending.load(Ordering::SeqCst)
+                    && self.session_seen.load(Ordering::SeqCst)
             }
         }
     }
@@ -364,7 +391,13 @@ pub fn run_live(
             Err(_) => return Some(crate::system_exec::RunOut::missing()),
         }
     }
-    let mut log = log_path.and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
+    let mut log = log_path.and_then(|p| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+            .ok()
+    });
     let mut stdout = String::new();
     let outcome = run(op, fds, &mut |l: &str| {
         if let Some(f) = log.as_mut() {
@@ -381,7 +414,11 @@ pub fn run_live(
 /// passed the ownership check ([`super::client::locate_helper`]).
 fn session_possible() -> bool {
     use super::client::{helper_candidates, locate_helper, Located, RealFs};
-    has_session() || matches!(locate_helper(&RealFs, &helper_candidates()), Located::Ready(_))
+    has_session()
+        || matches!(
+            locate_helper(&RealFs, &helper_candidates()),
+            Located::Ready(_)
+        )
 }
 
 /// There is a live privilege session (the next operation will not ask for the
@@ -456,7 +493,11 @@ mod tests {
     }
 
     fn install_op() -> PrivOp {
-        PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["sddm"]), source: PkgSource::DisplayManager }
+        PrivOp::PkgInstall {
+            family: PkgFamily::Arch,
+            packages: names(&["sddm"]),
+            source: PkgSource::DisplayManager,
+        }
     }
 
     /// File system: directories and (if `with_helper`) the helper — root 0755;
@@ -467,12 +508,28 @@ mod tests {
 
     impl HelperFs for Fs {
         fn lstat(&self, path: &Path) -> io::Result<FileMeta> {
-            let dirs = ["/", "/usr", "/usr/lib", "/usr/local", "/usr/local/lib", "/var", "/var/lib"];
+            let dirs = [
+                "/",
+                "/usr",
+                "/usr/lib",
+                "/usr/local",
+                "/usr/local/lib",
+                "/var",
+                "/var/lib",
+            ];
             if dirs.iter().any(|d| Path::new(d) == path) {
-                return Ok(FileMeta { kind: FileKind::Dir, uid: 0, mode: 0o755 });
+                return Ok(FileMeta {
+                    kind: FileKind::Dir,
+                    uid: 0,
+                    mode: 0o755,
+                });
             }
             match (self.helper, path == Path::new(HELPER)) {
-                (Some(uid), true) => Ok(FileMeta { kind: FileKind::Regular, uid, mode: 0o755 }),
+                (Some(uid), true) => Ok(FileMeta {
+                    kind: FileKind::Regular,
+                    uid,
+                    mode: 0o755,
+                }),
                 _ => Err(io::Error::from(io::ErrorKind::NotFound)),
             }
         }
@@ -504,36 +561,65 @@ mod tests {
     }
 
     impl Spawner for CountingSpawner {
-        fn spawn(&mut self, _argv: &[String], helper_end: OwnedFd) -> io::Result<Box<dyn HelperChild>> {
+        fn spawn(
+            &mut self,
+            _argv: &[String],
+            helper_end: OwnedFd,
+        ) -> io::Result<Box<dyn HelperChild>> {
             self.spawns.fetch_add(1, Ordering::SeqCst);
             let script = Arc::clone(&self.script);
-            Ok(Box::new(Child(Some(thread::spawn(move || script(helper_end))))))
+            Ok(Box::new(Child(Some(thread::spawn(move || {
+                script(helper_end)
+            })))))
         }
     }
 
     /// A helper that answers the handshake and every request with `reply`.
     fn helper_script(build: &'static str, reply: Reply, seen: Arc<AtomicUsize>) -> Arc<Script> {
         Arc::new(move |sock: OwnedFd| {
-            let Ok(Some(ClientMsg::Hello(Hello { .. }))) = proto::recv_msg::<ClientMsg<PrivOp>>(sock.as_fd()) else {
+            let Ok(Some(ClientMsg::Hello(Hello { .. }))) =
+                proto::recv_msg::<ClientMsg<PrivOp>>(sock.as_fd())
+            else {
                 return 1;
             };
-            proto::send_msg(sock.as_fd(), &HelperMsg::Welcome { build_id: build.into() }).unwrap();
+            proto::send_msg(
+                sock.as_fd(),
+                &HelperMsg::Welcome {
+                    build_id: build.into(),
+                },
+            )
+            .unwrap();
             loop {
                 let Ok(Some((frame, _fds))) = proto::recv_frame_with_fds(sock.as_fd()) else {
                     return 0;
                 };
-                let Ok(ClientMsg::Request { id, .. }) = proto::decode::<ClientMsg<PrivOp>>(&frame) else {
+                let Ok(ClientMsg::Request { id, .. }) = proto::decode::<ClientMsg<PrivOp>>(&frame)
+                else {
                     return 1;
                 };
                 seen.fetch_add(1, Ordering::SeqCst);
                 let msg = match &reply {
                     Reply::Done => {
-                        proto::send_msg(sock.as_fd(), &HelperMsg::Progress { id, line: format!("progress {id}") }).unwrap();
-                        HelperMsg::Done { id, ok: true, code: Some(0), message_key: None }
+                        proto::send_msg(
+                            sock.as_fd(),
+                            &HelperMsg::Progress {
+                                id,
+                                line: format!("progress {id}"),
+                            },
+                        )
+                        .unwrap();
+                        HelperMsg::Done {
+                            id,
+                            ok: true,
+                            code: Some(0),
+                            message_key: None,
+                        }
                     }
-                    Reply::Refuse(key) => {
-                        HelperMsg::Error { id: Some(id), code: ErrorCode::Refused, message_key: key.to_string() }
-                    }
+                    Reply::Refuse(key) => HelperMsg::Error {
+                        id: Some(id),
+                        code: ErrorCode::Refused,
+                        message_key: key.to_string(),
+                    },
                 };
                 proto::send_msg(sock.as_fd(), &msg).unwrap();
             }
@@ -543,9 +629,17 @@ mod tests {
     /// Executor on a real [`Client`] with a faked file system and launching.
     fn runner(fs: Fs, script: Arc<Script>) -> (Arc<Runner>, Arc<AtomicUsize>) {
         let spawns = Arc::new(AtomicUsize::new(0));
-        let spawner = CountingSpawner { spawns: Arc::clone(&spawns), script };
-        let client = Client::new(Box::new(spawner), Box::new(fs), BUILD.into(), Some("2".into()))
-            .with_candidates(vec![PathBuf::from(HELPER)]);
+        let spawner = CountingSpawner {
+            spawns: Arc::clone(&spawns),
+            script,
+        };
+        let client = Client::new(
+            Box::new(spawner),
+            Box::new(fs),
+            BUILD.into(),
+            Some("2".into()),
+        )
+        .with_candidates(vec![PathBuf::from(HELPER)]);
         (Arc::new(Runner::new(Box::new(client))), spawns)
     }
 
@@ -564,13 +658,20 @@ mod tests {
     #[test]
     fn many_operations_one_spawner() {
         let seen = Arc::new(AtomicUsize::new(0));
-        let (r, spawns) = runner(Fs { helper: Some(0) }, helper_script(BUILD, Reply::Done, Arc::clone(&seen)));
+        let (r, spawns) = runner(
+            Fs { helper: Some(0) },
+            helper_script(BUILD, Reply::Done, Arc::clone(&seen)),
+        );
         for i in 0..4 {
             let (out, lines) = run_limited(&r, install_op());
             assert!(matches!(&out, RunOutcome::Done(o) if o.ok), "{i}: {out:?}");
             assert_eq!(lines, [format!("progress {}", i + 1)]);
         }
-        assert_eq!(spawns.load(Ordering::SeqCst), 1, "one pkexec for all operations");
+        assert_eq!(
+            spawns.load(Ordering::SeqCst),
+            1,
+            "one pkexec for all operations"
+        );
         assert_eq!(seen.load(Ordering::SeqCst), 4);
         assert!(r.has_session());
         r.shutdown();
@@ -584,9 +685,17 @@ mod tests {
     fn deepin_rebuild_and_set_and_sysext_one_spawner() {
         use crate::privilege::op::SysextOp;
         let seen = Arc::new(AtomicUsize::new(0));
-        let (r, spawns) = runner(Fs { helper: Some(0) }, helper_script(BUILD, Reply::Done, Arc::clone(&seen)));
+        let (r, spawns) = runner(
+            Fs { helper: Some(0) },
+            helper_script(BUILD, Reply::Done, Arc::clone(&seen)),
+        );
         let built = PrivOp::InstallBuilt {
-            package: LocalFile { slot: 0, label: "/home/u/.cache/rexon/rebuild/deepin-session-treeland-1-1-x86_64.pkg.tar.zst".into() },
+            package: LocalFile {
+                slot: 0,
+                label:
+                    "/home/u/.cache/rexon/rebuild/deepin-session-treeland-1-1-x86_64.pkg.tar.zst"
+                        .into(),
+            },
             build_only: names(&["cmake"]),
             replace: false,
         };
@@ -599,11 +708,19 @@ mod tests {
             update_first: true,
         };
         let ops = [
-            PrivOp::BuildDeps { names: names(&["cmake"]) },
+            PrivOp::BuildDeps {
+                names: names(&["cmake"]),
+            },
             built,
             set,
-            PrivOp::Sysext { op: SysextOp::Install, de_id: "xfce".into() },
-            PrivOp::Sysext { op: SysextOp::Remove, de_id: "xfce".into() },
+            PrivOp::Sysext {
+                op: SysextOp::Install,
+                de_id: "xfce".into(),
+            },
+            PrivOp::Sysext {
+                op: SysextOp::Remove,
+                de_id: "xfce".into(),
+            },
         ];
         for op in ops {
             let (tx, rx) = mpsc::channel();
@@ -618,50 +735,89 @@ mod tests {
                 let _ = tx.send(r2.run(&op, fds, &mut |_| {}));
             });
             let out = rx.recv_timeout(LIMIT).expect("run hung");
-            assert!(matches!(&out, RunOutcome::Done(o) if o.ok), "{label}: {out:?}");
+            assert!(
+                matches!(&out, RunOutcome::Done(o) if o.ok),
+                "{label}: {out:?}"
+            );
         }
-        assert_eq!(spawns.load(Ordering::SeqCst), 1, "one pkexec for everything");
+        assert_eq!(
+            spawns.load(Ordering::SeqCst),
+            1,
+            "one pkexec for everything"
+        );
         assert_eq!(seen.load(Ordering::SeqCst), 5);
         r.shutdown();
     }
 
     #[test]
     fn no_helper_goes_legacy_with_todays_argv() {
-        let (r, spawns) = runner(Fs { helper: None }, helper_script(BUILD, Reply::Done, Arc::default()));
+        let (r, spawns) = runner(
+            Fs { helper: None },
+            helper_script(BUILD, Reply::Done, Arc::default()),
+        );
         let (out, _) = run_limited(&r, install_op());
-        assert_eq!(out, RunOutcome::Legacy(LegacyReason::HelperUnavailable(ClientError::HelperMissing)));
+        assert_eq!(
+            out,
+            RunOutcome::Legacy(LegacyReason::HelperUnavailable(ClientError::HelperMissing))
+        );
         assert_eq!(out.to_run_out(String::new()), None);
         assert_eq!(spawns.load(Ordering::SeqCst), 0);
         // The old command is the same one the install plan builds today.
         for pkg in [true, false] {
-            let helpers = Helpers { pkg, ..Helpers::default() };
-            let today = plan::install_plan(PkgFamily::Arch, &names(&["sddm"]), false, None, pkg).unwrap();
+            let helpers = Helpers {
+                pkg,
+                ..Helpers::default()
+            };
+            let today =
+                plan::install_plan(PkgFamily::Arch, &names(&["sddm"]), false, None, pkg).unwrap();
             let want = today
                 .steps
                 .iter()
                 .find_map(|s| match s {
-                    plan::PlanStep::Run { id: plan::RunStepId::PkgInstall, cmd, .. } => Some(cmd.argv.clone()),
+                    plan::PlanStep::Run {
+                        id: plan::RunStepId::PkgInstall,
+                        cmd,
+                        ..
+                    } => Some(cmd.argv.clone()),
                     _ => None,
                 })
                 .unwrap();
-            assert_eq!(legacy_command(&install_op(), &helpers), Some(LegacyCommand::Argv(want)));
+            assert_eq!(
+                legacy_command(&install_op(), &helpers),
+                Some(LegacyCommand::Argv(want))
+            );
         }
         // A script where there is no single command.
         assert_eq!(
             legacy_command(&PrivOp::MateGschemaCleanup, &Helpers::default()),
-            Some(LegacyCommand::Script { prefix: "rexon_gschema_", text: plan::mate_gschema_cleanup_script() })
+            Some(LegacyCommand::Script {
+                prefix: "rexon_gschema_",
+                text: plan::mate_gschema_cleanup_script()
+            })
         );
         // switch-dm without a helper — there is no old path.
-        let switch = PrivOp::SwitchDm { family: PkgFamily::Arch, unit: "sddm".into(), greeter: None };
+        let switch = PrivOp::SwitchDm {
+            family: PkgFamily::Arch,
+            unit: "sddm".into(),
+            greeter: None,
+        };
         assert_eq!(legacy_command(&switch, &Helpers::default()), None);
     }
 
     #[test]
     fn bad_owner_goes_legacy_without_spawn() {
-        let (r, spawns) = runner(Fs { helper: Some(1000) }, helper_script(BUILD, Reply::Done, Arc::default()));
+        let (r, spawns) = runner(
+            Fs { helper: Some(1000) },
+            helper_script(BUILD, Reply::Done, Arc::default()),
+        );
         let (out, _) = run_limited(&r, install_op());
         assert!(
-            matches!(out, RunOutcome::Legacy(LegacyReason::HelperUnavailable(ClientError::HelperBadOwner(_)))),
+            matches!(
+                out,
+                RunOutcome::Legacy(LegacyReason::HelperUnavailable(
+                    ClientError::HelperBadOwner(_)
+                ))
+            ),
             "{out:?}"
         );
         assert_eq!(spawns.load(Ordering::SeqCst), 0);
@@ -669,15 +825,29 @@ mod tests {
 
     #[test]
     fn refusal_of_check_has_no_raw_path() {
-        let (r, _) = runner(Fs { helper: Some(0) }, helper_script(BUILD, Reply::Refuse("refused.not-in-table"), Arc::default()));
+        let (r, _) = runner(
+            Fs { helper: Some(0) },
+            helper_script(BUILD, Reply::Refuse("refused.not-in-table"), Arc::default()),
+        );
         let (out, _) = run_limited(&r, install_op());
-        assert_eq!(out, RunOutcome::Failed(ClientError::Refused { message_key: "refused.not-in-table".into() }));
+        assert_eq!(
+            out,
+            RunOutcome::Failed(ClientError::Refused {
+                message_key: "refused.not-in-table".into()
+            })
+        );
         assert!(!out.is_legacy());
         let ro = out.to_run_out(String::new()).unwrap();
         assert_eq!(ro.returncode, Some(1));
         // The person gets a phrase in the window's language, not the helper's key (B13).
-        assert_eq!(ro.stderr, crate::privilege::client::key_text("refused.not-in-table"));
-        assert!(!ro.stderr.contains("refused.") && !ro.stderr.contains("rexon-priv-helper"), "{ro:?}");
+        assert_eq!(
+            ro.stderr,
+            crate::privilege::client::key_text("refused.not-in-table")
+        );
+        assert!(
+            !ro.stderr.contains("refused.") && !ro.stderr.contains("rexon-priv-helper"),
+            "{ro:?}"
+        );
     }
 
     #[test]
@@ -689,30 +859,50 @@ mod tests {
         });
         let (r, _) = runner(Fs { helper: Some(0) }, dismissed);
         let (out, _) = run_limited(&r, install_op());
-        assert_eq!(out, RunOutcome::Failed(ClientError::NotAuthorized { code: 126 }));
+        assert_eq!(
+            out,
+            RunOutcome::Failed(ClientError::NotAuthorized { code: 126 })
+        );
         // The pkexec code is kept: the executors have an explanation for it.
         assert_eq!(out.to_run_out(String::new()).unwrap().returncode, Some(126));
 
-        let (r, spawns) = runner(Fs { helper: Some(0) }, helper_script("0.4.0+other", Reply::Done, Arc::default()));
+        let (r, spawns) = runner(
+            Fs { helper: Some(0) },
+            helper_script("0.4.0+other", Reply::Done, Arc::default()),
+        );
         let (out, _) = run_limited(&r, install_op());
-        assert!(matches!(out, RunOutcome::Failed(ClientError::BuildMismatch { .. })), "{out:?}");
+        assert!(
+            matches!(out, RunOutcome::Failed(ClientError::BuildMismatch { .. })),
+            "{out:?}"
+        );
         // A repeat does not raise the session again and does not give the raw path either.
         let (again, _) = run_limited(&r, install_op());
-        assert!(matches!(again, RunOutcome::Failed(ClientError::BuildMismatch { .. })), "{again:?}");
+        assert!(
+            matches!(again, RunOutcome::Failed(ClientError::BuildMismatch { .. })),
+            "{again:?}"
+        );
         assert_eq!(spawns.load(Ordering::SeqCst), 1);
     }
 
     #[test]
     fn not_supported_reply_is_the_only_legacy_after_session() {
         for key in [helper::NOT_SUPPORTED_YET, helper::NOT_FOR_HELPER] {
-            let (r, _) = runner(Fs { helper: Some(0) }, helper_script(BUILD, Reply::Refuse(key), Arc::default()));
+            let (r, _) = runner(
+                Fs { helper: Some(0) },
+                helper_script(BUILD, Reply::Refuse(key), Arc::default()),
+            );
             let (out, _) = run_limited(&r, install_op());
-            assert_eq!(out, RunOutcome::Legacy(LegacyReason::NotSupported(key.into())));
+            assert_eq!(
+                out,
+                RunOutcome::Legacy(LegacyReason::NotSupported(key.into()))
+            );
             assert_eq!(out.to_run_out(String::new()), None);
         }
         // A similar but different key — refusal.
         assert!(matches!(
-            classify(ClientError::Refused { message_key: "not_supported".into() }),
+            classify(ClientError::Refused {
+                message_key: "not_supported".into()
+            }),
             RunOutcome::Failed(_)
         ));
     }
@@ -720,13 +910,30 @@ mod tests {
     #[test]
     fn known_unsupported_ops_skip_the_password() {
         let seen = Arc::new(AtomicUsize::new(0));
-        let (r, spawns) = runner(Fs { helper: Some(0) }, helper_script(BUILD, Reply::Done, Arc::clone(&seen)));
-        let aur = PrivOp::AurInstall { helper: "paru".into(), packages: names(&["x"]), replace_conflicts: false };
+        let (r, spawns) = runner(
+            Fs { helper: Some(0) },
+            helper_script(BUILD, Reply::Done, Arc::clone(&seen)),
+        );
+        let aur = PrivOp::AurInstall {
+            helper: "paru".into(),
+            packages: names(&["x"]),
+            replace_conflicts: false,
+        };
         let (out, _) = run_limited(&r, aur);
-        assert_eq!(out, RunOutcome::Legacy(LegacyReason::NotSupported(helper::NOT_FOR_HELPER.into())));
+        assert_eq!(
+            out,
+            RunOutcome::Legacy(LegacyReason::NotSupported(helper::NOT_FOR_HELPER.into()))
+        );
         let (out, _) = run_limited(&r, PrivOp::MateGschemaCleanup);
-        assert_eq!(out, RunOutcome::Legacy(LegacyReason::NotSupported(helper::NOT_SUPPORTED_YET.into())));
-        assert_eq!(spawns.load(Ordering::SeqCst), 0, "no password is asked for a known refusal");
+        assert_eq!(
+            out,
+            RunOutcome::Legacy(LegacyReason::NotSupported(helper::NOT_SUPPORTED_YET.into()))
+        );
+        assert_eq!(
+            spawns.load(Ordering::SeqCst),
+            0,
+            "no password is asked for a known refusal"
+        );
         assert_eq!(seen.load(Ordering::SeqCst), 0);
     }
 
@@ -734,7 +941,9 @@ mod tests {
     fn every_client_error_classified_by_z5() {
         let legacy = [
             ClientError::HelperMissing,
-            ClientError::HelperOtherBuild { helper_build: "0.4.9+old".into() },
+            ClientError::HelperOtherBuild {
+                helper_build: "0.4.9+old".into(),
+            },
         ];
         for e in legacy {
             assert!(classify(e).is_legacy());
@@ -742,11 +951,20 @@ mod tests {
         let failed = [
             ClientError::NotAuthorized { code: 127 },
             ClientError::BuildMismatch { helper_build: None },
-            ClientError::Refused { message_key: "refused.vital".into() },
-            ClientError::HelperFailed { message_key: "x".into() },
+            ClientError::Refused {
+                message_key: "refused.vital".into(),
+            },
+            ClientError::HelperFailed {
+                message_key: "x".into(),
+            },
             ClientError::Cancelled,
-            ClientError::Revoked { message_key: "idle".into() },
-            ClientError::SessionLost { outcome_unknown: true, detail: "x".into() },
+            ClientError::Revoked {
+                message_key: "idle".into(),
+            },
+            ClientError::SessionLost {
+                outcome_unknown: true,
+                detail: "x".into(),
+            },
             ClientError::Closed,
             ClientError::Busy,
             ClientError::Spawn("x".into()),
@@ -770,14 +988,21 @@ mod tests {
     struct Ready(Result<Outcome, ClientError>);
 
     impl Waiter for Ready {
-        fn wait(self: Box<Self>, on_progress: &mut dyn FnMut(&str)) -> Result<Outcome, ClientError> {
+        fn wait(
+            self: Box<Self>,
+            on_progress: &mut dyn FnMut(&str),
+        ) -> Result<Outcome, ClientError> {
             on_progress("line");
             self.0
         }
     }
 
     impl Backend for FakeBackend {
-        fn submit(&mut self, op: &PrivOp, fds: Vec<OwnedFd>) -> Result<Box<dyn Waiter>, ClientError> {
+        fn submit(
+            &mut self,
+            op: &PrivOp,
+            fds: Vec<OwnedFd>,
+        ) -> Result<Box<dyn Waiter>, ClientError> {
             self.calls.lock().unwrap().push((op.clone(), fds.len()));
             Ok(Box::new(Ready(self.answer.clone())))
         }
@@ -790,16 +1015,28 @@ mod tests {
     #[test]
     fn fake_backend_gets_op_files_and_progress() {
         let calls = Arc::new(Mutex::new(Vec::new()));
-        let ok = Outcome { ok: false, code: Some(3), message_key: Some("pkg_failed".into()) };
-        let r = Runner::new(Box::new(FakeBackend { calls: Arc::clone(&calls), answer: Ok(ok.clone()) }));
+        let ok = Outcome {
+            ok: false,
+            code: Some(3),
+            message_key: Some("pkg_failed".into()),
+        };
+        let r = Runner::new(Box::new(FakeBackend {
+            calls: Arc::clone(&calls),
+            answer: Ok(ok.clone()),
+        }));
         let file = std::fs::File::open("/dev/null").unwrap();
         let op = PrivOp::InstallBuilt {
-            package: LocalFile { slot: 0, label: "/home/u/.cache/rexon/rebuild/x.pkg.tar.zst".into() },
+            package: LocalFile {
+                slot: 0,
+                label: "/home/u/.cache/rexon/rebuild/x.pkg.tar.zst".into(),
+            },
             build_only: vec![],
             replace: false,
         };
         let mut lines = Vec::new();
-        let out = r.run(&op, vec![OwnedFd::from(file)], &mut |l: &str| lines.push(l.to_string()));
+        let out = r.run(&op, vec![OwnedFd::from(file)], &mut |l: &str| {
+            lines.push(l.to_string())
+        });
         assert_eq!(out, RunOutcome::Done(ok));
         assert_eq!(lines, ["line"]);
         assert_eq!(calls.lock().unwrap().as_slice(), [(op, 1)]);
@@ -820,7 +1057,11 @@ mod tests {
     }
 
     impl Backend for StuckBackend {
-        fn submit(&mut self, _op: &PrivOp, _fds: Vec<OwnedFd>) -> Result<Box<dyn Waiter>, ClientError> {
+        fn submit(
+            &mut self,
+            _op: &PrivOp,
+            _fds: Vec<OwnedFd>,
+        ) -> Result<Box<dyn Waiter>, ClientError> {
             let _ = self.entered.send(());
             let _ = self.release.lock().unwrap().recv_timeout(LIMIT);
             self.alive.store(true, Ordering::SeqCst);
@@ -857,18 +1098,31 @@ mod tests {
         // Wait until the executor enters submission. Waiting for "mutex busy" alone
         // is not enough: it is also busy in `apply_pending` before it, and "close"
         // was then executed before submission — the test failed as a race.
-        entered_rx.recv_timeout(LIMIT).expect("submission did not start");
+        entered_rx
+            .recv_timeout(LIMIT)
+            .expect("submission did not start");
         assert!(r.backend.try_lock().is_err());
         let started = std::time::Instant::now();
         assert!(!r.has_session());
         r.shutdown();
         assert!(!r.has_session());
-        assert!(started.elapsed() < Duration::from_secs(2), "the window thread waited for the password dialog");
-        assert_eq!(shutdowns.load(Ordering::SeqCst), 0, "while submission is running, the client is left alone");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "the window thread waited for the password dialog"
+        );
+        assert_eq!(
+            shutdowns.load(Ordering::SeqCst),
+            0,
+            "while submission is running, the client is left alone"
+        );
         tx.send(()).unwrap();
         let out = worker.join().unwrap();
         assert_eq!(out, RunOutcome::Failed(ClientError::Closed));
-        assert_eq!(shutdowns.load(Ordering::SeqCst), 1, "the deferred close was executed");
+        assert_eq!(
+            shutdowns.load(Ordering::SeqCst),
+            1,
+            "the deferred close was executed"
+        );
         assert!(!alive.load(Ordering::SeqCst));
         assert!(!r.has_session());
     }
@@ -889,10 +1143,17 @@ mod tests {
             shutdowns: Arc::clone(&shutdowns),
         }));
         assert!(r.has_session());
-        assert_eq!(r.end_session(Reason::WindowToTray), Some(Reason::WindowToTray));
+        assert_eq!(
+            r.end_session(Reason::WindowToTray),
+            Some(Reason::WindowToTray)
+        );
         assert!(!r.has_session());
         assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
-        assert_eq!(r.end_session(Reason::WindowToTray), None, "no privilege left, so nothing is said");
+        assert_eq!(
+            r.end_session(Reason::WindowToTray),
+            None,
+            "no privilege left, so nothing is said"
+        );
     }
 
     /// The text of the "minimized to tray" reason reaches the person every time the
@@ -902,8 +1163,14 @@ mod tests {
         let (title, hint) = crate::tray::hidden_notice();
         let why = Reason::WindowToTray.message();
         assert_eq!(tray_close_notice(false, None), None);
-        assert_eq!(tray_close_notice(true, None), Some((title.clone(), hint.clone())));
-        assert_eq!(tray_close_notice(false, Some(Reason::WindowToTray)), Some((title.clone(), why.clone())));
+        assert_eq!(
+            tray_close_notice(true, None),
+            Some((title.clone(), hint.clone()))
+        );
+        assert_eq!(
+            tray_close_notice(false, Some(Reason::WindowToTray)),
+            Some((title.clone(), why.clone()))
+        );
         let (t, body) = tray_close_notice(true, Some(Reason::WindowToTray)).unwrap();
         assert_eq!(t, title);
         assert!(body.starts_with(&hint) && body.ends_with(&why), "{body}");

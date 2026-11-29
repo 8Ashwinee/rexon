@@ -94,8 +94,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut GlobalPauseToggleQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut GlobalPauseToggleQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut GlobalPauseToggleQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "pausedChanged"]
         fn paused_changed(self: Pin<&mut GlobalPauseToggleQuery>);
@@ -124,8 +128,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut GlobalPauseSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut GlobalPauseSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut GlobalPauseSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "pausedChanged"]
         fn paused_changed(self: Pin<&mut GlobalPauseSetQuery>);
@@ -152,8 +160,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut GlobalMuteSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut GlobalMuteSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut GlobalMuteSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "mutedChanged"]
         fn muted_changed(self: Pin<&mut GlobalMuteSetQuery>);
@@ -180,8 +192,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut GlobalStopSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut GlobalStopSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut GlobalStopSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "stoppedChanged"]
         fn stopped_changed(self: Pin<&mut GlobalStopSetQuery>);
@@ -237,29 +253,25 @@ pub mod qobject {
         fn reload(self: Pin<&mut GlobalPauseToggleQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut GlobalPauseToggleQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut GlobalPauseToggleQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut GlobalPauseSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut GlobalPauseSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut GlobalPauseSetQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut GlobalMuteSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut GlobalMuteSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut GlobalMuteSetQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut GlobalStopSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut GlobalStopSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut GlobalStopSetQuery>, token: i64, frame: &QByteArray);
     }
 }
 
@@ -308,11 +320,7 @@ macro_rules! global_flag_query {
                 }
             }
 
-            pub fn deliver_response(
-                mut self: Pin<&mut Self>,
-                token: i64,
-                frame: &QByteArray,
-            ) {
+            pub fn deliver_response(mut self: Pin<&mut Self>, token: i64, frame: &QByteArray) {
                 if !self.as_mut().rust_mut().pending.remove(&token) {
                     return;
                 }

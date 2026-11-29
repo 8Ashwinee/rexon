@@ -36,7 +36,10 @@ fn window_texts_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn header_found_text_matches_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(
@@ -46,15 +49,17 @@ fn header_found_text_matches_python() {
     assert_eq!(
         qs::header_found_text(None),
         (
-            "Steam не найден — установите Steam, чтобы использовать заставки и фоны"
-                .to_string(),
+            "Steam не найден — установите Steam, чтобы использовать заставки и фоны".to_string(),
             String::new()
         )
     );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn segments_match_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(
@@ -126,7 +131,10 @@ fn meta_with_event(appid: i64, event: &str, source: &str) -> qs::MetaMap {
 
 /// `_sv_badge_text`: an event beats a game, a game beats the origin.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn badge_text_priority_matches_python() {
     let _lang = i18n_pin::ru();
     let it = movie("/a.webm", "A", "Days Gone", ss::ORIGIN_SHOP, 1259420);
@@ -141,7 +149,10 @@ fn badge_text_priority_matches_python() {
 
 /// `_sv_source_text`: the «Video splash from X» line and its fallback variants.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn source_text_matches_python() {
     let _lang = i18n_pin::ru();
     let empty = qs::MetaMap::new();
@@ -155,7 +166,10 @@ fn source_text_matches_python() {
     );
 
     let builtin = movie("/b.webm", "B", "", ss::ORIGIN_BUILTIN, 0);
-    assert_eq!(qs::source_text(&builtin, &empty), "Встроенная заставка Steam");
+    assert_eq!(
+        qs::source_text(&builtin, &empty),
+        "Встроенная заставка Steam"
+    );
     let custom = movie("/c.webm", "C", "", ss::ORIGIN_CUSTOM, 0);
     assert_eq!(qs::source_text(&custom, &empty), "Своё видео с диска");
     let shop_no_game = movie("/d.webm", "D", "", ss::ORIGIN_SHOP, 0);
@@ -168,7 +182,10 @@ fn source_text_matches_python() {
 /// `_sv_group_keys` + `_sv_rebuild_groups`: order of appearance, «All» first,
 /// «★ Favorites» last, the row hides when there is no choice.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn group_chips_match_python() {
     let _lang = i18n_pin::ru();
     let items = vec![
@@ -212,7 +229,13 @@ fn vanished_group_falls_back_to_all() {
 #[test]
 fn search_covers_all_python_fields() {
     let items = vec![
-        movie("/a.webm", "Special Delivery", "Half-Life", ss::ORIGIN_SHOP, 1),
+        movie(
+            "/a.webm",
+            "Special Delivery",
+            "Half-Life",
+            ss::ORIGIN_SHOP,
+            1,
+        ),
         movie("/b.webm", "Другое", "", ss::ORIGIN_BUILTIN, 0),
     ];
     let meta = meta_with_event(1, "Летняя распродажа", "Видеозаставка из Half-Life");
@@ -220,7 +243,11 @@ fn search_covers_all_python_fields() {
 
     for needle in ["special", "half-life", "летняя", "видеозаставка из half"] {
         let shown = qs::sv_shown(&items, needle, "", &favs, &meta);
-        assert_eq!(shown.len(), 1, "поиск «{needle}» должен найти ровно один ролик");
+        assert_eq!(
+            shown.len(),
+            1,
+            "поиск «{needle}» должен найти ровно один ролик"
+        );
     }
     // An empty query — the whole list.
     assert_eq!(qs::sv_shown(&items, "", "", &favs, &meta).len(), 2);
@@ -230,7 +257,10 @@ fn search_covers_all_python_fields() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn count_text_matches_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::sv_count_text(0, 0, false), qs::sv_empty_text());
@@ -239,7 +269,10 @@ fn count_text_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn hero_matches_python() {
     let _lang = i18n_pin::ru();
     let cur = movie("/a.webm", "A", "Игра", ss::ORIGIN_SHOP, 1);
@@ -272,7 +305,10 @@ fn hero_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn state_chip_matches_python() {
     let _lang = i18n_pin::ru();
     let cur = movie("/a.webm", "Days Gone", "", ss::ORIGIN_SHOP, 1);
@@ -360,7 +396,11 @@ fn bg_animated_is_one_decision() {
     // «Apply» will decide the same from the downloaded file.
     for it in [&still, &movie, &by_url] {
         let file = qs::bg_cache_file_name(&it.id, &it.url);
-        assert_eq!(qs::bg_is_animated(it), qs::apply_format(&file) != "static", "{file}");
+        assert_eq!(
+            qs::bg_is_animated(it),
+            qs::apply_format(&file) != "static",
+            "{file}"
+        );
     }
     // The card carries the flag and the mark; a static one has no mark.
     assert!(qs::bg_card(&movie).animated);
@@ -382,7 +422,10 @@ fn bg_kind_filter_and_counters() {
         bg("5", "Закат", "Half-Life", false, false),
     ];
     let ids = |needle: &str, kind: &str| -> Vec<String> {
-        qs::bg_filtered_by(&items, needle, kind).iter().map(|it| it.id.clone()).collect()
+        qs::bg_filtered_by(&items, needle, kind)
+            .iter()
+            .map(|it| it.id.clone())
+            .collect()
     };
     assert_eq!(ids("", qs::BG_KIND_ALL), ["1", "2", "3", "4", "5"]);
     assert_eq!(ids("", qs::BG_KIND_STATIC), ["1", "3", "5"]);
@@ -399,11 +442,17 @@ fn bg_kind_filter_and_counters() {
     // Counters on the buttons: without search — over the whole inventory…
     let chips = qs::bg_kind_chips(&items, "", qs::BG_KIND_ANIMATED);
     let keys: Vec<&str> = chips.iter().map(|c| c.key.as_str()).collect();
-    assert_eq!(keys, [qs::BG_KIND_ALL, qs::BG_KIND_STATIC, qs::BG_KIND_ANIMATED]);
+    assert_eq!(
+        keys,
+        [qs::BG_KIND_ALL, qs::BG_KIND_STATIC, qs::BG_KIND_ANIMATED]
+    );
     assert!(chips[0].label.ends_with("(5)"), "{}", chips[0].label);
     assert!(chips[1].label.ends_with("(3)"), "{}", chips[1].label);
     assert!(chips[2].label.ends_with("(2)"), "{}", chips[2].label);
-    assert_eq!(chips.iter().map(|c| c.checked).collect::<Vec<_>>(), [false, false, true]);
+    assert_eq!(
+        chips.iter().map(|c| c.checked).collect::<Vec<_>>(),
+        [false, false, true]
+    );
     // …and with search — over what was found: the number on the button equals the number of cards
     // the person will see after pressing it.
     let chips = qs::bg_kind_chips(&items, "half-life", qs::BG_KIND_ALL);
@@ -412,29 +461,56 @@ fn bg_kind_filter_and_counters() {
     assert!(chips[2].label.ends_with("(1)"), "{}", chips[2].label);
     for chip in &chips {
         let shown = qs::bg_filtered_by(&items, "half-life", &chip.key).len();
-        assert!(chip.label.ends_with(&format!("({shown})")), "{}", chip.label);
+        assert!(
+            chip.label.ends_with(&format!("({shown})")),
+            "{}",
+            chip.label
+        );
     }
     // No backgrounds at all — no switch.
     assert!(qs::bg_kind_chips(&[], "", "").is_empty());
     // No animated ones — the button stays and honestly shows zero.
     let only_still = vec![bg("1", "Ночь", "Portal 2", false, false)];
-    assert!(qs::bg_kind_chips(&only_still, "", "")[2].label.ends_with("(0)"));
+    assert!(qs::bg_kind_chips(&only_still, "", "")[2]
+        .label
+        .ends_with("(0)"));
 }
 
 /// The section label takes the kind filter into account the same way as search.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn bg_section_text_counts_the_kind_filter() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::bg_section_text_filtered("", 205, 205, false), "Найдено фонов: 205");
-    assert_eq!(qs::bg_section_text_filtered("", 205, 13, true), "Показано 13 из 205");
-    assert_eq!(qs::bg_section_text_filtered("", 205, 0, true), "Показано 0 из 205");
-    assert_eq!(qs::bg_section_text_filtered("", 0, 0, true), "Найдено фонов: 0");
-    assert_eq!(qs::bg_section_text_filtered("Steam не найден.", 0, 0, true), "Steam не найден.");
+    assert_eq!(
+        qs::bg_section_text_filtered("", 205, 205, false),
+        "Найдено фонов: 205"
+    );
+    assert_eq!(
+        qs::bg_section_text_filtered("", 205, 13, true),
+        "Показано 13 из 205"
+    );
+    assert_eq!(
+        qs::bg_section_text_filtered("", 205, 0, true),
+        "Показано 0 из 205"
+    );
+    assert_eq!(
+        qs::bg_section_text_filtered("", 0, 0, true),
+        "Найдено фонов: 0"
+    );
+    assert_eq!(
+        qs::bg_section_text_filtered("Steam не найден.", 0, 0, true),
+        "Steam не найден."
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn bg_card_matches_python() {
     let _lang = i18n_pin::ru();
     let equipped = bg("1", "Ночь", "Portal 2", true, true);
@@ -457,7 +533,10 @@ fn bg_card_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn bg_status_texts_match_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::bg_status_text(0, 0, ""), "Найдено фонов: 0");
@@ -468,7 +547,10 @@ fn bg_status_texts_match_python() {
     // the original (`_start_inventory_load` → `_bg_status`). Previously both
     // reasons went off as a pop-up message over the neighbouring
     // «Video splashes» section and disappeared together with it.
-    assert_eq!(qs::bg_section_text(&qs::bg_no_steam(), 0, 0, ""), "Steam не найден.");
+    assert_eq!(
+        qs::bg_section_text(&qs::bg_no_steam(), 0, 0, ""),
+        "Steam не найден."
+    );
     assert_eq!(
         qs::bg_section_text(&qs::bg_no_account(), 0, 0, ""),
         "Не удалось определить аккаунт Steam (нет userdata)."
@@ -491,10 +573,16 @@ fn bg_status_texts_match_python() {
         .starts_with("⚠️ Не удалось загрузить инвентарь"));
     // No reason — the label is as before, with the count.
     assert_eq!(qs::bg_section_text("", 0, 0, ""), "Найдено фонов: 0");
-    assert_eq!(qs::bg_section_text("", 202, 12, "порт"), "Показано 12 из 202");
+    assert_eq!(
+        qs::bg_section_text("", 202, 12, "порт"),
+        "Показано 12 из 202"
+    );
     assert_eq!(qs::bg_section_text("", 202, 202, ""), "Найдено фонов: 202");
     assert_eq!(qs::bg_refreshing_text(202), "🔄 Обновляю… (из кэша: 202)");
-    assert_eq!(qs::bg_applying_text("Ночь"), "⏳ Скачиваю и применяю: Ночь…");
+    assert_eq!(
+        qs::bg_applying_text("Ночь"),
+        "⏳ Скачиваю и применяю: Ночь…"
+    );
     assert_eq!(qs::bg_applied_text("Ночь"), "✅ Применено как обои: Ночь");
     assert_eq!(qs::bg_apply_error_text(""), "❌ Не удалось применить");
     assert_eq!(qs::bg_apply_error_text("нет сети"), "❌ нет сети");
@@ -503,7 +591,10 @@ fn bg_status_texts_match_python() {
 /// The original's `error[:160]` — by CHARACTERS, not bytes: otherwise a Russian error
 /// would be cut in the middle of a letter.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn bg_error_text_clips_by_chars() {
     let _lang = i18n_pin::ru();
     let long = "я".repeat(300);
@@ -514,7 +605,10 @@ fn bg_error_text_clips_by_chars() {
 
 /// Pagination — the same engine as the product's other grids.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn pager_agrees_with_grid_engine() {
     let _lang = i18n_pin::ru();
     for cols in 2..=8u32 {
@@ -555,7 +649,10 @@ fn page_after_resize_keeps_first_item() {
 // ── Inventory ───────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn inventory_urls_match_python() {
     // Russian interface — Steam's Russian answer, as in the original.
     {
@@ -604,7 +701,10 @@ fn inventory_paging_follows_more_items() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn item_labels_match_python() {
     let _lang = i18n_pin::ru();
     let desc = json!({
@@ -748,7 +848,10 @@ fn cache_paths_respect_xdg() {
 /// The cache file name: an id with "/" is defused, the extension is taken from the address.
 #[test]
 fn cache_file_names_match_python() {
-    assert_eq!(qs::bg_cache_file_name("123", "https://h/a/b.png"), "123.png");
+    assert_eq!(
+        qs::bg_cache_file_name("123", "https://h/a/b.png"),
+        "123.png"
+    );
     assert_eq!(qs::bg_cache_file_name("123", "https://h/a/b"), "123.jpg");
     assert_eq!(
         qs::thumb_cache_file_name("Ночь/тьма", "https://h/a/b.JPG"),
@@ -772,10 +875,7 @@ fn inventory_cache_roundtrip() {
     // Another account's cache is not taken.
     assert_eq!(qs::parse_inventory_cache(&data, "999"), None);
     // An empty list — as if there were no cache.
-    let empty = serde_json::from_str::<Value>(
-        &qs::inventory_cache_json("765", &[], 0),
-    )
-    .unwrap();
+    let empty = serde_json::from_str::<Value>(&qs::inventory_cache_json("765", &[], 0)).unwrap();
     assert_eq!(qs::parse_inventory_cache(&empty, "765"), None);
 }
 
@@ -887,7 +987,11 @@ fn a_custom_movie_is_added_only_when_the_scan_missed_it() {
     // No clip selected at all.
     assert!(!qs::needs_custom_movie("", &scan, true));
     // The config outlived the file's removal — we do not draw a card into nowhere.
-    assert!(!qs::needs_custom_movie("/home/w/снесённое.mp4", &scan, false));
+    assert!(!qs::needs_custom_movie(
+        "/home/w/снесённое.mp4",
+        &scan,
+        false
+    ));
     // An empty scan — the storefront consists of one custom clip.
     assert!(qs::needs_custom_movie("/home/w/своё.mp4", &[], true));
 }
@@ -927,7 +1031,10 @@ fn steam_page_scrolls_and_toast_stays_outside() {
 
 /// A snapshot of the tab's Russian texts before moving the strings into the catalog.
 fn ru_before() -> Value {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/qt_steam_ru_before.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/golden/qt_steam_ru_before.json"
+    );
     let text = std::fs::read_to_string(path).expect("снимок qt_steam_ru_before.json читается");
     serde_json::from_str(&text).expect("снимок не разбирается как JSON")
 }
@@ -1011,8 +1118,14 @@ fn phrase_texts() -> Vec<(&'static str, Value)> {
     vec![
         ("header_found", v(qs::header_found_text(Some("/p")).0)),
         ("header_missing", v(qs::header_found_text(None).0)),
-        ("refusal_on_access", json!(qs::autostart_refusal_text(true, "x (os error 13)"))),
-        ("refusal_off_other", json!(qs::autostart_refusal_text(false, "x"))),
+        (
+            "refusal_on_access",
+            json!(qs::autostart_refusal_text(true, "x (os error 13)")),
+        ),
+        (
+            "refusal_off_other",
+            json!(qs::autostart_refusal_text(false, "x")),
+        ),
         ("source_game", v(qs::source_text(&it, &m))),
         ("source_builtin", v(qs::source_text(&b, &m))),
         ("source_custom", v(qs::source_text(&cu, &m))),
@@ -1022,10 +1135,19 @@ fn phrase_texts() -> Vec<(&'static str, Value)> {
         ("hero_labels", v(h.labels)),
         ("hero_event", v(h.event)),
         ("chip_none", v(qs::state_chip(None, true, false, 0, 0).0)),
-        ("chip_off", v(qs::state_chip(Some(&it), false, false, 0, 0).0)),
-        ("chip_one", v(qs::state_chip(Some(&it), true, false, 0, 0).0)),
+        (
+            "chip_off",
+            v(qs::state_chip(Some(&it), false, false, 0, 0).0),
+        ),
+        (
+            "chip_one",
+            v(qs::state_chip(Some(&it), true, false, 0, 0).0),
+        ),
         ("chip_all", v(qs::state_chip(Some(&it), true, true, 0, 5).0)),
-        ("chip_favs", v(qs::state_chip(Some(&it), true, true, 3, 5).0)),
+        (
+            "chip_favs",
+            v(qs::state_chip(Some(&it), true, true, 3, 5).0),
+        ),
         ("bg_error", v(qs::bg_error_text("X"))),
         ("bg_status_zero", v(qs::bg_status_text(0, 0, ""))),
         ("bg_status_filtered", v(qs::bg_status_text(202, 12, "q"))),
@@ -1042,9 +1164,18 @@ fn phrase_texts() -> Vec<(&'static str, Value)> {
 fn other_texts() -> Vec<(&'static str, String)> {
     vec![
         ("DEFAULT_NAME", rexon_core::steam_profile::default_name()),
-        ("DEFAULT_EQUIPPED_NAME", rexon_core::steam_profile_items::default_equipped_name()),
-        ("NO_LOGIN_REASON", rexon_core::steam_token::no_login_reason()),
-        ("NO_TOKEN_REASON", rexon_core::steam_token::no_token_reason()),
+        (
+            "DEFAULT_EQUIPPED_NAME",
+            rexon_core::steam_profile_items::default_equipped_name(),
+        ),
+        (
+            "NO_LOGIN_REASON",
+            rexon_core::steam_token::no_login_reason(),
+        ),
+        (
+            "NO_TOKEN_REASON",
+            rexon_core::steam_token::no_token_reason(),
+        ),
         ("gui_no_url", i18n::tr("no download address")),
     ]
 }
@@ -1053,7 +1184,10 @@ fn other_texts() -> Vec<(&'static str, String)> {
 /// assembled phrase of the «Steam» tab and the neighbouring modules is word for
 /// word the same as stood in the code before the move (the snapshot was taken from HEAD on 28.09).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     let before = ru_before();
@@ -1061,12 +1195,20 @@ fn russian_catalog_keeps_old_texts() {
     let consts = before["constants"].as_object().unwrap();
     let got = constant_texts();
     // Segments are a separate snapshot line, the rest — by name.
-    assert_eq!(consts.len(), got.len() + qs::SEGMENTS.len(), "состав подписей разошёлся со снимком");
+    assert_eq!(
+        consts.len(),
+        got.len() + qs::SEGMENTS.len(),
+        "состав подписей разошёлся со снимком"
+    );
     for (key, text) in &got {
         assert_eq!(Some(text.as_str()), consts[*key].as_str(), "подпись {key}");
     }
     for (key, label) in qs::segments() {
-        assert_eq!(Some(label.as_str()), consts[&format!("SEGMENTS.{key}")].as_str(), "сегмент {key}");
+        assert_eq!(
+            Some(label.as_str()),
+            consts[&format!("SEGMENTS.{key}")].as_str(),
+            "сегмент {key}"
+        );
     }
 
     let phrases = before["phrases"].as_object().unwrap();
@@ -1083,7 +1225,8 @@ fn russian_catalog_keeps_old_texts() {
 }
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// The tab's English interface: not a single Russian letter in labels and
@@ -1101,7 +1244,9 @@ fn english_tab_has_no_russian() {
     for (_, v) in phrase_texts() {
         match v {
             Value::String(s) => all.push(s),
-            Value::Array(a) => all.extend(a.into_iter().filter_map(|x| x.as_str().map(String::from))),
+            Value::Array(a) => {
+                all.extend(a.into_iter().filter_map(|x| x.as_str().map(String::from)))
+            }
             Value::Null => {}
             other => panic!("неожиданная фраза: {other}"),
         }
@@ -1110,12 +1255,21 @@ fn english_tab_has_no_russian() {
     let card = qs::bg_card(&bg("1", "Night", "Portal 2", true, true));
     all.extend([card.sub, card.thumb_tooltip]);
     all.push(qs::bg_animated_badge());
-    all.extend(qs::bg_kind_chips(&[bg("1", "Night", "Portal 2", true, true)], "", "").into_iter().map(|c| c.label));
+    all.extend(
+        qs::bg_kind_chips(&[bg("1", "Night", "Portal 2", true, true)], "", "")
+            .into_iter()
+            .map(|c| c.label),
+    );
     let it = movie("/a.webm", "A", "Days Gone", ss::ORIGIN_SHOP, 1);
     let h = qs::hero(Some(&it), None, &[], &qs::MetaMap::new());
     all.extend([h.star_text, h.status, h.source]);
     all.push(qs::hero(None, None, &[], &qs::MetaMap::new()).title);
-    for chip in qs::group_chips(&[it.clone()], &["/a.webm".to_string()], &qs::MetaMap::new(), "") {
+    for chip in qs::group_chips(
+        &[it.clone()],
+        &["/a.webm".to_string()],
+        &qs::MetaMap::new(),
+        "",
+    ) {
         all.push(chip.label);
     }
     all.extend(qs::rotation_refusal(true, 0, 1));
@@ -1134,9 +1288,15 @@ fn english_phrases_read_naturally() {
         qs::state_chip(Some(&it), true, true, 3, 5).0,
         "✅ Ready: the next login plays a random favorite (3 in the pool), “Days Gone” is up next"
     );
-    assert_eq!(qs::source_text(&it, &qs::MetaMap::new()), "Startup movie from Days Gone");
+    assert_eq!(
+        qs::source_text(&it, &qs::MetaMap::new()),
+        "Startup movie from Days Gone"
+    );
     let builtin = movie("/b.webm", "B", "", ss::ORIGIN_BUILTIN, 0);
-    assert_eq!(qs::badge_text(&builtin, &qs::MetaMap::new()), "Built into Steam");
+    assert_eq!(
+        qs::badge_text(&builtin, &qs::MetaMap::new()),
+        "Built into Steam"
+    );
     assert_eq!(qs::sv_count_text(3, 10, true), "Showing 3 of 10");
     assert_eq!(qs::bg_status_text(202, 202, ""), "Backgrounds found: 202");
     assert_eq!(qs::bg_refreshing_text(5), "🔄 Updating… (5 from cache)");
@@ -1191,7 +1351,10 @@ fn owned_backgrounds_retry_once_and_name_the_gap() {
     );
     assert!(items.is_empty());
     assert_eq!(gap, AnimatedGap::NoKey("войдите в Steam".to_string()));
-    assert!(asked.borrow().is_empty(), "без ключа запроса быть не должно");
+    assert!(
+        asked.borrow().is_empty(),
+        "без ключа запроса быть не должно"
+    );
 
     // There is a key, Steam answered — no gap.
     let (items, gap) =
@@ -1205,11 +1368,18 @@ fn owned_backgrounds_retry_once_and_name_the_gap() {
     let (items, gap) = qs::owned_backgrounds_with(
         |force| {
             forces.borrow_mut().push(force);
-            (if force { "новый" } else { "старый" }.to_string(), String::new())
+            (
+                if force { "новый" } else { "старый" }.to_string(),
+                String::new(),
+            )
         },
         |key| {
             asked.borrow_mut().push(key.to_string());
-            if key == "старый" { Err(OwnedError::Refused) } else { Ok(vec![5u32]) }
+            if key == "старый" {
+                Err(OwnedError::Refused)
+            } else {
+                Ok(vec![5u32])
+            }
         },
     );
     assert_eq!(items, [5]);
@@ -1232,7 +1402,13 @@ fn owned_backgrounds_retry_once_and_name_the_gap() {
 
     // After a refusal no fresh key was given — this is "no key", not "refused".
     let (_, gap) = qs::owned_backgrounds_with::<u32>(
-        |force| if force { (String::new(), "ключа нет".to_string()) } else { ("k".to_string(), String::new()) },
+        |force| {
+            if force {
+                (String::new(), "ключа нет".to_string())
+            } else {
+                ("k".to_string(), String::new())
+            }
+        },
         |_| Err(OwnedError::Refused),
     );
     assert_eq!(gap, AnimatedGap::NoKey("ключа нет".to_string()));
@@ -1259,7 +1435,10 @@ fn owned_backgrounds_retry_once_and_name_the_gap() {
 /// The «why there are no animated ones» line: silent when there is no gap, and always
 /// says what to do when there is one.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn animated_gap_text_says_what_to_do() {
     use qs::AnimatedGap;
     let _lang = i18n_pin::ru();
@@ -1276,7 +1455,10 @@ fn animated_gap_text_says_what_to_do() {
     );
     for gap in [AnimatedGap::Refused, AnimatedGap::NoAnswer] {
         let text = qs::bg_animated_gap_text(&gap);
-        assert!(text.starts_with("⚠️ Анимированные фоны не показаны: "), "{text}");
+        assert!(
+            text.starts_with("⚠️ Анимированные фоны не показаны: "),
+            "{text}"
+        );
         assert!(text.contains(&format!("«{retry}»")), "{text}");
     }
 }

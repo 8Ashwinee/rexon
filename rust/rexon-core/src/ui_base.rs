@@ -37,17 +37,29 @@ pub const LIGHT_MUTED: &str = "#5d6166";
 /// Main text color; `dark` — whether the active theme is dark (an executor
 /// observation: in Python it is the brightness of `palette(Window)`).
 pub fn primary_text_color(dark: bool) -> &'static str {
-    if dark { DARK_PRIMARY } else { LIGHT_PRIMARY }
+    if dark {
+        DARK_PRIMARY
+    } else {
+        LIGHT_PRIMARY
+    }
 }
 
 /// Secondary text color.
 pub fn secondary_text_color(dark: bool) -> &'static str {
-    if dark { DARK_SECONDARY } else { LIGHT_SECONDARY }
+    if dark {
+        DARK_SECONDARY
+    } else {
+        LIGHT_SECONDARY
+    }
 }
 
 /// Muted text color.
 pub fn muted_text_color(dark: bool) -> &'static str {
-    if dark { DARK_MUTED } else { LIGHT_MUTED }
+    if dark {
+        DARK_MUTED
+    } else {
+        LIGHT_MUTED
+    }
 }
 
 /// Weight of secondary and muted text on the CSS/Qt6 scale (400 — regular,
@@ -279,7 +291,9 @@ pub fn pre_left_to_right(html: &str) -> String {
     while let Some(pos) = lower[search..].find("<pre").map(|p| search + p) {
         let after = pos + 4;
         let next = lower.as_bytes().get(after).copied();
-        let Some(end) = lower[after..].find('>').map(|p| after + p) else { break };
+        let Some(end) = lower[after..].find('>').map(|p| after + p) else {
+            break;
+        };
         search = end;
         if !matches!(next, Some(b'>' | b' ' | b'\t' | b'\n' | b'\r' | b'/')) {
             continue; // `<prefix>` and other tags starting with «pre…»
@@ -389,35 +403,35 @@ pub fn indicator_check_filename(color: &str) -> String {
 /// glow in QSS. «Neon» is approximated here by a bright border and rounding;
 /// the executor attaches a targeted programmatic glow.
 pub const SW_TOKENS: &[(&str, &str)] = &[
-        ("violet", "#1a0533"),
-        ("navy", "#0d1b2a"),
-        ("pink", "#ff2d95"),
-        ("green", "#39ff14"),
-        ("cyan", "#00f0ff"),
-        ("card", "rgba(20,8,40,0.55)"),
-        ("card_hi", "rgba(40,12,70,0.75)"),
-        ("field", "rgba(13,27,42,0.75)"),
-        ("text", "#eaf6ff"),
+    ("violet", "#1a0533"),
+    ("navy", "#0d1b2a"),
+    ("pink", "#ff2d95"),
+    ("green", "#39ff14"),
+    ("cyan", "#00f0ff"),
+    ("card", "rgba(20,8,40,0.55)"),
+    ("card_hi", "rgba(40,12,70,0.75)"),
+    ("field", "rgba(13,27,42,0.75)"),
+    ("text", "#eaf6ff"),
 ];
 
 /// Default «Appearance» tab tokens (the historical Steam palette). They
 /// guarantee a full key set: a partial skin set must not break substitution
 /// into the tab's local QSS.
 pub const APPEARANCE_STEAM_COLORS: &[(&str, &str)] = &[
-        ("bg_primary", "#1b2838"),
-        ("bg_secondary", "#16202d"),
-        ("bg_card", "#1e2d3d"),
-        ("bg_card_hover", "#263d52"),
-        ("accent", "#66c0f4"),
-        ("accent_green", "#5ba32b"),
-        ("accent_green_hover", "#6fc733"),
-        ("text_primary", "#ffffff"),
-        ("text_secondary", "#ffffff"),
-        ("text_dim", "#ffffff"),
-        ("rating_star", "#ffc300"),
-        ("border", "#2a4055"),
-        ("author_self", "#ff5252"),
-        ("scrollbar", "255,255,255"),
+    ("bg_primary", "#1b2838"),
+    ("bg_secondary", "#16202d"),
+    ("bg_card", "#1e2d3d"),
+    ("bg_card_hover", "#263d52"),
+    ("accent", "#66c0f4"),
+    ("accent_green", "#5ba32b"),
+    ("accent_green_hover", "#6fc733"),
+    ("text_primary", "#ffffff"),
+    ("text_secondary", "#ffffff"),
+    ("text_dim", "#ffffff"),
+    ("rating_star", "#ffc300"),
+    ("border", "#2a4055"),
+    ("author_self", "#ff5252"),
+    ("scrollbar", "255,255,255"),
 ];
 
 /// Default skin — the look standard of the project's applications.
@@ -438,7 +452,6 @@ pub fn modal_dim_argb_hex() -> String {
     let (r, g, b, a) = MODAL_DIM_RGBA;
     format!("#{a:02x}{r:02x}{g:02x}{b:02x}")
 }
-
 
 /// Template of the Synthwave QSS overlay. Substitutions are marked `%TOKEN%`
 /// instead of formatting: QSS itself is full of curly braces.
@@ -569,7 +582,6 @@ pub fn synthwave_qss(check_url: &str) -> String {
     }
     out.replace("%CHECK%", check_url)
 }
-
 
 /// Skin description: the Qt role palette, an optional QSS overlay and the
 /// «Appearance» tab tokens.
@@ -983,7 +995,11 @@ pub fn skin_surface_colors(skin_id: &str) -> BTreeMap<String, String> {
     let dark = parse_hex(&page)
         .map(|(r, g, b)| is_dark_rgb(r, g, b))
         .unwrap_or(true);
-    let fill = if dark { CARD_FILL_DARK } else { CARD_FILL_LIGHT };
+    let fill = if dark {
+        CARD_FILL_DARK
+    } else {
+        CARD_FILL_LIGHT
+    };
     out.insert("surface_card".to_string(), blend_css_over(&page, fill));
     // Button and field border: an overlay over THEIR fill, not over the page
     // background — the style borders each control by its own color.
@@ -1049,7 +1065,10 @@ pub fn qml_palette(skin_id: &str) -> BTreeMap<String, String> {
     // `undefined` — Qt complained «Unable to assign [undefined] to QColor».
     // ⚠️ Through the translator: QML reads `rgba(...)` as an invalid color and
     // paints it BLACK ([`css_color_to_qml`]).
-    out.insert("track".to_string(), css_color_to_qml(&neutral_rgba(SLIDER_TRACK_ALPHA)));
+    out.insert(
+        "track".to_string(),
+        css_color_to_qml(&neutral_rgba(SLIDER_TRACK_ALPHA)),
+    );
     out
 }
 
@@ -1295,7 +1314,9 @@ pub fn lighten_hex(value: &str, k: f64) -> String {
     };
     let k = k.clamp(0.0, 1.0);
     let mix = |c: u8| -> u8 {
-        (f64::from(c) + (255.0 - f64::from(c)) * k).round().clamp(0.0, 255.0) as u8
+        (f64::from(c) + (255.0 - f64::from(c)) * k)
+            .round()
+            .clamp(0.0, 255.0) as u8
     };
     format!("#{:02x}{:02x}{:02x}", mix(r), mix(g), mix(b))
 }
@@ -1391,7 +1412,9 @@ pub const TOAST_MAX_TIMEOUT_MS: u32 = 12_000;
 /// wallpaper rollback hung for over a minute over the filter).
 pub fn toast_timeout_for_text(text: &str) -> u32 {
     let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
-    let read = chars.saturating_mul(TOAST_READ_MS_PER_CHAR).saturating_add(1000);
+    let read = chars
+        .saturating_mul(TOAST_READ_MS_PER_CHAR)
+        .saturating_add(1000);
     read.clamp(TOAST_TIMEOUT_MS, TOAST_MAX_TIMEOUT_MS)
 }
 
@@ -1580,15 +1603,20 @@ pub fn humanize_network_error(raw: &str, source: &str) -> String {
                 &[&source],
             )
         } else {
-            tr("⚠️ The connection to the catalog was interrupted. This happens when the \
+            tr(
+                "⚠️ The connection to the catalog was interrupted. This happens when the \
                 connection drops, or when access to it is blocked by a firewall, VPN or \
-                internet provider.")
+                internet provider.",
+            )
         };
     }
     if low.contains("unreachable") || low.contains("no route to host") {
         return if named {
-            // TRANSLATORS: %1 is a catalog name: AUR, KDE Store…
-            trf("⚠️ The network is unreachable — couldn't contact the %1 catalog.", &[&source])
+            trf(
+                // TRANSLATORS: %1 is a catalog name: AUR, KDE Store…
+                "⚠️ The network is unreachable — couldn't contact the %1 catalog.",
+                &[&source],
+            )
         } else {
             tr("⚠️ The network is unreachable — couldn't contact the catalog.")
         };
@@ -1603,8 +1631,11 @@ pub fn humanize_network_error(raw: &str, source: &str) -> String {
         };
     }
     if named {
-        // TRANSLATORS: %1 is a catalog name: AUR, KDE Store…
-        trf("⚠️ Couldn't contact the %1 catalog. Check your internet connection and try again.", &[&source])
+        trf(
+            // TRANSLATORS: %1 is a catalog name: AUR, KDE Store…
+            "⚠️ Couldn't contact the %1 catalog. Check your internet connection and try again.",
+            &[&source],
+        )
     } else {
         tr("⚠️ Couldn't contact the catalog. Check your internet connection and try again.")
     }
@@ -1874,7 +1905,7 @@ mod skin_extras_tests {
         assert!(is_dark_rgb(0x1b, 0x28, 0x38)); // steam_dark
         assert!(is_dark_rgb(0x1a, 0x05, 0x33)); // synthwave
         assert!(!is_dark_rgb(0xf4, 0xf5, 0xf6)); // light
-        // Exactly at the threshold: 128,128,128 — average 128, NOT dark anymore.
+                                                 // Exactly at the threshold: 128,128,128 — average 128, NOT dark anymore.
         assert!(!is_dark_rgb(128, 128, 128));
         assert!(is_dark_rgb(127, 128, 128));
         // Saturated yellow — where the two former criteria diverged.
@@ -1979,7 +2010,10 @@ mod skin_extras_tests {
                       previous desktop wallpaper back.";
         let t = toast_timeout_for_text(revert);
         assert!(t > TOAST_TIMEOUT_MS && t < TOAST_MAX_TIMEOUT_MS, "{t}");
-        assert_eq!(toast_timeout_for_text(&"ж".repeat(10_000)), TOAST_MAX_TIMEOUT_MS);
+        assert_eq!(
+            toast_timeout_for_text(&"ж".repeat(10_000)),
+            TOAST_MAX_TIMEOUT_MS
+        );
     }
 
     #[test]
@@ -2008,7 +2042,10 @@ mod skin_extras_tests {
         assert_eq!(toast_visible_height(800, &[(40, 700), (10, 500)]), 450);
         // Degenerate window — not below the minimum.
         assert_eq!(toast_visible_height(10, &[]), TOAST_MIN_VISIBLE_HEIGHT);
-        assert_eq!(toast_visible_height(800, &[(0, 0)]), TOAST_MIN_VISIBLE_HEIGHT);
+        assert_eq!(
+            toast_visible_height(800, &[(0, 0)]),
+            TOAST_MIN_VISIBLE_HEIGHT
+        );
     }
 
     #[test]
@@ -2045,9 +2082,13 @@ mod skin_extras_tests {
         assert_eq!(env.len(), 2);
         assert_eq!(env[0], ("QT_FORCE_STDERR_LOGGING", "1"));
         assert_eq!(env[1].0, "QT_MESSAGE_PATTERN");
-        assert!(env[1].1.starts_with("%{time yyyy-MM-dd hh:mm:ss.zzz} [%{pid}] "));
+        assert!(env[1]
+            .1
+            .starts_with("%{time yyyy-MM-dd hh:mm:ss.zzz} [%{pid}] "));
         assert!(env[1].1.contains("%{endif} qt: "));
-        assert!(env[1].1.ends_with("%{if-category}%{category}: %{endif}%{message}"));
+        assert!(env[1]
+            .1
+            .ends_with("%{if-category}%{category}: %{endif}%{message}"));
         assert!(!env[1].1.contains('\n'));
     }
 
@@ -2069,12 +2110,17 @@ mod skin_extras_tests {
         assert!(t("нечто непонятное").contains("Couldn't contact the AUR catalog"));
         // Without a catalog name — a phrase of its own, not a hole where the name was.
         assert!(humanize_network_error("", "").contains("contact the catalog."));
-        assert!(humanize_network_error("timed out", "").starts_with("⚠️ The catalog didn't respond"));
+        assert!(
+            humanize_network_error("timed out", "").starts_with("⚠️ The catalog didn't respond")
+        );
     }
 
     #[test]
     fn http_code_found_like_the_original_regex() {
-        assert_eq!(http_status_code("HTTP Error 503: nope").as_deref(), Some("503"));
+        assert_eq!(
+            http_status_code("HTTP Error 503: nope").as_deref(),
+            Some("503")
+        );
         assert_eq!(http_status_code("http error 404").as_deref(), Some("404"));
         // The space between words is optional and may be double — like the
         // original's regex (`HTTP\s*Error`).
@@ -2108,17 +2154,33 @@ mod tests {
 
     #[test]
     fn pre_blocks_read_left_to_right() {
-        assert_eq!(pre_left_to_right("<p>a</p><pre>\n{ }\n</pre>"), "<p>a</p><pre dir=\"ltr\" align=\"left\">\n{ }\n</pre>");
-        assert_eq!(pre_left_to_right("<PRE class=\"cmd\">x</PRE>"), "<PRE dir=\"ltr\" align=\"left\" class=\"cmd\">x</PRE>");
+        assert_eq!(
+            pre_left_to_right("<p>a</p><pre>\n{ }\n</pre>"),
+            "<p>a</p><pre dir=\"ltr\" align=\"left\">\n{ }\n</pre>"
+        );
+        assert_eq!(
+            pre_left_to_right("<PRE class=\"cmd\">x</PRE>"),
+            "<PRE dir=\"ltr\" align=\"left\" class=\"cmd\">x</PRE>"
+        );
         // Already with a direction, foreign tags starting with «pre» and text without tags — as is.
-        for same in ["<pre dir=\"rtl\">x</pre>", "<prefix>x</prefix>", "<preview/>", "текст", "", "<pre"] {
+        for same in [
+            "<pre dir=\"rtl\">x</pre>",
+            "<prefix>x</prefix>",
+            "<preview/>",
+            "текст",
+            "",
+            "<pre",
+        ] {
             assert_eq!(pre_left_to_right(same), same);
         }
         // A repeated pass adds nothing.
         let once = pre_left_to_right("<pre>a</pre><pre>b</pre>");
         assert_eq!(once.matches("dir=").count(), 2);
         assert_eq!(pre_left_to_right(&once), once);
-        assert_eq!(dialog_pre("x"), "<pre dir=\"ltr\" align=\"left\" style=\"white-space: pre-wrap\">x</pre>");
+        assert_eq!(
+            dialog_pre("x"),
+            "<pre dir=\"ltr\" align=\"left\" style=\"white-space: pre-wrap\">x</pre>"
+        );
         assert_eq!(pre_left_to_right(&dialog_pre("x")), dialog_pre("x"));
     }
 }

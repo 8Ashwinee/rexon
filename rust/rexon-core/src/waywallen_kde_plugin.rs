@@ -129,9 +129,13 @@ pub fn find_runtime_so(base: &str, preferred_rel: Option<&str>) -> Option<String
     let mut found: Vec<String> = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in entries.flatten() {
-            let Ok(kind) = entry.file_type() else { continue };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             let path = entry.path();
             if kind.is_dir() {
                 stack.push(path);
@@ -158,7 +162,12 @@ pub const DISPLAY_ITEM_QML_NAME: &str = "PluginDisplay.qml";
 pub fn display_item_qml_of(runtime_so: &str) -> Option<String> {
     let module_dir = std::path::Path::new(runtime_so).parent()?;
     let ui_dir = module_dir.parent()?;
-    Some(ui_dir.join(DISPLAY_ITEM_QML_NAME).to_string_lossy().into_owned())
+    Some(
+        ui_dir
+            .join(DISPLAY_ITEM_QML_NAME)
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Where to look for the package with the output element for the output host client on X11:
@@ -190,14 +199,17 @@ pub const DISPLAY_MODULE_QMLDIR_REL: &str = "Waywallen/Display/qmldir";
 /// The wrapper for the packaged module (the same as upstream's `Wrapper/PluginDisplay.qml`
 /// of a system build). The host writes it into a file of its own
 /// ([`system_display_wrapper_path`]): the Loader of the host page takes an address.
-pub const SYSTEM_DISPLAY_WRAPPER_QML: &str = "import QtQuick\nimport Waywallen.Display as WW\n\nWW.WaywallenDisplay {}\n";
+pub const SYSTEM_DISPLAY_WRAPPER_QML: &str =
+    "import QtQuick\nimport Waywallen.Display as WW\n\nWW.WaywallenDisplay {}\n";
 
 /// QML import directories where the packaged module may lie: `$QML_IMPORT_PATH`,
 /// `$QML2_IMPORT_PATH` (absolute entries, in order), then the distribution locations
 /// of Qt 6 ([`crate::kdecoration::QML_IMPORT_DIRS`]).
 pub fn qml_import_dirs(qml_import_path: &str, qml2_import_path: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let env_dirs = qml_import_path.split(':').chain(qml2_import_path.split(':'));
+    let env_dirs = qml_import_path
+        .split(':')
+        .chain(qml2_import_path.split(':'));
     for dir in env_dirs.chain(crate::kdecoration::QML_IMPORT_DIRS.iter().copied()) {
         let dir = dir.trim_end_matches('/');
         if dir.starts_with('/') && !out.iter().any(|d| d == dir) {
@@ -214,7 +226,8 @@ pub fn system_display_wrapper_path(xdg_runtime_dir: &str, home: &str) -> Option<
     if xdg_runtime_dir.starts_with('/') {
         return Some(join(&[xdg_runtime_dir.trim_end_matches('/'), name]));
     }
-    home.starts_with('/').then(|| join(&[home.trim_end_matches('/'), ".cache/rexon", name]))
+    home.starts_with('/')
+        .then(|| join(&[home.trim_end_matches('/'), ".cache/rexon", name]))
 }
 
 /// Where the X11 host takes the output element from.
@@ -247,9 +260,13 @@ pub fn pick_display_item(
     plasmoid_wrappers: &[String],
     is_file: &dyn Fn(&str) -> bool,
 ) -> Option<DisplayItemSource> {
-    let module = import_dirs.iter().any(|d| is_file(&join(&[d, DISPLAY_MODULE_QMLDIR_REL])));
+    let module = import_dirs
+        .iter()
+        .any(|d| is_file(&join(&[d, DISPLAY_MODULE_QMLDIR_REL])));
     if let (true, Some(wrapper)) = (module, wrapper_path) {
-        return Some(DisplayItemSource::SystemModule { wrapper: wrapper.to_string() });
+        return Some(DisplayItemSource::SystemModule {
+            wrapper: wrapper.to_string(),
+        });
     }
     plasmoid_wrappers
         .iter()
@@ -479,10 +496,19 @@ pub fn install_or_upgrade(
     };
 
     let Some(tool) = tool else {
-        return fail(calls, crate::i18n::tr("kpackagetool6 was not found — KDE Plasma 6 is required"));
+        return fail(
+            calls,
+            crate::i18n::tr("kpackagetool6 was not found — KDE Plasma 6 is required"),
+        );
     };
     if !bundle_valid {
-        return fail(calls, crate::i18n::trf("the bundled plugin package was not found: %1", &[&bundle_dir]));
+        return fail(
+            calls,
+            crate::i18n::trf(
+                "the bundled plugin package was not found: %1",
+                &[&bundle_dir],
+            ),
+        );
     }
 
     // No-op: the same plugin of the same version is already installed.
@@ -501,7 +527,10 @@ pub fn install_or_upgrade(
     let mut r = {
         let argv = kp_argv(tool, op, bundle_dir);
         let out = run(&argv);
-        calls.push(KpCall { argv, timeout_secs: KPACKAGETOOL_TIMEOUT });
+        calls.push(KpCall {
+            argv,
+            timeout_secs: KPACKAGETOOL_TIMEOUT,
+        });
         out
     };
 
@@ -510,15 +539,25 @@ pub fn install_or_upgrade(
         if installed {
             let rm = kp_argv(tool, "-r", PLUGIN_ID);
             run(&rm); // the result of -r is ignored (as in Python)
-            calls.push(KpCall { argv: rm, timeout_secs: KPACKAGETOOL_TIMEOUT });
+            calls.push(KpCall {
+                argv: rm,
+                timeout_secs: KPACKAGETOOL_TIMEOUT,
+            });
             let ins = kp_argv(tool, "-i", bundle_dir);
             r = run(&ins);
-            calls.push(KpCall { argv: ins, timeout_secs: KPACKAGETOOL_TIMEOUT });
+            calls.push(KpCall {
+                argv: ins,
+                timeout_secs: KPACKAGETOOL_TIMEOUT,
+            });
         }
         if r.rc != 0 {
             // As in Python: op stays the original one here ("-u" on fallback);
             // (stderr if non-empty, otherwise stdout).strip().
-            let detail = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+            let detail = if r.stderr.is_empty() {
+                &r.stdout
+            } else {
+                &r.stderr
+            };
             return fail(
                 calls,
                 format!("kpackagetool6 {op} rc={}: {}", r.rc, detail.trim()),
@@ -526,7 +565,11 @@ pub fn install_or_upgrade(
         }
     }
 
-    let verb = if installed { "обновлён" } else { "установлен" };
+    let verb = if installed {
+        "обновлён"
+    } else {
+        "установлен"
+    };
     InstallOutcome {
         calls,
         ok: true,
@@ -763,13 +806,21 @@ impl RefreshDecision {
 /// at a normal Rexon startup it goes no further. The "newer /
 /// older / foreign" decision belongs to the shared version guard [`plan_plugin`] (without the person's
 /// consent: we silently install only what would also be installed on apply).
-pub fn refresh_decision(check: &PluginCheck, tool_found: bool, bundle_valid: bool) -> RefreshDecision {
+pub fn refresh_decision(
+    check: &PluginCheck,
+    tool_found: bool,
+    bundle_valid: bool,
+) -> RefreshDecision {
     if !check.installed.present {
         return RefreshDecision::NotInstalled;
     }
     if check.system.present {
         let ours = check.installed.vendor_version.is_some() || check.installed.marker;
-        return if ours { RefreshDecision::RemoveUserCopy } else { RefreshDecision::UpToDate };
+        return if ours {
+            RefreshDecision::RemoveUserCopy
+        } else {
+            RefreshDecision::UpToDate
+        };
     }
     if check.bundle_sha.is_some() && check.installed.runtime_sha == check.bundle_sha {
         return RefreshDecision::UpToDate;
@@ -780,7 +831,10 @@ pub fn refresh_decision(check: &PluginCheck, tool_found: bool, bundle_valid: boo
     if !bundle_valid {
         return RefreshDecision::NoBundle;
     }
-    let silent = PluginCheck { consent: false, ..check.clone() };
+    let silent = PluginCheck {
+        consent: false,
+        ..check.clone()
+    };
     match plan_plugin(&silent).action {
         PluginAction::Upgrade | PluginAction::Install => RefreshDecision::Upgrade,
         PluginAction::Keep => RefreshDecision::UpToDate,
@@ -912,7 +966,9 @@ pub fn no_displays_hint_in(
             "Wallpaper Engine wallpapers can't be shown in this session: its window manager \
              doesn't support live wallpapers, so “Apply” stays unavailable.",
         ),
-        WallpaperBackend::KdePlugin | WallpaperBackend::DaemonLayerShell | WallpaperBackend::X11Subprocess => String::new(),
+        WallpaperBackend::KdePlugin
+        | WallpaperBackend::DaemonLayerShell
+        | WallpaperBackend::X11Subprocess => String::new(),
     }
 }
 
@@ -940,9 +996,10 @@ pub fn track_displays(
             *ids = next;
             changed
         }
-        Some(Payload::DisplayChanged(changed)) => {
-            changed.display.as_ref().is_some_and(|d| ids.insert(d.display_id))
-        }
+        Some(Payload::DisplayChanged(changed)) => changed
+            .display
+            .as_ref()
+            .is_some_and(|d| ids.insert(d.display_id)),
         Some(Payload::DisplayRemoved(removed)) => ids.remove(&removed.display_id),
         _ => false,
     }
@@ -1002,7 +1059,10 @@ pub fn parse_plugins_by_desktop(stdout: &str) -> Vec<DesktopPlugin> {
             let (id, plugin) = item.trim().split_once('=')?;
             let desktop_id = id.trim().parse().ok()?;
             let plugin = plugin.trim();
-            (!plugin.is_empty()).then(|| DesktopPlugin { desktop_id, plugin: plugin.to_string() })
+            (!plugin.is_empty()).then(|| DesktopPlugin {
+                desktop_id,
+                plugin: plugin.to_string(),
+            })
         })
         .collect()
 }
@@ -1011,7 +1071,9 @@ pub fn parse_plugins_by_desktop(stdout: &str) -> Vec<DesktopPlugin> {
 /// digits, `.`, `_`, `-`). Anything else does not get into the rollback.
 fn plugin_id_is_safe(plugin: &str) -> bool {
     !plugin.is_empty()
-        && plugin.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        && plugin
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 /// Rollback JS: for desktops where our plugin currently stands, bring back the previous one.
@@ -1152,7 +1214,9 @@ impl ApplyWatch {
                 }
                 WatchVerdict::Keep
             }
-            Some(Payload::RendererRemoved(removed)) => self.on_renderer_removed(&removed.renderer_id),
+            Some(Payload::RendererRemoved(removed)) => {
+                self.on_renderer_removed(&removed.renderer_id)
+            }
             _ => WatchVerdict::Keep,
         }
     }
@@ -1171,7 +1235,11 @@ impl ApplyWatch {
     /// The daemon removed a renderer. If it is ours, it crashed without starting to show.
     pub fn on_renderer_removed(&mut self, renderer_id: &str) -> WatchVerdict {
         if let Some(ours) = &self.renderer_id {
-            return if ours == renderer_id { WatchVerdict::Revert } else { WatchVerdict::Keep };
+            return if ours == renderer_id {
+                WatchVerdict::Revert
+            } else {
+                WatchVerdict::Keep
+            };
         }
         self.announced.remove(renderer_id);
         if !self.shown.contains(renderer_id) {
@@ -1214,7 +1282,11 @@ impl ApplyWatch {
 
     /// Clock tick: `elapsed_ms` — since the frame was sent.
     pub fn on_tick(&self, elapsed_ms: u64) -> WatchVerdict {
-        let limit = if self.answered { FIRST_FRAME_WATCH_MS } else { HOLD_TIMEOUT_MS + FIRST_FRAME_WATCH_MS };
+        let limit = if self.answered {
+            FIRST_FRAME_WATCH_MS
+        } else {
+            HOLD_TIMEOUT_MS + FIRST_FRAME_WATCH_MS
+        };
         if elapsed_ms >= limit {
             WatchVerdict::Done
         } else {
@@ -1334,7 +1406,10 @@ pub const KNOWN_RUNTIME_SHA: &[(&str, &str)] = &[
 
 /// Plugin version by the hash of its runtime (see [`KNOWN_RUNTIME_SHA`]).
 pub fn version_from_runtime_sha(sha: &str) -> Option<&'static str> {
-    KNOWN_RUNTIME_SHA.iter().find(|(s, _)| *s == sha).map(|(_, v)| *v)
+    KNOWN_RUNTIME_SHA
+        .iter()
+        .find(|(s, _)| *s == sha)
+        .map(|(_, v)| *v)
 }
 
 /// The display protocol spoken by a plugin of a given version: lines "from this
@@ -1516,7 +1591,11 @@ impl PluginAction {
 /// OUTSIDE `plasma/wallpapers` (Plasma would still see a renamed directory there by
 /// its `metadata.json`). `stamp` — local time (`qt_app::Timestamp::file_stamp`).
 pub fn user_copy_backup_dir(home: &str, stamp: &str) -> String {
-    join(&[home.trim_end_matches('/'), ".local/share/waywallen", &format!("plasmoid-{PLUGIN_ID}.bak-{stamp}")])
+    join(&[
+        home.trim_end_matches('/'),
+        ".local/share/waywallen",
+        &format!("plasmoid-{PLUGIN_ID}.bak-{stamp}"),
+    ])
 }
 
 /// Message to the person about the wallpaper plugin (the decision is here, showing it is the tab's job).
@@ -1629,7 +1708,11 @@ impl PluginNotice {
                 };
                 format!("{head} {tail}")
             }
-            PluginNotice::BundleIncompatible { bundle_version, daemon_version, bundle_older } => {
+            PluginNotice::BundleIncompatible {
+                bundle_version,
+                daemon_version,
+                bundle_older,
+            } => {
                 if *bundle_older {
                     trf(
                         "The waywallen engine %1 is newer than the Plasma wallpaper \
@@ -1645,7 +1728,11 @@ impl PluginNotice {
                     )
                 }
             }
-            PluginNotice::SystemIncompatible { plugin_version, daemon_version, plugin_older } => {
+            PluginNotice::SystemIncompatible {
+                plugin_version,
+                daemon_version,
+                plugin_older,
+            } => {
                 let head = trf(
                     "The installed %1 package (version %2) does not work with the waywallen \
                      engine %3, so live wallpapers are not shown.",
@@ -1708,7 +1795,10 @@ pub fn install_rexon_version_label() -> String {
 
 /// Installing by consent failed; `reason` — the raw answer of kpackagetool6.
 pub fn install_failed_text(reason: &str) -> String {
-    crate::i18n::trf("Could not install the Plasma wallpaper plugin: %1", &[&reason])
+    crate::i18n::trf(
+        "Could not install the Plasma wallpaper plugin: %1",
+        &[&reason],
+    )
 }
 
 /// The decision about the plugin.
@@ -1741,7 +1831,10 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
 
     let inst = &c.installed;
     let installed_version = inst.vendor_version.clone().or_else(|| {
-        inst.runtime_sha.as_deref().and_then(version_from_runtime_sha).map(str::to_string)
+        inst.runtime_sha
+            .as_deref()
+            .and_then(version_from_runtime_sha)
+            .map(str::to_string)
     });
     let ours = inst.vendor_version.is_some() || inst.marker;
     let daemon = c.daemon_version.as_deref();
@@ -1835,7 +1928,11 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
                 "a foreign copy in ~/.local hides the packaged plugin: not touched without consent",
             );
         }
-        return packaged(PluginAction::UseSystem, sys_notice, "packaged plugin: nothing to install");
+        return packaged(
+            PluginAction::UseSystem,
+            sys_notice,
+            "packaged plugin: nothing to install",
+        );
     }
 
     // A distribution build of Rexon carries no plugin: the package brings it.
@@ -1851,7 +1948,10 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
         if needs && c.package_failed && !c.consent {
             return package(
                 PluginAction::NeedPackage,
-                Some(PluginNotice::PackageMissing { package: PACKAGE_NAME.to_string(), reason: String::new() }),
+                Some(PluginNotice::PackageMissing {
+                    package: PACKAGE_NAME.to_string(),
+                    reason: String::new(),
+                }),
                 "no packaged plugin, installing the package already failed: not retried by itself",
             );
         }
@@ -1866,8 +1966,15 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
                 },
             );
         }
-        let notice = (installed_ok == Some(false)).then(|| PluginNotice::PackageMissing { package: PACKAGE_NAME.to_string(), reason: String::new() });
-        return plan(PluginAction::Keep, notice, "a foreign copy and no bundle: not touched without consent");
+        let notice = (installed_ok == Some(false)).then(|| PluginNotice::PackageMissing {
+            package: PACKAGE_NAME.to_string(),
+            reason: String::new(),
+        });
+        return plan(
+            PluginAction::Keep,
+            notice,
+            "a foreign copy and no bundle: not touched without consent",
+        );
     }
 
     if !inst.present {
@@ -1892,12 +1999,17 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
                     "по согласию: установленный новее, но не подходит к демону",
                 );
             }
-            keep(PluginAction::KeepNewer, "установленный новее бандла — не трогаем")
+            keep(
+                PluginAction::KeepNewer,
+                "установленный новее бандла — не трогаем",
+            )
         }
         Some(Ordering::Equal) if same_runtime || !ours => {
             keep(PluginAction::Keep, "та же версия — ничего не делаем")
         }
-        Some(Ordering::Equal) => upgrade("та же версия, другое содержимое (наши правки) — освежаем"),
+        Some(Ordering::Equal) => {
+            upgrade("та же версия, другое содержимое (наши правки) — освежаем")
+        }
         Some(Ordering::Less) => upgrade("установленный старее — обновляем"),
         None if same_runtime => keep(PluginAction::Keep, "тот же рантайм — ничего не делаем"),
         None if c.bundle_version.is_none() => {
@@ -1906,7 +2018,10 @@ pub fn plan_plugin(c: &PluginCheck) -> PluginPlan {
         None if c.consent => upgrade("по согласию человека — ставим версию Rexon"),
         None if ours => upgrade("наш прежний без vendor.toml — обновляем"),
         None => {
-            let mut p = keep(PluginAction::AskForeign, "чужой, версия неизвестна — спрашиваем");
+            let mut p = keep(
+                PluginAction::AskForeign,
+                "чужой, версия неизвестна — спрашиваем",
+            );
             if p.notice.is_none() {
                 p.notice = Some(PluginNotice::ForeignUnknown);
             }
@@ -1948,6 +2063,10 @@ mod tests {
         assert_eq!(got, deep.join(RUNTIME_SO_NAME).to_string_lossy());
 
         std::fs::remove_dir_all(&base).unwrap();
-        assert_eq!(find_runtime_so(base_s, None), None, "нет пакета — нет рантайма");
+        assert_eq!(
+            find_runtime_so(base_s, None),
+            None,
+            "нет пакета — нет рантайма"
+        );
     }
 }

@@ -113,7 +113,13 @@ pub struct ExpectedSetting {
 
 impl ExpectedSetting {
     const fn new(key: &'static str, value_type: Option<i32>) -> Self {
-        Self { key, value_type, choices: None, note: "", only_types: &[] }
+        Self {
+            key,
+            value_type,
+            choices: None,
+            note: "",
+            only_types: &[],
+        }
     }
     const fn for_types(mut self, types: &'static [&'static str]) -> Self {
         self.only_types = types;
@@ -144,8 +150,7 @@ pub const REXON_SETTING_REGISTRY: &[ExpectedSetting] = &[
     ExpectedSetting::new("enable_audio", Some(4)),
     ExpectedSetting::new("volume", Some(1)),
     ExpectedSetting::new("fps", Some(1)),
-    ExpectedSetting::new("hwdec", Some(3))
-        .with_choices(&["auto", "vaapi", "vulkan", "none"]),
+    ExpectedSetting::new("hwdec", Some(3)).with_choices(&["auto", "vaapi", "vulkan", "none"]),
     // resolution: the engine returns a special type (an enum preset), the UI
     // draws it as preset chips → the type is NOT checked (value_type = None).
     // Since waywallen 0.5.0 image/video presets came as a choices list (-2
@@ -251,7 +256,10 @@ impl ParityReport {
     }
 
     pub fn warning_count(&self) -> usize {
-        self.issues.iter().filter(|i| i.severity() == "warning").count()
+        self.issues
+            .iter()
+            .filter(|i| i.severity() == "warning")
+            .count()
     }
 
     /// Setting keys of the given renderer.
@@ -263,7 +271,11 @@ impl ParityReport {
     }
 
     fn set_engine_keys(&mut self, renderer: &str, keys: Vec<String>) {
-        match self.engine_keys.iter_mut().find(|(name, _)| name == renderer) {
+        match self
+            .engine_keys
+            .iter_mut()
+            .find(|(name, _)| name == renderer)
+        {
             Some(slot) => slot.1 = keys,
             None => self.engine_keys.push((renderer.to_string(), keys)),
         }
@@ -284,7 +296,10 @@ pub fn compare_schema(resp: &pb::RendererPluginListResponse) -> ParityReport {
 
     for ri in &resp.renderers {
         report.renderers.push(ri.name.clone());
-        report.set_engine_keys(&ri.name, ri.settings.iter().map(|s| s.key.clone()).collect());
+        report.set_engine_keys(
+            &ri.name,
+            ri.settings.iter().map(|s| s.key.clone()).collect(),
+        );
         for s in &ri.settings {
             if !seen_keys.contains(&s.key.as_str()) {
                 seen_keys.push(&s.key);
@@ -366,11 +381,13 @@ the widget may be drawn as a plain field",
     //    plugin gave four mismatches out of nowhere (bench snapshot 10.10.2026).
     for exp in REXON_SETTING_REGISTRY {
         if !seen_keys.contains(&exp.key) {
-            if !exp.only_types.is_empty()
-                && !exp.only_types.iter().any(|t| serves_type(resp, t))
-            {
+            if !exp.only_types.is_empty() && !exp.only_types.iter().any(|t| serves_type(resp, t)) {
                 let label = exp.only_types.join(", ");
-                match report.unchecked.iter_mut().find(|(types, _)| *types == label) {
+                match report
+                    .unchecked
+                    .iter_mut()
+                    .find(|(types, _)| *types == label)
+                {
                     Some(slot) => slot.1.push(exp.key.to_string()),
                     None => report.unchecked.push((label, vec![exp.key.to_string()])),
                 }
@@ -428,7 +445,11 @@ fn py_str_list(items: &[&str]) -> String {
 }
 
 fn py_repr_str(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for ch in s.chars() {
@@ -455,7 +476,10 @@ pub fn render_report_text(report: &ParityReport) -> String {
         "Engine wallpaper types: %1",
         &[&join_or_dash(&report.supported_types)],
     ));
-    lines.push(crate::i18n::trf("Renderers: %1", &[&join_or_dash(&report.renderers)]));
+    lines.push(crate::i18n::trf(
+        "Renderers: %1",
+        &[&join_or_dash(&report.renderers)],
+    ));
     if report.issues.is_empty() {
         lines.push(crate::i18n::tr("UI parity: no differences found ✅"));
     } else {
@@ -465,7 +489,11 @@ pub fn render_report_text(report: &ParityReport) -> String {
         ));
     }
     for it in &report.issues {
-        let tag = if it.severity() == "warning" { "⚠️" } else { "•" };
+        let tag = if it.severity() == "warning" {
+            "⚠️"
+        } else {
+            "•"
+        };
         let where_ = if it.renderer.is_empty() {
             String::new()
         } else {

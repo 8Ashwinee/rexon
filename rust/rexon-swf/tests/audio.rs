@@ -38,10 +38,17 @@ fn slider_linear_like_video_and_zero_is_silent() {
         "четверть ползунка дала {:.3} уровня вместо 0,25",
         quarter / loud
     );
-    assert_eq!((zero, zpeak), (0.0, 0.0), "ноль обязан быть тишиной, а не «очень тихо»");
+    assert_eq!(
+        (zero, zpeak),
+        (0.0, 0.0),
+        "ноль обязан быть тишиной, а не «очень тихо»"
+    );
 }
 
 #[test]
 fn missing_movie_is_error() {
-    assert!(matches!(rexon_swf::probe_audio(Path::new("/nonexistent.swf"), 1.0, 1.0), Err(rexon_swf::Error::MovieLoad(_))));
+    assert!(matches!(
+        rexon_swf::probe_audio(Path::new("/nonexistent.swf"), 1.0, 1.0),
+        Err(rexon_swf::Error::MovieLoad(_))
+    ));
 }

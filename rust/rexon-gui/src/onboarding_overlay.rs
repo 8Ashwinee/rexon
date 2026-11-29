@@ -92,8 +92,13 @@ pub mod qobject {
 
         /// Cut-out around the target: `{valid, x, y, width, height}`.
         #[qinvokable]
-        fn hole(self: &OnboardingModel, x: i32, y: i32, width: i32, height: i32)
-            -> QMap_QString_QVariant;
+        fn hole(
+            self: &OnboardingModel,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+        ) -> QMap_QString_QVariant;
 
         /// Card position in the overlay: `{x, y}`.
         #[qinvokable]
@@ -198,7 +203,9 @@ fn registry() -> &'static Mutex<(u64, Vec<(u64, Notify)>)> {
 /// is open in the Python host or as a standalone window), and the caller is
 /// obliged to tell the user so.
 pub fn request_replay() -> bool {
-    let mut reg = registry().lock().expect("the onboarding registry is not poisoned");
+    let mut reg = registry()
+        .lock()
+        .expect("the onboarding registry is not poisoned");
     let mut told = 0usize;
     reg.1.retain(|(_, notify)| match notify() {
         Ok(()) => {
@@ -224,7 +231,9 @@ impl Drop for OnboardingModelRust {
     fn drop(&mut self) {
         crate::skin::unwatch(self.skin_watch);
         if self.replay_watch != 0 {
-            let mut reg = registry().lock().expect("the onboarding registry is not poisoned");
+            let mut reg = registry()
+                .lock()
+                .expect("the onboarding registry is not poisoned");
             reg.1.retain(|(id, _)| *id != self.replay_watch);
         }
     }
@@ -238,18 +247,20 @@ impl cxx_qt::Initialize for qobject::OnboardingModel {
         );
         let handle = self.as_ref().get_ref().qt_thread();
         let replay = {
-            let mut reg = registry().lock().expect("the onboarding registry is not poisoned");
+            let mut reg = registry()
+                .lock()
+                .expect("the onboarding registry is not poisoned");
             reg.0 += 1;
             let id = reg.0;
             reg.1.push((
                 id,
-                Box::new(move || {
-                    match handle.queue(qobject::OnboardingModel::replay_requested) {
+                Box::new(
+                    move || match handle.queue(qobject::OnboardingModel::replay_requested) {
                         Ok(()) => Ok(()),
                         Err(cxx_qt::ThreadingQueueError::ObjectDestroyed) => Err(()),
                         Err(_) => Ok(()),
-                    }
-                }),
+                    },
+                ),
             ));
             id
         };

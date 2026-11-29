@@ -276,17 +276,29 @@ pub mod qobject {
         /// question with warnings, then the packages and the autostart line).
         #[qinvokable]
         #[cxx_name = "shellInstall"]
-        fn shell_install(self: Pin<&mut DesktopsActions>, de_id: &QString, shell_id: &QString) -> bool;
+        fn shell_install(
+            self: Pin<&mut DesktopsActions>,
+            de_id: &QString,
+            shell_id: &QString,
+        ) -> bool;
 
         /// Log into the compositor with the shell (logging out of the session).
         #[qinvokable]
         #[cxx_name = "shellSwitch"]
-        fn shell_switch(self: Pin<&mut DesktopsActions>, de_id: &QString, shell_id: &QString) -> bool;
+        fn shell_switch(
+            self: Pin<&mut DesktopsActions>,
+            de_id: &QString,
+            shell_id: &QString,
+        ) -> bool;
 
         /// Remove the shell from the compositor; the desktop itself stays.
         #[qinvokable]
         #[cxx_name = "shellRemove"]
-        fn shell_remove(self: Pin<&mut DesktopsActions>, de_id: &QString, shell_id: &QString) -> bool;
+        fn shell_remove(
+            self: Pin<&mut DesktopsActions>,
+            de_id: &QString,
+            shell_id: &QString,
+        ) -> bool;
 
         /// Ask for the version of the desktop's representative package in the
         /// repositories. The answer comes with the `versionReady` signal.
@@ -357,17 +369,17 @@ use cxx_qt::{CxxQtThread, CxxQtType, Threading, ThreadingQueueError};
 use cxx_qt_lib::{QList, QMap, QMapPair_QString_QVariant, QString, QVariant};
 
 use rexon_core::de_progress as dp;
+use rexon_core::deepin_treeland as dt;
 use rexon_core::distro_looks as dl;
 use rexon_core::qt_compare as qc;
 use rexon_core::qt_desktops as qd;
-use rexon_core::system;
-use rexon_core::system_de_exec as dx;
-use rexon_core::shell_bundle as sb;
-use rexon_core::system::DesktopShell;
-use rexon_core::deepin_treeland as dt;
 use rexon_core::repo_rebuild;
 use rexon_core::screensaver_guard as sg;
+use rexon_core::shell_bundle as sb;
 use rexon_core::steamos_sysext as sx;
+use rexon_core::system;
+use rexon_core::system::DesktopShell;
+use rexon_core::system_de_exec as dx;
 use rexon_core::system_plan;
 use rexon_core::utils;
 
@@ -504,8 +516,14 @@ impl OpView {
         m.insert(QString::from("barMax"), QVariant::from(&dp::BAR_MAX));
         m.insert(QString::from("current"), s(&self.current));
         m.insert(QString::from("closeText"), s(&self.close_text));
-        m.insert(QString::from("closeEnabled"), QVariant::from(&self.close_enabled));
-        m.insert(QString::from("cancellable"), QVariant::from(&self.cancellable));
+        m.insert(
+            QString::from("closeEnabled"),
+            QVariant::from(&self.close_enabled),
+        );
+        m.insert(
+            QString::from("cancellable"),
+            QVariant::from(&self.cancellable),
+        );
         m.insert(QString::from("resultText"), s(&self.result_text));
         m.insert(QString::from("danger"), QVariant::from(&self.danger));
         let or = |own: &str, fallback: String| {
@@ -515,19 +533,37 @@ impl OpView {
                 own.to_string()
             }
         };
-        m.insert(QString::from("yesText"), s(&or(&self.yes_text, dx::dialog_yes())));
-        m.insert(QString::from("noText"), s(&or(&self.no_text, dx::dialog_no())));
+        m.insert(
+            QString::from("yesText"),
+            s(&or(&self.yes_text, dx::dialog_yes())),
+        );
+        m.insert(
+            QString::from("noText"),
+            s(&or(&self.no_text, dx::dialog_no())),
+        );
         m.insert(QString::from("okText"), s(&dp::confirm_blocked_button()));
         m.insert(QString::from("cancelText"), s(&dx::dialog_cancel()));
         if self.phase == "password" {
-            m.insert(QString::from("passwordNewText"), s(&sx::password_field_new()));
-            m.insert(QString::from("passwordRepeatText"), s(&sx::password_field_repeat()));
+            m.insert(
+                QString::from("passwordNewText"),
+                s(&sx::password_field_new()),
+            );
+            m.insert(
+                QString::from("passwordRepeatText"),
+                s(&sx::password_field_repeat()),
+            );
         }
         m.insert(QString::from("passwordError"), s(&self.password_error));
-        m.insert(QString::from("passwordBusy"), QVariant::from(&self.password_busy));
+        m.insert(
+            QString::from("passwordBusy"),
+            QVariant::from(&self.password_busy),
+        );
         m.insert(QString::from("optionText"), s(&self.option_text));
         m.insert(QString::from("optionHint"), s(&self.option_hint));
-        m.insert(QString::from("optionChecked"), QVariant::from(&self.option_checked));
+        m.insert(
+            QString::from("optionChecked"),
+            QVariant::from(&self.option_checked),
+        );
         let mut choices = QList::<QVariant>::default();
         for c in &self.choices {
             let mut options = QList::<QVariant>::default();
@@ -577,7 +613,11 @@ impl OpView {
 
     /// The outcome of the operation. `result` is the note under the log on
     /// success. Returns a line for the window's log, if there is one.
-    pub(crate) fn apply_done(&mut self, outcome: &dx::DeOpOutcome, result: String) -> Option<String> {
+    pub(crate) fn apply_done(
+        &mut self,
+        outcome: &dx::DeOpOutcome,
+        result: String,
+    ) -> Option<String> {
         let done = dp::on_done(outcome.ok, &outcome.message);
         self.phase = "done".to_string();
         if let Some(bar) = done.bar {
@@ -690,7 +730,9 @@ enum Job {
     Switch(String),
     Remove(String),
     Rebuild(Vec<String>),
-    Treeland { update: bool },
+    Treeland {
+        update: bool,
+    },
     Shell(ShellJob, String, DesktopShell),
     /// The look, the plan (`None` — nothing to apply), what to revert first,
     /// the desktop.
@@ -831,7 +873,10 @@ impl qobject::DesktopsActions {
         let versions = self.as_ref().get_ref().rust().versions.clone();
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
-            let cached = versions.lock().ok().and_then(|map| map.get(&de_id).cloned());
+            let cached = versions
+                .lock()
+                .ok()
+                .and_then(|map| map.get(&de_id).cloned());
             let available = match cached {
                 Some(v) => v,
                 None => {
@@ -852,7 +897,10 @@ impl qobject::DesktopsActions {
             });
             if let Err(e) = queued {
                 if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                    rexon_core::log_warn!("desktops", "версия установленного стола не доставлена странице: {e:?}");
+                    rexon_core::log_warn!(
+                        "desktops",
+                        "версия установленного стола не доставлена странице: {e:?}"
+                    );
                 }
             }
         });
@@ -956,7 +1004,8 @@ impl qobject::DesktopsActions {
             // (risk signals for the card's warning line).
             // Also here — the AUR add-on of a Wayland session (none for now; for MATE
             // (Polo)): the question window shows its risk signals without the network.
-            let session_aur = system::session_aur_packages(&de_id, family, system::SessionKind::Wayland);
+            let session_aur =
+                system::session_aur_packages(&de_id, family, system::SessionKind::Wayland);
             if !installed {
                 let mut names = system::get_aur_packages(&de_id, family);
                 names.extend(session_aur.iter().cloned());
@@ -987,7 +1036,10 @@ impl qobject::DesktopsActions {
             let candidates = repo_rebuild::find_candidates_live(&broken);
             // A conflict with another branch of the same program (River 0.5) — a
             // replacement button with a question.
-            let swaps = preview.as_ref().map(system_plan::conflict_swaps).unwrap_or_default();
+            let swaps = preview
+                .as_ref()
+                .map(system_plan::conflict_swaps)
+                .unwrap_or_default();
             let (button, hint) = offer_texts(
                 treeland.offer.as_ref(),
                 &swaps,
@@ -1035,7 +1087,10 @@ impl qobject::DesktopsActions {
             });
             if let Err(e) = queued {
                 if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                    rexon_core::log_warn!("desktops", "состав пакетов стола не доставлен странице: {e:?}");
+                    rexon_core::log_warn!(
+                        "desktops",
+                        "состав пакетов стола не доставлен странице: {e:?}"
+                    );
                 }
             }
         });
@@ -1085,7 +1140,12 @@ impl qobject::DesktopsActions {
             return false;
         };
         let current = current_de().unwrap_or_default();
-        if self.as_mut().refused_on_steamos("repair", &de_id, &current, &qd::repair_texts(&name).operation_title) {
+        if self.as_mut().refused_on_steamos(
+            "repair",
+            &de_id,
+            &current,
+            &qd::repair_texts(&name).operation_title,
+        ) {
             return false;
         }
         self.ask_install(&de_id, qd::repair_texts(&name), Vec::new(), None, None);
@@ -1095,12 +1155,21 @@ impl qobject::DesktopsActions {
     /// SteamOS: a button the card shows as inactive
     /// (`qd::steamos_button_block`) does not go further on a direct call either
     /// — a window with the same reason. `true` means refused.
-    fn refused_on_steamos(mut self: Pin<&mut Self>, kind: &str, de_id: &str, current: &str, operation_title: &str) -> bool {
+    fn refused_on_steamos(
+        mut self: Pin<&mut Self>,
+        kind: &str,
+        de_id: &str,
+        current: &str,
+        operation_title: &str,
+    ) -> bool {
         let steamos = rexon_core::distro_compat::running_on_steamos();
         let Some(why) = qd::steamos_button_block(kind, de_id, de_id == current, steamos) else {
             return false;
         };
-        self.as_mut().set_status(dx::operation_footer(operation_title, &why), dx::FooterKind::Pending);
+        self.as_mut().set_status(
+            dx::operation_footer(operation_title, &why),
+            dx::FooterKind::Pending,
+        );
         self.show_notice(operation_title, &why);
         true
     }
@@ -1125,8 +1194,10 @@ impl qobject::DesktopsActions {
             target: de_id,
             operation_title: texts.operation_title.clone(),
         });
-        self.as_mut()
-            .set_status(dx::awaiting_answer(&texts.operation_title), dx::FooterKind::Pending);
+        self.as_mut().set_status(
+            dx::awaiting_answer(&texts.operation_title),
+            dx::FooterKind::Pending,
+        );
         self.set_op(OpView {
             phase: "confirm".to_string(),
             title: texts.confirm_title.to_string(),
@@ -1155,7 +1226,12 @@ impl qobject::DesktopsActions {
             return false;
         }
         let current = current_de().unwrap_or_default();
-        if self.as_mut().refused_on_steamos("remove", &de_id, &current, &qd::remove_operation_title(&name)) {
+        if self.as_mut().refused_on_steamos(
+            "remove",
+            &de_id,
+            &current,
+            &qd::remove_operation_title(&name),
+        ) {
             return false;
         }
         let others = system::DE_META
@@ -1166,8 +1242,10 @@ impl qobject::DesktopsActions {
         let operation_title = qd::remove_operation_title(&name);
         if !plan.allowed() {
             self.as_mut().rust_mut().pending = None;
-            self.as_mut()
-                .set_status(dx::operation_footer(&operation_title, &plan.title), dx::FooterKind::Pending);
+            self.as_mut().set_status(
+                dx::operation_footer(&operation_title, &plan.title),
+                dx::FooterKind::Pending,
+            );
             self.set_op(OpView {
                 phase: "blocked".to_string(),
                 title: plan.title.to_string(),
@@ -1176,12 +1254,16 @@ impl qobject::DesktopsActions {
             });
             return false;
         }
-        let text = qd::steamos_remove_text(&de_id, sx::live_release().is_some()).unwrap_or(plan.text);
+        let text =
+            qd::steamos_remove_text(&de_id, sx::live_release().is_some()).unwrap_or(plan.text);
         self.as_mut().rust_mut().pending = Some(PendingOp::Remove {
             de_id,
             operation_title: operation_title.clone(),
         });
-        self.as_mut().set_status(dx::awaiting_answer(&operation_title), dx::FooterKind::Pending);
+        self.as_mut().set_status(
+            dx::awaiting_answer(&operation_title),
+            dx::FooterKind::Pending,
+        );
         self.set_op(OpView {
             phase: "confirm".to_string(),
             title: plan.title.to_string(),
@@ -1197,13 +1279,22 @@ impl qobject::DesktopsActions {
         // desktop. Not recognized — a window with an explanation, not silence.
         let current = current_de().filter(|de| known_name(de).is_some());
         let Some(current) = current else {
-            let (title, text) = (qd::repair_current_unknown_title(), qd::repair_current_unknown_text());
-            self.as_mut().set_status(format!("{title} — {text}"), dx::FooterKind::Pending);
+            let (title, text) = (
+                qd::repair_current_unknown_title(),
+                qd::repair_current_unknown_text(),
+            );
+            self.as_mut()
+                .set_status(format!("{title} — {text}"), dx::FooterKind::Pending);
             self.show_notice(&title, &text);
             return false;
         };
         let texts = qd::repair_texts(qd::display_name(&current));
-        if self.as_mut().refused_on_steamos("repair_current", &current, &current, &texts.operation_title) {
+        if self.as_mut().refused_on_steamos(
+            "repair_current",
+            &current,
+            &current,
+            &texts.operation_title,
+        ) {
             return false;
         }
         self.ask_install(&current, texts, Vec::new(), None, None);
@@ -1269,8 +1360,10 @@ impl qobject::DesktopsActions {
                 ..
             } => {
                 self.as_mut().rust_mut().pending = None;
-                self.as_mut()
-                    .set_status(dx::operation_footer(&texts.operation_title, &window_title), dx::FooterKind::Pending);
+                self.as_mut().set_status(
+                    dx::operation_footer(&texts.operation_title, &window_title),
+                    dx::FooterKind::Pending,
+                );
                 self.set_op(OpView {
                     phase: "blocked".to_string(),
                     title: window_title,
@@ -1291,8 +1384,10 @@ impl qobject::DesktopsActions {
                     session,
                     add_session: false,
                 });
-                self.as_mut()
-                    .set_status(dx::awaiting_answer(&texts.operation_title), dx::FooterKind::Pending);
+                self.as_mut().set_status(
+                    dx::awaiting_answer(&texts.operation_title),
+                    dx::FooterKind::Pending,
+                );
                 self.set_op(OpView {
                     phase: "confirm".to_string(),
                     title: texts.confirm_title.to_string(),
@@ -1320,13 +1415,15 @@ impl qobject::DesktopsActions {
             Some(sx::AdminGate::AskPassword) => {
                 let title = pending_title(&pending);
                 self.as_mut().rust_mut().pending = Some(pending);
-                self.as_mut().set_status(dx::awaiting_answer(&title), dx::FooterKind::Pending);
+                self.as_mut()
+                    .set_status(dx::awaiting_answer(&title), dx::FooterKind::Pending);
                 self.set_op(OpView::password(sx::live_device()));
                 return;
             }
             Some(sx::AdminGate::Refused(why)) => {
                 let title = pending_title(&pending);
-                self.as_mut().set_status(dx::operation_footer(&title, &why), dx::FooterKind::Pending);
+                self.as_mut()
+                    .set_status(dx::operation_footer(&title, &why), dx::FooterKind::Pending);
                 self.show_notice(&title, &why);
                 return;
             }
@@ -1353,7 +1450,10 @@ impl qobject::DesktopsActions {
                 add_session,
             } => {
                 if !done_text_restart.is_empty() {
-                    restart_result = Some(format!("<b>{done_title}</b><br>{}", html(&done_text_restart)));
+                    restart_result = Some(format!(
+                        "<b>{done_title}</b><br>{}",
+                        html(&done_text_restart)
+                    ));
                 }
                 // An empty outcome (a SteamOS image desktop): the executor writes it.
                 let result = if done_text.is_empty() {
@@ -1388,7 +1488,11 @@ impl qobject::DesktopsActions {
                 update,
                 operation_title,
             } => {
-                let result = if update { String::new() } else { html(&dt::install_result_text()) };
+                let result = if update {
+                    String::new()
+                } else {
+                    html(&dt::install_result_text())
+                };
                 (operation_title, result, Job::Treeland { update })
             }
             PendingOp::Shell {
@@ -1407,7 +1511,9 @@ impl qobject::DesktopsActions {
                 de,
                 operation_title,
             } => {
-                let plan = qd::look_chosen_plan(&offer, &values, opt_in).cloned().map(Box::new);
+                let plan = qd::look_chosen_plan(&offer, &values, opt_in)
+                    .cloned()
+                    .map(Box::new);
                 let offer = *offer;
                 let job = Job::LookApply {
                     look: Box::new(offer.look),
@@ -1422,9 +1528,11 @@ impl qobject::DesktopsActions {
                 de,
                 operation_title,
             } => (operation_title, String::new(), Job::LookRevert { id, de }),
-            PendingOp::ScreensaverRestore(r) => {
-                (sg::restore_operation_title(), String::new(), Job::ScreensaverRestore(r))
-            }
+            PendingOp::ScreensaverRestore(r) => (
+                sg::restore_operation_title(),
+                String::new(),
+                Job::ScreensaverRestore(r),
+            ),
         };
         let token = dx::CancelToken::new();
         self.as_mut().rust_mut().cancel = Some(token.clone());
@@ -1459,7 +1567,9 @@ impl qobject::DesktopsActions {
                     let reverted = dl::revert_live(&id, &de).map(|r| r.message);
                     look_outcome(&*sink, reverted, &mut job_result)
                 }
-                Job::ScreensaverRestore(r) => look_outcome(&*sink, sg::restore_live(&r), &mut job_result),
+                Job::ScreensaverRestore(r) => {
+                    look_outcome(&*sink, sg::restore_live(&r), &mut job_result)
+                }
                 Job::AddSession(de_id, kind) => dx::add_session_live(sink, token, &de_id, kind),
                 Job::Install(de_id, replace, session) if replace.is_empty() => {
                     dx::install_de_live(sink, token, &de_id, &current, session)
@@ -1472,7 +1582,9 @@ impl qobject::DesktopsActions {
                 Job::Rebuild(packages) => repo_rebuild::rebuild_live(sink, token, &packages),
                 Job::Treeland { update: false } => dt::install_live(sink, token, &current),
                 Job::Treeland { update: true } => dt::update_live(sink, token),
-                Job::Shell(ShellJob::Install, wm, shell) => dx::shell_install_live(sink, token, &wm, shell),
+                Job::Shell(ShellJob::Install, wm, shell) => {
+                    dx::shell_install_live(sink, token, &wm, shell)
+                }
                 Job::Shell(ShellJob::Switch, wm, shell) => {
                     dx::shell_switch_live(sink, token, &wm, shell, &current)
                 }
@@ -1516,7 +1628,8 @@ impl qobject::DesktopsActions {
         self.as_mut().rust_mut().cancel = None;
         let footer = dx::operation_footer(&title, &op.status);
         self.as_mut().set_op(op);
-        self.as_mut().set_status(footer, dx::outcome_footer_kind(&outcome));
+        self.as_mut()
+            .set_status(footer, dx::outcome_footer_kind(&outcome));
         // The system composition may have changed even on failure (part of it got
         // installed): the previous preview is no longer true.
         if let Ok(mut map) = self.as_ref().get_ref().rust().previews.lock() {
@@ -1539,7 +1652,12 @@ impl qobject::DesktopsActions {
         }
     }
 
-    fn apply_progress(mut self: Pin<&mut Self>, stage: String, message: String, fraction: Option<f64>) {
+    fn apply_progress(
+        mut self: Pin<&mut Self>,
+        stage: String,
+        message: String,
+        fraction: Option<f64>,
+    ) {
         let mut op = self.rust().op.clone();
         let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
             return;
@@ -1574,7 +1692,8 @@ impl qobject::DesktopsActions {
         // outcome of a finished operation stays: it is still correct.
         let phase = self.rust().op.phase.clone();
         if phase == "confirm" || phase == "blocked" || phase == "password" {
-            self.as_mut().set_status(String::new(), dx::FooterKind::Pending);
+            self.as_mut()
+                .set_status(String::new(), dx::FooterKind::Pending);
         }
         self.as_mut().rust_mut().pending = None;
         // "Check / Repair" found a screen saver problem: the outcome window is
@@ -1583,8 +1702,10 @@ impl qobject::DesktopsActions {
             if let Some(offer) = self.as_mut().rust_mut().screensaver_offer.take() {
                 let text = sg::restore_text(&offer);
                 self.as_mut().rust_mut().pending = Some(PendingOp::ScreensaverRestore(offer));
-                self.as_mut()
-                    .set_status(dx::awaiting_answer(&sg::restore_operation_title()), dx::FooterKind::Pending);
+                self.as_mut().set_status(
+                    dx::awaiting_answer(&sg::restore_operation_title()),
+                    dx::FooterKind::Pending,
+                );
                 self.set_op(OpView {
                     phase: "confirm".to_string(),
                     title: sg::restore_title(),
@@ -1654,7 +1775,8 @@ impl qobject::DesktopsActions {
             return;
         };
         self.as_mut().start_operation(pending);
-        self.as_mut().operation_log(QString::from(&sx::password_set_text()));
+        self.as_mut()
+            .operation_log(QString::from(&sx::password_set_text()));
     }
 
     // ── Panel protection: executed by the core, with the same call as "Settings" ─
@@ -1675,7 +1797,10 @@ impl qobject::DesktopsActions {
             Ok(message) => (true, message),
             Err(detail) => (false, detail),
         };
-        self.set_status(panel_status(&qd::panel_backup_result(ok, &message)), dx::result_footer_kind(ok));
+        self.set_status(
+            panel_status(&qd::panel_backup_result(ok, &message)),
+            dx::result_footer_kind(ok),
+        );
         false
     }
 
@@ -1683,7 +1808,10 @@ impl qobject::DesktopsActions {
         let de = current_de().unwrap_or_default();
         let Some(snap) = rexon_core::backup::panel_latest_live(&de) else {
             let why = rexon_core::backup::msg_no_plasma_backups();
-            self.set_status(panel_status(&qd::panel_restore_result(false, &why)), dx::result_footer_kind(false));
+            self.set_status(
+                panel_status(&qd::panel_restore_result(false, &why)),
+                dx::result_footer_kind(false),
+            );
             return false;
         };
         // The same question as in "Settings": the desktop, the date, the other
@@ -1702,7 +1830,8 @@ impl qobject::DesktopsActions {
             Err(message) => (false, message),
         };
         let status = panel_status(&qd::panel_restore_result(ok, &message));
-        self.as_mut().set_status(status.clone(), dx::result_footer_kind(ok));
+        self.as_mut()
+            .set_status(status.clone(), dx::result_footer_kind(ok));
         // GNOME: the settings were restored, the missing extensions from the copy
         // are installed from extensions.gnome.org in a worker thread (the shell's
         // confirmation window waits for the user); the outcome is appended to the
@@ -1711,13 +1840,19 @@ impl qobject::DesktopsActions {
             let handle = self.as_mut().qt_thread();
             let dir = snap.path.clone();
             std::thread::spawn(move || {
-                let Some(report) = rexon_core::backup::gnome_ext_copy_deliver_live_from(&dir) else {
+                let Some(report) = rexon_core::backup::gnome_ext_copy_deliver_live_from(&dir)
+                else {
                     return;
                 };
                 let text = format!("{status} — {}", report.replace('\n', " "));
-                if let Err(e) = handle.queue(move |object| object.set_status(text, dx::FooterKind::Notice)) {
+                if let Err(e) =
+                    handle.queue(move |object| object.set_status(text, dx::FooterKind::Notice))
+                {
                     if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                        rexon_core::log_warn!("desktops", "GNOME extension delivery outcome was not delivered: {e:?}");
+                        rexon_core::log_warn!(
+                            "desktops",
+                            "GNOME extension delivery outcome was not delivered: {e:?}"
+                        );
                     }
                 }
             });
@@ -1734,7 +1869,11 @@ impl qobject::DesktopsActions {
     // installed or removed.
 
     /// Parse the "compositor, shell" pair and show a refusal if there is none.
-    fn shell_target(mut self: Pin<&mut Self>, de_id: &QString, shell_id: &QString) -> Option<(String, DesktopShell)> {
+    fn shell_target(
+        mut self: Pin<&mut Self>,
+        de_id: &QString,
+        shell_id: &QString,
+    ) -> Option<(String, DesktopShell)> {
         let wm = de_id.to_string();
         let shell = sb::shell_by_id(&shell_id.to_string());
         match shell {
@@ -1773,13 +1912,20 @@ impl qobject::DesktopsActions {
         if let Some(offer) = treeland {
             let (update, operation_title, text) = match &offer {
                 dt::Offer::Install => (false, dt::install_title(), dt::install_confirm_text()),
-                dt::Offer::Update { local, repo } => (true, dt::update_title(), dt::update_confirm_text(local, repo)),
+                dt::Offer::Update { local, repo } => (
+                    true,
+                    dt::update_title(),
+                    dt::update_confirm_text(local, repo),
+                ),
             };
             self.as_mut().rust_mut().pending = Some(PendingOp::Treeland {
                 update,
                 operation_title: operation_title.clone(),
             });
-            self.as_mut().set_status(dx::awaiting_answer(&operation_title), dx::FooterKind::Pending);
+            self.as_mut().set_status(
+                dx::awaiting_answer(&operation_title),
+                dx::FooterKind::Pending,
+            );
             self.set_op(OpView::confirm(&operation_title, &text));
             return;
         }
@@ -1844,9 +1990,18 @@ impl qobject::DesktopsActions {
                 self.show_notice(&title, &qd::session_no_aur_helper_text(&name));
                 return;
             }
-            let texts = qd::session_add_texts(&de_id, family, kind, helper, &session_aur_risk(&de_id, family));
-            self.as_mut().ask_install(&de_id, texts, Vec::new(), Some(kind), None);
-            if let Some(PendingOp::Install { add_session, .. }) = self.as_mut().rust_mut().pending.as_mut() {
+            let texts = qd::session_add_texts(
+                &de_id,
+                family,
+                kind,
+                helper,
+                &session_aur_risk(&de_id, family),
+            );
+            self.as_mut()
+                .ask_install(&de_id, texts, Vec::new(), Some(kind), None);
+            if let Some(PendingOp::Install { add_session, .. }) =
+                self.as_mut().rust_mut().pending.as_mut()
+            {
                 *add_session = true;
             }
             return;
@@ -1863,17 +2018,34 @@ impl qobject::DesktopsActions {
             packages,
             operation_title: operation_title.clone(),
         });
-        self.as_mut().set_status(dx::awaiting_answer(&operation_title), dx::FooterKind::Pending);
-        self.set_op(OpView::confirm(&operation_title, &repo_rebuild::confirm_text(&candidates)));
+        self.as_mut().set_status(
+            dx::awaiting_answer(&operation_title),
+            dx::FooterKind::Pending,
+        );
+        self.set_op(OpView::confirm(
+            &operation_title,
+            &repo_rebuild::confirm_text(&candidates),
+        ));
     }
 
-    fn ask_shell(mut self: Pin<&mut Self>, pending: PendingOp, title: &str, text: &str, danger: bool) {
+    fn ask_shell(
+        mut self: Pin<&mut Self>,
+        pending: PendingOp,
+        title: &str,
+        text: &str,
+        danger: bool,
+    ) {
         let operation_title = match &pending {
-            PendingOp::Shell { operation_title, .. } => operation_title.clone(),
+            PendingOp::Shell {
+                operation_title, ..
+            } => operation_title.clone(),
             _ => String::new(),
         };
         self.as_mut().rust_mut().pending = Some(pending);
-        self.as_mut().set_status(dx::awaiting_answer(&operation_title), dx::FooterKind::Pending);
+        self.as_mut().set_status(
+            dx::awaiting_answer(&operation_title),
+            dx::FooterKind::Pending,
+        );
         self.set_op(OpView {
             phase: "confirm".to_string(),
             title: title.to_string(),
@@ -1900,7 +2072,10 @@ impl qobject::DesktopsActions {
         };
         let texts_title = qd::shell_install_texts(shell, &wm, &[], &[]).operation_title;
         if let Some(why) = refusal {
-            self.as_mut().set_status(dx::operation_footer(&texts_title, &why), dx::FooterKind::Pending);
+            self.as_mut().set_status(
+                dx::operation_footer(&texts_title, &why),
+                dx::FooterKind::Pending,
+            );
             self.show_notice(&texts_title, &why);
             return false;
         }
@@ -1909,7 +2084,10 @@ impl qobject::DesktopsActions {
         let hypr_lua = std::path::Path::new(&format!("{hypr}/hyprland.lua")).is_file();
         let hypr_strays = std::path::Path::new(&format!("{hypr}/hyprland.conf")).is_file()
             || std::fs::read_dir(format!("{hypr}/dms"))
-                .map(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "conf")))
+                .map(|d| {
+                    d.flatten()
+                        .any(|e| e.path().extension().is_some_and(|x| x == "conf"))
+                })
                 .unwrap_or(false);
         let warnings = sb::install_warnings(shell, &wm, hypr_lua, hypr_strays);
         // We name what will really be installed (empty — no password is needed).
@@ -1944,9 +2122,14 @@ impl qobject::DesktopsActions {
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
             let sys = rexon_core::system_exec::live();
-            let packages: Vec<&str> = candidates.into_iter().filter(|p| sys.is_pkg_installed(p) == installed).collect();
+            let packages: Vec<&str> = candidates
+                .into_iter()
+                .filter(|p| sys.is_pkg_installed(p) == installed)
+                .collect();
             let (pending, title, text, danger) = question(&packages);
-            deliver(&handle, move |object| object.ask_shell(pending, &title, &text, danger));
+            deliver(&handle, move |object| {
+                object.ask_shell(pending, &title, &text, danger)
+            });
         });
     }
 
@@ -1972,7 +2155,9 @@ impl qobject::DesktopsActions {
         };
         let family = system::DistroDetector::detect_live().family_live();
         let home = std::env::var("HOME").unwrap_or_default();
-        let cfg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
+        let cfg = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|v| !v.is_empty());
         let read = |p: &str| std::fs::read_to_string(p).ok();
         let still: Vec<&str> = sb::SHELL_WMS
             .iter()
@@ -2015,7 +2200,8 @@ impl qobject::DesktopsActions {
         let title = qd::look_apply_title(&qd::look_name(&id));
         let mut op = OpView::running(&title);
         op.status = qd::look_checking();
-        self.as_mut().set_status(qd::look_checking(), dx::FooterKind::Pending);
+        self.as_mut()
+            .set_status(qd::look_checking(), dx::FooterKind::Pending);
         self.as_mut().set_op(op);
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
@@ -2025,11 +2211,17 @@ impl qobject::DesktopsActions {
     }
 
     /// The plan is assembled: a question or a refusal.
-    fn look_offered(mut self: Pin<&mut Self>, offer: Result<dl::Offer, String>, de: String, title: String) {
+    fn look_offered(
+        mut self: Pin<&mut Self>,
+        offer: Result<dl::Offer, String>,
+        de: String,
+        title: String,
+    ) {
         match offer {
             Ok(offer) => self.show_look_confirm(offer, Default::default(), false, de, title),
             Err(why) => {
-                self.as_mut().set_status(dx::operation_footer(&title, &why), dx::FooterKind::Pending);
+                self.as_mut()
+                    .set_status(dx::operation_footer(&title, &why), dx::FooterKind::Pending);
                 self.show_notice(&title, &why);
             }
         }
@@ -2044,9 +2236,15 @@ impl qobject::DesktopsActions {
         title: String,
     ) {
         match qd::look_confirm(&offer, &values, opt_in) {
-            qd::LookConfirm::Blocked { title: window_title, text } => {
+            qd::LookConfirm::Blocked {
+                title: window_title,
+                text,
+            } => {
                 self.as_mut().rust_mut().pending = None;
-                self.as_mut().set_status(dx::operation_footer(&title, &window_title), dx::FooterKind::Pending);
+                self.as_mut().set_status(
+                    dx::operation_footer(&title, &window_title),
+                    dx::FooterKind::Pending,
+                );
                 self.set_op(OpView {
                     phase: "blocked".to_string(),
                     title: window_title,
@@ -2062,7 +2260,8 @@ impl qobject::DesktopsActions {
                 choices,
                 option,
             } => {
-                let (option_text, option_hint) = option.map(|o| (o.text, o.hint)).unwrap_or_default();
+                let (option_text, option_hint) =
+                    option.map(|o| (o.text, o.hint)).unwrap_or_default();
                 self.as_mut().rust_mut().pending = Some(PendingOp::Look {
                     offer: Box::new(offer),
                     values,
@@ -2070,7 +2269,8 @@ impl qobject::DesktopsActions {
                     de,
                     operation_title: title.clone(),
                 });
-                self.as_mut().set_status(dx::awaiting_answer(&title), dx::FooterKind::Pending);
+                self.as_mut()
+                    .set_status(dx::awaiting_answer(&title), dx::FooterKind::Pending);
                 self.set_op(OpView {
                     phase: "confirm".to_string(),
                     title: window_title,
@@ -2115,7 +2315,10 @@ impl qobject::DesktopsActions {
                 de,
                 operation_title,
             }) => {
-                values.insert(name.to_string(), serde_json::Value::String(value.to_string()));
+                values.insert(
+                    name.to_string(),
+                    serde_json::Value::String(value.to_string()),
+                );
                 self.show_look_confirm(*offer, values, opt_in, de, operation_title)
             }
             // The session switch in the "Install?" window: the question is rebuilt —
@@ -2125,7 +2328,8 @@ impl qobject::DesktopsActions {
             {
                 // The values come from our own variants; an unknown one is the safe X11,
                 // not a window without an answer to "Yes".
-                let pick = system::SessionPick::from_value(&value.to_string()).unwrap_or(system::SessionPick::X11);
+                let pick = system::SessionPick::from_value(&value.to_string())
+                    .unwrap_or(system::SessionPick::X11);
                 self.ask_install_session(&de_id, pick);
             }
             other => self.as_mut().rust_mut().pending = other,
@@ -2151,7 +2355,10 @@ impl qobject::DesktopsActions {
             de,
             operation_title: operation_title.clone(),
         });
-        self.as_mut().set_status(dx::awaiting_answer(&operation_title), dx::FooterKind::Pending);
+        self.as_mut().set_status(
+            dx::awaiting_answer(&operation_title),
+            dx::FooterKind::Pending,
+        );
         self.set_op(OpView {
             phase: "confirm".to_string(),
             title,
@@ -2163,7 +2370,10 @@ impl qobject::DesktopsActions {
     }
 
     fn report_unknown(self: Pin<&mut Self>, de_id: &str) {
-        self.set_status(rexon_core::i18n::trf("Rexon doesn't know the desktop “%1”.", &[&de_id]), dx::FooterKind::Error);
+        self.set_status(
+            rexon_core::i18n::trf("Rexon doesn't know the desktop “%1”.", &[&de_id]),
+            dx::FooterKind::Error,
+        );
     }
 }
 
@@ -2186,7 +2396,9 @@ impl dx::DeOpSink for QtSink {
     }
 
     fn cancellable(&self, allowed: bool) {
-        deliver(&self.handle, move |object| object.apply_cancellable(allowed));
+        deliver(&self.handle, move |object| {
+            object.apply_cancellable(allowed)
+        });
     }
 }
 
@@ -2198,7 +2410,10 @@ fn deliver(
 ) {
     if let Err(e) = handle.queue(work) {
         if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-            rexon_core::log_warn!("desktops", "ход операции со столом не доставлен окну: {e:?}");
+            rexon_core::log_warn!(
+                "desktops",
+                "ход операции со столом не доставлен окну: {e:?}"
+            );
         }
     }
 }
@@ -2219,8 +2434,15 @@ fn steamos_admin_gate(pending: &PendingOp) -> Option<sx::AdminGate> {
     // The look installs programs through the password window — on SteamOS
     // "deck" without a password cannot pass it. If it installs nothing, no
     // password is needed.
-    if let PendingOp::Look { offer, values, opt_in, .. } = pending {
-        let installs = qd::look_chosen_plan(offer, values, *opt_in).is_some_and(|p| !p.install.is_empty());
+    if let PendingOp::Look {
+        offer,
+        values,
+        opt_in,
+        ..
+    } = pending
+    {
+        let installs =
+            qd::look_chosen_plan(offer, values, *opt_in).is_some_and(|p| !p.install.is_empty());
         if !installs || sx::live_release().is_none() {
             return None;
         }
@@ -2240,14 +2462,30 @@ fn steamos_admin_gate(pending: &PendingOp) -> Option<sx::AdminGate> {
 /// refusal window.
 fn pending_title(pending: &PendingOp) -> String {
     match pending {
-        PendingOp::Install { operation_title, .. }
-        | PendingOp::Switch { operation_title, .. }
-        | PendingOp::Remove { operation_title, .. }
-        | PendingOp::Rebuild { operation_title, .. }
-        | PendingOp::Treeland { operation_title, .. }
-        | PendingOp::Shell { operation_title, .. }
-        | PendingOp::Look { operation_title, .. }
-        | PendingOp::LookRevert { operation_title, .. } => operation_title.clone(),
+        PendingOp::Install {
+            operation_title, ..
+        }
+        | PendingOp::Switch {
+            operation_title, ..
+        }
+        | PendingOp::Remove {
+            operation_title, ..
+        }
+        | PendingOp::Rebuild {
+            operation_title, ..
+        }
+        | PendingOp::Treeland {
+            operation_title, ..
+        }
+        | PendingOp::Shell {
+            operation_title, ..
+        }
+        | PendingOp::Look {
+            operation_title, ..
+        }
+        | PendingOp::LookRevert {
+            operation_title, ..
+        } => operation_title.clone(),
         PendingOp::ScreensaverRestore(_) => sg::restore_operation_title(),
     }
 }
@@ -2255,7 +2493,11 @@ fn pending_title(pending: &PendingOp) -> String {
 /// The outcome of applying or reverting a look: success — a note under the
 /// log in the core's words; failure — the reason as an error line in the log
 /// (the window's outcome on failure does not write its own line).
-fn look_outcome(sink: &dyn dx::DeOpSink, result: Result<String, String>, job_result: &mut Option<String>) -> dx::DeOpOutcome {
+fn look_outcome(
+    sink: &dyn dx::DeOpSink,
+    result: Result<String, String>,
+    job_result: &mut Option<String>,
+) -> dx::DeOpOutcome {
     match result {
         Ok(message) => {
             *job_result = Some(qd::look_result_html(&message));
@@ -2329,7 +2571,10 @@ fn offer_texts(
         ),
         None if rebuild_offered => rebuild_offer_texts(true),
         None => match session_de {
-            Some((de, kind)) => (qd::session_offer_button(kind), qd::session_offer_hint(de, kind)),
+            Some((de, kind)) => (
+                qd::session_offer_button(kind),
+                qd::session_offer_hint(de, kind),
+            ),
             None => (String::new(), String::new()),
         },
     }
@@ -2358,7 +2603,11 @@ fn packages_view_of(
             .map(|s| qd::session_status_line(de_id, family, s))
             .unwrap_or_default();
         if !line.is_empty() {
-            view.text = if view.text.is_empty() { line } else { format!("{}\n{line}", view.text) };
+            view.text = if view.text.is_empty() {
+                line
+            } else {
+                format!("{}\n{line}", view.text)
+            };
         }
     }
     // Risk signals of AUR packages (the same as the badge on an AUR tile in
@@ -2497,7 +2746,8 @@ fn installed_version(de_id: &str) -> Option<String> {
         None,
     );
     let ok = report.returncode == Some(0);
-    let raw = system_plan::parse_installed_version(family, ok, &utils::decode_text(&report.stdout))?;
+    let raw =
+        system_plan::parse_installed_version(family, ok, &utils::decode_text(&report.stdout))?;
     let clean = system_plan::clean_pkg_version(&raw);
     (!clean.is_empty()).then_some(clean)
 }
@@ -2512,7 +2762,11 @@ fn repo_is_newer(installed: &str, available: &str) -> Option<bool> {
     utils::which("vercmp", None)?;
     let report = utils::run(
         &utils::RunSpec {
-            argv: vec!["vercmp".into(), installed.to_string(), available.to_string()],
+            argv: vec![
+                "vercmp".into(),
+                installed.to_string(),
+                available.to_string(),
+            ],
             output: utils::RunOutput::Capture,
             timeout_secs: Some(5),
             ..Default::default()

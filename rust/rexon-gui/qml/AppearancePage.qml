@@ -2125,6 +2125,14 @@ Item {
                     visible: sidebarRow.modelData.available
                     enabled: sidebarRow.modelData.available
                     padding: 0
+                    // The label is drawn by the content item, so the delegate has
+                    // no `text`: the section name for assistive technology. A row
+                    // of another desktop stays in the list hidden (height 0): it is
+                    // not published at all, a screen reader must not offer it. A
+                    // list item has no "Press" of its own — added.
+                    Accessible.name: sidebarLabel.text
+                    Accessible.ignored: !sidebarRow.modelData.available
+                    Accessible.onPressAction: sidebarRow.clicked()
 
                     background: Rectangle {
                         color: sidebarRow.modelData.current ? root.colCardHover
@@ -2740,8 +2748,29 @@ Item {
                     // A long refusal reason ("X conflicts with Y…", the path to the log) wraps
                     // inside the strip rather than going past the right edge: the width is no
                     // more than the strip itself.
-                    width: Math.min(implicitWidth, parent.width)
+                    width: Math.min(implicitWidth, parent.width
+                                    - (statusDismiss.visible ? statusDismiss.width + 6 : 0))
                     wrapMode: Text.WordWrap
+                }
+
+                // ✕ next to an action outcome: the outcome stays over re-reads of the
+                // section until it is read (`HeldNotice` in the core); this closes it,
+                // and the line returns to the section's own counts.
+                RexonButton {
+                    id: statusDismiss
+                    objectName: "statusDismissButton"
+                    pal: root.pal
+                    visible: page.statusHeld && page.statusText !== ""
+                    text: "✕"
+                    height: headerRow.rowHeight
+                    width: height
+                    leftPadding: 0
+                    rightPadding: 0
+                    focusPolicy: Qt.NoFocus
+                    ToolTip.text: page.statusDismissTooltip
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    onClicked: page.dismissStatus()
                 }
 
                 // After "Install from file…": the theme turned out to be of another kind
@@ -5346,6 +5375,15 @@ Item {
                             border.color: (cell.marked || cardMouse.containsMouse)
                                           ? root.colAccent : root.colBorder
                             border.width: 1
+
+                            // One tile is one list item named by the theme: its buttons
+                            // and badges belong to it for assistive technology (and the
+                            // robot finds "Apply" of a given theme by it).
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: cell.name
+                            Accessible.selectable: true
+                            Accessible.selected: cell.current
+                            Accessible.onPressAction: page.openDetail(cell.itemId)
 
                             // The current theme's frame goes over the picture: the tile's own frame
                             // lies under the content, and a full-width picture covers it.

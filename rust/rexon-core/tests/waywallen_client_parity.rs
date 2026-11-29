@@ -20,14 +20,11 @@
 //! value, TypeError on a multi-arg Rescan reply) give 0 in Rust — an
 //! intentional divergence, documented in `waywallen_client.rs`.
 
-use rexon_core::waywallen_client::{
-    cli, DbusReply, DbusValue, WaywallenClient, WaywallenIo,
-};
+use rexon_core::waywallen_client::{cli, DbusReply, DbusValue, WaywallenClient, WaywallenIo};
 use serde_json::Value;
 
 fn fx() -> Value {
-    serde_json::from_str(include_str!("golden/waywallen_client_cases.json"))
-        .unwrap()
+    serde_json::from_str(include_str!("golden/waywallen_client_cases.json")).unwrap()
 }
 
 /// Log JSON value → [`DbusValue`] (as Python saw the QVariant).
@@ -221,11 +218,7 @@ fn api_parity() {
             match attr {
                 "available" => {
                     assert!(ok, "{ctx}");
-                    assert_eq!(
-                        Value::Bool(c.available()),
-                        res["value"],
-                        "{ctx}"
-                    );
+                    assert_eq!(Value::Bool(c.available()), res["value"], "{ctx}");
                 }
                 "version" | "current_wallpaper_id" | "queue_mode" => {
                     assert!(ok, "{ctx}");
@@ -243,11 +236,7 @@ fn api_parity() {
                         c.rotation_secs()
                     };
                     if ok {
-                        assert_eq!(
-                            got,
-                            res["value"].as_i64().unwrap(),
-                            "{ctx}"
-                        );
+                        assert_eq!(got, res["value"].as_i64().unwrap(), "{ctx}");
                     } else {
                         // Fixed bug: ValueError on a non-numeric string.
                         let err = res["error"].as_str().unwrap();
@@ -268,20 +257,12 @@ fn api_parity() {
                     };
                     let r = c.apply_by_id(&id);
                     assert!(ok, "{ctx}");
-                    assert_eq!(
-                        r.unwrap().py_str(),
-                        expect_str(&res["value"]),
-                        "{ctx}"
-                    );
+                    assert_eq!(r.unwrap().py_str(), expect_str(&res["value"]), "{ctx}");
                 }
                 "next" => {
                     let r = c.next();
                     if ok {
-                        assert_eq!(
-                            r.unwrap().py_str(),
-                            expect_str(&res["value"]),
-                            "{ctx}"
-                        );
+                        assert_eq!(r.unwrap().py_str(), expect_str(&res["value"]), "{ctx}");
                     } else {
                         let e = r.unwrap_err();
                         assert_eq!(
@@ -294,11 +275,7 @@ fn api_parity() {
                 "rescan" => {
                     let got = c.rescan().expect("rescan без ошибки D-Bus");
                     if ok {
-                        assert_eq!(
-                            got,
-                            res["value"].as_i64().unwrap(),
-                            "{ctx}"
-                        );
+                        assert_eq!(got, res["value"].as_i64().unwrap(), "{ctx}");
                     } else {
                         // Fixed bug: TypeError on int(list).
                         let err = res["error"].as_str().unwrap();
@@ -311,8 +288,7 @@ fn api_parity() {
                 }
                 "set_rotation_interval" => {
                     assert!(ok, "{ctx}");
-                    c.set_rotation_interval(step[1].as_i64().unwrap())
-                        .unwrap();
+                    c.set_rotation_interval(step[1].as_i64().unwrap()).unwrap();
                 }
                 "set_shuffle" => {
                     assert!(ok, "{ctx}");

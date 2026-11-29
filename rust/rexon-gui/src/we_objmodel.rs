@@ -841,7 +841,10 @@ fn conditions_list(list: &[core_weq::RuntimeCondition]) -> qobject::QList_QVaria
     let mut out = QList::<QVariant>::default();
     for c in list {
         let mut map = QMap::<QMapPair_QString_QVariant>::default();
-        map.insert(QString::from("kind"), QVariant::from(&QString::from(&c.kind)));
+        map.insert(
+            QString::from("kind"),
+            QVariant::from(&QString::from(&c.kind)),
+        );
         map.insert(
             QString::from("origin"),
             QVariant::from(&QString::from(&c.origin)),
@@ -1442,7 +1445,11 @@ impl qobject::Display {
     }
     fn display_label(&self) -> QString {
         let info = &self.rust().info;
-        QString::from(&rexon_core::we_util::display_label(&info.alias, &info.name, info.id))
+        QString::from(&rexon_core::we_util::display_label(
+            &info.alias,
+            &info.name,
+            info.id,
+        ))
     }
     fn width(&self) -> u32 {
         self.rust().info.width
@@ -1626,7 +1633,10 @@ impl qobject::Display {
 
     /// A port of `Display::updatePlaylistStatus`: `activeId <= 0` means the
     /// status is empty.
-    fn update_playlist_status(mut self: Pin<&mut Self>, status: Option<&pb::PlaylistDisplayStatus>) {
+    fn update_playlist_status(
+        mut self: Pin<&mut Self>,
+        status: Option<&pb::PlaylistDisplayStatus>,
+    ) {
         let (active, snapshot) = match status {
             Some(s) => (s.active_id, PlaylistStatusInfo::from_pb(s)),
             None => (0, None),
@@ -1694,10 +1704,7 @@ impl CanvasInfo {
                 .layout_override
                 .as_ref()
                 .map(|o| layout_override_info(Some(o))),
-            effective_layout: info
-                .effective_layout
-                .as_ref()
-                .map(|l| layout_info(Some(l))),
+            effective_layout: info.effective_layout.as_ref().map(|l| layout_info(Some(l))),
             wallpaper_id: info.wallpaper_id.clone(),
             revision: info.revision,
         }
@@ -1807,7 +1814,10 @@ impl qobject::Canvas {
             }
             row.insert(QString::from("displayIds"), QVariant::from(&ids));
             let online = member.display_ids.len();
-            row.insert(QString::from("onlineCount"), QVariant::from(&(online as i32)));
+            row.insert(
+                QString::from("onlineCount"),
+                QVariant::from(&(online as i32)),
+            );
             // Two live displays in the same place of the canvas.
             row.insert(QString::from("overlap"), QVariant::from(&(online > 1)));
             out.append(QVariant::from(&row));
@@ -2100,7 +2110,11 @@ impl qobject::DisplayManager {
             })
             .collect();
         for ptr in self.rust().canvas_order.clone() {
-            let id = unsafe { &*ptr.cast::<qobject::Canvas>() }.rust().info.id.clone();
+            let id = unsafe { &*ptr.cast::<qobject::Canvas>() }
+                .rust()
+                .info
+                .id
+                .clone();
             unsafe { canvas_pin(ptr) }.set_runtime(canvas_runtime(&id, &views));
         }
     }
@@ -2427,7 +2441,10 @@ impl qobject::NowPlayingModel {
 
     fn item(&self, row: i32) -> qobject::QMap_QString_QVariant {
         let mut out = QMap::<QMapPair_QString_QVariant>::default();
-        let Some(row) = usize::try_from(row).ok().and_then(|row| self.rust().rows.get(row)) else {
+        let Some(row) = usize::try_from(row)
+            .ok()
+            .and_then(|row| self.rust().rows.get(row))
+        else {
             return out;
         };
         for name in NOW_PLAYING_ROLES {
@@ -2558,7 +2575,10 @@ impl qobject::PresentationManager {
     ) {
         for entry in entries {
             let map = rexon_core::we_wallpaper::entry_to_map(entry);
-            self.as_mut().rust_mut().wallpapers.insert(entry.id.clone(), map);
+            self.as_mut()
+                .rust_mut()
+                .wallpapers
+                .insert(entry.id.clone(), map);
         }
         self.rebuild_rows(displays);
     }
@@ -2660,7 +2680,11 @@ impl From<&pb::LibraryInstance> for LibraryInfo {
             name: l.name.clone(),
             path: l.path.clone(),
             plugin_name: l.plugin_name.clone(),
-            settings: l.settings.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+            settings: l
+                .settings
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
         }
     }
 }
@@ -2871,14 +2895,18 @@ mod tests {
         let mut lm = LibraryManagerRust::default();
         assert!(!lm.initialized, "до первого списка — не знаем");
 
-        assert!(lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
-            library: Some(library(5, "Ранняя", "/r")),
-        }))));
+        assert!(
+            lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
+                library: Some(library(5, "Ранняя", "/r")),
+            })))
+        );
         assert!(!lm.initialized, "одиночное изменение — не полный список");
 
-        assert!(lm.apply_event(&event(Payload::LibrarySnapshot(pb::LibrarySnapshot {
-            libraries: vec![library(3, "Мастерская", "/w"), library(1, "", "/p")],
-        }))));
+        assert!(
+            lm.apply_event(&event(Payload::LibrarySnapshot(pb::LibrarySnapshot {
+                libraries: vec![library(3, "Мастерская", "/w"), library(1, "", "/p")],
+            })))
+        );
         assert!(lm.initialized);
         let rows: Vec<&LibraryInfo> = lm.by_id.values().collect();
         assert_eq!(
@@ -2903,23 +2931,33 @@ mod tests {
         );
 
         // A rename by the daemon arrives as LibraryChanged.
-        assert!(lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
-            library: Some(library(3, "Steam", "/w")),
-        }))));
+        assert!(
+            lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
+                library: Some(library(3, "Steam", "/w")),
+            })))
+        );
         assert_eq!(lm.by_id[&3].name, "Steam");
 
         // An empty snapshot: there are no libraries, but the list is already
         // known.
-        assert!(lm.apply_event(&event(Payload::LibrarySnapshot(pb::LibrarySnapshot {
-            libraries: vec![],
-        }))));
+        assert!(
+            lm.apply_event(&event(Payload::LibrarySnapshot(pb::LibrarySnapshot {
+                libraries: vec![],
+            })))
+        );
         assert!(lm.by_id.is_empty());
         assert!(lm.initialized, "назад в false не возвращается");
 
-        assert!(!lm.apply_event(&event(Payload::LibraryRemoved(pb::LibraryRemoved { id: 9 }))),
-            "удаление неизвестной — без оповещения");
-        assert!(!lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
-            library: None,
-        }))));
+        assert!(
+            !lm.apply_event(&event(Payload::LibraryRemoved(pb::LibraryRemoved {
+                id: 9
+            }))),
+            "удаление неизвестной — без оповещения"
+        );
+        assert!(
+            !lm.apply_event(&event(Payload::LibraryChanged(pb::LibraryChanged {
+                library: None,
+            })))
+        );
     }
 }

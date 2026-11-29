@@ -100,7 +100,8 @@ fn tags_back_matches_python_comprehension() {
         assert_eq!(l10n::tag_back(label), Some(s(en)), "обратный тег {label}");
     }
     // as many distinct labels as in Python
-    let uniq: std::collections::BTreeSet<String> = l10n::TAGS.iter().map(|(_, m)| i18n::tr(m)).collect();
+    let uniq: std::collections::BTreeSet<String> =
+        l10n::TAGS.iter().map(|(_, m)| i18n::tr(m)).collect();
     assert_eq!(uniq.len(), back.len());
     assert_eq!(l10n::tag_back("Комп. графика"), Some("CGI"));
     assert_eq!(l10n::tag_back("Такого нет"), None);
@@ -168,10 +169,16 @@ fn text_matches() {
 #[test]
 fn sort_and_source_lookups() {
     let _lang = i18n_pin::ru();
-    assert_eq!(l10n::sort_label("top_rated", "Top rated"), "Лидеры рейтинга");
+    assert_eq!(
+        l10n::sort_label("top_rated", "Top rated"),
+        "Лидеры рейтинга"
+    );
     // an unknown sort of a new plugin keeps the vendor's label
     assert_eq!(l10n::sort_label("brand_new", "Brand new"), "Brand new");
-    assert_eq!(l10n::source_name("wallpaper_engine").as_deref(), Some("Мастерская Steam"));
+    assert_eq!(
+        l10n::source_name("wallpaper_engine").as_deref(),
+        Some("Мастерская Steam")
+    );
     assert_eq!(l10n::source_name("нет такого"), None);
 }
 
@@ -306,7 +313,9 @@ fn translate_source_keeps_input_untouched() {
     let g = fx();
     let case = &g["translate_source"].as_array().unwrap()[0];
     let before = serde_json::to_string(&case["input"]).unwrap();
-    l10n::Localizer::new().translate_source(&case["input"]).unwrap();
+    l10n::Localizer::new()
+        .translate_source(&case["input"])
+        .unwrap();
     assert_eq!(serde_json::to_string(&case["input"]).unwrap(), before);
 }
 
@@ -323,7 +332,11 @@ fn source_back_maps_match_python() {
         let map = map.as_object().unwrap();
         assert_eq!(got.len(), map.len(), "размер карты {source_id}");
         for (label, en) in map {
-            assert_eq!(got.get(label).map(String::as_str), Some(s(en)), "{source_id}/{label}");
+            assert_eq!(
+                got.get(label).map(String::as_str),
+                Some(s(en)),
+                "{source_id}/{label}"
+            );
         }
     }
 }
@@ -388,7 +401,10 @@ fn cg_cgi_collision_is_resolved_per_source() {
     let g = fx();
     let (loc, _) = run_all_cases(&g);
     let label = ["Комп. графика".to_string()];
-    assert_eq!(loc.untranslate_tags(&label, "wallpaper_engine"), vec!["CGI"]);
+    assert_eq!(
+        loc.untranslate_tags(&label, "wallpaper_engine"),
+        vec!["CGI"]
+    );
     assert_eq!(loc.untranslate_tags(&label, "wallhaven"), vec!["CG"]);
 }
 
@@ -494,7 +510,9 @@ fn rule16_sort_entry_keeps_extra_keys() {
     let python = &case["output"]["sorts"][0];
     assert!(python.get("icon").is_none(), "Python терял лишние ключи");
 
-    let got = l10n::Localizer::new().translate_source(&case["input"]).unwrap();
+    let got = l10n::Localizer::new()
+        .translate_source(&case["input"])
+        .unwrap();
     assert_eq!(
         serde_json::to_string(&got["sorts"][0]).unwrap(),
         r#"{"key":"recent","label":"Недавно добавленные","icon":"clock","order":7}"#
@@ -515,7 +533,10 @@ fn empty_source_mapping_stays_empty() {
     }))
     .unwrap();
     // the source named the empty tag with the label «» — it goes back empty
-    assert_eq!(loc.untranslate_tags(&["".to_string()], "странный"), vec![""]);
+    assert_eq!(
+        loc.untranslate_tags(&["".to_string()], "странный"),
+        vec![""]
+    );
 }
 
 #[test]
@@ -551,7 +572,10 @@ fn rule16_source_map_is_rebuilt_not_accumulated() {
 fn paths_match_python() {
     let _lang = i18n_pin::ru();
     let g = fx();
-    assert_eq!(l10n::qm_path("/mod"), format!("/mod/{}", s(&g["qm_path_rel"])));
+    assert_eq!(
+        l10n::qm_path("/mod"),
+        format!("/mod/{}", s(&g["qm_path_rel"]))
+    );
     assert_eq!(
         l10n::default_qml_dir("/mod"),
         format!("/mod/{}", s(&g["default_qml_dir_rel"]))
@@ -564,7 +588,10 @@ fn paths_match_python() {
     );
     assert_eq!(l10n::DEFAULT_LRELEASE, s(&g["default_lrelease"]));
     // ⚠ Rule #16: the hard-coded Arch path is kept as the last fallback
-    assert_eq!(l10n::LRELEASE_CANDIDATES.last(), Some(&l10n::DEFAULT_LRELEASE));
+    assert_eq!(
+        l10n::LRELEASE_CANDIDATES.last(),
+        Some(&l10n::DEFAULT_LRELEASE)
+    );
 }
 
 /// Root of the vendored tree in the working copy.
@@ -775,7 +802,13 @@ fn every_vendor_string_has_a_german_translation() {
     let ts_path = l10n::vendor_ts_path_for(&root, "de");
     let ts = std::fs::read_to_string(&ts_path)
         .unwrap_or_else(|e| panic!("немецкий каталог вендора не найден ({ts_path}): {e}"));
-    let plan = l10n::plan_build_qm(&files, &ts, &ts_path, &l10n::qm_path_for(&root, "de"), &lrelease());
+    let plan = l10n::plan_build_qm(
+        &files,
+        &ts,
+        &ts_path,
+        &l10n::qm_path_for(&root, "de"),
+        &lrelease(),
+    );
     assert!(
         awaiting_upstream_unexpected(&plan, &DE_AWAITING_UPSTREAM).is_empty(),
         "{}",
@@ -890,7 +923,10 @@ fn lrelease() -> String {
 /// nothing to fake the catalog builder with — that is the whole question.
 /// Skipped with a reason under `cargo test-core-isolated`.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real lrelease")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real lrelease"
+)]
 fn committed_qm_is_compiled_from_the_vendored_catalog() {
     // The catalog shipped in the build must be compiled from THE SAME vendored
     // `.ts` that lies in the tree: otherwise a vendor update silently leaves the
@@ -906,7 +942,9 @@ fn committed_qm_is_compiled_from_the_vendored_catalog() {
     let root = vendor_root().to_string_lossy().into_owned();
     let codes = vendor_catalogs();
     assert!(
-        ["ru", "de", "zh_CN", "fr"].iter().all(|w| codes.iter().any(|c| c == w)),
+        ["ru", "de", "zh_CN", "fr"]
+            .iter()
+            .all(|w| codes.iter().any(|c| c == w)),
         "вендорных каталогов: {codes:?} — ждали ru, de, zh_CN и fr (fr — с waywallen 0.6.0)"
     );
     for code in &codes {
@@ -914,7 +952,11 @@ fn committed_qm_is_compiled_from_the_vendored_catalog() {
         let qm_path = l10n::qm_path_for(&root, code);
         let tmp = std::env::temp_dir().join(format!("rexon-waywallen-{code}-check.qm"));
         let out = std::process::Command::new(&lrelease)
-            .args([&ts_path, &"-qm".to_string(), &tmp.to_string_lossy().into_owned()])
+            .args([
+                &ts_path,
+                &"-qm".to_string(),
+                &tmp.to_string_lossy().into_owned(),
+            ])
             .output()
             .unwrap_or_else(|e| panic!("не запустился {lrelease}: {e}"));
         assert!(
@@ -924,11 +966,13 @@ fn committed_qm_is_compiled_from_the_vendored_catalog() {
         );
         let fresh = std::fs::read(&tmp).expect("свежий .qm");
         let _ = std::fs::remove_file(&tmp);
-        let on_disk = std::fs::read(&qm_path)
-            .unwrap_or_else(|e| panic!("нет собранного каталога {qm_path}: {e} — scripts/rexon-golden-update waywallen_qm"));
+        let on_disk = std::fs::read(&qm_path).unwrap_or_else(|e| {
+            panic!(
+                "нет собранного каталога {qm_path}: {e} — scripts/rexon-golden-update waywallen_qm"
+            )
+        });
         assert_eq!(
-            on_disk,
-            fresh,
+            on_disk, fresh,
             "собранный каталог {code} отстал от вендорного .ts — пересобрать: \
              scripts/rexon-golden-update waywallen_qm"
         );
@@ -963,11 +1007,18 @@ fn vendor_has_every_upstream_catalog() {
         "sync-waywallen-qml.py обязан брать каталог ui/i18n целиком, а не список языков"
     );
     let source = std::env::var("REXON_WAYWALLEN_SOURCE").unwrap_or_else(|_| {
-        format!("{}/Загрузки/owe-ref/waywallen", std::env::var("HOME").unwrap_or_default())
+        format!(
+            "{}/Загрузки/owe-ref/waywallen",
+            std::env::var("HOME").unwrap_or_default()
+        )
     });
     let tag_file = vendor_root().join("waywallen/ui/UPSTREAM_TAG");
     let tag_text = std::fs::read_to_string(&tag_file).expect("ui/UPSTREAM_TAG");
-    let tag = tag_text.split_whitespace().next().expect("тег в ui/UPSTREAM_TAG").to_string();
+    let tag = tag_text
+        .split_whitespace()
+        .next()
+        .expect("тег в ui/UPSTREAM_TAG")
+        .to_string();
     let git = |args: &[&str]| {
         std::process::Command::new("git")
             .arg("-C")
@@ -979,7 +1030,9 @@ fn vendor_has_every_upstream_catalog() {
             .map(|o| o.stdout)
     };
     let Some(listing) = git(&["ls-tree", "--name-only", &tag, "ui/i18n/"]) else {
-        eprintln!("НЕ ПРОВЕРЕНО: нет клона waywallen с тегом {tag} в {source} (REXON_WAYWALLEN_SOURCE)");
+        eprintln!(
+            "НЕ ПРОВЕРЕНО: нет клона waywallen с тегом {tag} в {source} (REXON_WAYWALLEN_SOURCE)"
+        );
         return;
     };
     let upstream: Vec<String> = String::from_utf8_lossy(&listing)
@@ -988,7 +1041,10 @@ fn vendor_has_every_upstream_catalog() {
         .filter(|n| n.starts_with("waywallen_") && n.ends_with(".ts"))
         .map(str::to_string)
         .collect();
-    assert!(!upstream.is_empty(), "у тега {tag} нет каталогов ui/i18n/waywallen_*.ts");
+    assert!(
+        !upstream.is_empty(),
+        "у тега {tag} нет каталогов ui/i18n/waywallen_*.ts"
+    );
     let dir = vendor_root().join(l10n::VENDOR_I18N_REL);
     for name in &upstream {
         let theirs = git(&["show", &format!("{tag}:ui/i18n/{name}")]).expect("файл тега");
@@ -1011,14 +1067,27 @@ fn every_rexon_language_with_vendor_catalog_picks_its_qm() {
         }
         let plan = l10n::plan_ui_language(lang, "", &codes).expect("план языка");
         assert_eq!(plan.qm_file, l10n::qm_file_name(lang), "язык Rexon {lang}");
-        assert!(vendor_root().join(&plan.qm_file).is_file(), "нет собранного {}", plan.qm_file);
+        assert!(
+            vendor_root().join(&plan.qm_file).is_file(),
+            "нет собранного {}",
+            plan.qm_file
+        );
     }
-    assert!(codes.iter().any(|c| c == "zh_CN"), "китайского каталога в вендоре нет: {codes:?}");
+    assert!(
+        codes.iter().any(|c| c == "zh_CN"),
+        "китайского каталога в вендоре нет: {codes:?}"
+    );
 }
 
 #[test]
 fn vendor_catalog_languages_from_file_names() {
-    let names = ["waywallen_ru.ts", "waywallen_de.ts", "waywallen_ru.qm", "waywallen_.ts", "other_de.ts"];
+    let names = [
+        "waywallen_ru.ts",
+        "waywallen_de.ts",
+        "waywallen_ru.qm",
+        "waywallen_.ts",
+        "other_de.ts",
+    ];
     assert_eq!(l10n::vendor_catalog_languages(&names), vec!["de", "ru"]);
     assert_eq!(
         l10n::vendor_ts_path_for("/mod", "de"),
@@ -1026,7 +1095,10 @@ fn vendor_catalog_languages_from_file_names() {
     );
     assert_eq!(l10n::qm_path_for("/mod", "de"), "/mod/waywallen_de.qm");
     // the former Russian catalog path is a special case of the general one
-    assert_eq!(l10n::vendor_ts_path_for("/mod", "ru"), l10n::vendor_ts_path("/mod"));
+    assert_eq!(
+        l10n::vendor_ts_path_for("/mod", "ru"),
+        l10n::vendor_ts_path("/mod")
+    );
     assert_eq!(l10n::qm_path_for("/mod", "ru"), l10n::qm_path("/mod"));
 }
 
@@ -1061,7 +1133,10 @@ fn nothing_the_python_dictionary_translated_was_lost() {
              её не переводит — перевод потерян"
         );
     }
-    assert!(checked > 100, "эталон Python дал всего {checked} живых строк");
+    assert!(
+        checked > 100,
+        "эталон Python дал всего {checked} живых строк"
+    );
     assert!(awaiting_upstream_unexpected(&plan, &RU_AWAITING_UPSTREAM).is_empty());
 }
 
@@ -1079,12 +1154,14 @@ fn plural_forms_match_russian_rules() {
     assert!(plurals >= 3, "строк со счётчиком в каталоге: {plurals}");
     for block in ts.split("<message numerus=\"yes\">").skip(1) {
         let block = &block[..block.find("</message>").expect("незакрытое сообщение")];
-        let source = block
-            [block.find("<source>").expect("нет source") + "<source>".len()..]
+        let source = block[block.find("<source>").expect("нет source") + "<source>".len()..]
             .split("</source>")
             .next()
             .unwrap();
-        assert!(source.contains("%n"), "строка со счётчиком без %n: {source}");
+        assert!(
+            source.contains("%n"),
+            "строка со счётчиком без %n: {source}"
+        );
         assert_eq!(
             block.matches("<numerusform>").count(),
             3,
@@ -1105,7 +1182,10 @@ fn playlist_counter_is_translated_on_both_pages() {
         "счётчик обоев не на обеих страницах плейлистов"
     );
     for context in ["AddToPlaylistSheetContent", "PlaylistListSheet"] {
-        assert!(ts.contains(&format!("<name>{context}</name>")), "нет контекста {context}");
+        assert!(
+            ts.contains(&format!("<name>{context}</name>")),
+            "нет контекста {context}"
+        );
     }
     assert!(l10n::catalog_translated(&ts).contains("%n wallpaper(s)"));
 }
@@ -1183,15 +1263,24 @@ fn catalog_reader_skips_unfinished_and_unescapes_xml() {
     let done = l10n::catalog_translated(ts);
     assert!(done.contains("Done"));
     assert!(done.contains("A & B <C>"), "спецсимволы XML не разобраны");
-    assert!(done.contains("%n item(s)"), "строка со счётчиком не засчитана");
-    assert!(!done.contains("Raw"), "незавершённый перевод засчитан за перевод");
+    assert!(
+        done.contains("%n item(s)"),
+        "строка со счётчиком не засчитана"
+    );
+    assert!(
+        !done.contains("Raw"),
+        "незавершённый перевод засчитан за перевод"
+    );
     assert_eq!(done.len(), 3);
 }
 
 #[test]
 fn plan_names_the_compiler_command() {
     let _lang = i18n_pin::ru();
-    let files = [("/a/P.qml".to_string(), "qsTr(\"Done\") qsTr(\"Gone\")".to_string())];
+    let files = [(
+        "/a/P.qml".to_string(),
+        "qsTr(\"Done\") qsTr(\"Gone\")".to_string(),
+    )];
     let ts = "<TS><context><name>P</name><message><source>Done</source>\
               <translation>Готово</translation></message>\
               <message><source>Old</source><translation>Старое</translation>\
@@ -1330,7 +1419,8 @@ fn ui_language_plan() {
 // ============================================================================
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// With the English interface no catalog label comes out in Russian.
@@ -1371,7 +1461,10 @@ fn english_remote_labels_have_no_russian() {
     // the input did not have is compared — our label.
     let g = fx();
     let (_, cases) = run_all_cases(&g);
-    for ((name, _, got), case) in cases.into_iter().zip(g["translate_source"].as_array().unwrap()) {
+    for ((name, _, got), case) in cases
+        .into_iter()
+        .zip(g["translate_source"].as_array().unwrap())
+    {
         let mut input = Vec::new();
         shown_strings(&case["input"], &mut input);
         let mut texts = Vec::new();
@@ -1386,10 +1479,16 @@ fn english_remote_labels_have_no_russian() {
 #[test]
 fn english_phrases_read_naturally() {
     let _lang = i18n_pin::en();
-    assert_eq!(l10n::source_name("wallpaper_engine").as_deref(), Some("Steam Workshop"));
+    assert_eq!(
+        l10n::source_name("wallpaper_engine").as_deref(),
+        Some("Steam Workshop")
+    );
     assert_eq!(l10n::wp_type_label("scene"), "Scene");
     assert_eq!(l10n::sort_label("top_rated", "Top rated"), "Top Rated");
-    assert_eq!(l10n::sort_label("trend_week", "Trending this week"), "Trending (Week)");
+    assert_eq!(
+        l10n::sort_label("trend_week", "Trending this week"),
+        "Trending (Week)"
+    );
     assert_eq!(l10n::tag_label("Mature"), "18+ (Mature)");
     assert_eq!(l10n::tag_label("Anime"), "Anime");
     assert_eq!(l10n::text("Sign out"), "Sign out");
@@ -1398,7 +1497,10 @@ fn english_phrases_read_naturally() {
     assert_eq!(l10n::tag_back("CGI"), Some("CGI"));
     assert_eq!(l10n::tag_back("18+ (Mature)"), Some("Mature"));
     let loc = l10n::Localizer::new();
-    assert_eq!(loc.untranslate_tags(&["0+ (Everyone)"], "wallhaven"), vec!["Everyone"]);
+    assert_eq!(
+        loc.untranslate_tags(&["0+ (Everyone)"], "wallhaven"),
+        vec!["Everyone"]
+    );
 }
 
 /// Our layer in plugin label resolution (`plugin_l10n::resolve`) speaks

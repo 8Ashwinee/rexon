@@ -29,7 +29,14 @@ fn exp(home: &Path, p: &str) -> String {
 }
 
 /// A helper constructing a real category with install_dir/apply_kind.
-fn cat(id: i64, key: &str, name: String, icon: &str, install_dir: String, apply_kind: &str) -> ThemeCategory {
+fn cat(
+    id: i64,
+    key: &str,
+    name: String,
+    icon: &str,
+    install_dir: String,
+    apply_kind: &str,
+) -> ThemeCategory {
     ThemeCategory {
         id,
         key: key.to_string(),
@@ -57,30 +64,135 @@ fn cat(id: i64, key: &str, name: String, icon: &str, install_dir: String, apply_
 pub fn categories(home: &Path) -> Vec<ThemeCategory> {
     let e = |p: &str| exp(home, p);
     vec![
-        cat(722, "global", trc("appearance section", "Global Themes"), "💎", e("~/.local/share/plasma/look-and-feel"), "global"),
-        cat(104, "plasma", trc("appearance section", "Plasma Styles"), "🖥️", e("~/.local/share/plasma/desktoptheme"), "plasma"),
-        cat(112, "colors", trc("appearance section", "Color Schemes"), "🌈", e("~/.local/share/color-schemes"), "colors"),
-        cat(114, "aurorae", trc("appearance section", "Window Decorations (Aurorae)"), "🪟", e("~/.local/share/aurorae/themes"), "aurorae"),
-        cat(132, "icons", trc("appearance section", "Icons"), "📁", e("~/.local/share/icons"), "icons"),
-        cat(107, "cursor", trc("appearance section", "Cursors"), "🖱️", e("~/.local/share/icons"), "cursor"),
-        cat(123, "kvantum", "Kvantum".to_string(), "🔲", e("~/.config/Kvantum"), "kvantum"),
-        cat(135, "gtk", trc("appearance section", "GTK Themes"), "🎨", e("~/.local/share/themes"), "gtk"),
-        cat(299, "wallpapers", trc("appearance section", "HD Wallpapers"), "🖼️", e("~/.local/share/wallpapers"), "wallpapers"),
-        cat(715, "wallpaper_plugins", trc("appearance section", "Wallpaper Plugins"), "🎞️", e("~/.local/share/plasma/wallpapers"), "wallpaper_plugins"),
-        cat(103, "fonts", trc("appearance section", "Fonts"), "🔤", e("~/.local/share/fonts"), "fonts"),
-        cat(316, "sounds", trc("appearance section", "Sounds"), "🔔", e("~/.local/share/sounds"), "sounds"),
+        cat(
+            722,
+            "global",
+            trc("appearance section", "Global Themes"),
+            "💎",
+            e("~/.local/share/plasma/look-and-feel"),
+            "global",
+        ),
+        cat(
+            104,
+            "plasma",
+            trc("appearance section", "Plasma Styles"),
+            "🖥️",
+            e("~/.local/share/plasma/desktoptheme"),
+            "plasma",
+        ),
+        cat(
+            112,
+            "colors",
+            trc("appearance section", "Color Schemes"),
+            "🌈",
+            e("~/.local/share/color-schemes"),
+            "colors",
+        ),
+        cat(
+            114,
+            "aurorae",
+            trc("appearance section", "Window Decorations (Aurorae)"),
+            "🪟",
+            e("~/.local/share/aurorae/themes"),
+            "aurorae",
+        ),
+        cat(
+            132,
+            "icons",
+            trc("appearance section", "Icons"),
+            "📁",
+            e("~/.local/share/icons"),
+            "icons",
+        ),
+        cat(
+            107,
+            "cursor",
+            trc("appearance section", "Cursors"),
+            "🖱️",
+            e("~/.local/share/icons"),
+            "cursor",
+        ),
+        cat(
+            123,
+            "kvantum",
+            "Kvantum".to_string(),
+            "🔲",
+            e("~/.config/Kvantum"),
+            "kvantum",
+        ),
+        cat(
+            135,
+            "gtk",
+            trc("appearance section", "GTK Themes"),
+            "🎨",
+            e("~/.local/share/themes"),
+            "gtk",
+        ),
+        cat(
+            299,
+            "wallpapers",
+            trc("appearance section", "HD Wallpapers"),
+            "🖼️",
+            e("~/.local/share/wallpapers"),
+            "wallpapers",
+        ),
+        cat(
+            715,
+            "wallpaper_plugins",
+            trc("appearance section", "Wallpaper Plugins"),
+            "🎞️",
+            e("~/.local/share/plasma/wallpapers"),
+            "wallpaper_plugins",
+        ),
+        cat(
+            103,
+            "fonts",
+            trc("appearance section", "Fonts"),
+            "🔤",
+            e("~/.local/share/fonts"),
+            "fonts",
+        ),
+        cat(
+            316,
+            "sounds",
+            trc("appearance section", "Sounds"),
+            "🔔",
+            e("~/.local/share/sounds"),
+            "sounds",
+        ),
         // "Widgets" — the umbrella 705 "Plasma 6 Extensions", as in Discover
         // (`plasmoids.knsrc`): applets 706 and subcategories 707–712 (calendars,
         // clocks, menus, monitoring, multimedia, weather). Items arrive with
         // the subcategory typeid — [`STORE_TYPE_ALIASES`] leads them to the section.
-        cat(705, "plasmoids", trc("appearance section", "Widgets"), "🧊", e("~/.local/share/plasma/plasmoids"), "plasmoids"),
+        cat(
+            705,
+            "plasmoids",
+            trc("appearance section", "Widgets"),
+            "🧊",
+            e("~/.local/share/plasma/plasmoids"),
+            "plasmoids",
+        ),
         ThemeCategory {
             requires_root: true,
-            ..cat(101, "sddm", trc("appearance section", "SDDM (Login Screen)"), "🔐", "/usr/share/sddm/themes".to_string(), "sddm")
+            ..cat(
+                101,
+                "sddm",
+                trc("appearance section", "SDDM (Login Screen)"),
+                "🔐",
+                "/usr/share/sddm/themes".to_string(),
+                "sddm",
+            )
         },
         ThemeCategory {
             requires_root: true,
-            ..cat(108, "plymouth", "Plymouth".to_string(), "⚡", "/usr/share/plymouth/themes".to_string(), "plymouth")
+            ..cat(
+                108,
+                "plymouth",
+                "Plymouth".to_string(),
+                "⚡",
+                "/usr/share/plymouth/themes".to_string(),
+                "plymouth",
+            )
         },
         // "Application style": Qt styles and Kvantum themes in one grid, the store —
         // Kvantum themes (category 123, installed by its own record above into
@@ -88,21 +200,63 @@ pub fn categories(home: &Path) -> Vec<ThemeCategory> {
         // have no online catalog — they are in the AUR (`aur::category_queries`).
         ThemeCategory {
             store: CatalogSource::Ocs(vec![123]),
-            ..cat(901, "widgetstyle", trc("appearance section", "Application Style"), "🎛️", String::new(), "widgetstyle")
+            ..cat(
+                901,
+                "widgetstyle",
+                trc("appearance section", "Application Style"),
+                "🎛️",
+                String::new(),
+                "widgetstyle",
+            )
         },
         ThemeCategory {
             store: CatalogSource::Ocs(vec![716, 488]),
-            ..cat(902, "splash", trc("appearance section", "KDE Splash Screen"), "🌅", e("~/.local/share/plasma/look-and-feel"), "splash")
+            ..cat(
+                902,
+                "splash",
+                trc("appearance section", "KDE Splash Screen"),
+                "🌅",
+                e("~/.local/share/plasma/look-and-feel"),
+                "splash",
+            )
         },
         ThemeCategory {
             // The number by mode (full themes 722 / wallpapers 299) is chosen by
             // `CatalogView::query_category_id`.
             store: CatalogSource::Ocs(vec![722]),
-            ..cat(903, "lockscreen", trc("appearance section", "Lock Screen"), "🔒", e("~/.local/share/plasma/look-and-feel"), "lockscreen")
+            ..cat(
+                903,
+                "lockscreen",
+                trc("appearance section", "Lock Screen"),
+                "🔒",
+                e("~/.local/share/plasma/look-and-feel"),
+                "lockscreen",
+            )
         },
-        cat(904, "lockwallpaper", trc("appearance section", "Lock Screen Wallpaper"), "🔒", e("~/.local/share/wallpapers"), "lockwallpaper"),
-        cat(716, "splash", trc("appearance section", "Plasma 6 Splashscreens"), "🌅", e("~/.local/share/plasma/look-and-feel"), "splash"),
-        cat(488, "splash", trc("appearance section", "Plasma Splashscreens"), "🌅", e("~/.local/share/plasma/look-and-feel"), "splash"),
+        cat(
+            904,
+            "lockwallpaper",
+            trc("appearance section", "Lock Screen Wallpaper"),
+            "🔒",
+            e("~/.local/share/wallpapers"),
+            "lockwallpaper",
+        ),
+        cat(
+            716,
+            "splash",
+            trc("appearance section", "Plasma 6 Splashscreens"),
+            "🌅",
+            e("~/.local/share/plasma/look-and-feel"),
+            "splash",
+        ),
+        cat(
+            488,
+            "splash",
+            trc("appearance section", "Plasma Splashscreens"),
+            "🌅",
+            e("~/.local/share/plasma/look-and-feel"),
+            "splash",
+        ),
     ]
     .into_iter()
     // ── Desktop sections (04.10.2026) ──────────────────────────────────
@@ -111,7 +265,11 @@ pub fn categories(home: &Path) -> Vec<ThemeCategory> {
     // "Start"/"Stop" for Conky (`crate::de_apply`). The install directory
     // is taken from the matrix, and so is the desktop in which the section is visible
     // (`category_available`).
-    .chain(DE_SECTIONS.iter().map(|(id, key)| de_section(home, *id, key)))
+    .chain(
+        DE_SECTIONS
+            .iter()
+            .map(|(id, key)| de_section(home, *id, key)),
+    )
     .collect()
 }
 
@@ -265,7 +423,14 @@ fn de_section(home: &Path, id: i64, key: &str) -> ThemeCategory {
         .unwrap_or_default();
     ThemeCategory {
         store: de_section_store(key),
-        ..cat(id, key, name, crate::constants::type_icon(kind).unwrap_or("🧩"), dir, key)
+        ..cat(
+            id,
+            key,
+            name,
+            crate::constants::type_icon(kind).unwrap_or("🧩"),
+            dir,
+            key,
+        )
     }
 }
 
@@ -320,7 +485,11 @@ fn virtual_cat(key: &str, name: String, icon: &str, default_sort: &str) -> Theme
         virtual_: true,
         // Disk overviews do not know the network; "Popular" and "New" are a combined
         // storefront of the desktop's most common categories.
-        store: if LOCAL_VIEW_KEYS.contains(&key) { CatalogSource::None } else { CatalogSource::OcsShowcase },
+        store: if LOCAL_VIEW_KEYS.contains(&key) {
+            CatalogSource::None
+        } else {
+            CatalogSource::OcsShowcase
+        },
         default_sort: default_sort.to_string(),
     }
 }
@@ -329,7 +498,12 @@ fn virtual_cat(key: &str, name: String, icon: &str, default_sort: &str) -> Theme
 /// popular/new aggregate real categories with different sorting;
 /// active/downloaded/system/favorites — a local disk overview without network.
 pub fn popular() -> ThemeCategory {
-    virtual_cat("popular", trc("appearance section", "Popular"), "⭐", "high")
+    virtual_cat(
+        "popular",
+        trc("appearance section", "Popular"),
+        "⭐",
+        "high",
+    )
 }
 pub fn new_() -> ThemeCategory {
     virtual_cat("new", trc("appearance section", "New"), "🆕", "new")
@@ -338,13 +512,23 @@ pub fn active() -> ThemeCategory {
     virtual_cat("active", trc("appearance section", "Active"), "✅", "new")
 }
 pub fn downloaded() -> ThemeCategory {
-    virtual_cat("downloaded", trc("appearance section", "Downloaded"), "📥", "new")
+    virtual_cat(
+        "downloaded",
+        trc("appearance section", "Downloaded"),
+        "📥",
+        "new",
+    )
 }
 pub fn system() -> ThemeCategory {
     virtual_cat("system", trc("appearance section", "System"), "🖥️", "new")
 }
 pub fn favorites() -> ThemeCategory {
-    virtual_cat("favorites", trc("appearance section", "Favorites"), "⭐", "new")
+    virtual_cat(
+        "favorites",
+        trc("appearance section", "Favorites"),
+        "⭐",
+        "new",
+    )
 }
 
 /// Sidebar order: local overviews → the store.
@@ -396,7 +580,12 @@ pub fn sidebar(home: &Path) -> Vec<ThemeCategory> {
     .into_iter()
     // Desktop sections — after the shared ones; on each desktop only its own
     // are visible (`category_available`).
-    .chain(DE_SECTIONS.iter().filter(|(id, _)| *id != CONKY_SECTION_ID).map(|(id, _)| pick(*id)))
+    .chain(
+        DE_SECTIONS
+            .iter()
+            .filter(|(id, _)| *id != CONKY_SECTION_ID)
+            .map(|(id, _)| pick(*id)),
+    )
     // "MATE panel" is not a theme catalog but ready panel layouts; it sits
     // among the MATE desktop sections.
     .chain(std::iter::once(mate_panel_category()))
@@ -408,7 +597,11 @@ pub fn sidebar(home: &Path) -> Vec<ThemeCategory> {
     // (The row used to stand here: in KDE they are in "Window Management", and
     // Rexon has no such tab. "Screen effects" (02.11.2026) sits between
     // them: also "how the whole desktop looks", and in KDE closest to them.
-    .chain(["animations", SCREEN_EFFECTS_KEY].into_iter().map(settings_panel))
+    .chain(
+        ["animations", SCREEN_EFFECTS_KEY]
+            .into_iter()
+            .map(settings_panel),
+    )
     .collect()
 }
 
@@ -518,9 +711,9 @@ pub fn section_settings_panels(cat_key: &str, de_id: &str) -> Vec<&'static str> 
             LAUNCH_FEEDBACK_PANEL => crate::launch_feedback::supported(de_id),
             DESKTOP_EFFECTS_PANEL => !known || de_id == "kde",
             ANIMATIONS_KEY => known && !crate::animations::has_window_animations(de_id),
-            WINDOW_BUTTONS_KEY if cat_key == "gtk" => {
-                !WINDOW_BORDER_SECTIONS.iter().any(|b| category_available(b, de_id))
-            }
+            WINDOW_BUTTONS_KEY if cat_key == "gtk" => !WINDOW_BORDER_SECTIONS
+                .iter()
+                .any(|b| category_available(b, de_id)),
             _ => true,
         })
         .collect()
@@ -539,7 +732,8 @@ pub const WINDOW_BUTTONS_KEY: &str = "windowbuttons";
 /// Cinnamon has no frames section of its own: since 5.4 the Muffin frames are drawn by the GTK theme
 /// (`de_customization::UNAVAILABLE_REASONS`), and the buttons go after the Cinnamon
 /// theme — the last section of its desktop.
-pub const WINDOW_BORDER_SECTIONS: &[&str] = &["aurorae", "xfwm4", "marco", "cinnamontheme", OPENBOX_KEY];
+pub const WINDOW_BORDER_SECTIONS: &[&str] =
+    &["aurorae", "xfwm4", "marco", "cinnamontheme", OPENBOX_KEY];
 
 /// Whether this is a settings section (by key).
 pub fn is_settings_panel(key: &str) -> bool {
@@ -615,7 +809,11 @@ pub enum Session {
 
 impl Session {
     pub fn from_wayland(wayland: bool) -> Self {
-        if wayland { Session::Wayland } else { Session::X11 }
+        if wayland {
+            Session::Wayland
+        } else {
+            Session::X11
+        }
     }
     /// Session kinds to check: "any" means both.
     fn kinds(self) -> &'static [bool] {
@@ -636,7 +834,10 @@ fn screen_effects_possible(de_id: &str, session: Session) -> bool {
     if !KNOWN_DESKTOPS.iter().any(|(de, _)| *de == de_id) {
         return true;
     }
-    session.kinds().iter().any(|wayland| support(de_id, *wayland).coverage != Coverage::None)
+    session
+        .kinds()
+        .iter()
+        .any(|wayland| support(de_id, *wayland).coverage != Coverage::None)
 }
 
 /// The Openbox and labwc frames section key.
@@ -664,7 +865,14 @@ pub const MATE_PANEL_KEY: &str = "mate-panel";
 pub fn mate_panel_category() -> ThemeCategory {
     ThemeCategory {
         store: CatalogSource::None,
-        ..cat(920, MATE_PANEL_KEY, trc("appearance section", "MATE Panel"), "🧰", String::new(), "")
+        ..cat(
+            920,
+            MATE_PANEL_KEY,
+            trc("appearance section", "MATE Panel"),
+            "🧰",
+            String::new(),
+            "",
+        )
     }
 }
 
@@ -778,7 +986,11 @@ pub fn aggregate_cats(de_id: &str) -> Vec<i64> {
 /// [`aggregate_cats`] as a string for the request: the store understands a comma-separated
 /// list, like the splash umbrella "716,488".
 pub fn aggregate_query(de_id: &str) -> String {
-    aggregate_cats(de_id).iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",")
+    aggregate_cats(de_id)
+        .iter()
+        .map(|c| c.to_string())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Find a category by internal key — the first one in sidebar order
@@ -835,7 +1047,9 @@ pub fn native_global_category(home: &Path) -> ThemeCategory {
 /// (as `category_by_kind` iterates over `CATEGORIES.values()`). Robust to
 /// OCS cat_id changes: install paths are tied to apply_kind.
 pub fn category_by_kind(home: &Path, apply_kind: &str) -> Option<ThemeCategory> {
-    categories(home).into_iter().find(|c| c.apply_kind == apply_kind)
+    categories(home)
+        .into_iter()
+        .find(|c| c.apply_kind == apply_kind)
 }
 
 // ============================================================================
@@ -907,7 +1121,8 @@ pub fn category_available_in(cat_key: &str, de_id: &str, session: Session) -> bo
     // Only MATE has mate-panel layouts; whether the panel itself is on this
     // machine is decided by the window (`mate_panel::is_available`).
     if cat_key == MATE_PANEL_KEY {
-        return crate::de_customization::de_from_id(de_id) == Some(crate::de_customization::De::Mate);
+        return crate::de_customization::de_from_id(de_id)
+            == Some(crate::de_customization::De::Mate);
     }
     if is_settings_panel(cat_key) {
         return settings_panel_available(cat_key, de_id, session);
@@ -935,15 +1150,19 @@ pub fn category_available_in(cat_key: &str, de_id: &str, session: Session) -> bo
 /// Deepin — the Control Center in a Treeland session
 /// (`dde::control_center_wallpaper_argv`). A new desktop
 /// with this mode goes here and into the plan, nowhere else.
-pub const LOCK_WALLPAPER_DES: &[crate::de_customization::De] =
-    &[crate::de_customization::De::Kde, crate::de_customization::De::Deepin];
+pub const LOCK_WALLPAPER_DES: &[crate::de_customization::De] = &[
+    crate::de_customization::De::Kde,
+    crate::de_customization::De::Deepin,
+];
 
 /// Whether the desktop has the "Full themes" lock screen mode (the matrix type
 /// `theme-kde-lockscreen`). An unknown desktop — it does: no reason to hide.
 pub fn lock_themes_supported(de_id: &str) -> bool {
     match crate::de_customization::de_from_id(de_id) {
         None => true,
-        Some(de) => crate::de_customization::row("theme-kde-lockscreen").is_none_or(|r| r.covers(de)),
+        Some(de) => {
+            crate::de_customization::row("theme-kde-lockscreen").is_none_or(|r| r.covers(de))
+        }
     }
 }
 
@@ -963,7 +1182,11 @@ pub fn category_condition(cat_key: &str, de_id: &str) -> Option<String> {
 /// integration is (or is not) installed — the caveat for window managers
 /// without session variables then names another file
 /// ([`crate::de_customization::condition_note_id_on`]).
-pub fn category_condition_on(cat_key: &str, de_id: &str, qt_desktop_installed: bool) -> Option<String> {
+pub fn category_condition_on(
+    cat_key: &str,
+    de_id: &str,
+    qt_desktop_installed: bool,
+) -> Option<String> {
     // «Global Themes» on a desktop with its own whole themes (MATE, Cinnamon):
     // those come first and are applied whole; the Plasma packages below — part
     // by part, as the general note says.
@@ -978,7 +1201,11 @@ pub fn category_condition_on(cat_key: &str, de_id: &str, qt_desktop_installed: b
             &[&here],
         ));
     }
-    crate::de_customization::condition_note_id_on(category_kind(cat_key)?, de_id, qt_desktop_installed)
+    crate::de_customization::condition_note_id_on(
+        category_kind(cat_key)?,
+        de_id,
+        qt_desktop_installed,
+    )
 }
 
 /// Why the section is absent on this desktop — text for the person (rule #13:
@@ -996,7 +1223,11 @@ pub fn category_note(home: &Path, cat_key: &str, de_id: &str) -> Option<String> 
         .map(|m| m.display_name)
         .unwrap_or("");
     let why = if cat_key == OPENBOX_KEY {
-        let here = if here.is_empty() { de.display_label() } else { here.to_string() };
+        let here = if here.is_empty() {
+            de.display_label()
+        } else {
+            here.to_string()
+        };
         crate::i18n::trf(
             "Openbox themes are for the Openbox and labwc window managers (as in LXQt). Your selected desktop is %1, \
              which draws window borders its own way, so we don't offer them.",
@@ -1012,7 +1243,9 @@ pub fn category_note(home: &Path, cat_key: &str, de_id: &str) -> Option<String> 
 /// advice to pick another section. One for all reasons — both "not on this
 /// desktop" and "not allowed on SteamOS".
 fn note_text(home: &Path, cat_key: &str, why: &str) -> String {
-    let name = get_category(home, cat_key).map(|c| c.name).unwrap_or_default();
+    let name = get_category(home, cat_key)
+        .map(|c| c.name)
+        .unwrap_or_default();
     let head = if name.is_empty() {
         String::new()
     } else {
@@ -1058,7 +1291,12 @@ pub fn appearance_de_choices(current_de_id: &str) -> Vec<(String, String)> {
             .iter()
             .copied()
             .find(|id| is_tiling(id) && in_meta(id))
-            .or_else(|| crate::system::DE_META.iter().map(|m| m.id).find(|id| is_tiling(id)))
+            .or_else(|| {
+                crate::system::DE_META
+                    .iter()
+                    .map(|m| m.id)
+                    .find(|id| is_tiling(id))
+            })
             .unwrap_or_default()
     };
 
@@ -1125,13 +1363,18 @@ impl SidebarGroup {
 /// change the desktop itself, not "foreign" programs.
 fn qt_native(de_id: &str) -> bool {
     use crate::de_customization::De;
-    matches!(crate::de_customization::de_from_id(de_id), Some(De::Kde | De::Lxqt))
+    matches!(
+        crate::de_customization::de_from_id(de_id),
+        Some(De::Kde | De::Lxqt)
+    )
 }
 
 /// Which sidebar group the section is in on this desktop.
 pub fn category_group(key: &str, de_id: &str) -> SidebarGroup {
     match key {
-        "active" | "downloaded" | "system" | "favorites" | "popular" | "new" => SidebarGroup::Overview,
+        "active" | "downloaded" | "system" | "favorites" | "popular" | "new" => {
+            SidebarGroup::Overview
+        }
         "icons" | "cursor" | "gtk" | "fonts" | "sounds" | "wallpapers" => SidebarGroup::AllApps,
         "colors" | "widgetstyle" | "kvantum" => {
             if qt_native(de_id) {
@@ -1191,7 +1434,9 @@ pub fn group_title(group: SidebarGroup, de_id: &str) -> String {
 /// is enough.
 pub fn group_note(group: SidebarGroup, de_id: &str) -> String {
     match group {
-        SidebarGroup::QtApps => tr("VLC, qBittorrent, Krita, Dolphin… The desktop itself doesn't change."),
+        SidebarGroup::QtApps => {
+            tr("VLC, qBittorrent, Krita, Dolphin… The desktop itself doesn't change.")
+        }
         SidebarGroup::System => tr("Shared by all desktops on this computer."),
         SidebarGroup::Widgets => widgets_group_note(de_id),
         _ => String::new(),
@@ -1238,10 +1483,18 @@ pub fn display_name(cat: &ThemeCategory, de_id: &str) -> String {
     match cat.key.as_str() {
         "sddm" | PLASMA_LOGIN_KEY => trc("appearance section", "Login Screen"),
         "plymouth" => trc("appearance section", "Boot Splash (Plymouth)"),
-        "colors" if known && !matches!(crate::de_customization::de_from_id(de_id), Some(crate::de_customization::De::Kde)) => {
+        "colors"
+            if known
+                && !matches!(
+                    crate::de_customization::de_from_id(de_id),
+                    Some(crate::de_customization::De::Kde)
+                ) =>
+        {
             trc("appearance section", "Qt App Colors")
         }
-        "widgetstyle" if known && !qt_native(de_id) => trc("appearance section", "Qt App Style (Kvantum)"),
+        "widgetstyle" if known && !qt_native(de_id) => {
+            trc("appearance section", "Qt App Style (Kvantum)")
+        }
         "xfwm4" | "marco" | OPENBOX_KEY if known => trc("appearance section", "Window Borders"),
         MATE_PANEL_KEY if known => trc("appearance section", "Panel Layout"),
         _ => cat.name.clone(),
@@ -1278,7 +1531,10 @@ pub fn system_section_note(key: &str, login_unit: &str) -> Option<String> {
                     )
                 )
             } else {
-                format!("{shared} {}", crate::i18n::trf("Right now it's shown by %1.", &[&label]))
+                format!(
+                    "{shared} {}",
+                    crate::i18n::trf("Right now it's shown by %1.", &[&label])
+                )
             })
         }
         "plymouth" => Some(tr("Shown when the computer starts, before you log in.")),

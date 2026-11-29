@@ -316,7 +316,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let (rc, out) = match query {
             None => (None, String::new()),
             Some(q) => {
-                let ipq = plan::InstalledPkgQuery { binary: q.binary, cmd: q.cmd };
+                let ipq = plan::InstalledPkgQuery {
+                    binary: q.binary,
+                    cmd: q.cmd,
+                };
                 self.run_pkg_query(Some(&ipq))
             }
         };
@@ -355,10 +358,7 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// Port of `polkit_missing_message`: a human explanation of "no pkexec" with
     /// the package name for THIS distribution.
     pub fn polkit_missing_message(&self) -> String {
-        system::polkit_missing_message(&utils::tool_package_hint(
-            "pkexec",
-            self.family().as_str(),
-        ))
+        system::polkit_missing_message(&utils::tool_package_hint("pkexec", self.family().as_str()))
     }
 
     /// Port of `_helper_available`: whether a privileged helper and its polkit
@@ -482,12 +482,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// to determine it with. Decision: [`plan::active_login_manager_opt`].
     pub fn active_login_manager_opt(&self) -> Option<String> {
         let (target, alive) = self.dm_symlink_target();
-        plan::active_login_manager_opt(
-            target.as_deref(),
-            alive,
-            self.io.which("systemctl"),
-            &|u| self.dm_is_enabled(u),
-        )
+        plan::active_login_manager_opt(target.as_deref(), alive, self.io.which("systemctl"), &|u| {
+            self.dm_is_enabled(u)
+        })
     }
 
     /// Unit files that may be login screens: `(path, text)` in the priority
@@ -498,10 +495,14 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     pub fn dm_unit_files(&self) -> Vec<(String, String)> {
         let mut out = Vec::new();
         for dir in plan::DM_UNIT_DIRS {
-            let Some(mut names) = self.io.list_dir(dir) else { continue };
+            let Some(mut names) = self.io.list_dir(dir) else {
+                continue;
+            };
             names.sort();
             for name in names {
-                let Some(unit) = plan::unit_name_from_path(&name) else { continue };
+                let Some(unit) = plan::unit_name_from_path(&name) else {
+                    continue;
+                };
                 if !plan::dm_unit_name_listable(unit) {
                     continue;
                 }
@@ -512,7 +513,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
                 if !self.io.is_file(&path) {
                     continue;
                 }
-                let Some(text) = self.io.read_text(&path) else { continue };
+                let Some(text) = self.io.read_text(&path) else {
+                    continue;
+                };
                 if plan::dm_unit_file_candidate(unit, &text) {
                     out.push((path, text));
                 }
@@ -532,15 +535,18 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     pub fn dm_backend_probe(&self) -> plan::DmBackendProbe {
         // display-manager.service is a real unit (openSUSE) if one of the paths
         // resolves to a file with that same name, not to a DM unit.
-        let dm_service_is_regular_file = [plan::DM_SYMLINK, "/usr/lib/systemd/system/display-manager.service"]
-            .iter()
-            .any(|p| {
-                self.io.is_file(p)
-                    && self
-                        .io
-                        .realpath(p)
-                        .is_some_and(|r| plan::unit_name_from_path(&r) == Some("display-manager"))
-            });
+        let dm_service_is_regular_file = [
+            plan::DM_SYMLINK,
+            "/usr/lib/systemd/system/display-manager.service",
+        ]
+        .iter()
+        .any(|p| {
+            self.io.is_file(p)
+                && self
+                    .io
+                    .realpath(p)
+                    .is_some_and(|r| plan::unit_name_from_path(&r) == Some("display-manager"))
+        });
         let systemd_running = self.io.is_dir("/run/systemd/system");
         plan::DmBackendProbe {
             systemd_running,
@@ -568,7 +574,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// Installed LightDM greeters (`/usr/share/xgreeters`).
     pub fn lightdm_greeters(&self) -> Vec<plan::DmGreeter> {
         let dir = plan::XGREETERS_DIR;
-        let Some(mut names) = self.io.list_dir(dir) else { return Vec::new() };
+        let Some(mut names) = self.io.list_dir(dir) else {
+            return Vec::new();
+        };
         names.sort();
         let files: Vec<(String, String)> = names
             .into_iter()
@@ -605,15 +613,17 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         {
             return true;
         }
-        ["/usr/lib/sysusers.d", "/etc/sysusers.d"].iter().any(|dir| {
-            self.io.list_dir(dir).is_some_and(|names| {
-                names.iter().filter(|n| n.ends_with(".conf")).any(|n| {
-                    self.io
-                        .read_text(&format!("{dir}/{n}"))
-                        .is_some_and(|t| plan::sysusers_declares(&t, user))
+        ["/usr/lib/sysusers.d", "/etc/sysusers.d"]
+            .iter()
+            .any(|dir| {
+                self.io.list_dir(dir).is_some_and(|names| {
+                    names.iter().filter(|n| n.ends_with(".conf")).any(|n| {
+                        self.io
+                            .read_text(&format!("{dir}/{n}"))
+                            .is_some_and(|t| plan::sysusers_declares(&t, user))
+                    })
                 })
             })
-        })
     }
 
     /// Number of sessions (`*.desktop`) in the directories.
@@ -674,8 +684,14 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         }
         // greetd and everything started through it (cosmic-greeter): the greeter
         // and the user come from ITS OWN config.
-        if exec_start.first().is_some_and(|b| b.rsplit('/').next() == Some("greetd")) {
-            let config = self.io.read_text(&plan::greetd_config_path(exec_start)).unwrap_or_default();
+        if exec_start
+            .first()
+            .is_some_and(|b| b.rsplit('/').next() == Some("greetd"))
+        {
+            let config = self
+                .io
+                .read_text(&plan::greetd_config_path(exec_start))
+                .unwrap_or_default();
             let command = plan::greetd_command_kind(&config);
             let program_exists = match &command {
                 plan::GreetdCommand::Graphical(p) => self.program_exists(p),
@@ -684,7 +700,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             if let Some(u) = plan::greetd_session_user(&config) {
                 user = Some(u);
             }
-            facts.greetd = Some(plan::GreetdFacts { command, program_exists });
+            facts.greetd = Some(plan::GreetdFacts {
+                command,
+                program_exists,
+            });
         }
         match unit {
             "lightdm" => {
@@ -701,7 +720,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
                     .unwrap_or_else(|| plan::SDDM_THEMES_DIR.to_string());
                 let current = plan::ini_last_value(&confs, "Theme", "Current");
                 let meta = current.as_deref().and_then(|t| {
-                    self.io.read_text(&format!("{}/{t}/metadata.desktop", theme_dir.trim_end_matches('/')))
+                    self.io.read_text(&format!(
+                        "{}/{t}/metadata.desktop",
+                        theme_dir.trim_end_matches('/')
+                    ))
                 });
                 let theme = plan::sddm_theme_ready(current.as_deref(), meta.as_deref(), &|g| {
                     self.program_exists(g)
@@ -713,7 +735,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
                     let ok = self.program_exists(&c);
                     (c, ok)
                 });
-                facts.sddm = Some(plan::SddmFacts { theme, wayland_compositor });
+                facts.sddm = Some(plan::SddmFacts {
+                    theme,
+                    wayland_compositor,
+                });
             }
             _ => {}
         }
@@ -736,8 +761,15 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             .into_iter()
             .filter(|u| u.ends_with(".service") && !u.contains('@'))
             .filter(|u| {
-                let masked = self.io.realpath(&format!("/etc/systemd/system/{u}")).as_deref() == Some("/dev/null");
-                masked || !plan::DM_UNIT_DIRS.iter().any(|d| self.io.is_file(&format!("{d}/{u}")))
+                let masked = self
+                    .io
+                    .realpath(&format!("/etc/systemd/system/{u}"))
+                    .as_deref()
+                    == Some("/dev/null");
+                masked
+                    || !plan::DM_UNIT_DIRS
+                        .iter()
+                        .any(|d| self.io.is_file(&format!("{d}/{u}")))
             })
             .collect()
     }
@@ -767,7 +799,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         if let plan::DmSwitchBackend::Unsupported(_) = backend {
             let active = plan::dm_from_init_files(
                 self.io.read_text("/etc/conf.d/display-manager").as_deref(),
-                self.io.read_text("/etc/X11/default-display-manager").as_deref(),
+                self.io
+                    .read_text("/etc/X11/default-display-manager")
+                    .as_deref(),
             );
             return plan::LOGIN_MANAGER_SPECS
                 .iter()
@@ -886,21 +920,46 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let read = |p: &str| self.io.read_text(p);
         let list = |d: &str| self.io.list_dir(d).unwrap_or_default();
         let pam = al::autologin_spec(new).and_then(|s| {
-            [format!("/etc/pam.d/{}", s.pam), format!("/usr/lib/pam.d/{}", s.pam)].iter().find_map(|p| read(p))
+            [
+                format!("/etc/pam.d/{}", s.pam),
+                format!("/usr/lib/pam.d/{}", s.pam),
+            ]
+            .iter()
+            .find_map(|p| read(p))
         });
         // We ask for the group only when there is autologin: otherwise it is not needed.
-        let source_on = matches!(al::read_autologin(old, &read, &list), al::AutologinState::On(_));
-        let group_members = pam.as_deref().filter(|_| source_on).and_then(al::pam_autologin_group).and_then(|g| {
-            let out = self.io.run(&["getent".to_string(), "group".to_string(), g], Some(5), true);
-            let line = out.stdout.lines().next().unwrap_or("").to_string();
-            (out.rc() == Some(0) && !line.is_empty()).then(|| {
-                line.split(':').nth(3).unwrap_or("").split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect()
-            })
-        });
+        let source_on = matches!(
+            al::read_autologin(old, &read, &list),
+            al::AutologinState::On(_)
+        );
+        let group_members = pam
+            .as_deref()
+            .filter(|_| source_on)
+            .and_then(al::pam_autologin_group)
+            .and_then(|g| {
+                let out = self.io.run(
+                    &["getent".to_string(), "group".to_string(), g],
+                    Some(5),
+                    true,
+                );
+                let line = out.stdout.lines().next().unwrap_or("").to_string();
+                (out.rc() == Some(0) && !line.is_empty()).then(|| {
+                    line.split(':')
+                        .nth(3)
+                        .unwrap_or("")
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|m| !m.is_empty())
+                        .map(str::to_string)
+                        .collect()
+                })
+            });
         let facts = al::TargetFacts {
             pam_autologin: pam,
             group_members,
-            greeter_user: plan::login_manager_spec(new).and_then(|s| s.user).map(str::to_string),
+            greeter_user: plan::login_manager_spec(new)
+                .and_then(|s| s.user)
+                .map(str::to_string),
         };
         al::plan_transfer(old, new, &read, &list, &facts)
     }
@@ -908,12 +967,18 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// Autologin warnings for the confirmation dialog of each row that can be
     /// made the default: `(unit, text)`.
     fn autologin_notes(&self, list: &[plan::LoginManagerInfo]) -> Vec<(String, String)> {
-        let Some(old) = list.iter().find(|m| m.active) else { return Vec::new() };
+        let Some(old) = list.iter().find(|m| m.active) else {
+            return Vec::new();
+        };
         list.iter()
             .filter(|m| !m.active && m.present)
             .filter_map(|m| {
                 let t = self.autologin_transfer(&old.unit, &m.unit);
-                let label = if m.label.trim().is_empty() { m.unit.as_str() } else { m.label.as_str() };
+                let label = if m.label.trim().is_empty() {
+                    m.unit.as_str()
+                } else {
+                    m.label.as_str()
+                };
                 crate::dm_autologin::transfer_note(label, &t).map(|n| (m.unit.clone(), n))
             })
             .collect()
@@ -940,7 +1005,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         }
         let list = self.login_managers();
         let Some(info) = list.iter().find(|m| m.unit == unit) else {
-            return (false, plan::login_manager_switch_failed(&login_manager_missing_reason()));
+            return (
+                false,
+                plan::login_manager_switch_failed(&login_manager_missing_reason()),
+            );
         };
         if info.active {
             return (false, login_manager_already_default(&info.label, unit));
@@ -950,7 +1018,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
                 return (false, plan::login_manager_switch_failed(reason));
             }
             plan::DmReadiness::Unsupported => {
-                return (false, plan::login_manager_switch_failed(&login_manager_cant_switch_reason()));
+                return (
+                    false,
+                    plan::login_manager_switch_failed(&login_manager_cant_switch_reason()),
+                );
             }
             plan::DmReadiness::NeedsGreeterChoice(greeters) => match greeter {
                 Some(g) if greeters.iter().any(|x| x.id == g) => Some(g),
@@ -969,11 +1040,16 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let old = list.iter().find(|m| m.active).map(|m| m.unit.clone());
         // Autologin the new one should end up with, for checking afterwards.
         let autologin_want = old.as_deref().map(|o| {
-            crate::dm_autologin::read_autologin(o, &|p| self.io.read_text(p), &|d| self.io.list_dir(d).unwrap_or_default())
+            crate::dm_autologin::read_autologin(o, &|p| self.io.read_text(p), &|d| {
+                self.io.list_dir(d).unwrap_or_default()
+            })
         });
         let autologin_moves = old.as_deref().is_some_and(|o| {
             let t = self.autologin_transfer(o, unit);
-            !t.is_lost() && t.notes.iter().any(|n| matches!(n, crate::dm_autologin::Note::Moved { .. }))
+            !t.is_lost()
+                && t.notes
+                    .iter()
+                    .any(|n| matches!(n, crate::dm_autologin::Note::Moved { .. }))
         });
         // The window's privilege session (the same single password); without it,
         // the old package helper. Switching has no raw path in either case (Z5).
@@ -989,20 +1065,30 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             (None, None) => return (false, plan::login_manager_needs_helper()),
         };
         // "Not authorized": the password was not confirmed, even if the code differs.
-        let rc = if out.stderr.contains("Not authorized") { Some(126) } else { out.rc() };
+        let rc = if out.stderr.contains("Not authorized") {
+            Some(126)
+        } else {
+            out.rc()
+        };
         // Manual command: the same as for the package helper.
         let manual_argv = cmd.unwrap_or_else(|| {
             plan::switch_dm_cmd(self.family(), unit, greeter, true).unwrap_or_default()
         });
-        let manual = format!("sudo {}", manual_argv.get(1..).unwrap_or_default().join(" "));
-        let (ok, mut message) = plan::switch_dm_outcome(rc, &out.stdout, &out.stderr, unit, &manual);
+        let manual = format!(
+            "sudo {}",
+            manual_argv.get(1..).unwrap_or_default().join(" ")
+        );
+        let (ok, mut message) =
+            plan::switch_dm_outcome(rc, &out.stdout, &out.stderr, unit, &manual);
         if ok && autologin_moves {
             // Check against the new login screen's files, not the helper's words: the
             // old path (the script) does not carry autologin over.
             if let Some(note) = crate::dm_autologin::transfer_result_note(
                 unit,
                 &row_label(info),
-                autologin_want.as_ref().unwrap_or(&crate::dm_autologin::AutologinState::Off),
+                autologin_want
+                    .as_ref()
+                    .unwrap_or(&crate::dm_autologin::AutologinState::Off),
                 &|p| self.io.read_text(p),
                 &|d| self.io.list_dir(d).unwrap_or_default(),
             ) {
@@ -1042,10 +1128,7 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// package: Ubuntu).
     pub fn plymouth_theme_from_default_link(&self) -> Option<String> {
         let link = format!("{}/default.plymouth", plan::PLYMOUTH_THEMES_DIR);
-        let target = self
-            .io
-            .realpath(&link)
-            .filter(|t| self.io.exists(t));
+        let target = self.io.realpath(&link).filter(|t| self.io.exists(t));
         plan::plymouth_theme_from_link(target.as_deref())
     }
 
@@ -1099,11 +1182,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// `plymouthd.defaults` → fallback candidates.
     pub fn target_plymouth_theme(&self) -> Option<String> {
         let installed = self.list_plymouth_themes();
-        plan::target_plymouth_theme(
-            &installed,
-            &|p| self.is_pkg_installed(p),
-            &|| self.plymouth_package_default(),
-        )
+        plan::target_plymouth_theme(&installed, &|p| self.is_pkg_installed(p), &|| {
+            self.plymouth_package_default()
+        })
     }
 
     /// Port of `plymouth_reset_command`: a human-readable reset command (for
@@ -1147,9 +1228,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let has_tool = has_target && self.io.which("plymouth-set-default-theme");
         let has_alt = has_target && !has_tool && self.io.which("update-alternatives");
 
-        let plan_ = plan::plymouth_reset_plan(target, current.as_deref(), has_tool, has_alt, &|p| {
-            self.io.is_file(p)
-        });
+        let plan_ =
+            plan::plymouth_reset_plan(target, current.as_deref(), has_tool, has_alt, &|p| {
+                self.io.is_file(p)
+            });
         if let Some(pre) = plan::plymouth_reset_precheck(&plan_) {
             return (pre.ok, pre.message);
         }
@@ -1158,13 +1240,8 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             unreachable!("plymouth_reset_precheck: не Run без ответа");
         };
         let out = self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c);
-        let answer = plan::plymouth_reset_outcome(
-            &target,
-            &shell,
-            out.rc(),
-            &out.stdout,
-            &out.stderr,
-        );
+        let answer =
+            plan::plymouth_reset_outcome(&target, &shell, out.rc(), &out.stdout, &out.stderr);
         (answer.ok, answer.message)
     }
 
@@ -1181,10 +1258,9 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let reads: Vec<(String, Option<String>)> = plan::sddm_conf_read_order(&names)
             .into_iter()
             .map(|name| {
-                let text = self.io.read_text(&format!(
-                    "{}/{name}",
-                    conf_d.trim_end_matches('/')
-                ));
+                let text = self
+                    .io
+                    .read_text(&format!("{}/{name}", conf_d.trim_end_matches('/')));
                 (name, text)
             })
             .collect();
@@ -1235,12 +1311,13 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         conf_d: &str,
     ) -> (bool, String, Vec<String>) {
         match plan::sddm_reset_command(reset_plan, conf_d) {
-            plan::SddmReset::AlreadyStock => (
-                true,
-                plan::sddm_already_stock_message(),
-                Vec::new(),
-            ),
-            plan::SddmReset::Run { cmd, shell, removed, default_theme } => {
+            plan::SddmReset::AlreadyStock => (true, plan::sddm_already_stock_message(), Vec::new()),
+            plan::SddmReset::Run {
+                cmd,
+                shell,
+                removed,
+                default_theme,
+            } => {
                 let out = self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c);
                 let answer = plan::sddm_reset_outcome(
                     &removed,
@@ -1316,11 +1393,10 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
                 &owned
             }
         };
-        let answer = plan::plasma_fork_preview(
-            forks,
-            &|p| self.pkg_meta_stdout(p, PkgFamily::Arch),
-            &|p| self.repo_target_exists(p, PkgFamily::Arch),
-        );
+        let answer =
+            plan::plasma_fork_preview(forks, &|p| self.pkg_meta_stdout(p, PkgFamily::Arch), &|p| {
+                self.repo_target_exists(p, PkgFamily::Arch)
+            });
         (answer.ok, answer.message)
     }
 
@@ -1420,7 +1496,11 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let xdg = self.io.env("XDG_CONFIG_HOME");
         let home = self.io.env("HOME");
         utils::config_home(
-            if xdg.is_empty() { None } else { Some(xdg.as_str()) },
+            if xdg.is_empty() {
+                None
+            } else {
+                Some(xdg.as_str())
+            },
             &home,
         )
     }
@@ -1463,7 +1543,11 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         let xdg = self.io.env("XDG_CONFIG_HOME");
         let backup = crate::window_menu::recover_backup_path(
             &home,
-            if xdg.is_empty() { None } else { Some(xdg.as_str()) },
+            if xdg.is_empty() {
+                None
+            } else {
+                Some(xdg.as_str())
+            },
         );
         let saved = self.io.read_text(&backup);
         let target = app::recover_theme_target(saved.as_deref());
@@ -1516,12 +1600,7 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
     /// returns the state of a clean install. The aggressive part (cleaning the
     /// panel layout, which can wipe user widgets) only with Plasma forks or
     /// their traces in the config.
-    pub fn recover_kde_config(
-        &self,
-        target: &str,
-        forks: &[String],
-        out: &mut dyn FnMut(&str),
-    ) {
+    pub fn recover_kde_config(&self, target: &str, forks: &[String], out: &mut dyn FnMut(&str)) {
         self.reset_kde_fonts(out);
         self.reset_kwin_theme_effects(out);
         self.reset_kvantum_if_aero(out);
@@ -1553,7 +1632,11 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         // The document font in KDE lives in a GNOME key: removed together with the
         // page's other fonts.
         if let Some(gs) = self.io.which_path("gsettings") {
-            self.io.run(&app::document_font_reset_argv(&gs), Some(app::KWRITECONFIG_TIMEOUT_SECS), false);
+            self.io.run(
+                &app::document_font_reset_argv(&gs),
+                Some(app::KWRITECONFIG_TIMEOUT_SECS),
+                false,
+            );
         }
         let Some(kw) = self.io.which_path(app::KWRITECONFIG_TOOL) else {
             return;
@@ -1579,8 +1662,13 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             fn is_link(&self, path: &str) -> bool {
                 // A link: if the path itself resolves somewhere other than its directory
                 // (the settings directory itself may be a link).
-                let Some((dir, name)) = path.rsplit_once('/') else { return false };
-                match (self.0.realpath(path), self.0.realpath(if dir.is_empty() { "/" } else { dir })) {
+                let Some((dir, name)) = path.rsplit_once('/') else {
+                    return false;
+                };
+                match (
+                    self.0.realpath(path),
+                    self.0.realpath(if dir.is_empty() { "/" } else { dir }),
+                ) {
                     (Some(real), Some(real_dir)) => {
                         real != format!("{}/{name}", real_dir.trim_end_matches('/'))
                     }
@@ -1860,11 +1948,8 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
         // arbitrary, and picking "the first one found" must be reproducible.
         let mut packages = self.io.list_dir(app::WALLPAPERS_ROOT).unwrap_or_default();
         packages.sort();
-        let default_wp = app::default_wallpaper_dir(
-            &|p| self.io.is_dir(p),
-            &packages,
-            &|p| self.io.exists(p),
-        );
+        let default_wp =
+            app::default_wallpaper_dir(&|p| self.io.is_dir(p), &packages, &|p| self.io.exists(p));
 
         let Some(text) = self.io.read_text(&appletsrc) else {
             return;
@@ -2079,7 +2164,9 @@ impl SystemIo for LiveSystemIo {
     }
 
     fn copy_file(&self, src: &str, dst: &str) -> Result<(), String> {
-        std::fs::copy(src, dst).map(|_| ()).map_err(|e| e.to_string())
+        std::fs::copy(src, dst)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     fn unlink_file(&self, path: &str) -> Result<(), String> {
@@ -2196,7 +2283,11 @@ fn backend_key(backend: &plan::DmSwitchBackend) -> &'static str {
 }
 
 fn row_label(info: &plan::LoginManagerInfo) -> String {
-    if info.label.trim().is_empty() { info.unit.clone() } else { info.label.clone() }
+    if info.label.trim().is_empty() {
+        info.unit.clone()
+    } else {
+        info.label.clone()
+    }
 }
 
 /// Immutable system: Rexon does not touch the login screen yet.
@@ -2269,7 +2360,9 @@ pub fn login_screen_view(
     // section line, for the others only what would be added to it when
     // switching to them (what was already said is not repeated). The same
     // lines go into the confirmation dialog, so they are seen BEFORE the password.
-    let now_issues = old.map(|u| plan::dm_compat_issues(u, &facts.desktops)).unwrap_or_default();
+    let now_issues = old
+        .map(|u| plan::dm_compat_issues(u, &facts.desktops))
+        .unwrap_or_default();
     let compat: Vec<String> = now_issues.iter().map(|i| i.text.clone()).collect();
     let managers = list
         .iter()
@@ -2296,18 +2389,23 @@ pub fn login_screen_view(
             };
             let (state, mut reason, greeters) = match &info.readiness {
                 plan::DmReadiness::Ready => ("ready", String::new(), Vec::new()),
-                plan::DmReadiness::NeedsGreeterChoice(list) => ("needs_greeter", String::new(), list.clone()),
+                plan::DmReadiness::NeedsGreeterChoice(list) => {
+                    ("needs_greeter", String::new(), list.clone())
+                }
                 plan::DmReadiness::Blocked(r) => ("blocked", r.clone(), Vec::new()),
                 plan::DmReadiness::Unsupported => ("unsupported", String::new(), Vec::new()),
             };
             if state == "unsupported" && !info.active {
                 reason = match backend {
                     // Without systemd: the command for this init instead of the button.
-                    plan::DmSwitchBackend::Unsupported(init) => plan::login_manager_unsupported_note(
-                        backend,
-                        plan::dm_manual_switch_command(init, facts.family, &info.unit).as_deref(),
-                    )
-                    .unwrap_or_default(),
+                    plan::DmSwitchBackend::Unsupported(init) => {
+                        plan::login_manager_unsupported_note(
+                            backend,
+                            plan::dm_manual_switch_command(init, facts.family, &info.unit)
+                                .as_deref(),
+                        )
+                        .unwrap_or_default()
+                    }
                     _ if switchable => login_manager_cant_switch_reason(),
                     // One reason for the whole system: it is in `note`.
                     _ => String::new(),
@@ -2317,7 +2415,10 @@ pub fn login_screen_view(
                 && !info.active
                 && info.present
                 && matches!(state, "ready" | "needs_greeter");
-            let suggested = info.suggested_greeter().map(|g| g.id.clone()).unwrap_or_default();
+            let suggested = info
+                .suggested_greeter()
+                .map(|g| g.id.clone())
+                .unwrap_or_default();
             LoginManagerRow {
                 unit: info.unit.clone(),
                 label: row_label(info),
@@ -2329,7 +2430,11 @@ pub fn login_screen_view(
                     .iter()
                     .map(|g| LoginGreeterRow {
                         id: g.id.clone(),
-                        name: if g.name.trim().is_empty() { g.id.clone() } else { g.name.clone() },
+                        name: if g.name.trim().is_empty() {
+                            g.id.clone()
+                        } else {
+                            g.name.clone()
+                        },
                         confirm: with_compat(with_autologin_note(
                             plan::login_manager_switch_confirm(old, &info.unit, Some(g), backend),
                             &info.unit,
@@ -2345,7 +2450,11 @@ pub fn login_screen_view(
                     &info.unit,
                     facts,
                 )),
-                warnings: added.iter().cloned().chain(info.warnings.iter().cloned()).collect(),
+                warnings: added
+                    .iter()
+                    .cloned()
+                    .chain(info.warnings.iter().cloned())
+                    .collect(),
             }
         })
         .collect::<Vec<_>>();
@@ -2353,7 +2462,9 @@ pub fn login_screen_view(
         managers.iter().find(|m| m.active),
         managers.iter().find(|m| m.running && !m.active),
     ) {
-        (Some(main), Some(now)) if !main.running => login_manager_pending_note(&main.label, &now.label),
+        (Some(main), Some(now)) if !main.running => {
+            login_manager_pending_note(&main.label, &now.label)
+        }
         _ => String::new(),
     };
     LoginScreenView {
@@ -2362,7 +2473,12 @@ pub fn login_screen_view(
         switchable,
         note,
         pending,
-        rollback: facts.previous.as_deref().map(str::trim).unwrap_or_default().to_string(),
+        rollback: facts
+            .previous
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_string(),
         compat,
     }
 }

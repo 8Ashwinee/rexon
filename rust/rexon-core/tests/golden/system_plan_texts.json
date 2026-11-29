@@ -3445,7 +3445,7 @@
     "/tmp/stage/familiar.layout",
     "/tmp/stage/mutiny.dock"
    ],
-   "text": "#!/bin/bash\nset -e\ninstall -d /usr/share/mate-panel/layouts\ncp -f /tmp/stage/familiar.layout /usr/share/mate-panel/layouts/\ncp -f /tmp/stage/mutiny.dock /usr/share/mate-panel/layouts/\nchmod -R a+rX /usr/share/mate-panel/layouts\n"
+   "text": "#!/bin/bash\nset -e\nown=$(mktemp -d)\ntrap 'rm -rf -- \"$own\"' EXIT\ncp -RP --no-preserve=all -- /tmp/stage/familiar.layout \"$own\"/familiar.layout\nif [ -L \"$own\"/familiar.layout ] || [ ! -f \"$own\"/familiar.layout ]; then echo 'not a regular file: familiar.layout' >&2; exit 1; fi\ncp -RP --no-preserve=all -- /tmp/stage/mutiny.dock \"$own\"/mutiny.dock\nif [ -L \"$own\"/mutiny.dock ] || [ ! -f \"$own\"/mutiny.dock ]; then echo 'not a regular file: mutiny.dock' >&2; exit 1; fi\ninstall -d -m 0755 /usr/share/mate-panel/layouts\ninstall -m 0644 -- \"$own\"/familiar.layout /usr/share/mate-panel/layouts/\ninstall -m 0644 -- \"$own\"/mutiny.dock /usr/share/mate-panel/layouts/\n"
   }
  }
 }

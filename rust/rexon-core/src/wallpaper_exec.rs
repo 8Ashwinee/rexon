@@ -104,12 +104,22 @@ pub struct WallpaperResult {
 impl WallpaperResult {
     /// Success with a message.
     pub fn ok(message: impl Into<String>) -> Self {
-        WallpaperResult { ok: true, message: message.into(), pid: None, warning: None }
+        WallpaperResult {
+            ok: true,
+            message: message.into(),
+            pid: None,
+            warning: None,
+        }
     }
 
     /// Failure with a message.
     pub fn fail(message: impl Into<String>) -> Self {
-        WallpaperResult { ok: false, message: message.into(), pid: None, warning: None }
+        WallpaperResult {
+            ok: false,
+            message: message.into(),
+            pid: None,
+            warning: None,
+        }
     }
 }
 
@@ -353,7 +363,13 @@ pub trait WpSys {
     /// A sharp movie frame for the backdrop and for the frame shown instead of a
     /// crashing wallpaper, scaled to the `screen` ([`wpe::video_still_argv`]).
     /// By default the same frame as [`WpSys::extract_frame`].
-    fn extract_still(&mut self, source: &str, output: &str, timestamp: f64, _screen: Option<(u64, u64)>) -> bool {
+    fn extract_still(
+        &mut self,
+        source: &str,
+        output: &str,
+        timestamp: f64,
+        _screen: Option<(u64, u64)>,
+    ) -> bool {
         self.extract_frame(source, output, timestamp)
     }
 
@@ -512,7 +528,10 @@ fn we_stopper() -> Option<WeStopper> {
 /// Yes — all of Rexon's own formats: each lands on the same desktop layer as
 /// the WE wallpaper.
 pub fn yields_we_wallpapers(fmt: &str) -> bool {
-    matches!(fmt, "static" | "animated" | "video" | "youtube" | "web" | "swf")
+    matches!(
+        fmt,
+        "static" | "animated" | "video" | "youtube" | "web" | "swf"
+    )
 }
 
 /// How long to give the shell to enable the extension before asking again.
@@ -552,7 +571,10 @@ pub struct DesktopIconsSys<'a, S: WpSys> {
 
 impl<'a, S: WpSys> DesktopIconsSys<'a, S> {
     pub fn new(sys: &'a mut S) -> Self {
-        let state_path = crate::wallpaper_backend::desktop_icons_state_path(&sys.env("XDG_STATE_HOME"), &sys.env("HOME"));
+        let state_path = crate::wallpaper_backend::desktop_icons_state_path(
+            &sys.env("XDG_STATE_HOME"),
+            &sys.env("HOME"),
+        );
         Self { sys, state_path }
     }
 }
@@ -685,7 +707,9 @@ impl WpSys for LiveSys {
 
     fn own_layer_surface_up(&mut self) {
         if crate::wallpaper_backend::cinnamon_layer_shell_fact() {
-            crate::wallpaper_backend::restack_cinnamon_background_soon("свои живые обои слоем стола");
+            crate::wallpaper_backend::restack_cinnamon_background_soon(
+                "свои живые обои слоем стола",
+            );
         }
     }
 
@@ -772,12 +796,18 @@ impl WpSys for LiveSys {
         if LiveSys::wait_child(&mut child, wpe::KILL_WAIT_SEC) {
             return;
         }
-        log_line("warning", &format!("процесс обоев PID={pid} не ушёл по SIGTERM — SIGKILL"));
+        log_line(
+            "warning",
+            &format!("процесс обоев PID={pid} не ушёл по SIGTERM — SIGKILL"),
+        );
         if !LiveSys::signal_group(pid, libc::SIGKILL) {
             let _ = child.kill();
         }
         if !LiveSys::wait_child(&mut child, wpe::KILL_WAIT_SEC) {
-            log_line("error", &format!("процесс обоев PID={pid} не умирает даже по SIGKILL"));
+            log_line(
+                "error",
+                &format!("процесс обоев PID={pid} не умирает даже по SIGKILL"),
+            );
         }
     }
 
@@ -854,7 +884,10 @@ impl WpSys for LiveSys {
     }
 
     fn file_size(&mut self, path: &str) -> Option<u64> {
-        std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len())
+        std::fs::metadata(path)
+            .ok()
+            .filter(|m| m.is_file())
+            .map(|m| m.len())
     }
 
     fn ensure_faststart(&mut self, path: &str) -> String {
@@ -873,7 +906,10 @@ impl WpSys for LiveSys {
             return path.to_string();
         }
         if utils::which(wpe::FFMPEG_BIN, None).is_none() {
-            log_line("warning", &format!("нет ffmpeg — видео без faststart может играть чёрным: {path}"));
+            log_line(
+                "warning",
+                &format!("нет ffmpeg — видео без faststart может играть чёрным: {path}"),
+            );
             return path.to_string();
         }
         let Ok(meta) = std::fs::metadata(path) else {
@@ -898,12 +934,18 @@ impl WpSys for LiveSys {
         if ready(&out) {
             return out;
         }
-        log_line("info", &format!("видео без faststart — переношу moov в начало: {path}"));
+        log_line(
+            "info",
+            &format!("видео без faststart — переношу moov в начало: {path}"),
+        );
         let argv = wpe::faststart_argv(path, &out);
         match crate::splash_exec::run_capture(&argv, wpe::FASTSTART_TIMEOUT_SEC as f64) {
             Some(r) if r.rc == 0 && ready(&out) => out,
             _ => {
-                log_line("warning", "faststart-ремукс не удался — играю исходный файл");
+                log_line(
+                    "warning",
+                    "faststart-ремукс не удался — играю исходный файл",
+                );
                 path.to_string()
             }
         }
@@ -916,7 +958,9 @@ impl WpSys for LiveSys {
     fn wallpaper_shell_owner(&mut self, de: &str, session_type: &str) -> Option<DesktopShell> {
         use crate::desktop_shell::{shell_wallpaper_state, LiveFacts, ShellHome};
         let detection = LiveFacts::collect().detect();
-        shell_wallpaper_state(de, session_type, detection, &ShellHome::live()).owner.shell()
+        shell_wallpaper_state(de, session_type, detection, &ShellHome::live())
+            .owner
+            .shell()
     }
 
     fn extract_frame(&mut self, source: &str, output: &str, timestamp: f64) -> bool {
@@ -936,7 +980,13 @@ impl WpSys for LiveSys {
             && std::path::Path::new(output).is_file()
     }
 
-    fn extract_still(&mut self, source: &str, output: &str, timestamp: f64, screen: Option<(u64, u64)>) -> bool {
+    fn extract_still(
+        &mut self,
+        source: &str,
+        output: &str,
+        timestamp: f64,
+        screen: Option<(u64, u64)>,
+    ) -> bool {
         let (_, ext) = wpe::split_ext(source);
         if wpe::IMAGE_EXTS.contains(&ext.to_lowercase().as_str()) {
             return self.extract_frame(source, output, timestamp);
@@ -962,7 +1012,12 @@ impl WpSys for LiveSys {
 
     fn file_mtime(&mut self, path: &str) -> Option<i64> {
         let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-        Some(modified.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64)
+        Some(
+            modified
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs() as i64,
+        )
     }
 
     fn touch_file(&mut self, path: &str) {
@@ -994,7 +1049,10 @@ impl WpSys for LiveSys {
             let _ = std::fs::remove_file(path);
         }
         if !gone.is_empty() {
-            log_line("info", &format!("кеш кадров подложки ужат: убрано {}", gone.len()));
+            log_line(
+                "info",
+                &format!("кеш кадров подложки ужат: убрано {}", gone.len()),
+            );
         }
     }
 
@@ -1151,7 +1209,11 @@ pub fn parse_outputs_json(stdout: &str) -> Vec<ScreenOutput> {
                 _ => None,
             },
         };
-        out.push(ScreenOutput { name, resolution, position });
+        out.push(ScreenOutput {
+            name,
+            resolution,
+            position,
+        });
     }
     out
 }
@@ -1196,7 +1258,11 @@ pub fn parse_xrandr_outputs(stdout: &str) -> Vec<ScreenOutput> {
                 _ => None,
             }
         });
-        out.push(ScreenOutput { name: name.to_string(), resolution, position });
+        out.push(ScreenOutput {
+            name: name.to_string(),
+            resolution,
+            position,
+        });
     }
     if out.is_empty() {
         if let Some(res) = wpe::parse_xrandr_resolution(stdout) {
@@ -1284,7 +1350,10 @@ struct Seen {
 
 impl Seen {
     fn new(session_type: &str) -> Self {
-        Seen { session: session_type.to_string(), ..Seen::default() }
+        Seen {
+            session: session_type.to_string(),
+            ..Seen::default()
+        }
     }
 
     /// Outputs of this run — the query is made at most once.
@@ -1380,9 +1449,7 @@ pub fn live_screen_outputs(session_type: &str) -> Vec<ScreenOutput> {
 /// `{resolution}` — the size alone, and the old placeholder stays for those
 /// who do not need the offset.
 fn asks_about_output(text: &str) -> bool {
-    text.contains("{monitor}")
-        || text.contains("{resolution}")
-        || text.contains(wpe::GEOMETRY_MARK)
+    text.contains("{monitor}") || text.contains("{resolution}") || text.contains(wpe::GEOMETRY_MARK)
 }
 
 fn fill<S: WpSys>(sys: &mut S, text: &str, seen: &mut Seen) -> String {
@@ -1395,7 +1462,12 @@ fn fill_message<S: WpSys>(sys: &mut S, text: &str, seen: &mut Seen) -> String {
     fill_marks(sys, text, seen, &crate::i18n::isolate)
 }
 
-fn fill_marks<S: WpSys>(sys: &mut S, text: &str, seen: &mut Seen, wrap: &dyn Fn(&str) -> String) -> String {
+fn fill_marks<S: WpSys>(
+    sys: &mut S,
+    text: &str,
+    seen: &mut Seen,
+    wrap: &dyn Fn(&str) -> String,
+) -> String {
     if !asks_about_output(text) {
         return text.to_string();
     }
@@ -1444,7 +1516,13 @@ const ENGINE_SPREAD: &[(&str, Spread)] = &[
     // changed from version to version, and the daemon remembers the previous
     // per-output layout. We list them ourselves — then the answer depends neither
     // on the version nor on the daemon's memory.
-    ("swww", Spread::List { flag: "--outputs", sep: "," }),
+    (
+        "swww",
+        Spread::List {
+            flag: "--outputs",
+            sep: ",",
+        },
+    ),
     // `hyprctl hyprpaper wallpaper ,path` — its own form of "all monitors":
     // an empty monitor name before the comma means "all".
     ("hyprpaper", Spread::Whole),
@@ -1603,14 +1681,19 @@ pub fn monitor_config_from(settings: &serde_json::Map<String, serde_json::Value>
 fn cache_home_live() -> String {
     match std::env::var("XDG_CACHE_HOME") {
         Ok(v) if !v.is_empty() => v,
-        _ => format!("{}/.cache", std::env::var("HOME").unwrap_or_else(|_| ".".to_string())),
+        _ => format!(
+            "{}/.cache",
+            std::env::var("HOME").unwrap_or_else(|_| ".".to_string())
+        ),
     }
 }
 
 /// Supervision settings from disk — re-read on every sample so that toggling
 /// the check box takes effect immediately, without restarting the wallpaper.
 pub fn monitor_config_live() -> MonitorConfig {
-    monitor_config_from(&crate::settings::load_settings(&crate::settings::settings_file()))
+    monitor_config_from(&crate::settings::load_settings(
+        &crate::settings::settings_file(),
+    ))
 }
 
 /// Whether the battery is low — port of `_is_battery_low` (the first `BAT*` battery).
@@ -1648,7 +1731,10 @@ fn probe_tool<S: WpSys>(sys: &mut S, name: &str) -> bool {
         .unwrap_or_else(|e| e.into_inner());
     if !said.iter().any(|n| n == name) {
         said.push(name.to_string());
-        log_line("info", &format!("нет {name} — пауза обоев при полноэкранном окне отключена"));
+        log_line(
+            "info",
+            &format!("нет {name} — пауза обоев при полноэкранном окне отключена"),
+        );
     }
     false
 }
@@ -1752,7 +1838,10 @@ fn cpu_high<S: WpSys>(sys: &mut S, pid: i64) -> bool {
     }
     match out.stdout.trim().parse::<f64>() {
         Ok(cpu) if cpu > wpe::CPU_HIGH_THRESHOLD => {
-            log_line("debug", &format!("процесс обоев PID={pid} грузит процессор: {cpu:.1}%"));
+            log_line(
+                "debug",
+                &format!("процесс обоев PID={pid} грузит процессор: {cpu:.1}%"),
+            );
             true
         }
         _ => false,
@@ -1854,12 +1943,23 @@ pub struct BackdropJob {
 /// the outputs could not be queried — the movie's native size. Applying the
 /// same wallpaper again on the same screen takes the ready frame
 /// ([`wpe::video_still_key`]).
-pub fn prepare_video_still<S: WpSys>(sys: &mut S, cache_home: &str, session_type: &str, source: &str) -> Option<String> {
-    let sizes: Vec<(u64, u64)> = screen_outputs(sys, session_type).iter().filter_map(ScreenOutput::size).collect();
+pub fn prepare_video_still<S: WpSys>(
+    sys: &mut S,
+    cache_home: &str,
+    session_type: &str,
+    source: &str,
+) -> Option<String> {
+    let sizes: Vec<(u64, u64)> = screen_outputs(sys, session_type)
+        .iter()
+        .filter_map(ScreenOutput::size)
+        .collect();
     let screen = wpe::still_screen_size(&sizes);
     let size = sys.file_size(source).unwrap_or(0);
     let mtime = sys.file_mtime(source).unwrap_or(0);
-    let out = wpe::video_still_path(cache_home, &wpe::video_still_key(source, size, mtime, screen));
+    let out = wpe::video_still_path(
+        cache_home,
+        &wpe::video_still_key(source, size, mtime, screen),
+    );
     if sys.exists(&out) && !sys.is_dir(&out) {
         sys.touch_file(&out);
         return Some(out);
@@ -1884,7 +1984,9 @@ pub fn prepare_video_still<S: WpSys>(sys: &mut S, cache_home: &str, session_type
 pub fn spawn_backdrop<S: WpSys + Default + Send + 'static>(slot: ExecSlot<S>) {
     let job = {
         let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
-        guard.as_mut().and_then(WallpaperExec::take_pending_backdrop)
+        guard
+            .as_mut()
+            .and_then(WallpaperExec::take_pending_backdrop)
     };
     let Some(job) = job else {
         return;
@@ -1893,7 +1995,8 @@ pub fn spawn_backdrop<S: WpSys + Default + Send + 'static>(slot: ExecSlot<S>) {
         .name("rexon-backdrop".to_string())
         .spawn(move || {
             let mut probe = S::default();
-            let still = prepare_video_still(&mut probe, &job.cache_home, &job.session_type, &job.source);
+            let still =
+                prepare_video_still(&mut probe, &job.cache_home, &job.session_type, &job.source);
             let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(exec) = guard.as_mut() {
                 exec.finish_backdrop(&job, still);
@@ -1935,7 +2038,8 @@ pub type LiveSlot = ExecSlot<LiveSys>;
 /// statically) and see the shared slot.
 pub fn live_slot() -> LiveSlot {
     static SLOT: OnceLock<LiveSlot> = OnceLock::new();
-    SLOT.get_or_init(|| std::sync::Arc::new(Mutex::new(None))).clone()
+    SLOT.get_or_init(|| std::sync::Arc::new(Mutex::new(None)))
+        .clone()
 }
 
 /// Do work with the slot's executor, creating it on first use (the
@@ -2136,10 +2240,7 @@ impl<S: WpSys> WallpaperExec<S> {
         }
 
         let cmds = self.spread_argv(step, seen);
-        let argv = cmds
-            .first()
-            .map(|(_, a)| a.clone())
-            .unwrap_or_default();
+        let argv = cmds.first().map(|(_, a)| a.clone()).unwrap_or_default();
 
         let (ok, stderr) = match step.kind.as_str() {
             wpe::step_kind::RUN => {
@@ -2171,10 +2272,7 @@ impl<S: WpSys> WallpaperExec<S> {
                     if cmds.len() > 1 {
                         log_line(
                             "warning",
-                            &format!(
-                                "{}: обои не встали на монитор {output}",
-                                step.backend
-                            ),
+                            &format!("{}: обои не встали на монитор {output}", step.backend),
                         );
                     }
                 }
@@ -2195,13 +2293,14 @@ impl<S: WpSys> WallpaperExec<S> {
                 }
                 (ok, String::new())
             }
-            wpe::step_kind::SPAWN
-            | wpe::step_kind::SPAWN_SESSION
-            | wpe::step_kind::SPAWN_HOLD => {
+            wpe::step_kind::SPAWN | wpe::step_kind::SPAWN_SESSION | wpe::step_kind::SPAWN_HOLD => {
                 return Some(self.run_spawn(step, &cmds, path, seen));
             }
             other => {
-                log_line("error", &format!("неизвестный вид шага плана обоев: {other}"));
+                log_line(
+                    "error",
+                    &format!("неизвестный вид шага плана обоев: {other}"),
+                );
                 return None;
             }
         };
@@ -2210,9 +2309,15 @@ impl<S: WpSys> WallpaperExec<S> {
             (Some(check), true) if !self.ini_written(check, path) => {
                 log_line(
                     "warning",
-                    &format!("{}: код возврата 0, но обои в {} не записаны", step.backend, check.file),
+                    &format!(
+                        "{}: код возврата 0, но обои в {} не записаны",
+                        step.backend, check.file
+                    ),
                 );
-                (false, crate::i18n::tr("the wallpaper was not saved in the desktop settings"))
+                (
+                    false,
+                    crate::i18n::tr("the wallpaper was not saved in the desktop settings"),
+                )
             }
             _ => (ok, stderr),
         };
@@ -2235,7 +2340,14 @@ impl<S: WpSys> WallpaperExec<S> {
     fn config_home(&mut self) -> String {
         let home = self.home();
         let cfg = self.sys.env("XDG_CONFIG_HOME");
-        utils::config_home(if cfg.is_empty() { None } else { Some(cfg.as_str()) }, &home)
+        utils::config_home(
+            if cfg.is_empty() {
+                None
+            } else {
+                Some(cfg.as_str())
+            },
+            &home,
+        )
     }
 
     /// COSMIC: the picture into cosmic-bg's native key ([`wpe::apply_cosmic_bg`]).
@@ -2264,7 +2376,11 @@ impl<S: WpSys> WallpaperExec<S> {
         let file = utils::expand_user(
             &check.file,
             &home,
-            if cfg.is_empty() { None } else { Some(cfg.as_str()) },
+            if cfg.is_empty() {
+                None
+            } else {
+                Some(cfg.as_str())
+            },
         );
         for attempt in 0..8 {
             if attempt > 0 {
@@ -2291,22 +2407,18 @@ impl<S: WpSys> WallpaperExec<S> {
     /// wallpaper gets set the same way as before the layout appeared, instead of
     /// not being set at all.
     fn spread_argv(&mut self, step: &wpe::Step, seen: &mut Seen) -> Vec<(String, Vec<String>)> {
-        let whole = |sys: &mut S, seen: &mut Seen| {
-            vec![(String::new(), fill_argv(sys, &step.argv, seen))]
-        };
+        let whole =
+            |sys: &mut S, seen: &mut Seen| vec![(String::new(), fill_argv(sys, &step.argv, seen))];
         match engine_spread(&step.backend) {
             Spread::Whole => whole(&mut self.sys, seen),
             Spread::List { flag, sep } => {
                 let outputs = seen.outputs(&mut self.sys);
                 let mut argv = fill_argv(&mut self.sys, &step.argv, seen);
-                let names: Vec<&str> =
-                    outputs.iter().map(|o| o.name.as_str()).collect();
+                let names: Vec<&str> = outputs.iter().map(|o| o.name.as_str()).collect();
                 // Nothing to list; the engine already named the outputs itself; the
                 // output name is unknown to us ("all") — in all three cases the
                 // command goes out as it was.
-                if names.is_empty()
-                    || argv.iter().any(|a| a == flag)
-                    || names.contains(&ANY_OUTPUT)
+                if names.is_empty() || argv.iter().any(|a| a == flag) || names.contains(&ANY_OUTPUT)
                 {
                     return vec![(String::new(), argv)];
                 }
@@ -2338,10 +2450,7 @@ impl<S: WpSys> WallpaperExec<S> {
                 // ⚠️ Foolproofing: the command chooses the monitor by geometry,
                 // and the query did not say where the monitors stand. A second
                 // command would land on top of the first — one goes out, as before.
-                let by_geometry = step
-                    .argv
-                    .iter()
-                    .any(|a| a.contains(wpe::GEOMETRY_MARK));
+                let by_geometry = step.argv.iter().any(|a| a.contains(wpe::GEOMETRY_MARK));
                 if by_geometry && outputs.iter().any(|o| o.position.is_none()) {
                     log_line(
                         "warning",
@@ -2428,7 +2537,10 @@ impl<S: WpSys> WallpaperExec<S> {
         let proc = match self.sys.spawn(argv, new_session) {
             Ok(p) => p,
             Err(e) => {
-                log_line("error", &format!("не удалось запустить {}: {e}", step.backend));
+                log_line(
+                    "error",
+                    &format!("не удалось запустить {}: {e}", step.backend),
+                );
                 return self
                     .failed(step, seen, &e)
                     .unwrap_or_else(|| WallpaperResult::fail(e));
@@ -2442,7 +2554,10 @@ impl<S: WpSys> WallpaperExec<S> {
         if let Some(rc) = self.wait_alive(proc) {
             log_line(
                 "error",
-                &format!("процесс {} умер сразу после запуска (код {rc})", step.backend),
+                &format!(
+                    "процесс {} умер сразу после запуска (код {rc})",
+                    step.backend
+                ),
             );
             let died = wpe::spawn_died_message(Some(rc as i32));
             self.sys.kill_process(proc);
@@ -2512,9 +2627,17 @@ impl<S: WpSys> WallpaperExec<S> {
         pid: Option<i64>,
     ) -> WallpaperResult {
         if self.quiet_static {
-            log_line("info", &format!("подложка поставлена: путь {}", step.backend));
+            log_line(
+                "info",
+                &format!("подложка поставлена: путь {}", step.backend),
+            );
             let message = fill_message(&mut self.sys, &step.ok_message, seen);
-            return WallpaperResult { ok: true, message, pid, warning: None };
+            return WallpaperResult {
+                ok: true,
+                message,
+                pid,
+                warning: None,
+            };
         }
         self.current_format = Some(step.format.clone());
         self.current_path = Some(path.to_string());
@@ -2530,7 +2653,12 @@ impl<S: WpSys> WallpaperExec<S> {
         if let Some(pid) = pid {
             message = message.replace("{pid}", &crate::i18n::isolate(&pid.to_string()));
         }
-        WallpaperResult { ok: true, message, pid, warning: None }
+        WallpaperResult {
+            ok: true,
+            message,
+            pid,
+            warning: None,
+        }
     }
 
     fn failed(
@@ -2543,7 +2671,9 @@ impl<S: WpSys> WallpaperExec<S> {
             return None;
         }
         let message = fill_message(&mut self.sys, &step.err_message, seen);
-        Some(WallpaperResult::fail(message.replace("{stderr}", &crate::i18n::isolate(stderr))))
+        Some(WallpaperResult::fail(
+            message.replace("{stderr}", &crate::i18n::isolate(stderr)),
+        ))
     }
 
     // ── shared run helpers ────────────────────────────────────────────────
@@ -2570,11 +2700,7 @@ impl<S: WpSys> WallpaperExec<S> {
         if !self.sys.has_tool("swww-daemon") {
             return;
         }
-        if self
-            .sys
-            .spawn(&["swww-daemon".to_string()], true)
-            .is_ok()
-        {
+        if self.sys.spawn(&["swww-daemon".to_string()], true).is_ok() {
             self.sys.sleep(wpe::SWWW_DAEMON_SETTLE_SEC);
         }
     }
@@ -2670,7 +2796,10 @@ impl<S: WpSys> WallpaperExec<S> {
             // restoring the desktop here would flash the previous picture before the
             // restart and leave the watcher with nothing to bring back.
             if self.host_request.is_some() {
-                log_line("warning", &format!("хост обоев завершился сам (код {rc}) — решает сторож падений"));
+                log_line(
+                    "warning",
+                    &format!("хост обоев завершился сам (код {rc}) — решает сторож падений"),
+                );
                 return MonitorVerdict::Done;
             }
             self.on_process_crashed(rc);
@@ -2690,7 +2819,11 @@ impl<S: WpSys> WallpaperExec<S> {
             self.sys.pause_process(watched, true);
             self.pause_companions(true);
             self.perf_paused = true;
-            let reason = if obs.battery_low { "низкий заряд" } else { "полноэкранное окно" };
+            let reason = if obs.battery_low {
+                "низкий заряд"
+            } else {
+                "полноэкранное окно"
+            };
             log_line("info", &format!("надзор за нагрузкой: пауза ({reason})"));
         } else if !should_pause && self.perf_paused {
             self.sys.pause_process(watched, false);
@@ -2810,7 +2943,10 @@ impl<S: WpSys> WallpaperExec<S> {
                 return true;
             }
         }
-        log_line("warning", "кадра обоев нет — возвращаю прежнюю картинку стола");
+        log_line(
+            "warning",
+            "кадра обоев нет — возвращаю прежнюю картинку стола",
+        );
         self.set_desktop_icons(true);
         self.restore_wallpaper();
         self.restore_kde_wallpaper_plugin();
@@ -2840,7 +2976,9 @@ impl<S: WpSys> WallpaperExec<S> {
 
     /// Turn off the shell extension's wallpaper (an empty source in its settings).
     fn shell_extension_stop(&mut self) {
-        let Some(argv) = wpe::shell_ext_stop_argv(&self.de) else { return };
+        let Some(argv) = wpe::shell_ext_stop_argv(&self.de) else {
+            return;
+        };
         let argv = match self.shell_extension_schema_dir() {
             Some(dir) => wpe::with_schemadir(&argv, &dir),
             None => argv,
@@ -2860,11 +2998,14 @@ impl<S: WpSys> WallpaperExec<S> {
     /// Cinnamon without layer-shell needs nothing special — that path enables
     /// the disabled one itself.
     fn retire_shell_extension_wallpaper(&mut self) {
-        if self.shell_ext_retired || wpe::shell_ext_schema(&self.de).is_none() || self.de == "gnome" {
+        if self.shell_ext_retired || wpe::shell_ext_schema(&self.de).is_none() || self.de == "gnome"
+        {
             return;
         }
         self.shell_ext_retired = true;
-        let Some(schema) = wpe::shell_ext_schema(&self.de) else { return };
+        let Some(schema) = wpe::shell_ext_schema(&self.de) else {
+            return;
+        };
         // The abandoned copy from an earlier version (live on 15.11.2026 it was the
         // one waking the second host) is removed BEFORE reading the keys: the
         // schema directory is then the system one. The same function as for screen effects.
@@ -2877,12 +3018,33 @@ impl<S: WpSys> WallpaperExec<S> {
         };
         let ask = |sys: &mut S, cmd: Vec<String>| {
             let timeout = utils::default_timeout_secs(&cmd) as f64;
-            sys.run(&cmd, timeout).filter(|o| o.rc == 0).map(|o| o.stdout)
+            sys.run(&cmd, timeout)
+                .filter(|o| o.rc == 0)
+                .map(|o| o.stdout)
         };
-        let source = ask(&mut self.sys, gsettings(["gsettings", "get", schema, "source"].map(String::from).to_vec()));
-        let effect = ask(&mut self.sys, gsettings(["gsettings", "get", schema, "effect-shader"].map(String::from).to_vec()));
+        let source = ask(
+            &mut self.sys,
+            gsettings(
+                ["gsettings", "get", schema, "source"]
+                    .map(String::from)
+                    .to_vec(),
+            ),
+        );
+        let effect = ask(
+            &mut self.sys,
+            gsettings(
+                ["gsettings", "get", schema, "effect-shader"]
+                    .map(String::from)
+                    .to_vec(),
+            ),
+        );
         let enabled = ask(&mut self.sys, wpe::shell_ext_state_argv(&self.de));
-        let plan = wpe::shell_ext_retire_plan(&self.de, source.as_deref(), effect.as_deref(), enabled.as_deref());
+        let plan = wpe::shell_ext_retire_plan(
+            &self.de,
+            source.as_deref(),
+            effect.as_deref(),
+            enabled.as_deref(),
+        );
         let disabling = plan.disable_argv.is_some();
         if let Some(cmd) = plan.disable_argv {
             let timeout = utils::default_timeout_secs(&cmd) as f64;
@@ -2898,7 +3060,12 @@ impl<S: WpSys> WallpaperExec<S> {
         // The copy was removed, but the extension stays (a screen effect is on) — let
         // the shell re-read it from disk, now the system one: in memory it has the
         // code of the removed copy. As in the screen effects fix.
-        if orphan_removed && !disabling && enabled.as_deref().is_some_and(|o| o.contains(&format!("'{}'", wpe::SHELL_EXT_ID))) {
+        if orphan_removed
+            && !disabling
+            && enabled
+                .as_deref()
+                .is_some_and(|o| o.contains(&format!("'{}'", wpe::SHELL_EXT_ID)))
+        {
             let cmd = crate::screen_effects::cinnamon_reload_argv();
             let timeout = utils::default_timeout_secs(&cmd) as f64;
             self.sys.run(&cmd, timeout);
@@ -2909,7 +3076,10 @@ impl<S: WpSys> WallpaperExec<S> {
                 let timeout = utils::default_timeout_secs(&cmd) as f64;
                 self.sys.run(&cmd, timeout);
             }
-            log_line("info", "обои в ключах расширения Cinnamon очищены: их показывает Rexon слоем стола");
+            log_line(
+                "info",
+                "обои в ключах расширения Cinnamon очищены: их показывает Rexon слоем стола",
+            );
         }
     }
 
@@ -2985,7 +3155,10 @@ impl<S: WpSys> WallpaperExec<S> {
         let shell = self.sys.wallpaper_shell_owner(&de, &session)?;
         log_line(
             "info",
-            &format!("обои не применены: слой обоев держит шелл {}", shell.as_str()),
+            &format!(
+                "обои не применены: слой обоев держит шелл {}",
+                shell.as_str()
+            ),
         );
         Some(WallpaperResult::fail(wpe::shell_owner_message(shell)))
     }
@@ -3064,10 +3237,15 @@ impl<S: WpSys> WallpaperExec<S> {
     /// wallpapers: pictures create no window, and GNOME/Cinnamon-Wayland show the
     /// wallpaper with a shell extension.
     fn attach_desktop_icons_note(&mut self, res: &mut WallpaperResult, fmt: &str) {
-        if !res.ok || !matches!(fmt, "video" | "web" | "swf") || wpe::needs_shell_extension(&self.de, &self.session_type) {
+        if !res.ok
+            || !matches!(fmt, "video" | "web" | "swf")
+            || wpe::needs_shell_extension(&self.de, &self.session_type)
+        {
             return;
         }
-        let Some(owner) = crate::wallpaper_backend::desktop_icons_owner(&self.de, &self.session_type) else {
+        let Some(owner) =
+            crate::wallpaper_backend::desktop_icons_owner(&self.de, &self.session_type)
+        else {
             return;
         };
         let mut io = DesktopIconsSys::new(&mut self.sys);
@@ -3082,7 +3260,9 @@ impl<S: WpSys> WallpaperExec<S> {
         if !yields_we_wallpapers(fmt) {
             return;
         }
-        let stopped = self.sys.stop_we_wallpapers(crate::we_client::STOP_TIMEOUT_MS);
+        let stopped = self
+            .sys
+            .stop_we_wallpapers(crate::we_client::STOP_TIMEOUT_MS);
         // The waywallen output — also when there was nobody to stop the renderers
         // (a process without Qt): its placeholder would cover our wallpaper even without them.
         self.sys.release_waywallen_display();
@@ -3090,11 +3270,17 @@ impl<S: WpSys> WallpaperExec<S> {
             return;
         };
         if status == crate::we_client::STOP_STOPPED && killed > 0 {
-            log_line("info", &format!("сняты живые обои Wallpaper Engine: {killed}"));
+            log_line(
+                "info",
+                &format!("сняты живые обои Wallpaper Engine: {killed}"),
+            );
         }
         self.we_note = we_yield_note(&status);
         if self.we_note.is_some() {
-            log_line("warn", "живые обои Wallpaper Engine снять не удалось — свои лягут под них");
+            log_line(
+                "warn",
+                "живые обои Wallpaper Engine снять не удалось — свои лягут под них",
+            );
         }
     }
 
@@ -3114,7 +3300,9 @@ impl<S: WpSys> WallpaperExec<S> {
             "static" | "animated" => self.sys.exists(path),
             "video" => self.sys.exists(path) && self.sys.wallpaper_host().is_some(),
             "swf" => {
-                self.sys.wallpaper_host().is_some() && self.sys.exists(path) && !self.sys.is_dir(path)
+                self.sys.wallpaper_host().is_some()
+                    && self.sys.exists(path)
+                    && !self.sys.is_dir(path)
             }
             "web" => self.sys.wallpaper_host().is_some(),
             _ => true,
@@ -3144,7 +3332,10 @@ impl<S: WpSys> WallpaperExec<S> {
         // the previous live wallpaper and remembered the desktop — a scene tile from
         // the library silently turned off a running video. Refusal comes before doing anything.
         if let Some(refusal) = retired_format_refusal(fmt) {
-            log_line("info", &format!("обои не применены: формат={fmt}: {refusal}"));
+            log_line(
+                "info",
+                &format!("обои не применены: формат={fmt}: {refusal}"),
+            );
             return WallpaperResult::fail(refusal);
         }
         if let Some(refusal) = self.shell_owner_refusal() {
@@ -3374,7 +3565,11 @@ impl<S: WpSys> WallpaperExec<S> {
             return WallpaperResult::fail(wpe::youtube_unsupported_message(url));
         }
         self.yield_we_wallpapers("youtube");
-        let quality = if quality.trim().is_empty() { "1080p" } else { quality };
+        let quality = if quality.trim().is_empty() {
+            "1080p"
+        } else {
+            quality
+        };
         let effective = wpe::youtube_effective_mode(&self.de, &self.session_type, mode);
         let note = wpe::youtube_mode_downgraded_note(&self.de, &self.session_type, mode);
         if !note.is_empty() {
@@ -3449,8 +3644,13 @@ impl<S: WpSys> WallpaperExec<S> {
                         let ms = ((self.sys.monotonic() - started).max(0.0) * 1000.0) as u64;
                         log_line("info", &format!("подложка поставлена до показа за {ms} мс: картинку стола здесь держит своя поверхность слоя фона"));
                     }
-                    Some(_) => log_line("warning", "подложка не встала — живые обои пойдут без неё"),
-                    None => log_line("warning", "подложка не вышла: кадра из ролика нет — живые обои пойдут без неё"),
+                    Some(_) => {
+                        log_line("warning", "подложка не встала — живые обои пойдут без неё")
+                    }
+                    None => log_line(
+                        "warning",
+                        "подложка не вышла: кадра из ролика нет — живые обои пойдут без неё",
+                    ),
                 }
             }
             wpe::BackdropTiming::AfterShow => {}
@@ -3516,7 +3716,10 @@ impl<S: WpSys> WallpaperExec<S> {
             return false;
         }
         let Some(still) = still else {
-            log_line("warning", "подложка не вышла: кадра из ролика нет — живые обои идут без неё");
+            log_line(
+                "warning",
+                "подложка не вышла: кадра из ролика нет — живые обои идут без неё",
+            );
             return false;
         };
         if self.blur_path.as_deref() == Some(still.as_str()) {
@@ -3537,14 +3740,24 @@ impl<S: WpSys> WallpaperExec<S> {
         let Some(job) = self.take_pending_backdrop() else {
             return false;
         };
-        let still = prepare_video_still(&mut self.sys, &job.cache_home, &job.session_type, &job.source);
+        let still = prepare_video_still(
+            &mut self.sys,
+            &job.cache_home,
+            &job.session_type,
+            &job.source,
+        );
         self.finish_backdrop(&job, still)
     }
 
     /// Hand the video to the shell extension through its own settings — port of
     /// `_video_shell_extension`. There is no process of our own here: the
     /// extension itself launches the host from the ready command line.
-    fn video_shell_extension(&mut self, path: &str, host: &str, has_audio: bool) -> WallpaperResult {
+    fn video_shell_extension(
+        &mut self,
+        path: &str,
+        host: &str,
+        has_audio: bool,
+    ) -> WallpaperResult {
         let plan = wpe::shell_ext_plan(&self.de, path, host, has_audio);
         self.run_shell_extension(plan, path, "video")
     }
@@ -3582,7 +3795,10 @@ impl<S: WpSys> WallpaperExec<S> {
         // The result of the command line write MUST be checked: an outdated extension
         // has no such key, and it no longer has a fallback path.
         if !ran_ok(&mut self.sys, &gsettings(&plan.daemon_argv)) {
-            log_line("error", "расширение оболочки не приняло строку запуска хоста");
+            log_line(
+                "error",
+                "расширение оболочки не приняло строку запуска хоста",
+            );
             return WallpaperResult::fail(plan.daemon_failed_message);
         }
         self.current_format = Some(fmt.to_string());
@@ -3596,7 +3812,10 @@ impl<S: WpSys> WallpaperExec<S> {
         match wpe::shell_ext_state_message(state, &plan.disabled_message) {
             None => WallpaperResult::ok(plan.ok_message),
             Some((ok, message)) => {
-                log_line("warning", &format!("расширение оболочки не работает: {state:?}"));
+                log_line(
+                    "warning",
+                    &format!("расширение оболочки не работает: {state:?}"),
+                );
                 if ok {
                     WallpaperResult::ok(message)
                 } else {
@@ -3674,7 +3893,11 @@ impl<S: WpSys> WallpaperExec<S> {
     fn enable_shell_extension(&mut self) -> wpe::ShellExtState {
         let probe = wpe::shell_ext_state_argv(&self.de);
         let timeout = utils::default_timeout_secs(&probe) as f64;
-        let list = self.sys.run(&probe, timeout).filter(|o| o.rc == 0).map(|o| o.stdout);
+        let list = self
+            .sys
+            .run(&probe, timeout)
+            .filter(|o| o.rc == 0)
+            .map(|o| o.stdout);
         let Some(enable) = wpe::shell_ext_enable_argv(&self.de, list.as_deref()) else {
             return self.shell_extension_state();
         };
@@ -3682,7 +3905,14 @@ impl<S: WpSys> WallpaperExec<S> {
         let ok = matches!(self.sys.run(&enable, timeout), Some(ref o) if o.rc == 0);
         log_line(
             if ok { "info" } else { "warning" },
-            &format!("расширение оболочки было выключено — включаю: {}", if ok { "готово" } else { "не вышло" }),
+            &format!(
+                "расширение оболочки было выключено — включаю: {}",
+                if ok {
+                    "готово"
+                } else {
+                    "не вышло"
+                }
+            ),
         );
         if !ok {
             return wpe::ShellExtState::Disabled;
@@ -3721,7 +3951,10 @@ impl<S: WpSys> WallpaperExec<S> {
         self.save_current_wallpaper();
         log_line(
             "info",
-            &format!("применяю веб-обои: сессия={}, адрес={path}", self.session_type),
+            &format!(
+                "применяю веб-обои: сессия={}, адрес={path}",
+                self.session_type
+            ),
         );
         let tools = self.plan_tools();
         let hints = self.hints();
@@ -3780,7 +4013,9 @@ impl<S: WpSys> WallpaperExec<S> {
         // «Stop»: a stop before a wallpaper change (`announce == false`) would
         // switch Caja's desktop window back and forth on every change.
         if announce {
-            crate::wallpaper_backend::restore_desktop_icons(&mut DesktopIconsSys::new(&mut self.sys));
+            crate::wallpaper_backend::restore_desktop_icons(&mut DesktopIconsSys::new(
+                &mut self.sys,
+            ));
         }
 
         // KDE: take Rexon's REMOVED wallpaper plugin off the desktop containments
@@ -3980,7 +4215,12 @@ impl<S: WpSys> WallpaperExec<S> {
                 continue; // finished — it has no place in the list
             }
             alive.push(id.clone());
-            out.push(AmbientInfo { id, name, volume, active: true });
+            out.push(AmbientInfo {
+                id,
+                name,
+                volume,
+                active: true,
+            });
         }
         self.ambient.retain(|a| alive.contains(&a.id));
         out
@@ -4002,7 +4242,10 @@ impl<S: WpSys> WallpaperExec<S> {
         if self.de == "cosmic" {
             // The same key the COSMIC branch writes the picture into.
             let all = format!("{}/{}/all", self.config_home(), wpe::COSMIC_BG_DIR_REL);
-            self.saved_wallpaper = self.sys.read_text(&all).and_then(|t| wpe::cosmic_bg_source_path(&t));
+            self.saved_wallpaper = self
+                .sys
+                .read_text(&all)
+                .and_then(|t| wpe::cosmic_bg_source_path(&t));
             return;
         }
         let Some((schema, key)) = wpe::gsettings_schema(&self.de) else {
@@ -4028,7 +4271,9 @@ impl<S: WpSys> WallpaperExec<S> {
         let Some(list) = self.cinnamon_bg_get(wpe::CINNAMON_BG_LIST_KEY) else {
             return; // old Cinnamon: no such key
         };
-        let mode = self.cinnamon_bg_get(wpe::CINNAMON_BG_MODE_KEY).unwrap_or_else(|| "'mirror'".to_string());
+        let mode = self
+            .cinnamon_bg_get(wpe::CINNAMON_BG_MODE_KEY)
+            .unwrap_or_else(|| "'mirror'".to_string());
         if self.saved_wallpaper.is_none() {
             self.saved_wallpaper = wpe::cinnamon_list_first_path(&list);
         }
@@ -4063,7 +4308,8 @@ impl<S: WpSys> WallpaperExec<S> {
         let timeout = utils::default_timeout_secs(&argv) as f64;
         let ok = matches!(self.sys.run(&argv, timeout), Some(ref o) if o.rc == 0);
         if ok {
-            self.sys.run(&set(wpe::CINNAMON_BG_MODE_KEY, &mode), timeout);
+            self.sys
+                .run(&set(wpe::CINNAMON_BG_MODE_KEY, &mode), timeout);
             log_line("info", "фон Cinnamon: возвращён прежний список картинок");
         }
         ok
@@ -4139,7 +4385,10 @@ impl<S: WpSys> WallpaperExec<S> {
         let argv = wpe::plasma_dbus_argv(&script);
         match self.sys.run(&argv, wpe::DESKTOP_CMD_TIMEOUT_SEC) {
             Some(out) if out.rc == 0 => {
-                log_line("info", &format!("столу KDE возвращён плагин обоев {plugin}"));
+                log_line(
+                    "info",
+                    &format!("столу KDE возвращён плагин обоев {plugin}"),
+                );
             }
             other => {
                 let why = other
@@ -4221,7 +4470,6 @@ impl<S: WpSys> WallpaperExec<S> {
         }
     }
 
-
     // ── wallpaper blur ────────────────────────────────────────────────────
 
     /// Blur the current picture wallpaper and set the blurred copy.
@@ -4250,11 +4498,15 @@ impl<S: WpSys> WallpaperExec<S> {
             self.kde_current_static_image()
         } else if self.de == "cosmic" {
             let all = format!("{}/{}/all", self.config_home(), wpe::COSMIC_BG_DIR_REL);
-            self.sys.read_text(&all).and_then(|t| wpe::cosmic_bg_source_path(&t))
+            self.sys
+                .read_text(&all)
+                .and_then(|t| wpe::cosmic_bg_source_path(&t))
         } else if self.de == "xfce" {
             // xfdesktop keeps a picture for each monitor and workspace; the main
             // desktop is the first monitor, workspace 0.
-            let list: Vec<String> = ["xfconf-query", "-c", "xfce4-desktop", "-l"].map(String::from).to_vec();
+            let list: Vec<String> = ["xfconf-query", "-c", "xfce4-desktop", "-l"]
+                .map(String::from)
+                .to_vec();
             let timeout = utils::default_timeout_secs(&list) as f64;
             let prop = wpe::xfce_last_image_prop(&self.sys.run(&list, timeout)?.stdout)?;
             let out = self.sys.run(&wpe::xfconf_get_argv(&prop), timeout)?;
@@ -4271,7 +4523,9 @@ impl<S: WpSys> WallpaperExec<S> {
             // With a dark style GNOME shows `picture-uri-dark`.
             let dark = wpe::gsettings_dark_key(&self.de).and_then(|(s, k)| {
                 let (cs, ck) = crate::themes::COLOR_SCHEME_KEY;
-                get(cs, ck).filter(|v| wpe::prefers_dark(v)).and_then(|_| get(s, k))
+                get(cs, ck)
+                    .filter(|v| wpe::prefers_dark(v))
+                    .and_then(|_| get(s, k))
             });
             let first = dark.or_else(|| get(schema, key));
             let list = (first.is_none() && schema == wpe::CINNAMON_BG_SCHEMA)
@@ -4300,10 +4554,17 @@ impl<S: WpSys> WallpaperExec<S> {
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
                 let key = crate::conky_overlay::key(&format!("{path}@{stamp}"));
-                let out = format!("{}/rexon/conky-previews/backdrop/{key}.jpg", self.cache_home());
+                let out = format!(
+                    "{}/rexon/conky-previews/backdrop/{key}.jpg",
+                    self.cache_home()
+                );
                 if !self.sys.exists(&out) {
-                    let _ = std::fs::create_dir_all(format!("{}/rexon/conky-previews/backdrop", self.cache_home()));
-                    self.sys.run(&wpe::extract_frame_argv(&path, &out, 3.0), 30.0)?;
+                    let _ = std::fs::create_dir_all(format!(
+                        "{}/rexon/conky-previews/backdrop",
+                        self.cache_home()
+                    ));
+                    self.sys
+                        .run(&wpe::extract_frame_argv(&path, &out, 3.0), 30.0)?;
                 }
                 self.sys.exists(&out).then_some(out)
             }
@@ -4324,11 +4585,17 @@ impl<S: WpSys> WallpaperExec<S> {
             }
         }
         let Some(source) = self.saved_wallpaper.clone() else {
-            log_line("warning", "размытие: не удалось узнать текущие обои-картинку");
+            log_line(
+                "warning",
+                "размытие: не удалось узнать текущие обои-картинку",
+            );
             return false;
         };
         if !self.sys.exists(&source) || self.sys.is_dir(&source) {
-            log_line("warning", &format!("размытие: текущих обоев нет на диске: {source}"));
+            log_line(
+                "warning",
+                &format!("размытие: текущих обоев нет на диске: {source}"),
+            );
             return false;
         }
         let cache = self.cache_home();
@@ -4342,7 +4609,10 @@ impl<S: WpSys> WallpaperExec<S> {
         let plan = wpe::static_plan(&self.de, &self.static_session(), &output, &tools, &hint);
         let res = self.run_plan(&plan, &output);
         if !res.ok {
-            log_line("error", &format!("размытая копия не встала: {}", res.message));
+            log_line(
+                "error",
+                &format!("размытая копия не встала: {}", res.message),
+            );
             return false;
         }
         self.blur_path = Some(output);
@@ -4359,7 +4629,6 @@ impl<S: WpSys> WallpaperExec<S> {
         self.blur_path = None;
         true
     }
-
 
     fn home(&mut self) -> String {
         let home = self.sys.env("HOME");
@@ -4497,19 +4766,31 @@ mod tests {
         fn answer_tail(&mut self, tail: &str, stdout: &str) {
             self.tail_answers.push((
                 tail.to_string(),
-                RunOut { rc: 0, stdout: stdout.to_string(), stderr: String::new() },
+                RunOut {
+                    rc: 0,
+                    stdout: stdout.to_string(),
+                    stderr: String::new(),
+                },
             ));
         }
         fn answer(&mut self, bin: &str, rc: i64, stdout: &str) {
             self.answers.insert(
                 bin.to_string(),
-                RunOut { rc, stdout: stdout.to_string(), stderr: String::new() },
+                RunOut {
+                    rc,
+                    stdout: stdout.to_string(),
+                    stderr: String::new(),
+                },
             );
         }
         fn stderr_answer(&mut self, bin: &str, rc: i64, stderr: &str) {
             self.answers.insert(
                 bin.to_string(),
-                RunOut { rc, stdout: String::new(), stderr: stderr.to_string() },
+                RunOut {
+                    rc,
+                    stdout: String::new(),
+                    stderr: stderr.to_string(),
+                },
             );
         }
     }
@@ -4522,7 +4803,11 @@ mod tests {
                 return None;
             }
             let line = argv.join(" ");
-            if let Some((_, out)) = self.tail_answers.iter().find(|(t, _)| line.ends_with(t.as_str())) {
+            if let Some((_, out)) = self
+                .tail_answers
+                .iter()
+                .find(|(t, _)| line.ends_with(t.as_str()))
+            {
                 return Some(out.clone());
             }
             Some(self.answers.get(&bin).cloned().unwrap_or(RunOut {
@@ -4596,7 +4881,8 @@ mod tests {
             self.bridge.push((live, name.to_string(), announce));
         }
         fn blur_image(&mut self, source: &str, output: &str, radius: i64) -> Result<(), String> {
-            self.blurred.push((source.to_string(), output.to_string(), radius));
+            self.blurred
+                .push((source.to_string(), output.to_string(), radius));
             if self.blur_fails {
                 Err("картинка не разобрана".to_string())
             } else {
@@ -4633,7 +4919,8 @@ mod tests {
             self.we_stop.clone()
         }
         fn release_waywallen_display(&mut self) {
-            self.display_releases.push((self.ran.len(), self.spawned.len()));
+            self.display_releases
+                .push((self.ran.len(), self.spawned.len()));
         }
         fn own_layer_surface_up(&mut self) {
             self.layer_ups += 1;
@@ -4642,7 +4929,8 @@ mod tests {
             self.cinnamon_layer
         }
         fn remove_orphan_shell_ext_copy(&mut self, de: &str) -> Option<String> {
-            self.ran.push(vec!["<remove-orphan-copy>".to_string(), de.to_string()]);
+            self.ran
+                .push(vec!["<remove-orphan-copy>".to_string(), de.to_string()]);
             self.orphan_copy.clone()
         }
         fn note_apply_started(&mut self) {
@@ -4667,9 +4955,18 @@ mod tests {
         let res = e.apply("/home/u/лес.png", "static", "");
         assert!(res.ok, "{}", res.message);
         let sys = e.sys_mut();
-        assert_eq!(sys.we_stops, vec![(0, 0)], "WE-обои сняты не первыми: {:?}", sys.we_stops);
+        assert_eq!(
+            sys.we_stops,
+            vec![(0, 0)],
+            "WE-обои сняты не первыми: {:?}",
+            sys.we_stops
+        );
         assert!(!sys.ran.is_empty(), "картинка так и не поставлена");
-        assert!(!res.message.contains("Wallpaper Engine"), "лишняя приписка: {}", res.message);
+        assert!(
+            !res.message.contains("Wallpaper Engine"),
+            "лишняя приписка: {}",
+            res.message
+        );
     }
 
     /// The waywallen output (GNOME: the extension with a black placeholder) is
@@ -4690,7 +4987,10 @@ mod tests {
         sys.missing_paths.push("/home/u/нет.png".to_string());
         let mut e = exec("gnome", "wayland", sys);
         assert!(!e.apply("/home/u/нет.png", "static", "").ok);
-        assert!(e.sys_mut().display_releases.is_empty(), "убрали ради отказа");
+        assert!(
+            e.sys_mut().display_releases.is_empty(),
+            "убрали ради отказа"
+        );
     }
 
     /// Stopping the WE wallpaper failed: our wallpaper is set anyway, and the
@@ -4713,7 +5013,11 @@ mod tests {
             let res = e.apply("/home/u/лес.png", "static", "");
             assert!(res.ok, "{answer:?}: {}", res.message);
             let note = we_yield_note(crate::we_client::STOP_ERROR).unwrap();
-            assert_eq!(res.warning.as_deref() == Some(note.as_str()), told, "{answer:?}: {res:?}");
+            assert_eq!(
+                res.warning.as_deref() == Some(note.as_str()),
+                told,
+                "{answer:?}: {res:?}"
+            );
             // The warning is a separate field, it is not glued into the success message
             // (otherwise the result would go under a green check mark).
             assert!(!res.message.contains(&note), "{answer:?}: {}", res.message);
@@ -4730,7 +5034,11 @@ mod tests {
         let mut e = exec("kde", "wayland", sys);
         assert!(!e.apply("/home/u/нет.png", "static", "").ok);
         assert!(!e.apply("/home/u/сцена", "scene", "").ok);
-        assert!(e.sys_mut().we_stops.is_empty(), "сняли ради отказа: {:?}", e.sys_mut().we_stops);
+        assert!(
+            e.sys_mut().we_stops.is_empty(),
+            "сняли ради отказа: {:?}",
+            e.sys_mut().we_stops
+        );
 
         let mut sys = FakeSys::default();
         sys.shell_owner = Some(DesktopShell::Noctalia);
@@ -4814,7 +5122,8 @@ mod tests {
         sys.tools = vec!["cosmic-bg".to_string(), "swaybg".to_string()];
         sys.write_through = true;
         sys.envs.insert("HOME".to_string(), "/h".to_string());
-        sys.envs.insert("XDG_CONFIG_HOME".to_string(), "/x".to_string());
+        sys.envs
+            .insert("XDG_CONFIG_HOME".to_string(), "/x".to_string());
         let mut e = exec("cosmic", "wayland", sys);
         e.static_holder = Some(77);
         let tools = e.plan_tools();
@@ -4823,7 +5132,10 @@ mod tests {
         assert!(res.ok, "{}", res.message);
         let all = "/x/cosmic/com.system76.CosmicBackground/v1/all";
         let written = e.sys_mut().files.get(all).cloned().unwrap_or_default();
-        assert_eq!(wpe::cosmic_bg_source_path(&written).as_deref(), Some("/w.png"));
+        assert_eq!(
+            wpe::cosmic_bg_source_path(&written).as_deref(),
+            Some("/w.png")
+        );
         assert!(e.sys_mut().spawned.is_empty(), "поднят свой демон фона");
         assert_eq!(e.sys_mut().killed, vec![77], "прежний swaybg не снят");
         // Exactly this key is remembered before a live wallpaper.
@@ -4848,7 +5160,11 @@ mod tests {
         assert!(res.ok, "{}", res.message);
         assert!(e.sys_mut().spawned.is_empty(), "поднят свой swaybg");
         assert_eq!(e.sys_mut().killed, vec![77], "прежний swaybg не снят");
-        assert!(e.sys_mut().ran.iter().any(|a| a[0] == "swaymsg"), "{:?}", e.sys_mut().ran);
+        assert!(
+            e.sys_mut().ran.iter().any(|a| a[0] == "swaymsg"),
+            "{:?}",
+            e.sys_mut().ran
+        );
 
         let mut sys = FakeSys::default();
         sys.tools = vec!["swaymsg".to_string(), "swaybg".to_string()];
@@ -5029,7 +5345,11 @@ mod tests {
     #[test]
     fn xfce_without_properties_says_the_other_reason() {
         let mut sys = FakeSys::default();
-        sys.answer("xfconf-query", 0, "/backdrop/screen0/monitorDP-2/workspace0/image-style\n");
+        sys.answer(
+            "xfconf-query",
+            0,
+            "/backdrop/screen0/monitorDP-2/workspace0/image-style\n",
+        );
         let plan = wpe::static_plan("xfce", "x11", "/tmp/нет.png", &[], "");
         let alt = plan[0].alt_message.clone();
         let err = plan[0].err_message.clone();
@@ -5089,7 +5409,10 @@ mod tests {
         let mut e = exec("sway", "wayland", sys);
         let res = e.run_plan(&plan, "/tmp/нет.gif");
         assert!(res.ok, "{}", res.message);
-        assert!(e.sys_mut().spawned.is_empty(), "демон поднят при живом демоне");
+        assert!(
+            e.sys_mut().spawned.is_empty(),
+            "демон поднят при живом демоне"
+        );
         let queries = e
             .sys_mut()
             .ran
@@ -5126,28 +5449,54 @@ mod tests {
     #[test]
     fn cinnamon_layer_shell_retires_extension_wallpaper() {
         let mut sys = FakeSys::default();
-        sys.answer_tail("rexon-wallpaper source", "'/home/u/.cache/rexon/faststart/bb.mp4'\n");
+        sys.answer_tail(
+            "rexon-wallpaper source",
+            "'/home/u/.cache/rexon/faststart/bb.mp4'\n",
+        );
         sys.answer_tail("rexon-wallpaper effect-shader", "''\n");
-        sys.answer_tail("get org.cinnamon enabled-extensions", &format!("['a@x', '{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer_tail(
+            "get org.cinnamon enabled-extensions",
+            &format!("['a@x', '{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon-mint", "wayland", sys);
         e.retire_shell_extension_wallpaper();
         let ran = lines(&mut e);
-        let disable = ran.iter().position(|l| l.contains("set org.cinnamon enabled-extensions")).expect("выключили");
+        let disable = ran
+            .iter()
+            .position(|l| l.contains("set org.cinnamon enabled-extensions"))
+            .expect("выключили");
         assert!(ran[disable].ends_with("[\"a@x\"]"), "{}", ran[disable]);
-        let clear = ran.iter().position(|l| l.ends_with("set org.cinnamon.extensions.rexon-wallpaper source ")).expect("источник очищен");
-        assert!(ran.iter().any(|l| l.ends_with("set org.cinnamon.extensions.rexon-wallpaper daemon-argv []")));
-        assert!(disable < clear, "выключить ДО правки ключей — иначе правка будит расширение");
+        let clear = ran
+            .iter()
+            .position(|l| l.ends_with("set org.cinnamon.extensions.rexon-wallpaper source "))
+            .expect("источник очищен");
+        assert!(ran
+            .iter()
+            .any(|l| l.ends_with("set org.cinnamon.extensions.rexon-wallpaper daemon-argv []")));
+        assert!(
+            disable < clear,
+            "выключить ДО правки ключей — иначе правка будит расширение"
+        );
         let before = ran.len();
         e.retire_shell_extension_wallpaper();
         assert_eq!(lines(&mut e).len(), before, "второй раз — ничего");
 
         let mut sys = FakeSys::default();
         sys.answer_tail("rexon-wallpaper source", "''\n");
-        sys.answer_tail("rexon-wallpaper effect-shader", "'/home/u/.config/rexon/screen-effects/shell-a.glsl'\n");
-        sys.answer_tail("get org.cinnamon enabled-extensions", &format!("['{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer_tail(
+            "rexon-wallpaper effect-shader",
+            "'/home/u/.config/rexon/screen-effects/shell-a.glsl'\n",
+        );
+        sys.answer_tail(
+            "get org.cinnamon enabled-extensions",
+            &format!("['{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon", "wayland", sys);
         e.retire_shell_extension_wallpaper();
-        assert!(!lines(&mut e).iter().any(|l| l.contains(" set ")), "эффект идёт, ключи пусты — ничего не пишем");
+        assert!(
+            !lines(&mut e).iter().any(|l| l.contains(" set ")),
+            "эффект идёт, ключи пусты — ничего не пишем"
+        );
 
         let mut e = exec("gnome", "wayland", FakeSys::default());
         e.retire_shell_extension_wallpaper();
@@ -5161,33 +5510,67 @@ mod tests {
     #[test]
     fn cinnamon_layer_shell_removes_orphan_copy_like_screen_effects() {
         let copy = "/home/u/.local/share/cinnamon/extensions/rexon-wallpaper@rexon.app".to_string();
-        let mut sys = FakeSys { orphan_copy: Some(copy.clone()), ..FakeSys::default() };
+        let mut sys = FakeSys {
+            orphan_copy: Some(copy.clone()),
+            ..FakeSys::default()
+        };
         sys.answer_tail("rexon-wallpaper source", "''\n");
-        sys.answer_tail("rexon-wallpaper effect-shader", "'/home/u/.config/rexon/screen-effects/shell-a.glsl'\n");
-        sys.answer_tail("get org.cinnamon enabled-extensions", &format!("['{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer_tail(
+            "rexon-wallpaper effect-shader",
+            "'/home/u/.config/rexon/screen-effects/shell-a.glsl'\n",
+        );
+        sys.answer_tail(
+            "get org.cinnamon enabled-extensions",
+            &format!("['{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon", "wayland", sys);
         e.retire_shell_extension_wallpaper();
         let ran = lines(&mut e);
-        let removed = ran.iter().position(|l| l == "<remove-orphan-copy> cinnamon").expect("копию снимали");
-        let read = ran.iter().position(|l| l.ends_with("rexon-wallpaper source")).expect("ключи читали");
+        let removed = ran
+            .iter()
+            .position(|l| l == "<remove-orphan-copy> cinnamon")
+            .expect("копию снимали");
+        let read = ran
+            .iter()
+            .position(|l| l.ends_with("rexon-wallpaper source"))
+            .expect("ключи читали");
         assert!(removed < read, "{ran:?}");
         let reload = crate::screen_effects::cinnamon_reload_argv().join(" ");
-        assert!(ran.iter().any(|l| *l == reload), "эффект идёт — перечитать расширение: {ran:?}");
+        assert!(
+            ran.iter().any(|l| *l == reload),
+            "эффект идёт — перечитать расширение: {ran:?}"
+        );
 
-        let mut sys = FakeSys { orphan_copy: Some(copy), ..FakeSys::default() };
+        let mut sys = FakeSys {
+            orphan_copy: Some(copy),
+            ..FakeSys::default()
+        };
         sys.answer_tail("rexon-wallpaper source", "''\n");
         sys.answer_tail("rexon-wallpaper effect-shader", "''\n");
-        sys.answer_tail("get org.cinnamon enabled-extensions", &format!("['{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer_tail(
+            "get org.cinnamon enabled-extensions",
+            &format!("['{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon", "wayland", sys);
         e.retire_shell_extension_wallpaper();
         let ran = lines(&mut e);
-        assert!(ran.iter().any(|l| l.contains("set org.cinnamon enabled-extensions")), "{ran:?}");
-        assert!(!ran.iter().any(|l| l.contains("ReloadXlet")), "выключено — перечитывать нечего: {ran:?}");
+        assert!(
+            ran.iter()
+                .any(|l| l.contains("set org.cinnamon enabled-extensions")),
+            "{ran:?}"
+        );
+        assert!(
+            !ran.iter().any(|l| l.contains("ReloadXlet")),
+            "выключено — перечитывать нечего: {ran:?}"
+        );
 
         // No copy — nothing to re-read either.
         let mut sys = FakeSys::default();
         sys.answer_tail("rexon-wallpaper effect-shader", "'/x.glsl'\n");
-        sys.answer_tail("get org.cinnamon enabled-extensions", &format!("['{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer_tail(
+            "get org.cinnamon enabled-extensions",
+            &format!("['{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon", "wayland", sys);
         e.retire_shell_extension_wallpaper();
         assert!(!lines(&mut e).iter().any(|l| l.contains("ReloadXlet")));
@@ -5208,15 +5591,31 @@ mod tests {
             .into_iter()
             .find(|l| l.contains("set org.cinnamon enabled-extensions"))
             .expect("Rexon включает расширение сам");
-        assert!(enable.contains("a@b") && enable.contains(wpe::SHELL_EXT_ID), "{enable}");
-        assert!(!res.ok, "оболочка так и не включила — не удача: {}", res.message);
+        assert!(
+            enable.contains("a@b") && enable.contains(wpe::SHELL_EXT_ID),
+            "{enable}"
+        );
+        assert!(
+            !res.ok,
+            "оболочка так и не включила — не удача: {}",
+            res.message
+        );
 
         let mut sys = FakeSys::default();
-        sys.answer("gsettings", 0, &format!("['a@b', '{}']\n", wpe::SHELL_EXT_ID));
+        sys.answer(
+            "gsettings",
+            0,
+            &format!("['a@b', '{}']\n", wpe::SHELL_EXT_ID),
+        );
         let mut e = exec("cinnamon", "wayland", sys);
         let plan = wpe::shell_ext_plan("cinnamon", "/x/a.mp4", HOST, false);
         assert!(e.run_shell_extension(plan, "/x/a.mp4", "video").ok);
-        assert!(!lines(&mut e).iter().any(|l| l.contains("set org.cinnamon enabled-extensions")), "включённое не трогаем");
+        assert!(
+            !lines(&mut e)
+                .iter()
+                .any(|l| l.contains("set org.cinnamon enabled-extensions")),
+            "включённое не трогаем"
+        );
     }
 
     /// Cinnamon 6.8+: the previous picture list is remembered in full (with
@@ -5230,18 +5629,32 @@ mod tests {
         sys.answer("gsettings", 0, &format!("{list}\n"));
         let mut e = exec("cinnamon", "wayland", sys);
         e.save_cinnamon_bg_list();
-        assert_eq!(e.saved_wallpaper.as_deref(), Some("/usr/share/backgrounds/a.jpg"));
-        assert_eq!(e.saved_cinnamon_bg.as_ref().map(|(l, _)| l.as_str()), Some(list));
+        assert_eq!(
+            e.saved_wallpaper.as_deref(),
+            Some("/usr/share/backgrounds/a.jpg")
+        );
+        assert_eq!(
+            e.saved_cinnamon_bg.as_ref().map(|(l, _)| l.as_str()),
+            Some(list)
+        );
         e.sys_mut().ran.clear();
         e.saved_de = Some("cinnamon".to_string());
         e.stop(true);
         let out = lines(&mut e);
         assert!(
-            out.iter().any(|l| l == &format!("gsettings set org.cinnamon.desktop.background picture-uri-list {list}")),
+            out.iter().any(|l| l
+                == &format!(
+                    "gsettings set org.cinnamon.desktop.background picture-uri-list {list}"
+                )),
             "{out:?}"
         );
-        assert!(out.iter().any(|l| l.starts_with("gsettings set org.cinnamon.desktop.background background-mode")));
-        assert!(!out.iter().any(|l| l.contains("picture-uri file://")), "одной картинкой не возвращаем: {out:?}");
+        assert!(out.iter().any(
+            |l| l.starts_with("gsettings set org.cinnamon.desktop.background background-mode")
+        ));
+        assert!(
+            !out.iter().any(|l| l.contains("picture-uri file://")),
+            "одной картинкой не возвращаем: {out:?}"
+        );
         assert!(e.saved_cinnamon_bg.is_none() && e.saved_wallpaper.is_none());
     }
 
@@ -5266,7 +5679,11 @@ mod tests {
         e.saved_wallpaper = Some("/tmp/старые.png".to_string());
         e.saved_de = Some("gnome".to_string());
         let res = e.stop(true);
-        assert!(res.message.contains(&wpe::format_label("video")), "{}", res.message);
+        assert!(
+            res.message.contains(&wpe::format_label("video")),
+            "{}",
+            res.message
+        );
         assert!(
             !res.message.contains(&wpe::format_label("static")),
             "возврат фона переписал формат: {}",
@@ -5318,7 +5735,10 @@ mod tests {
         let mut e = exec("gnome", "wayland", sys);
         e.save_current_wallpaper();
         e.save_current_wallpaper();
-        let gets = lines(&mut e).iter().filter(|l| l.contains("gsettings get")).count();
+        let gets = lines(&mut e)
+            .iter()
+            .filter(|l| l.contains("gsettings get"))
+            .count();
         assert_eq!(gets, 1, "прежние обои прочитаны {gets} раз");
         assert_eq!(e.saved_wallpaper.as_deref(), Some("/tmp/старые.png"));
     }
@@ -5334,11 +5754,16 @@ mod tests {
         e.saved_kde_plugin = Some("org.waywallen.kde".to_string());
         e.stop(true);
         let out = lines(&mut e);
-        let reset = out.iter().position(|l| l.contains("wallpaperPlugin = 'org.kde.image'"));
+        let reset = out
+            .iter()
+            .position(|l| l.contains("wallpaperPlugin = 'org.kde.image'"));
         let back = out.iter().position(|l| l.contains("org.waywallen.kde"));
         assert!(reset.is_some(), "штатный плагин не возвращался: {out:?}");
         assert!(back.is_some(), "чужой плагин не возвращён: {out:?}");
-        assert!(reset < back, "чужой плагин возвращён ДО картинки — затрётся");
+        assert!(
+            reset < back,
+            "чужой плагин возвращён ДО картинки — затрётся"
+        );
     }
 
     /// A stop kills ONLY its own process — by handle, never by name.
@@ -5362,7 +5787,10 @@ mod tests {
         sys.answer("gsettings", 0, "false\n");
         let mut e = exec("mate", "x11", sys);
         e.set_desktop_icons(false);
-        let hidden = lines(&mut e).iter().filter(|l| l.contains("set org.mate")).count();
+        let hidden = lines(&mut e)
+            .iter()
+            .filter(|l| l.contains("set org.mate"))
+            .count();
         assert_eq!(hidden, 0, "иконки погашены под чужим столом");
         e.set_desktop_icons(true);
         let shown = lines(&mut e)
@@ -5377,7 +5805,8 @@ mod tests {
     #[test]
     fn the_pid_file_follows_the_process() {
         let mut sys = FakeSys::default();
-        sys.envs.insert("XDG_RUNTIME_DIR".to_string(), "/run/user/1000".to_string());
+        sys.envs
+            .insert("XDG_RUNTIME_DIR".to_string(), "/run/user/1000".to_string());
         sys.spawn_rc = vec![None];
         let mut e = exec("generic", "x11", sys);
         let proc = e.sys_mut().spawn(&["mpv".to_string()], true).unwrap();
@@ -5385,10 +5814,18 @@ mod tests {
         e.write_pidfile();
         let written = e.sys_mut().written.clone();
         assert_eq!(written.len(), 1);
-        assert!(written[0].0.ends_with(wpe::PIDFILE_NAME), "{}", written[0].0);
+        assert!(
+            written[0].0.ends_with(wpe::PIDFILE_NAME),
+            "{}",
+            written[0].0
+        );
         assert!(!written[0].1.is_empty(), "PID-файл пуст");
         e.stop(true);
-        assert_eq!(e.sys_mut().removed.len(), 1, "PID-файл остался после остановки");
+        assert_eq!(
+            e.sys_mut().removed.len(),
+            1,
+            "PID-файл остался после остановки"
+        );
     }
 
     /// A missing file — a refusal with the file's NAME, not a generic "did not work".
@@ -5408,10 +5845,17 @@ mod tests {
     #[test]
     fn every_live_format_is_carried() {
         for fmt in wpe::LIVE_FORMATS {
-            assert!(carries_format(fmt), "«{fmt}» отослан бы в классическое окно");
+            assert!(
+                carries_format(fmt),
+                "«{fmt}» отослан бы в классическое окно"
+            );
             let mut e = exec("kde", "wayland", FakeSys::default());
             let res = e.apply("/tmp/что-то", fmt, "");
-            assert!(!res.message.contains(&live_formats_not_carried()), "{fmt}: {}", res.message);
+            assert!(
+                !res.message.contains(&live_formats_not_carried()),
+                "{fmt}: {}",
+                res.message
+            );
         }
     }
 
@@ -5432,11 +5876,25 @@ mod tests {
         assert_eq!(res.message, wpe::video_host_missing_message());
         // Everything else is carried: either applied or definitively refused —
         // and no answer says "the previous engine shows it for now".
-        for fmt in ["static", "animated", "scene", "application", "", "что-то-новое"] {
-            assert!(carries_format(fmt), "формат «{fmt}» отослан бы в классическое окно");
+        for fmt in [
+            "static",
+            "animated",
+            "scene",
+            "application",
+            "",
+            "что-то-новое",
+        ] {
+            assert!(
+                carries_format(fmt),
+                "формат «{fmt}» отослан бы в классическое окно"
+            );
             let mut e = exec("gnome", "wayland", FakeSys::default());
             let res = e.apply("/tmp/что-то", fmt, "");
-            assert!(!res.message.contains(&live_formats_not_carried()), "{fmt}: {}", res.message);
+            assert!(
+                !res.message.contains(&live_formats_not_carried()),
+                "{fmt}: {}",
+                res.message
+            );
         }
     }
 
@@ -5454,8 +5912,15 @@ mod tests {
             let res = e.apply("/tmp/пакет/data/обои", fmt, "");
             assert!(!res.ok, "{fmt}");
             assert_eq!(res.message, want, "{fmt}");
-            assert!(!e.sys_mut().killed.contains(&handle), "{fmt}: отказ снял живые обои");
-            assert_eq!(e.current_format(), Some("web"), "{fmt}: отказ переписал формат");
+            assert!(
+                !e.sys_mut().killed.contains(&handle),
+                "{fmt}: отказ снял живые обои"
+            );
+            assert_eq!(
+                e.current_format(),
+                Some("web"),
+                "{fmt}: отказ переписал формат"
+            );
         }
     }
 
@@ -5473,14 +5938,23 @@ mod tests {
         assert_eq!(e.current_format(), Some("animated"));
         let ran = e.sys_mut().ran.clone();
         assert!(
-            ran.iter().any(|a| a.len() > 2 && a[0] == "swww" && a[1] == "img" && a[2] == "/tmp/котик.gif"),
+            ran.iter().any(|a| a.len() > 2
+                && a[0] == "swww"
+                && a[1] == "img"
+                && a[2] == "/tmp/котик.gif"),
             "swww img не запущен: {ran:?}"
         );
         assert!(
-            !e.sys_mut().written.iter().any(|(p, _)| p.ends_with(wpe::PIDFILE_NAME)),
+            !e.sys_mut()
+                .written
+                .iter()
+                .any(|(p, _)| p.ends_with(wpe::PIDFILE_NAME)),
             "PID-файл записан без процесса"
         );
-        assert!(!format_wants_load_monitor(e.current_format()), "GIF под надзором — у Python нет");
+        assert!(
+            !format_wants_load_monitor(e.current_format()),
+            "GIF под надзором — у Python нет"
+        );
     }
 
     /// ⭐ A fix: on GNOME-Wayland the GIF plan is a single refusal, and it is
@@ -5491,11 +5965,17 @@ mod tests {
     #[test]
     fn english_exec_answers_have_no_russian() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let cyrillic = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+        let cyrillic = |s: &str| {
+            s.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+        };
         let mut e = exec("kde", "wayland", FakeSys::default());
         let no_ext = e.run_shell_extension(None, "/x/a.mp4", "video");
         assert!(!no_ext.ok);
-        assert_eq!(no_ext.message, "This desktop environment does not need the shell extension");
+        assert_eq!(
+            no_ext.message,
+            "This desktop environment does not need the shell extension"
+        );
         let mut sys = LiveSys::new();
         let empty = sys.spawn(&[], false).err().expect("пустая команда — отказ");
         for text in [live_formats_not_carried(), no_ext.message, empty] {
@@ -5512,10 +5992,22 @@ mod tests {
         let spawned_before = e.sys_mut().spawned.len();
         let res = e.apply("/tmp/котик.gif", "animated", "");
         assert!(!res.ok);
-        assert!(res.message.contains("there's nothing to show animated wallpapers with"), "{}", res.message);
-        assert!(!e.sys_mut().killed.contains(&handle), "отказ снял живые обои");
+        assert!(
+            res.message
+                .contains("there's nothing to show animated wallpapers with"),
+            "{}",
+            res.message
+        );
+        assert!(
+            !e.sys_mut().killed.contains(&handle),
+            "отказ снял живые обои"
+        );
         assert_eq!(e.sys_mut().ran.len(), ran_before, "отказ что-то запустил");
-        assert_eq!(e.sys_mut().spawned.len(), spawned_before, "отказ что-то поднял");
+        assert_eq!(
+            e.sys_mut().spawned.len(),
+            spawned_before,
+            "отказ что-то поднял"
+        );
     }
 
     /// Applying a static wallpaper remembers what was set before it — otherwise
@@ -5545,19 +6037,34 @@ mod tests {
             let mut e = exec("niri", "wayland", sys);
             e.process = Some(77);
             let res = e.apply("/tmp/обои", fmt, "");
-            assert!(!res.ok, "{fmt}: обои легли под чужой шелл с зелёным рапортом");
+            assert!(
+                !res.ok,
+                "{fmt}: обои легли под чужой шелл с зелёным рапортом"
+            );
             assert!(res.message.contains("Noctalia"), "{fmt}: {}", res.message);
-            assert!(res.message.contains("Give Wallpaper to Rexon"), "{fmt}: {}", res.message);
+            assert!(
+                res.message.contains("Give Wallpaper to Rexon"),
+                "{fmt}: {}",
+                res.message
+            );
             assert!(e.sys_mut().spawned.is_empty(), "{fmt}: отказ что-то поднял");
             assert!(e.sys_mut().ran.is_empty(), "{fmt}: отказ что-то запустил");
-            assert!(e.sys_mut().killed.is_empty(), "{fmt}: отказ снял прежние обои");
+            assert!(
+                e.sys_mut().killed.is_empty(),
+                "{fmt}: отказ снял прежние обои"
+            );
             assert!(e.saved_wallpaper.is_none(), "{fmt}: отказ запомнил стол");
         }
         let mut sys = FakeSys::default();
         sys.shell_owner = Some(DesktopShell::DankMaterialShell);
         sys.tools.push("yt-dlp".to_string());
         let mut e = exec("hyprland", "wayland", sys);
-        let res = e.apply_youtube("https://www.youtube.com/watch?v=abc", "1080p", "stream", true);
+        let res = e.apply_youtube(
+            "https://www.youtube.com/watch?v=abc",
+            "1080p",
+            "stream",
+            true,
+        );
         assert!(!res.ok);
         assert!(res.message.contains("DankMaterialShell"), "{}", res.message);
         assert!(e.sys_mut().spawned.is_empty() && e.sys_mut().ran.is_empty());
@@ -5583,7 +6090,16 @@ mod tests {
             sys.tools.push("pcmanfm-qt".to_string());
             // This desktop's fallback paths "do not work": otherwise the fake seam would
             // report success for them, and it would not be pcmanfm-qt being checked.
-            for other in ["gsettings", "feh", "xwallpaper", "nitrogen", "hsetroot", "xsetroot", "swaybg", "swww"] {
+            for other in [
+                "gsettings",
+                "feh",
+                "xwallpaper",
+                "nitrogen",
+                "hsetroot",
+                "xsetroot",
+                "swaybg",
+                "swww",
+            ] {
                 sys.missing.push(other.to_string());
             }
             sys.envs.insert("HOME".to_string(), "/home/u".to_string());
@@ -5593,7 +6109,9 @@ mod tests {
             let mut e = exec("lxqt", "x11", sys);
             e.apply("/tmp/новые.png", "static", "")
         };
-        let ok = run(Some("[Desktop]\nWallpaperMode=fit\nWallpaper=/tmp/новые.png\n"));
+        let ok = run(Some(
+            "[Desktop]\nWallpaperMode=fit\nWallpaper=/tmp/новые.png\n",
+        ));
         assert!(ok.ok, "{}", ok.message);
         // A foreign path written, no key, no file — no success.
         for saved in [
@@ -5632,7 +6150,10 @@ mod tests {
         let mut e = exec("kde", "wayland", sys);
         e.saved_wallpaper = Some("/home/w/.cache/rexon/blur/кадр.jpg".to_string());
         let clean = e.kde_clean_static_image();
-        assert!(!clean.contains(".cache/rexon"), "возвращён наш же кадр: {clean}");
+        assert!(
+            !clean.contains(".cache/rexon"),
+            "возвращён наш же кадр: {clean}"
+        );
         assert_eq!(clean, "/usr/share/wallpapers/Next/");
     }
 
@@ -5648,9 +6169,11 @@ mod tests {
         sys.dirs
             .push("/usr/share/wallpapers/Сгорание/contents/images".to_string());
         let mut e = exec("kde", "wayland", sys);
-        assert_eq!(e.kde_clean_static_image(), "/usr/share/wallpapers/Сгорание/");
+        assert_eq!(
+            e.kde_clean_static_image(),
+            "/usr/share/wallpapers/Сгорание/"
+        );
     }
-
 
     // ── background sounds ─────────────────────────────────────────────────
 
@@ -5710,7 +6233,11 @@ mod tests {
         let mut e = exec("kde", "wayland", sys);
         assert!(e.play_ambient("дождь", "/tmp/дождь.ogg", "Дождь", 50, true));
         assert!(e.play_ambient("дождь", "/tmp/дождь.ogg", "Дождь", 50, true));
-        assert_eq!(e.sys_mut().killed.len(), 1, "прежний экземпляр остался играть");
+        assert_eq!(
+            e.sys_mut().killed.len(),
+            1,
+            "прежний экземпляр остался играть"
+        );
         assert_eq!(e.active_ambient().len(), 1);
     }
 
@@ -5747,7 +6274,10 @@ mod tests {
         assert!(e.play_ambient("дождь", "/tmp/дождь.ogg", "Дождь", 50, true));
         assert!(e.play_ambient("ветер", "/tmp/ветер.ogg", "Ветер", 40, true));
         e.stop(true);
-        assert!(e.active_ambient().is_empty(), "звуки пережили остановку обоев");
+        assert!(
+            e.active_ambient().is_empty(),
+            "звуки пережили остановку обоев"
+        );
         assert_eq!(e.sys_mut().killed.len(), 2);
     }
 
@@ -5765,10 +6295,12 @@ mod tests {
         assert_eq!(active[0].volume, 50);
         // …the process has ended.
         e.sys_mut().spawn_rc = vec![Some(0)];
-        assert!(e.active_ambient().is_empty(), "доигравший звук остался в списке");
+        assert!(
+            e.active_ambient().is_empty(),
+            "доигравший звук остался в списке"
+        );
         assert!(!e.ambient_playing("дождь"));
     }
-
 
     // ── video from a file ────────────────────────────────────────────────
 
@@ -5791,9 +6323,9 @@ mod tests {
         assert!(res.ok, "{}", res.message);
         let spawned = e.sys_mut().spawned.clone();
         assert!(
-            spawned
-                .iter()
-                .any(|(argv, own)| argv[..4] == [HOST, "--mode", "video", "/home/u/волны.mp4"] && *own),
+            spawned.iter().any(|(argv, own)| argv[..4]
+                == [HOST, "--mode", "video", "/home/u/волны.mp4"]
+                && *own),
             "хост видео не поднят своим сеансом: {spawned:?}"
         );
         let st = e.status();
@@ -5818,10 +6350,15 @@ mod tests {
         let mut e = exec("mate", "x11", sys);
         let res = e.apply("/home/u/волны.mp4", "video", "");
         assert!(res.ok, "{}", res.message);
-        let hidden = crate::wallpaper_backend::desktop_icons_hidden_text(crate::wallpaper_backend::DesktopIconsOwner::Caja);
+        let hidden = crate::wallpaper_backend::desktop_icons_hidden_text(
+            crate::wallpaper_backend::DesktopIconsOwner::Caja,
+        );
         assert!(res.message.ends_with(&hidden), "{}", res.message);
         let ran = lines(&mut e);
-        assert!(!ran.iter().any(|l| l.contains("show-desktop-icons false")), "значки выключены: {ran:?}");
+        assert!(
+            !ran.iter().any(|l| l.contains("show-desktop-icons false")),
+            "значки выключены: {ran:?}"
+        );
 
         // A picture creates no window — not a word about icons.
         let mut sys = FakeSys::default();
@@ -5846,7 +6383,8 @@ mod tests {
         e.stop(true);
         let ran = lines(&mut e);
         assert!(
-            ran.iter().any(|l| l.contains("org.mate.caja.desktop transparent-background false")),
+            ran.iter()
+                .any(|l| l.contains("org.mate.caja.desktop transparent-background false")),
             "{ran:?}"
         );
         assert!(e.sys_mut().removed.contains(&state));
@@ -5882,9 +6420,17 @@ mod tests {
         let res = e.apply("/home/u/волны.mp4", "video", "");
         assert!(res.ok, "{}", res.message);
         let ran = lines(&mut e);
-        assert!(ran.iter().any(|l| l.contains("source /home/u/волны.mp4")), "{ran:?}");
-        assert!(ran.iter().any(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY) && l.contains(HOST)));
-        assert!(e.sys_mut().spawned.is_empty(), "на GNOME поднят свой процесс");
+        assert!(
+            ran.iter().any(|l| l.contains("source /home/u/волны.mp4")),
+            "{ran:?}"
+        );
+        assert!(ran
+            .iter()
+            .any(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY) && l.contains(HOST)));
+        assert!(
+            e.sys_mut().spawned.is_empty(),
+            "на GNOME поднят свой процесс"
+        );
         assert_eq!(e.current_format(), Some("video"));
 
         let mut sys = FakeSys::default();
@@ -5902,15 +6448,27 @@ mod tests {
     /// one; no directory — bare `gsettings`.
     #[test]
     fn shell_extension_keys_are_written_through_its_own_schema_dir() {
-        let user = format!("/home/u/.local/share/gnome-shell/extensions/{}/schemas", wpe::SHELL_EXT_ID);
-        let pkg = format!("/usr/share/gnome-shell/extensions/{}/schemas", wpe::SHELL_EXT_ID);
-        let local = format!("/usr/local/share/gnome-shell/extensions/{}/schemas", wpe::SHELL_EXT_ID);
+        let user = format!(
+            "/home/u/.local/share/gnome-shell/extensions/{}/schemas",
+            wpe::SHELL_EXT_ID
+        );
+        let pkg = format!(
+            "/usr/share/gnome-shell/extensions/{}/schemas",
+            wpe::SHELL_EXT_ID
+        );
+        let local = format!(
+            "/usr/local/share/gnome-shell/extensions/{}/schemas",
+            wpe::SHELL_EXT_ID
+        );
         let written = |missing: &[&String]| {
             let mut sys = FakeSys::default();
             sys.host = Some(HOST.to_string());
             sys.answer("gdbus", 0, GDBUS_EXT_ACTIVE);
             sys.envs.insert("HOME".to_string(), "/home/u".to_string());
-            sys.missing_paths = missing.iter().map(|d| format!("{d}/gschemas.compiled")).collect();
+            sys.missing_paths = missing
+                .iter()
+                .map(|d| format!("{d}/gschemas.compiled"))
+                .collect();
             let mut e = exec("gnome", "wayland", sys);
             let res = e.apply("/home/u/волны.mp4", "video", "");
             assert!(res.ok, "{}", res.message);
@@ -5925,9 +6483,17 @@ mod tests {
         };
         let all = written(&[]);
         assert_eq!(all.len(), 4, "{all:?}");
-        assert!(all.iter().all(|a| a[1] == "--schemadir" && a[2] == user), "{all:?}");
+        assert!(
+            all.iter().all(|a| a[1] == "--schemadir" && a[2] == user),
+            "{all:?}"
+        );
         let pkg_only = written(&[&user, &local]);
-        assert!(pkg_only.iter().all(|a| a[1] == "--schemadir" && a[2] == pkg), "{pkg_only:?}");
+        assert!(
+            pkg_only
+                .iter()
+                .all(|a| a[1] == "--schemadir" && a[2] == pkg),
+            "{pkg_only:?}"
+        );
         let none = written(&[&user, &local, &pkg]);
         assert!(none.iter().all(|a| a[1] == "set"), "{none:?}");
     }
@@ -5974,11 +6540,7 @@ mod tests {
         assert!(!res.ok, "выключено: {}", res.message);
         // Not loaded (an empty dictionary), the shell did not answer or there is no
         // gdbus — the wallpaper is handed over, but «done» is not said.
-        for answer in [
-            Some((0, "(@a{sv} {},)\n")),
-            Some((1, "")),
-            None,
-        ] {
+        for answer in [Some((0, "(@a{sv} {},)\n")), Some((1, "")), None] {
             let res = apply(answer);
             assert!(res.ok, "{answer:?}: {}", res.message);
             assert_ne!(res.message, ok_message, "{answer:?}");
@@ -5996,13 +6558,15 @@ mod tests {
         assert!(res.ok, "{}", res.message);
         let spawned = e.sys_mut().spawned.clone();
         assert!(
-            spawned
-                .iter()
-                .any(|(argv, own)| argv[..] == [HOST, "--mode", "swf", "/home/u/ролик.swf"] && *own),
+            spawned.iter().any(|(argv, own)| argv[..]
+                == [HOST, "--mode", "swf", "/home/u/ролик.swf"]
+                && *own),
             "хост Flash не поднят своим сеансом: {spawned:?}"
         );
         assert!(
-            !spawned.iter().any(|(argv, _)| argv.iter().any(|a| a.contains("ruffle"))),
+            !spawned
+                .iter()
+                .any(|(argv, _)| argv.iter().any(|a| a.contains("ruffle"))),
             "запущен внешний ruffle: {spawned:?}"
         );
         assert_eq!(e.current_format(), Some("swf"));
@@ -6043,10 +6607,14 @@ mod tests {
         let ran = lines(&mut e);
         assert!(ran.iter().any(|l| l.contains("engine swf")), "{ran:?}");
         assert!(
-            ran.iter().any(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY) && l.contains("\"swf\"")),
+            ran.iter()
+                .any(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY) && l.contains("\"swf\"")),
             "{ran:?}"
         );
-        assert!(e.sys_mut().spawned.is_empty(), "на GNOME поднят свой процесс");
+        assert!(
+            e.sys_mut().spawned.is_empty(),
+            "на GNOME поднят свой процесс"
+        );
         assert_eq!(e.current_format(), Some("swf"));
     }
 
@@ -6058,7 +6626,8 @@ mod tests {
         let mut sys = FakeSys::default();
         sys.host = Some(HOST.to_string());
         sys.frame_ok = true;
-        sys.envs.insert("XDG_CACHE_HOME".to_string(), "/home/u/.cache".to_string());
+        sys.envs
+            .insert("XDG_CACHE_HOME".to_string(), "/home/u/.cache".to_string());
         let mut e = exec("generic", "x11", sys);
         let res = e.apply("/home/u/волны.mp4", "video", "");
         assert!(res.ok, "{}", res.message);
@@ -6071,20 +6640,39 @@ mod tests {
         let frames = e.sys_mut().frames.clone();
         assert_eq!(frames.len(), 1, "{frames:?}");
         assert_eq!(frames[0].0, "/home/u/волны.mp4");
-        assert!(frames[0].1.starts_with("/home/u/.cache/rexon/video-stills/") && frames[0].1.ends_with(".jpg"), "{frames:?}");
+        assert!(
+            frames[0]
+                .1
+                .starts_with("/home/u/.cache/rexon/video-stills/")
+                && frames[0].1.ends_with(".jpg"),
+            "{frames:?}"
+        );
         assert!(e.sys_mut().blurred.is_empty(), "кадр размыт");
         assert_eq!(
             e.sys_mut().pruned,
-            vec![("/home/u/.cache/rexon/video-stills".to_string(), frames[0].1.clone())],
+            vec![(
+                "/home/u/.cache/rexon/video-stills".to_string(),
+                frames[0].1.clone()
+            )],
             "кеш кадров не ужат после нового кадра"
         );
         let ran = lines(&mut e);
-        let set = ran.iter().position(|l| l.contains("gsettings set") && l.contains(&frames[0].1)).expect("подложка не поставлена");
+        let set = ran
+            .iter()
+            .position(|l| l.contains("gsettings set") && l.contains(&frames[0].1))
+            .expect("подложка не поставлена");
         assert!(set >= shown_at, "подложка раньше видео: {ran:?}");
         assert!(e.status().blur_active);
-        assert_eq!(e.current_format(), Some("video"), "подложка перебила формат видео");
+        assert_eq!(
+            e.current_format(),
+            Some("video"),
+            "подложка перебила формат видео"
+        );
         let bridge = e.sys_mut().bridge.clone();
-        assert!(bridge.last().is_some_and(|(live, _, _)| *live), "мосту сказано «не живые»: {bridge:?}");
+        assert!(
+            bridge.last().is_some_and(|(live, _, _)| *live),
+            "мосту сказано «не живые»: {bridge:?}"
+        );
         assert!(!e.run_pending_backdrop(), "подложка поставлена дважды");
     }
 
@@ -6099,13 +6687,21 @@ mod tests {
         let mut e = exec("gnome", "wayland", sys);
         assert!(e.apply("/home/u/волны.mp4", "video", "").ok);
         let before = lines(&mut e);
-        assert!(!before.iter().any(|l| l.contains("/rexon/video-stills/")), "подложка до показа: {before:?}");
+        assert!(
+            !before.iter().any(|l| l.contains("/rexon/video-stills/")),
+            "подложка до показа: {before:?}"
+        );
         assert!(e.run_pending_backdrop());
         let ran = lines(&mut e);
-        let daemon = ran.iter().position(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY)).expect("хост не передан");
+        let daemon = ran
+            .iter()
+            .position(|l| l.contains(wpe::SHELL_EXT_DAEMON_KEY))
+            .expect("хост не передан");
         let backdrop = ran
             .iter()
-            .position(|l| l.contains("org.gnome.desktop.background") && l.contains("/rexon/video-stills/"))
+            .position(|l| {
+                l.contains("org.gnome.desktop.background") && l.contains("/rexon/video-stills/")
+            })
             .expect("подложки нет");
         assert!(daemon < backdrop, "{ran:?}");
         assert_eq!(e.current_format(), Some("video"));
@@ -6122,10 +6718,16 @@ mod tests {
         let mut e = exec("sway", "wayland", sys);
         assert!(e.apply("/home/u/волны.mp4", "video", "").ok);
         let ran = lines(&mut e);
-        let bg = ran.iter().position(|l| l.starts_with("swaymsg output") && l.contains("/rexon/video-stills/")).expect("подложки нет");
+        let bg = ran
+            .iter()
+            .position(|l| l.starts_with("swaymsg output") && l.contains("/rexon/video-stills/"))
+            .expect("подложки нет");
         let shown_at = e.sys_mut().spawn_marks[0];
         assert!(bg < shown_at, "подложка после видео: {ran:?}");
-        assert!(!e.run_pending_backdrop(), "на wlroots отложенной подложки быть не должно");
+        assert!(
+            !e.run_pending_backdrop(),
+            "на wlroots отложенной подложки быть не должно"
+        );
         assert_eq!(e.current_format(), Some("video"));
     }
 
@@ -6140,10 +6742,19 @@ mod tests {
         let mut e = exec("generic", "x11", sys);
         assert!(e.apply("/home/u/волны.mp4", "video", "").ok);
         assert!(e.run_pending_backdrop());
-        assert!(e.sys_mut().frames.is_empty(), "кадр из кеша доставали заново");
+        assert!(
+            e.sys_mut().frames.is_empty(),
+            "кадр из кеша доставали заново"
+        );
         let touched = e.sys_mut().touched.clone();
-        assert!(touched.len() == 1 && touched[0].contains("/rexon/video-stills/"), "кадр из кеша не освежён: {touched:?}");
-        assert!(e.sys_mut().pruned.is_empty(), "кеш чистили без нового кадра");
+        assert!(
+            touched.len() == 1 && touched[0].contains("/rexon/video-stills/"),
+            "кадр из кеша не освежён: {touched:?}"
+        );
+        assert!(
+            e.sys_mut().pruned.is_empty(),
+            "кеш чистили без нового кадра"
+        );
 
         let mut sys = FakeSys::default();
         sys.host = Some(HOST.to_string());
@@ -6153,8 +6764,15 @@ mod tests {
         let job = e.take_pending_backdrop().expect("подложка не отложена");
         e.stop(true);
         let ran_before = e.sys_mut().ran.len();
-        assert!(!e.finish_backdrop(&job, Some("/home/u/.cache/rexon/video-stills/x.jpg".to_string())));
-        assert_eq!(e.sys_mut().ran.len(), ran_before, "подложка после остановки");
+        assert!(!e.finish_backdrop(
+            &job,
+            Some("/home/u/.cache/rexon/video-stills/x.jpg".to_string())
+        ));
+        assert_eq!(
+            e.sys_mut().ran.len(),
+            ran_before,
+            "подложка после остановки"
+        );
 
         let mut sys = FakeSys::default();
         sys.host = Some(HOST.to_string());
@@ -6162,7 +6780,13 @@ mod tests {
         assert!(e.apply("/home/u/волны.mp4", "video", "").ok);
         let job = e.take_pending_backdrop().expect("подложка не отложена");
         assert!(e.apply("/home/u/лес.mp4", "video", "").ok);
-        assert!(!e.finish_backdrop(&job, Some("/home/u/.cache/rexon/video-stills/x.jpg".to_string())), "подложка прежних обоев");
+        assert!(
+            !e.finish_backdrop(
+                &job,
+                Some("/home/u/.cache/rexon/video-stills/x.jpg".to_string())
+            ),
+            "подложка прежних обоев"
+        );
         assert!(!e.run_pending_backdrop(), "кадра нет, а подложка «встала»");
         assert_eq!(e.current_format(), Some("video"));
     }
@@ -6180,14 +6804,24 @@ mod tests {
         let mut e = exec("cinnamon-mint", "wayland", sys);
         assert!(e.apply("/home/u/волны.mp4", "video", "").ok);
         let before = lines(&mut e);
-        assert!(!before.iter().any(|l| l.contains("/rexon/video-stills/")), "подложка до показа: {before:?}");
-        assert!(e.run_pending_backdrop(), "подложка не отложена на после показа");
+        assert!(
+            !before.iter().any(|l| l.contains("/rexon/video-stills/")),
+            "подложка до показа: {before:?}"
+        );
+        assert!(
+            e.run_pending_backdrop(),
+            "подложка не отложена на после показа"
+        );
         let ran = lines(&mut e);
         assert!(
-            ran.iter().any(|l| l.contains(wpe::CINNAMON_BG_SCHEMA) && l.contains("/rexon/video-stills/")),
+            ran.iter()
+                .any(|l| l.contains(wpe::CINNAMON_BG_SCHEMA) && l.contains("/rexon/video-stills/")),
             "кадр не ушёл в схему фона Cinnamon: {ran:?}"
         );
-        assert!(e.sys_mut().blurred.is_empty(), "подложка размыта — нужен чёткий кадр");
+        assert!(
+            e.sys_mut().blurred.is_empty(),
+            "подложка размыта — нужен чёткий кадр"
+        );
         assert_eq!(e.current_format(), Some("video"));
     }
 
@@ -6214,7 +6848,10 @@ mod tests {
         assert!(host_argv(Some(false)).iter().any(|a| a == "--no-audio"));
         assert!(!host_argv(Some(true)).iter().any(|a| a == "--no-audio"));
         assert_eq!(VIDEO_AUDIO_DEFAULT, true);
-        assert!(!host_argv(None).iter().any(|a| a == "--no-audio"), "умолчание — со звуком");
+        assert!(
+            !host_argv(None).iter().any(|a| a == "--no-audio"),
+            "умолчание — со звуком"
+        );
     }
 
     /// GNOME Wayland: a muted video — the host command line at the shell
@@ -6271,27 +6908,38 @@ mod tests {
             std::sync::Arc::new(Mutex::new(Some(exec("sway", "wayland", sys))));
         let other = slot.clone();
 
-        let res = with_slot(&slot, |e| e.apply_with_audio("/home/u/волны.mp4", "video", "", false));
+        let res = with_slot(&slot, |e| {
+            e.apply_with_audio("/home/u/волны.mp4", "video", "", false)
+        });
         assert!(res.ok, "{}", res.message);
         assert_eq!(try_with_slot(&other, |e| e.status().running), Some(true));
 
         {
             let _held = slot.lock().unwrap();
-            assert!(try_with_slot(&other, |e| e.status().running).is_none(), "занятый замок ждали");
+            assert!(
+                try_with_slot(&other, |e| e.status().running).is_none(),
+                "занятый замок ждали"
+            );
         }
 
         let stopped = try_with_slot(&other, |e| e.stop(true)).expect("замок свободен");
         assert!(stopped.ok, "{}", stopped.message);
         assert_eq!(with_slot(&slot, |e| e.status().running), false);
-        assert!(!with_slot(&slot, |e| e.sys_mut().killed.is_empty()), "хост не снят");
+        assert!(
+            !with_slot(&slot, |e| e.sys_mut().killed.is_empty()),
+            "хост не снят"
+        );
     }
 
     /// The apply door: the work result is returned, no supervision is started for
     /// a static wallpaper (the core refuses by itself), the slot is free after the door.
     #[test]
     fn run_in_slot_returns_the_work_and_frees_the_slot() {
-        let slot: ExecSlot<FakeSys> =
-            std::sync::Arc::new(Mutex::new(Some(exec("gnome", "wayland", FakeSys::default()))));
+        let slot: ExecSlot<FakeSys> = std::sync::Arc::new(Mutex::new(Some(exec(
+            "gnome",
+            "wayland",
+            FakeSys::default(),
+        ))));
         let res = run_in_slot(&slot, |e| e.apply("/home/u/картинка.png", "static", ""));
         assert!(res.ok, "{}", res.message);
         assert!(!format_wants_load_monitor(Some("static")));
@@ -6312,7 +6960,11 @@ mod tests {
         let spawned = e.sys_mut().spawned.clone();
         let argv = &spawned.last().expect("ничего не поднято").0;
         assert_eq!(argv[0], "mpvpaper");
-        assert!(argv.iter().any(|a| a.contains("ytdl-format=") && a.contains("no-audio")), "{argv:?}");
+        assert!(
+            argv.iter()
+                .any(|a| a.contains("ytdl-format=") && a.contains("no-audio")),
+            "{argv:?}"
+        );
         assert_eq!(argv.last().unwrap(), "https://youtube.com/watch?v=abc");
         assert_eq!(e.current_format(), Some("youtube"));
         assert!(format_wants_load_monitor(e.current_format()));
@@ -6331,7 +6983,11 @@ mod tests {
         let res = e.apply_youtube("https://youtube.com/watch?v=abc", "1080p", "stream", true);
         assert!(res.ok, "{}", res.message);
         let note = wpe::youtube_mode_downgraded_note("gnome", "wayland", "stream");
-        assert!(!note.is_empty() && res.message.contains(&note), "{}", res.message);
+        assert!(
+            !note.is_empty() && res.message.contains(&note),
+            "{}",
+            res.message
+        );
         assert_eq!(e.current_format(), Some("video"));
     }
 
@@ -6348,14 +7004,20 @@ mod tests {
         let mut e = exec("sway", "wayland", sys);
         let res = e.apply_youtube("ftp://example.com/x", "1080p", "stream", true);
         assert!(!res.ok);
-        assert_eq!(res.message, wpe::youtube_unsupported_message("ftp://example.com/x"));
+        assert_eq!(
+            res.message,
+            wpe::youtube_unsupported_message("ftp://example.com/x")
+        );
 
         let mut sys = FakeSys::default();
         sys.tools = vec!["yt-dlp".to_string()];
         let mut e = exec("sway", "wayland", sys);
         let res = e.apply_youtube("https://youtube.com/watch?v=abc", "1080p", "download", true);
         assert!(!res.ok);
-        assert_eq!(res.message, wpe::youtube_download_failed_message("sway", "wayland"));
+        assert_eq!(
+            res.message,
+            wpe::youtube_download_failed_message("sway", "wayland")
+        );
         assert!(e.sys_mut().spawned.is_empty());
     }
 
@@ -6372,14 +7034,30 @@ mod tests {
         let mut e = e;
         // Web, video and Flash are shown by our host: it reports showing its surface
         // itself, on the first frame — the executor does not duplicate that.
-        assert_eq!(e.sys_mut().layer_ups, 0, "веб на sway — перестановку заказывает сам хост");
-        assert_eq!(e.sys_mut().apply_marks, 1, "начало применения отмечено для замера первого кадра");
+        assert_eq!(
+            e.sys_mut().layer_ups,
+            0,
+            "веб на sway — перестановку заказывает сам хост"
+        );
+        assert_eq!(
+            e.sys_mut().apply_marks,
+            1,
+            "начало применения отмечено для замера первого кадра"
+        );
         let mut sys = FakeSys::default();
         sys.tools.push("swww".to_string());
         let mut gif = exec("sway", "wayland", sys);
         assert!(gif.apply("/home/u/a.gif", "animated", "").ok);
-        assert_eq!(gif.sys_mut().layer_ups, 1, "GIF через swww — чужая поверхность, заказ от исполнителя");
-        assert_eq!(gif.sys_mut().apply_marks, 0, "GIF показывает не наш хост — мерить некому");
+        assert_eq!(
+            gif.sys_mut().layer_ups,
+            1,
+            "GIF через swww — чужая поверхность, заказ от исполнителя"
+        );
+        assert_eq!(
+            gif.sys_mut().apply_marks,
+            0,
+            "GIF показывает не наш хост — мерить некому"
+        );
         assert!(own_layer_surface_format("video") && own_layer_surface_format("swf"));
         assert!(!own_layer_surface_format("static") && !own_layer_surface_format("scene"));
         let mut sys = FakeSys::default();
@@ -6399,8 +7077,11 @@ mod tests {
         (e, handle)
     }
 
-    const CALM: LoadObservation =
-        LoadObservation { battery_low: false, fullscreen: false, cpu_high: false };
+    const CALM: LoadObservation = LoadObservation {
+        battery_low: false,
+        fullscreen: false,
+        cpu_high: false,
+    };
 
     /// A low battery freezes the wallpaper, charging unfreezes it; a repeated
     /// sample with the same reason does not signal a second time.
@@ -6408,11 +7089,23 @@ mod tests {
     fn monitor_pauses_on_low_battery_and_resumes() {
         let (mut e, h) = exec_with_live_process();
         let mut strikes = 0;
-        let low = LoadObservation { battery_low: true, ..CALM };
-        assert_eq!(e.monitor_apply(h, &mut strikes, &low), MonitorVerdict::Continue);
-        assert_eq!(e.monitor_apply(h, &mut strikes, &low), MonitorVerdict::Continue);
+        let low = LoadObservation {
+            battery_low: true,
+            ..CALM
+        };
+        assert_eq!(
+            e.monitor_apply(h, &mut strikes, &low),
+            MonitorVerdict::Continue
+        );
+        assert_eq!(
+            e.monitor_apply(h, &mut strikes, &low),
+            MonitorVerdict::Continue
+        );
         assert_eq!(e.sys_mut().signals, vec![(h, true)]);
-        assert_eq!(e.monitor_apply(h, &mut strikes, &CALM), MonitorVerdict::Continue);
+        assert_eq!(
+            e.monitor_apply(h, &mut strikes, &CALM),
+            MonitorVerdict::Continue
+        );
         assert_eq!(e.sys_mut().signals, vec![(h, true), (h, false)]);
     }
 
@@ -6422,7 +7115,10 @@ mod tests {
     fn stopping_a_paused_wallpaper_resumes_it_first() {
         let (mut e, h) = exec_with_live_process();
         let mut strikes = 0;
-        let full = LoadObservation { fullscreen: true, ..CALM };
+        let full = LoadObservation {
+            fullscreen: true,
+            ..CALM
+        };
         e.monitor_apply(h, &mut strikes, &full);
         e.stop(true);
         assert_eq!(e.sys_mut().signals, vec![(h, true), (h, false)]);
@@ -6435,9 +7131,15 @@ mod tests {
     fn monitor_stops_a_cpu_leak_after_the_strikes() {
         let (mut e, h) = exec_with_live_process();
         let mut strikes = 0;
-        let hot = LoadObservation { cpu_high: true, ..CALM };
+        let hot = LoadObservation {
+            cpu_high: true,
+            ..CALM
+        };
         for _ in 0..wpe::CPU_HIGH_STRIKES - 1 {
-            assert_eq!(e.monitor_apply(h, &mut strikes, &hot), MonitorVerdict::Continue);
+            assert_eq!(
+                e.monitor_apply(h, &mut strikes, &hot),
+                MonitorVerdict::Continue
+            );
         }
         e.monitor_apply(h, &mut strikes, &CALM);
         assert_eq!(strikes, 0, "спокойный замер не обнулил счёт");
@@ -6458,13 +7160,23 @@ mod tests {
         let (mut e, h) = exec_with_live_process();
         e.sys_mut().spawn_rc = vec![Some(1)];
         let mut strikes = 0;
-        assert_eq!(e.monitor_apply(h, &mut strikes, &CALM), MonitorVerdict::Done);
-        assert_eq!(e.status().format.as_deref(), Some("web"), "надзор вернул стол вместо сторожа");
+        assert_eq!(
+            e.monitor_apply(h, &mut strikes, &CALM),
+            MonitorVerdict::Done
+        );
+        assert_eq!(
+            e.status().format.as_deref(),
+            Some("web"),
+            "надзор вернул стол вместо сторожа"
+        );
         assert!(e.host_snapshot().exited);
 
         // Not our own host — the former path: desktop back.
         e.host_request = None;
-        assert_eq!(e.monitor_apply(h, &mut strikes, &CALM), MonitorVerdict::Done);
+        assert_eq!(
+            e.monitor_apply(h, &mut strikes, &CALM),
+            MonitorVerdict::Done
+        );
         let st = e.status();
         assert!(!st.running);
         assert_eq!(st.format, None);
@@ -6481,13 +7193,19 @@ mod tests {
         let (mut e, old) = exec_with_live_process();
         assert!(e.apply("https://example.org", "web", "").ok);
         let mut strikes = 0;
-        assert_eq!(e.monitor_apply(old, &mut strikes, &CALM), MonitorVerdict::Done);
+        assert_eq!(
+            e.monitor_apply(old, &mut strikes, &CALM),
+            MonitorVerdict::Done
+        );
     }
 
     /// Battery: the first `BAT*`, charge below the threshold and not charging.
     #[test]
     fn battery_observation_follows_the_power_supply() {
-        let cfg = MonitorConfig { pause_on_fullscreen: false, battery_pause_pct: 20 };
+        let cfg = MonitorConfig {
+            pause_on_fullscreen: false,
+            battery_pause_pct: 20,
+        };
         let setup = |status: &str| {
             let mut sys = FakeSys::default();
             sys.dirs.push(wpe::POWER_SUPPLY_DIR.to_string());
@@ -6495,8 +7213,14 @@ mod tests {
                 wpe::POWER_SUPPLY_DIR.to_string(),
                 vec!["AC".to_string(), "BAT0".to_string()],
             );
-            sys.files.insert(format!("{}/BAT0/capacity", wpe::POWER_SUPPLY_DIR), "15\n".into());
-            sys.files.insert(format!("{}/BAT0/status", wpe::POWER_SUPPLY_DIR), status.into());
+            sys.files.insert(
+                format!("{}/BAT0/capacity", wpe::POWER_SUPPLY_DIR),
+                "15\n".into(),
+            );
+            sys.files.insert(
+                format!("{}/BAT0/status", wpe::POWER_SUPPLY_DIR),
+                status.into(),
+            );
             sys
         };
         let mut sys = setup("Discharging\n");
@@ -6504,15 +7228,24 @@ mod tests {
         let mut sys = setup("Charging\n");
         assert!(!observe_load(&mut sys, "sway", "wayland", 42, &cfg).battery_low);
         let mut sys = FakeSys::default();
-        assert!(!observe_load(&mut sys, "sway", "wayland", 42, &cfg).battery_low, "нет батареи");
+        assert!(
+            !observe_load(&mut sys, "sway", "wayland", 42, &cfg).battery_low,
+            "нет батареи"
+        );
     }
 
     /// A full-screen window on X11: a window covering the whole screen — yes; the
     /// person's setting is off — do not ask at all; no xdotool — no.
     #[test]
     fn fullscreen_observation_obeys_the_setting() {
-        let on = MonitorConfig { pause_on_fullscreen: true, battery_pause_pct: 20 };
-        let off = MonitorConfig { pause_on_fullscreen: false, battery_pause_pct: 20 };
+        let on = MonitorConfig {
+            pause_on_fullscreen: true,
+            battery_pause_pct: 20,
+        };
+        let off = MonitorConfig {
+            pause_on_fullscreen: false,
+            battery_pause_pct: 20,
+        };
         let setup = || {
             let mut sys = FakeSys::default();
             sys.tools.push("xdotool".to_string());
@@ -6523,9 +7256,15 @@ mod tests {
         assert!(observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen);
         let mut sys = setup();
         assert!(!observe_load(&mut sys, "xfce", "x11", 42, &off).fullscreen);
-        assert!(!sys.ran.iter().any(|a| a[0] == "xdotool"), "выключенная пауза спросила окно");
+        assert!(
+            !sys.ran.iter().any(|a| a[0] == "xdotool"),
+            "выключенная пауза спросила окно"
+        );
         let mut sys = FakeSys::default();
-        assert!(!observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "без xdotool");
+        assert!(
+            !observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "без xdotool"
+        );
     }
 
     /// A window covering the whole SMALLER of two monitors is full-screen too.
@@ -6534,7 +7273,10 @@ mod tests {
     /// on the neighboring 1600x900: the wallpaper burned the CPU the whole game.
     #[test]
     fn fullscreen_is_measured_by_the_smaller_monitor() {
-        let on = MonitorConfig { pause_on_fullscreen: true, battery_pause_pct: 20 };
+        let on = MonitorConfig {
+            pause_on_fullscreen: true,
+            battery_pause_pct: 20,
+        };
         let mut sys = FakeSys::default();
         sys.tools.push("xdotool".to_string());
         sys.answer("xdotool", 0, "WINDOW=1\nWIDTH=1600\nHEIGHT=900\n");
@@ -6551,7 +7293,10 @@ mod tests {
     /// paused because of itself.
     #[test]
     fn the_desktop_window_is_not_a_fullscreen_app() {
-        let on = MonitorConfig { pause_on_fullscreen: true, battery_pause_pct: 20 };
+        let on = MonitorConfig {
+            pause_on_fullscreen: true,
+            battery_pause_pct: 20,
+        };
         let setup = |props: &str, tools: &[&str]| {
             let mut sys = FakeSys::default();
             for t in tools {
@@ -6563,15 +7308,30 @@ mod tests {
         };
         let both = ["xdotool", "xprop"];
 
-        let mut sys = setup("_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DESKTOP\n", &both);
-        assert!(!observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "рабочий стол");
+        let mut sys = setup(
+            "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DESKTOP\n",
+            &both,
+        );
+        assert!(
+            !observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "рабочий стол"
+        );
 
-        let mut sys = setup("_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DOCK\n", &both);
-        assert!(!observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "панель");
+        let mut sys = setup(
+            "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DOCK\n",
+            &both,
+        );
+        assert!(
+            !observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "панель"
+        );
 
         // The type was not set, but the window belongs to the wallpaper process (PID=42).
         let mut sys = setup("_NET_WM_PID(CARDINAL) = 42\n", &both);
-        assert!(!observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "свои обои");
+        assert!(
+            !observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "свои обои"
+        );
 
         // A foreign full-screen game still pauses the wallpaper.
         let mut sys = setup(
@@ -6579,23 +7339,38 @@ mod tests {
              _NET_WM_PID(CARDINAL) = 7\n",
             &both,
         );
-        assert!(observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "игра");
+        assert!(
+            observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "игра"
+        );
 
         // Foolproofing: there is no xprop on the system — the behavior is UNCHANGED,
         // and nobody tries to run it.
         let mut sys = setup("", &["xdotool"]);
-        assert!(observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "без xprop");
-        assert!(!sys.ran.iter().any(|a| a[0] == "xprop"), "xprop звали, хотя его нет");
+        assert!(
+            observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "без xprop"
+        );
+        assert!(
+            !sys.ran.iter().any(|a| a[0] == "xprop"),
+            "xprop звали, хотя его нет"
+        );
 
         // xprop exists but stayed silent — also the unchanged behavior.
         let mut sys = setup("", &both);
-        assert!(observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen, "xprop молчит");
+        assert!(
+            observe_load(&mut sys, "xfce", "x11", 42, &on).fullscreen,
+            "xprop молчит"
+        );
     }
 
     /// CPU: above the threshold — yes, below or no answer — no.
     #[test]
     fn cpu_observation_reads_ps() {
-        let cfg = MonitorConfig { pause_on_fullscreen: false, battery_pause_pct: 20 };
+        let cfg = MonitorConfig {
+            pause_on_fullscreen: false,
+            battery_pause_pct: 20,
+        };
         let mut sys = FakeSys::default();
         sys.answer("ps", 0, " 95.5\n");
         assert!(observe_load(&mut sys, "sway", "wayland", 42, &cfg).cpu_high);
@@ -6618,7 +7393,10 @@ mod tests {
             ..Default::default()
         }
         .to_map();
-        assert!(!monitor_config_from(&off).pause_on_fullscreen, "галочка снята, а пауза осталась");
+        assert!(
+            !monitor_config_from(&off).pause_on_fullscreen,
+            "галочка снята, а пауза осталась"
+        );
     }
 
     /// Web wallpaper: the host is started in ITS OWN session with the engine's
@@ -6647,7 +7425,10 @@ mod tests {
         assert!(st.running, "веб-обои не считаются живыми");
         assert_eq!(st.format.as_deref(), Some("web"));
         e.stop(true);
-        assert!(!e.sys_mut().killed.is_empty(), "остановка не сняла веб-хост");
+        assert!(
+            !e.sys_mut().killed.is_empty(),
+            "остановка не сняла веб-хост"
+        );
     }
 
     /// No host — a refusal before launching; no HTML file — a refusal with its name.
@@ -6689,8 +7470,13 @@ mod tests {
     #[test]
     fn blurring_uses_the_real_wallpaper_and_comes_back() {
         let mut sys = FakeSys::default();
-        sys.answer("gsettings", 0, "'file:///usr/share/backgrounds/закат.png'\n");
-        sys.envs.insert("XDG_CACHE_HOME".to_string(), "/home/u/.cache".to_string());
+        sys.answer(
+            "gsettings",
+            0,
+            "'file:///usr/share/backgrounds/закат.png'\n",
+        );
+        sys.envs
+            .insert("XDG_CACHE_HOME".to_string(), "/home/u/.cache".to_string());
         let mut e = exec("gnome", "wayland", sys);
         assert!(e.blur_current_wallpaper(20));
         let blurred = e.sys_mut().blurred.clone();
@@ -6711,8 +7497,10 @@ mod tests {
         assert!(e.status().blur_active);
         assert!(e.unblur_wallpaper());
         assert!(
-            lines(&mut e).iter().any(|l| l.contains("gsettings set")
-                && l.contains("/usr/share/backgrounds/закат.png")),
+            lines(&mut e)
+                .iter()
+                .any(|l| l.contains("gsettings set")
+                    && l.contains("/usr/share/backgrounds/закат.png")),
             "настоящие обои не вернулись"
         );
         assert!(!e.status().blur_active);
@@ -6734,7 +7522,6 @@ mod tests {
         assert!(!e.blur_current_wallpaper(20));
         assert!(!e.status().blur_active);
     }
-
 
     // ── live run: real processes, someone else's desktop is left alone ────
 
@@ -6871,14 +7658,30 @@ mod tests {
             harmless_step(wpe::step_kind::RUN, "true", &["true"]),
         ];
         let res = e.run_plan(&plan, "/tmp/подставной-путь");
-        assert!(res.ok, "живой прогон не дошёл до запасного шага: {}", res.message);
-        assert!(res.message.starts_with("true"), "исход отдал не тот шаг: {}", res.message);
+        assert!(
+            res.ok,
+            "живой прогон не дошёл до запасного шага: {}",
+            res.message
+        );
+        assert!(
+            res.message.starts_with("true"),
+            "исход отдал не тот шаг: {}",
+            res.message
+        );
 
         // 2. A process that dies instantly is not a success. `false` exits right
         //    away, that is, within the "is the launched process alive" grace period.
-        let plan = vec![harmless_step(wpe::step_kind::SPAWN_SESSION, "false", &["false"])];
+        let plan = vec![harmless_step(
+            wpe::step_kind::SPAWN_SESSION,
+            "false",
+            &["false"],
+        )];
         let res = e.run_plan(&plan, "/tmp/подставной-путь");
-        assert!(!res.ok, "мгновенно умерший процесс прошёл как успех: {}", res.message);
+        assert!(
+            !res.ok,
+            "мгновенно умерший процесс прошёл как успех: {}",
+            res.message
+        );
 
         // 3. A live process survives the grace period and gets into the state.
         let plan = vec![harmless_step(
@@ -6902,7 +7705,6 @@ mod tests {
         let alive = unsafe { libc::kill(pid as libc::pid_t, 0) } == 0;
         assert!(!alive, "процесс PID={pid} пережил остановку");
     }
-
 
     // ── per-monitor wallpaper layout ──────────────────────────────────────
 
@@ -7081,7 +7883,8 @@ mod tests {
         journal("swww, один выход", &mut e);
         let ran: Vec<String> = e.sys_mut().ran.iter().map(|c| c.join(" ")).collect();
         assert!(
-            ran.iter().any(|l| l == "swww img /tmp/котик.png --outputs DP-1"),
+            ran.iter()
+                .any(|l| l == "swww img /tmp/котик.png --outputs DP-1"),
             "{ran:?}"
         );
     }
@@ -7174,7 +7977,10 @@ mod tests {
             .collect();
         assert_eq!(spawned.len(), 2, "{spawned:?}");
         assert!(spawned[0].ends_with("DP-1 /tmp/котик.gif"), "{spawned:?}");
-        assert!(spawned[1].ends_with("HDMI-A-1 /tmp/котик.gif"), "{spawned:?}");
+        assert!(
+            spawned[1].ends_with("HDMI-A-1 /tmp/котик.gif"),
+            "{spawned:?}"
+        );
         // The wallpaper on the second monitor is part of the same wallpaper: a stop turns off both.
         assert_eq!(e.companions.len(), 1, "спутник не запомнен");
         e.stop(true);
@@ -7272,7 +8078,11 @@ mod tests {
 
     /// What went out for launching.
     fn spawned_lines(e: &mut WallpaperExec<FakeSys>) -> Vec<String> {
-        e.sys_mut().spawned.iter().map(|(c, _)| c.join(" ")).collect()
+        e.sys_mut()
+            .spawned
+            .iter()
+            .map(|(c, _)| c.join(" "))
+            .collect()
     }
 
     /// The `{monitor}` and `{geometry}` placeholders come from ONE query, and it is
@@ -7289,7 +8099,10 @@ mod tests {
             .ran
             .iter()
             .filter(|c| {
-                matches!(c.first().map(|b| b.as_str()), Some("xrandr" | "wlr-randr" | "hyprctl"))
+                matches!(
+                    c.first().map(|b| b.as_str()),
+                    Some("xrandr" | "wlr-randr" | "hyprctl")
+                )
             })
             .count();
         assert_eq!(probes, 1, "выходы спрошены {probes} раз вместо одного");
@@ -7367,10 +8180,7 @@ mod tests {
         sys.answer("xrandr", 0, XRANDR_TWO);
         let mut e = exec("generic", "x11", sys);
         let mut seen = Seen::new("x11");
-        assert_eq!(
-            fill(e.sys_mut(), "{resolution}", &mut seen),
-            "1920x1080"
-        );
+        assert_eq!(fill(e.sys_mut(), "{resolution}", &mut seen), "1920x1080");
         assert_eq!(
             fill(e.sys_mut(), wpe::GEOMETRY_MARK, &mut seen),
             "1920x1080+0+0"
@@ -7393,9 +8203,18 @@ mod tests {
     fn the_extreme_outputs_are_picked_by_area() {
         let two = parse_xrandr_outputs(XRANDR_TWO);
         assert_eq!(largest_output(&two).map(|o| o.name.as_str()), Some("DP-1"));
-        assert_eq!(largest_output(&two).and_then(|o| o.size()), Some((1920, 1080)));
-        assert_eq!(smallest_output(&two).map(|o| o.name.as_str()), Some("HDMI-1"));
-        assert_eq!(smallest_output(&two).and_then(|o| o.size()), Some((1600, 900)));
+        assert_eq!(
+            largest_output(&two).and_then(|o| o.size()),
+            Some((1920, 1080))
+        );
+        assert_eq!(
+            smallest_output(&two).map(|o| o.name.as_str()),
+            Some("HDMI-1")
+        );
+        assert_eq!(
+            smallest_output(&two).and_then(|o| o.size()),
+            Some((1600, 900))
+        );
     }
 
     /// One output is both the largest and the smallest: the same answer the old
@@ -7407,8 +8226,14 @@ mod tests {
             resolution: "2560x1600".into(),
             position: Some((0, 0)),
         }];
-        assert_eq!(largest_output(&one).and_then(|o| o.size()), Some((2560, 1600)));
-        assert_eq!(smallest_output(&one).and_then(|o| o.size()), Some((2560, 1600)));
+        assert_eq!(
+            largest_output(&one).and_then(|o| o.size()),
+            Some((2560, 1600))
+        );
+        assert_eq!(
+            smallest_output(&one).and_then(|o| o.size()),
+            Some((2560, 1600))
+        );
     }
 
     /// ⚠️ Foolproofing: no outputs at all, the resolution did not parse, a zero
@@ -7419,15 +8244,31 @@ mod tests {
         assert!(largest_output(&[]).is_none());
         assert!(smallest_output(&[]).is_none());
         let junk = vec![
-            ScreenOutput { name: "A".into(), resolution: "нет".into(), position: None },
-            ScreenOutput { name: "B".into(), resolution: "0x0".into(), position: None },
+            ScreenOutput {
+                name: "A".into(),
+                resolution: "нет".into(),
+                position: None,
+            },
+            ScreenOutput {
+                name: "B".into(),
+                resolution: "0x0".into(),
+                position: None,
+            },
         ];
         assert!(largest_output(&junk).is_none());
         assert!(smallest_output(&junk).is_none());
         // If at least one parsed, it is taken rather than "nothing".
         let mixed = vec![
-            ScreenOutput { name: "A".into(), resolution: "нет".into(), position: None },
-            ScreenOutput { name: "B".into(), resolution: "1280x720".into(), position: None },
+            ScreenOutput {
+                name: "A".into(),
+                resolution: "нет".into(),
+                position: None,
+            },
+            ScreenOutput {
+                name: "B".into(),
+                resolution: "1280x720".into(),
+                position: None,
+            },
         ];
         assert_eq!(largest_output(&mixed).map(|o| o.name.as_str()), Some("B"));
     }
@@ -7436,11 +8277,22 @@ mod tests {
     #[test]
     fn an_equal_area_is_settled_by_the_name() {
         let same = vec![
-            ScreenOutput { name: "HDMI-1".into(), resolution: "1920x1080".into(), position: None },
-            ScreenOutput { name: "DP-1".into(), resolution: "1920x1080".into(), position: None },
+            ScreenOutput {
+                name: "HDMI-1".into(),
+                resolution: "1920x1080".into(),
+                position: None,
+            },
+            ScreenOutput {
+                name: "DP-1".into(),
+                resolution: "1920x1080".into(),
+                position: None,
+            },
         ];
         assert_eq!(largest_output(&same).map(|o| o.name.as_str()), Some("DP-1"));
-        assert_eq!(smallest_output(&same).map(|o| o.name.as_str()), Some("DP-1"));
+        assert_eq!(
+            smallest_output(&same).map(|o| o.name.as_str()),
+            Some("DP-1")
+        );
     }
 
     // ── host crash watcher ───────────────────────────────────────────────
@@ -7453,7 +8305,10 @@ mod tests {
         let mut sys = FakeSys::default();
         sys.host = Some(HOST.to_string());
         let mut e = exec("sway", "wayland", sys);
-        assert!(e.apply_with_audio("/home/u/волны.mp4", "video", "Волны", false).ok);
+        assert!(
+            e.apply_with_audio("/home/u/волны.mp4", "video", "Волны", false)
+                .ok
+        );
         let snap = e.host_snapshot();
         assert_eq!(snap.subject.as_deref(), Some("video:/home/u/волны.mp4"));
         assert!(!snap.exited && !snap.via_extension);
@@ -7463,8 +8318,15 @@ mod tests {
         e.sys_mut().spawn_rc = vec![Some(-1)];
         let watched = e.process.unwrap();
         let mut strikes = 0;
-        assert_eq!(e.monitor_apply(watched, &mut strikes, &LoadObservation::default()), MonitorVerdict::Done);
-        assert_eq!(e.current_format(), Some("video"), "надзор вернул стол сам — сторожу нечего поднимать");
+        assert_eq!(
+            e.monitor_apply(watched, &mut strikes, &LoadObservation::default()),
+            MonitorVerdict::Done
+        );
+        assert_eq!(
+            e.current_format(),
+            Some("video"),
+            "надзор вернул стол сам — сторожу нечего поднимать"
+        );
         assert!(e.host_snapshot().exited);
 
         let before = e.sys_mut().spawned.len();
@@ -7474,8 +8336,14 @@ mod tests {
         assert_eq!(spawned.len(), before + 1, "{spawned:?}");
         let last = &spawned.last().unwrap().0;
         assert_eq!(last[..4], [HOST, "--mode", "video", "/home/u/волны.mp4"]);
-        assert!(last.iter().any(|a| a == "--no-audio"), "подъём потерял выбор звука: {last:?}");
-        assert!(!e.host_snapshot().exited, "после подъёма хост всё ещё «мёртв»");
+        assert!(
+            last.iter().any(|a| a == "--no-audio"),
+            "подъём потерял выбор звука: {last:?}"
+        );
+        assert!(
+            !e.host_snapshot().exited,
+            "после подъёма хост всё ещё «мёртв»"
+        );
     }
 
     /// The watcher does not watch what the person stopped, nor foreign formats.
@@ -7513,8 +8381,14 @@ mod tests {
         e.sys_mut().ran.clear();
         assert!(e.restart_host().ok);
         let ran = lines(&mut e);
-        let clear = ran.iter().position(|l| l.ends_with("source ")).expect("источник не погашен");
-        let again = ran.iter().position(|l| l.contains("source /home/u/волны.mp4")).expect("источник не записан");
+        let clear = ran
+            .iter()
+            .position(|l| l.ends_with("source "))
+            .expect("источник не погашен");
+        let again = ran
+            .iter()
+            .position(|l| l.contains("source /home/u/волны.mp4"))
+            .expect("источник не записан");
         assert!(clear < again, "{ran:?}");
     }
 
@@ -7533,11 +8407,23 @@ mod tests {
         assert!(e.show_still_frame());
         assert_eq!(e.current_format(), Some("static"));
         let still = e.current_path().unwrap().to_string();
-        assert!(still.contains("/rexon/video-stills/") && still.ends_with(".jpg"), "{still}");
+        assert!(
+            still.contains("/rexon/video-stills/") && still.ends_with(".jpg"),
+            "{still}"
+        );
         let frames = e.sys_mut().frames.clone();
-        assert!(frames.iter().any(|(src, out)| src == "/home/u/волны.mp4" && *out == still), "{frames:?}");
+        assert!(
+            frames
+                .iter()
+                .any(|(src, out)| src == "/home/u/волны.mp4" && *out == still),
+            "{frames:?}"
+        );
         assert_eq!(e.saved_wallpaper.as_deref(), Some("/home/u/прежняя.png"));
-        assert_eq!(e.host_snapshot().subject, None, "после кадра сторож всё ещё поднимает обои");
+        assert_eq!(
+            e.host_snapshot().subject,
+            None,
+            "после кадра сторож всё ещё поднимает обои"
+        );
         assert!(e.process.is_none());
     }
 
@@ -7572,5 +8458,4 @@ mod tests {
         assert!(e.show_still_frame());
         assert_eq!(e.current_path(), Some("/home/u/стр/preview.jpg"));
     }
-
 }

@@ -111,7 +111,9 @@ pub fn clean_label(label: &str) -> String {
 pub fn area_from_chain(section: &str, chain: &str) -> String {
     let mut names: Vec<&str> = Vec::new();
     for raw in chain.split('/') {
-        let Some(pos) = raw.find("_QML") else { continue };
+        let Some(pos) = raw.find("_QML") else {
+            continue;
+        };
         let name = &raw[..pos];
         if name.is_empty() || name.starts_with("Rexon") || name == "MainWindow" {
             continue;
@@ -157,14 +159,22 @@ pub fn deed_line(area: &str, deed: &Deed) -> String {
         Deed::Toggle { label, on } => format!(
             "действие: {area} → «{}»: {}",
             clean_label(label),
-            if *on { "включено" } else { "выключено" }
+            if *on {
+                "включено"
+            } else {
+                "выключено"
+            }
         ),
         Deed::Choose { value } => format!("действие: {area} → выбрано «{}»", clean_label(value)),
         Deed::Entered { field, value } => {
             if value.trim().is_empty() {
                 format!("действие: {area} → поле «{}» очищено", clean_label(field))
             } else {
-                format!("действие: {area} → поле «{}»: «{}»", clean_label(field), clean_label(value))
+                format!(
+                    "действие: {area} → поле «{}»: «{}»",
+                    clean_label(field),
+                    clean_label(value)
+                )
             }
         }
     }
@@ -207,7 +217,11 @@ pub fn begin_deed(area: &str, deed: &Deed) -> u64 {
     let what = deed_line(area, deed);
     applog::write(Level::Info, AREA, &what);
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let action = Action { id, what, started: Instant::now() };
+    let action = Action {
+        id,
+        what,
+        started: Instant::now(),
+    };
     with_activity(|a| {
         a.current = Some(action.clone());
         a.last = Some(action);
@@ -225,7 +239,10 @@ pub fn finish_deed(id: u64) {
     if let Some(action) = done {
         let took = action.started.elapsed();
         if took >= SLOW_ACTION {
-            let what = action.what.strip_prefix("действие: ").unwrap_or(&action.what);
+            let what = action
+                .what
+                .strip_prefix("действие: ")
+                .unwrap_or(&action.what);
             applog::write(Level::Info, AREA, &slow_line(what, took));
         }
     }
@@ -235,7 +252,11 @@ pub fn finish_deed(id: u64) {
 pub fn activity_report() -> String {
     with_activity(|a| {
         let now = Instant::now();
-        let section = if a.section.is_empty() { "—".to_string() } else { a.section.clone() };
+        let section = if a.section.is_empty() {
+            "—".to_string()
+        } else {
+            a.section.clone()
+        };
         match (&a.current, &a.last) {
             (Some(c), _) => format!(
                 "выполняется «{}» (начато {:.1} с назад); раздел {section}",
@@ -300,7 +321,13 @@ pub fn parse_input_chain(desc: &str) -> Vec<InputItem> {
         .map(|line| {
             let mut f = line.split('\t');
             let mut next = || f.next().unwrap_or("").to_string();
-            InputItem { class: next(), flags: next(), name: next(), text: next(), inner: next() }
+            InputItem {
+                class: next(),
+                flags: next(),
+                name: next(),
+                text: next(),
+                inner: next(),
+            }
         })
         .collect()
 }
@@ -318,7 +345,11 @@ pub enum InputDeed {
 /// be a separate line, a tab of the top bar — the «section» line writes it).
 /// `via_key` — Space/Enter on the focused element: an action only for buttons.
 /// The answer is the place (see [`area_from_chain`]) and the action.
-pub fn deed_from_input(section: &str, items: &[InputItem], via_key: bool) -> Option<(String, InputDeed)> {
+pub fn deed_from_input(
+    section: &str,
+    items: &[InputItem],
+    via_key: bool,
+) -> Option<(String, InputDeed)> {
     let first = items.first()?;
     if first.has('i') || first.has('f') || first.has('s') || first.has('x') {
         return None;
@@ -393,10 +424,20 @@ pub fn note_typing(area: &str, field: &str, value: &str, secret: bool) {
     let what = if secret {
         format!("ввод в поле «{}» ({area}), текст скрыт", clean_label(field))
     } else {
-        format!("ввод в поле «{}» ({area}): «{}»", clean_label(field), clean_label(value))
+        format!(
+            "ввод в поле «{}» ({area}): «{}»",
+            clean_label(field),
+            clean_label(value)
+        )
     };
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    with_activity(|a| a.last = Some(Action { id, what, started: Instant::now() }));
+    with_activity(|a| {
+        a.last = Some(Action {
+            id,
+            what,
+            started: Instant::now(),
+        })
+    });
 }
 
 /// Input in the field is finished. A journal line — if the value differs from
@@ -422,7 +463,13 @@ pub fn note_entered(area: &str, field: &str, value: &str, secret: bool) -> u64 {
     if !fresh {
         return 0;
     }
-    begin_deed(area, &Deed::Entered { field, value: &value_one })
+    begin_deed(
+        area,
+        &Deed::Entered {
+            field,
+            value: &value_one,
+        },
+    )
 }
 
 // ============================================================================
@@ -439,7 +486,11 @@ pub struct WatchConfig {
 
 impl Default for WatchConfig {
     fn default() -> Self {
-        WatchConfig { stall_after: STALL_AFTER, severe_after: SEVERE_AFTER, poll: POLL }
+        WatchConfig {
+            stall_after: STALL_AFTER,
+            severe_after: SEVERE_AFTER,
+            poll: POLL,
+        }
     }
 }
 
@@ -465,7 +516,12 @@ pub struct WatchState {
 /// One look of the watchdog. `now_ms` and `beat_ms` are milliseconds from a
 /// common origin; `beat_ms == 0` — there has been no heartbeat yet (the event
 /// loop has not started), and there is nothing to judge.
-pub fn watch_step(state: &mut WatchState, now_ms: u64, beat_ms: u64, cfg: &WatchConfig) -> Option<WatchEvent> {
+pub fn watch_step(
+    state: &mut WatchState,
+    now_ms: u64,
+    beat_ms: u64,
+    cfg: &WatchConfig,
+) -> Option<WatchEvent> {
     if beat_ms == 0 {
         return None;
     }
@@ -484,7 +540,9 @@ pub fn watch_step(state: &mut WatchState, now_ms: u64, beat_ms: u64, cfg: &Watch
             // the new one (the watchdog looks once per `poll`, its lateness does not count).
             state.stalled_at = None;
             state.severe_said = false;
-            Some(WatchEvent::Recovered { hung: Duration::from_millis(beat_ms.saturating_sub(at)) })
+            Some(WatchEvent::Recovered {
+                hung: Duration::from_millis(beat_ms.saturating_sub(at)),
+            })
         }
         Some(_) => {
             if !state.severe_said && silent > cfg.severe_after {
@@ -543,7 +601,11 @@ pub struct Watchdog {
 
 impl Watchdog {
     pub fn new() -> Arc<Watchdog> {
-        Arc::new(Watchdog { origin: Instant::now(), beat: AtomicU64::new(0), stop: AtomicBool::new(false) })
+        Arc::new(Watchdog {
+            origin: Instant::now(),
+            beat: AtomicU64::new(0),
+            stop: AtomicBool::new(false),
+        })
     }
 
     fn now_ms(&self) -> u64 {
@@ -583,8 +645,12 @@ impl Watchdog {
                             let st = stack();
                             sink(Level::Warn, &stall_line(silent, &what, st.as_deref()));
                         }
-                        Some(WatchEvent::Severe { silent }) => sink(Level::Error, &severe_line(silent, &activity())),
-                        Some(WatchEvent::Recovered { hung }) => sink(Level::Info, &recovered_line(hung)),
+                        Some(WatchEvent::Severe { silent }) => {
+                            sink(Level::Error, &severe_line(silent, &activity()))
+                        }
+                        Some(WatchEvent::Recovered { hung }) => {
+                            sink(Level::Info, &recovered_line(hung))
+                        }
                         None => {}
                     }
                 }
@@ -614,9 +680,27 @@ pub fn install_main_watchdog() {
     }
     let stack_ok = stack::watch_current_thread();
     let sink: Sink = Arc::new(|level, msg| applog::write(level, AREA, msg));
-    let stack_fn: StackFn = Arc::new(move || if stack_ok { stack::capture(Duration::from_millis(300)) } else { None });
-    if dog.spawn(WatchConfig::default(), sink, Arc::new(activity_report), stack_fn).is_none() {
-        applog::write(Level::Warn, AREA, "сторож окна не запустился: поток не создан");
+    let stack_fn: StackFn = Arc::new(move || {
+        if stack_ok {
+            stack::capture(Duration::from_millis(300))
+        } else {
+            None
+        }
+    });
+    if dog
+        .spawn(
+            WatchConfig::default(),
+            sink,
+            Arc::new(activity_report),
+            stack_fn,
+        )
+        .is_none()
+    {
+        applog::write(
+            Level::Warn,
+            AREA,
+            "сторож окна не запустился: поток не создан",
+        );
     }
 }
 
@@ -719,11 +803,21 @@ pub mod stack {
             std::thread::sleep(Duration::from_millis(5));
         }
         let count = COUNT.load(Ordering::Relaxed).min(MAX_FRAMES);
-        Some(FRAMES.iter().take(count).map(|a| a.load(Ordering::Relaxed)).collect())
+        Some(
+            FRAMES
+                .iter()
+                .take(count)
+                .map(|a| a.load(Ordering::Relaxed))
+                .collect(),
+        )
     }
 
-    type Demangle =
-        unsafe extern "C" fn(*const libc::c_char, *mut libc::c_char, *mut usize, *mut c_int) -> *mut libc::c_char;
+    type Demangle = unsafe extern "C" fn(
+        *const libc::c_char,
+        *mut libc::c_char,
+        *mut usize,
+        *mut c_int,
+    ) -> *mut libc::c_char;
 
     /// `__cxa_demangle` from libstdc++, if it is in the process (in the Qt window
     /// it always is; in core tests it may not be, then the name stays as is).
@@ -733,14 +827,25 @@ pub mod stack {
         if f.is_null() || !name.starts_with("_Z") {
             return name.to_string();
         }
-        let Ok(c) = std::ffi::CString::new(name) else { return name.to_string() };
+        let Ok(c) = std::ffi::CString::new(name) else {
+            return name.to_string();
+        };
         let f: Demangle = unsafe { std::mem::transmute(f) };
         let mut status: c_int = -1;
-        let out = unsafe { f(c.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut(), &mut status) };
+        let out = unsafe {
+            f(
+                c.as_ptr(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut status,
+            )
+        };
         if out.is_null() || status != 0 {
             return name.to_string();
         }
-        let s = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+        let s = unsafe { std::ffi::CStr::from_ptr(out) }
+            .to_string_lossy()
+            .into_owned();
         unsafe { libc::free(out.cast()) };
         s
     }
@@ -753,11 +858,15 @@ pub mod stack {
         let file = if info.dli_fname.is_null() {
             "?".to_string()
         } else {
-            let full = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) }.to_string_lossy().into_owned();
+            let full = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) }
+                .to_string_lossy()
+                .into_owned();
             full.rsplit('/').next().unwrap_or(&full).to_string()
         };
         if !info.dli_sname.is_null() {
-            let raw = unsafe { std::ffi::CStr::from_ptr(info.dli_sname) }.to_string_lossy().into_owned();
+            let raw = unsafe { std::ffi::CStr::from_ptr(info.dli_sname) }
+                .to_string_lossy()
+                .into_owned();
             let off = addr.saturating_sub(info.dli_saddr as usize);
             let mut name = demangle(&raw);
             if name.chars().count() > 160 {
@@ -786,7 +895,10 @@ pub mod stack {
             .collect();
         let mut out = shown.join("\n");
         if texts.len() - start > SHOW_FRAMES {
-            out.push_str(&format!("\n… ещё {} кадров", texts.len() - start - SHOW_FRAMES));
+            out.push_str(&format!(
+                "\n… ещё {} кадров",
+                texts.len() - start - SHOW_FRAMES
+            ));
         }
         out
     }
@@ -801,7 +913,10 @@ mod tests {
 
     #[test]
     fn label_single_line_and_limited() {
-        assert_eq!(clean_label("  ✓  Применить\n«Сепия» "), "✓ Применить «Сепия»");
+        assert_eq!(
+            clean_label("  ✓  Применить\n«Сепия» "),
+            "✓ Применить «Сепия»"
+        );
         assert_eq!(clean_label(""), "(без подписи)");
         let long = "я".repeat(100);
         let c = clean_label(&long);
@@ -812,12 +927,21 @@ mod tests {
     #[test]
     fn place_by_ancestor_chain() {
         let chain = "RexonButton_QMLTYPE_3/QQuickRowLayout/ScreenEffectsSection_QMLTYPE_9/QQuickColumnLayout/AppearancePage_QMLTYPE_2/QQuickLoader/MainWindow_QMLTYPE_0";
-        assert_eq!(area_from_chain("appearance", chain), "appearance ▸ AppearancePage ▸ ScreenEffectsSection");
+        assert_eq!(
+            area_from_chain("appearance", chain),
+            "appearance ▸ AppearancePage ▸ ScreenEffectsSection"
+        );
         // Only the two nearest components.
         let deep = "RexonButton_QMLTYPE_1/ConkySets_QMLTYPE_7/ConkySettings_QMLTYPE_5/AppearancePage_QMLTYPE_2";
-        assert_eq!(area_from_chain("appearance", deep), "appearance ▸ ConkySettings ▸ ConkySets");
+        assert_eq!(
+            area_from_chain("appearance", deep),
+            "appearance ▸ ConkySettings ▸ ConkySets"
+        );
         // An inline component (`_QML_N`) and a repeated name.
-        assert_eq!(area_from_chain("", "Card_QML_12/Card_QML_12/QQuickItem"), "Card");
+        assert_eq!(
+            area_from_chain("", "Card_QML_12/Card_QML_12/QQuickItem"),
+            "Card"
+        );
         assert_eq!(area_from_chain("", "QQuickItem/QQuickPopupItem"), "окно");
         assert_eq!(area_from_chain("steam", ""), "steam");
     }
@@ -826,27 +950,61 @@ mod tests {
     fn action_lines() {
         let area = "appearance ▸ ScreenEffectsSection";
         assert_eq!(
-            deed_line(area, &Deed::Click { label: "Применить" }),
+            deed_line(
+                area,
+                &Deed::Click {
+                    label: "Применить"
+                }
+            ),
             "действие: appearance ▸ ScreenEffectsSection → «Применить»"
         );
         assert_eq!(
-            deed_line(area, &Deed::Toggle { label: "Включить", on: true }),
+            deed_line(
+                area,
+                &Deed::Toggle {
+                    label: "Включить",
+                    on: true
+                }
+            ),
             "действие: appearance ▸ ScreenEffectsSection → «Включить»: включено"
         );
         assert_eq!(
-            deed_line(area, &Deed::Toggle { label: "Включить", on: false }),
+            deed_line(
+                area,
+                &Deed::Toggle {
+                    label: "Включить",
+                    on: false
+                }
+            ),
             "действие: appearance ▸ ScreenEffectsSection → «Включить»: выключено"
         );
         assert_eq!(
-            deed_line(area, &Deed::Choose { value: "Сепия" }),
+            deed_line(
+                area,
+                &Deed::Choose {
+                    value: "Сепия"
+                }
+            ),
             "действие: appearance ▸ ScreenEffectsSection → выбрано «Сепия»"
         );
         assert_eq!(
-            deed_line("extensions", &Deed::Entered { field: "Поиск", value: "dash to dock" }),
+            deed_line(
+                "extensions",
+                &Deed::Entered {
+                    field: "Поиск",
+                    value: "dash to dock"
+                }
+            ),
             "действие: extensions → поле «Поиск»: «dash to dock»"
         );
         assert_eq!(
-            deed_line("extensions", &Deed::Entered { field: "Поиск", value: "" }),
+            deed_line(
+                "extensions",
+                &Deed::Entered {
+                    field: "Поиск",
+                    value: ""
+                }
+            ),
             "действие: extensions → поле «Поиск» очищено"
         );
         assert_eq!(section_line("steam"), "раздел: steam");
@@ -859,12 +1017,24 @@ mod tests {
     #[test]
     fn current_action_visible_to_watchdog_until_handler_ends() {
         let _serial = SHARED_ACTIVITY.lock().unwrap_or_else(|e| e.into_inner());
-        let id = begin_deed("тест ▸ Стенд", &Deed::Click { label: "Висеть" });
+        let id = begin_deed(
+            "тест ▸ Стенд",
+            &Deed::Click {
+                label: "Висеть"
+            },
+        );
         let during = activity_report();
-        assert!(during.contains("выполняется «действие: тест ▸ Стенд → «Висеть»»"), "{during}");
+        assert!(
+            during.contains("выполняется «действие: тест ▸ Стенд → «Висеть»»"),
+            "{during}"
+        );
         finish_deed(id);
         let after = activity_report();
-        assert!(after.contains("текущего действия нет; последнее — «действие: тест ▸ Стенд → «Висеть»»"), "{after}");
+        assert!(
+            after
+                .contains("текущего действия нет; последнее — «действие: тест ▸ Стенд → «Висеть»»"),
+            "{after}"
+        );
         // Someone else's number does not close the current action.
         let id2 = begin_deed("тест", &Deed::Click { label: "Ещё" });
         finish_deed(id2 + 1000);
@@ -888,16 +1058,31 @@ mod tests {
         ]);
         assert_eq!(
             deed_from_input("appearance", &b, false),
-            Some(("appearance ▸ AppearancePage ▸ ScreenEffectsSection".into(), InputDeed::Click("Применить".into())))
+            Some((
+                "appearance ▸ AppearancePage ▸ ScreenEffectsSection".into(),
+                InputDeed::Click("Применить".into())
+            ))
         );
         // A checkbox: the shim sees the state BEFORE the click — the new one is written.
-        let c = chain(&["RexonCheckBox_QMLTYPE_4\tbkK\t\tВключить\t", "SettingsPage_QMLTYPE_1\t\t\t\t"]);
+        let c = chain(&[
+            "RexonCheckBox_QMLTYPE_4\tbkK\t\tВключить\t",
+            "SettingsPage_QMLTYPE_1\t\t\t\t",
+        ]);
         assert_eq!(
             deed_from_input("settings", &c, false),
-            Some(("settings ▸ SettingsPage".into(), InputDeed::Toggle("Включить".into(), false)))
+            Some((
+                "settings ▸ SettingsPage".into(),
+                InputDeed::Toggle("Включить".into(), false)
+            ))
         );
-        let r = chain(&["QQuickRadioButton\tbkKr\t\tТёмная\t", "SettingsPage_QMLTYPE_1\t\t\t\t"]);
-        assert_eq!(deed_from_input("settings", &r, false).unwrap().1, InputDeed::Toggle("Тёмная".into(), true));
+        let r = chain(&[
+            "QQuickRadioButton\tbkKr\t\tТёмная\t",
+            "SettingsPage_QMLTYPE_1\t\t\t\t",
+        ]);
+        assert_eq!(
+            deed_from_input("settings", &r, false).unwrap().1,
+            InputDeed::Toggle("Тёмная".into(), true)
+        );
         // A drop-down list row: row → popup → list.
         let d = chain(&[
             "QQuickItemDelegate\tb\t\tСепия\tСепия",
@@ -909,7 +1094,10 @@ mod tests {
         ]);
         assert_eq!(
             deed_from_input("appearance", &d, false),
-            Some(("appearance ▸ ScreenEffectsSection".into(), InputDeed::Choose("Сепия".into())))
+            Some((
+                "appearance ▸ ScreenEffectsSection".into(),
+                InputDeed::Choose("Сепия".into())
+            ))
         );
         // A window menu item — a popup without a list: an ordinary press.
         let m = chain(&[
@@ -918,7 +1106,13 @@ mod tests {
             "QQuickMenu\t\t\t\t",
             "WindowMenu_QMLTYPE_5\t\twindowMenu\t\t",
         ]);
-        assert_eq!(deed_from_input("", &m, false).unwrap(), ("WindowMenu".into(), InputDeed::Click("Перезапустить".into())));
+        assert_eq!(
+            deed_from_input("", &m, false).unwrap(),
+            (
+                "WindowMenu".into(),
+                InputDeed::Click("Перезапустить".into())
+            )
+        );
     }
 
     #[test]
@@ -931,11 +1125,17 @@ mod tests {
         ]);
         assert_eq!(
             deed_from_input("appearance", &t, false),
-            Some(("appearance ▸ AppearancePage".into(), InputDeed::Click("Gruvbox Plasma".into())))
+            Some((
+                "appearance ▸ AppearancePage".into(),
+                InputDeed::Click("Gruvbox Plasma".into())
+            ))
         );
         // An icon button without captions — by objectName, and without that — no label.
         let i = chain(&["QQuickButton\tb\tcloseButton\t\t"]);
-        assert_eq!(deed_from_input("", &i, false).unwrap().1, InputDeed::Click("closeButton".into()));
+        assert_eq!(
+            deed_from_input("", &i, false).unwrap().1,
+            InputDeed::Click("closeButton".into())
+        );
         // Not actions.
         for first in [
             "RexonTextField_QMLTYPE_1\ti\t\t\t",
@@ -944,14 +1144,29 @@ mod tests {
             "RexonComboBox_QMLTYPE_7\tx\t\tСепия\t",
             "QQuickRectangle\t\t\t\tТекст",
         ] {
-            assert_eq!(deed_from_input("x", &chain(&[first]), false), None, "{first}");
+            assert_eq!(
+                deed_from_input("x", &chain(&[first]), false),
+                None,
+                "{first}"
+            );
         }
         // A tab of the section bar is written as a «section» line, while a tab
         // inside a page is an action.
-        let top = chain(&["QQuickTabButton\tbt\t\tОформление\t", "QQuickTabBar\t\t\t\t", "MainWindow_QMLTYPE_0\t\t\t\t"]);
+        let top = chain(&[
+            "QQuickTabButton\tbt\t\tОформление\t",
+            "QQuickTabBar\t\t\t\t",
+            "MainWindow_QMLTYPE_0\t\t\t\t",
+        ]);
         assert_eq!(deed_from_input("steam", &top, false), None);
-        let inner = chain(&["QQuickTabButton\tbt\t\tСцены\t", "QQuickTabBar\t\t\t\t", "WePage_QMLTYPE_3\t\t\t\t"]);
-        assert_eq!(deed_from_input("we", &inner, false).unwrap().1, InputDeed::Click("Сцены".into()));
+        let inner = chain(&[
+            "QQuickTabButton\tbt\t\tСцены\t",
+            "QQuickTabBar\t\t\t\t",
+            "WePage_QMLTYPE_3\t\t\t\t",
+        ]);
+        assert_eq!(
+            deed_from_input("we", &inner, false).unwrap().1,
+            InputDeed::Click("Сцены".into())
+        );
         // A key — only on a button.
         let ma = chain(&["QQuickMouseArea\tm\t\t\tКарточка"]);
         assert!(deed_from_input("", &ma, false).is_some());
@@ -999,7 +1214,9 @@ mod tests {
         assert_eq!(watch_step(&mut st, 3_000, 1_000, &cfg), None);
         assert_eq!(
             watch_step(&mut st, 3_250, 1_000, &cfg),
-            Some(WatchEvent::Stalled { silent: Duration::from_millis(2_250) })
+            Some(WatchEvent::Stalled {
+                silent: Duration::from_millis(2_250)
+            })
         );
         // Further on, no repeats until the severe threshold.
         for t in (3_500..=11_000).step_by(250) {
@@ -1007,25 +1224,42 @@ mod tests {
         }
         assert_eq!(
             watch_step(&mut st, 11_250, 1_000, &cfg),
-            Some(WatchEvent::Severe { silent: Duration::from_millis(10_250) })
+            Some(WatchEvent::Severe {
+                silent: Duration::from_millis(10_250)
+            })
         );
         assert_eq!(watch_step(&mut st, 30_000, 1_000, &cfg), None);
         // The heartbeat is back: it hung from the previous heartbeat to the new one.
         assert_eq!(
             watch_step(&mut st, 30_300, 30_100, &cfg),
-            Some(WatchEvent::Recovered { hung: Duration::from_millis(29_100) })
+            Some(WatchEvent::Recovered {
+                hung: Duration::from_millis(29_100)
+            })
         );
         assert_eq!(watch_step(&mut st, 30_600, 30_350, &cfg), None);
     }
 
     #[test]
     fn watchdog_lines() {
-        let s = stall_line(Duration::from_millis(2_250), "раздел steam", Some("#0 libc.so.6: poll+0x10\n"));
-        assert_eq!(s, "окно не отвечает 2.2 с; раздел steam\nстек главного потока:\n#0 libc.so.6: poll+0x10");
+        let s = stall_line(
+            Duration::from_millis(2_250),
+            "раздел steam",
+            Some("#0 libc.so.6: poll+0x10\n"),
+        );
+        assert_eq!(
+            s,
+            "окно не отвечает 2.2 с; раздел steam\nстек главного потока:\n#0 libc.so.6: poll+0x10"
+        );
         let s = stall_line(Duration::from_millis(3_000), "раздел steam", None);
         assert!(s.ends_with("стек главного потока снять не удалось"));
-        assert_eq!(severe_line(Duration::from_millis(10_400), "x"), "окно не отвечает уже 10 с (дольше 10 с); x");
-        assert_eq!(recovered_line(Duration::from_millis(3_460)), "окно снова отвечает, висело 3.5 с");
+        assert_eq!(
+            severe_line(Duration::from_millis(10_400), "x"),
+            "окно не отвечает уже 10 с (дольше 10 с); x"
+        );
+        assert_eq!(
+            recovered_line(Duration::from_millis(3_460)),
+            "окно снова отвечает, висело 3.5 с"
+        );
     }
 
     /// A live run: a thread with a heartbeat artificially «hangs» in sleep — the
@@ -1068,14 +1302,22 @@ mod tests {
         let warns: Vec<_> = got.iter().filter(|(l, _)| *l == Level::Warn).collect();
         let errors: Vec<_> = got.iter().filter(|(l, _)| *l == Level::Error).collect();
         let infos: Vec<_> = got.iter().filter(|(l, _)| *l == Level::Info).collect();
-        assert_eq!((warns.len(), errors.len(), infos.len()), (1, 1, 1), "{got:#?}");
+        assert_eq!(
+            (warns.len(), errors.len(), infos.len()),
+            (1, 1, 1),
+            "{got:#?}"
+        );
         let warn = &warns[0].1;
         assert!(warn.starts_with("окно не отвечает 0."), "{warn}");
         assert!(warn.contains("«Висеть»"), "{warn}");
         // The thread stood in sleep — the stack has glibc frames.
         assert!(warn.contains("стек главного потока:\n#0 "), "{warn}");
         assert!(warn.contains("libc.so"), "{warn}");
-        assert!(errors[0].1.starts_with("окно не отвечает уже "), "{}", errors[0].1);
+        assert!(
+            errors[0].1.starts_with("окно не отвечает уже "),
+            "{}",
+            errors[0].1
+        );
         let info = &infos[0].1;
         assert!(info.starts_with("окно снова отвечает, висело 2."), "{info}");
     }

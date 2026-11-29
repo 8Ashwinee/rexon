@@ -193,13 +193,18 @@ fn submit(job: th::Pending, handle: Handle, generation: u64) {
         waiters.push((handle, generation));
         return;
     }
-    svc.waiting.insert(job.path.clone(), vec![(handle, generation)]);
+    svc.waiting
+        .insert(job.path.clone(), vec![(handle, generation)]);
     svc.queue.push_back(job);
-    let limit = std::thread::available_parallelism().map_or(1, |n| n.get()).min(MAX_WORKERS);
+    let limit = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(MAX_WORKERS);
     if svc.workers < limit {
         svc.workers += 1;
         drop(svc);
-        let spawned = std::thread::Builder::new().name("rexon-thumbnail".into()).spawn(worker);
+        let spawned = std::thread::Builder::new()
+            .name("rexon-thumbnail".into())
+            .spawn(worker);
         if spawned.is_err() {
             service().workers -= 1;
         }
@@ -463,7 +468,11 @@ impl qobject::ThumbnailRequest {
         );
         match plan {
             th::Plan::Idle => {
-                let kept = if self.retain { self.cache_path.clone() } else { String::new() };
+                let kept = if self.retain {
+                    self.cache_path.clone()
+                } else {
+                    String::new()
+                };
                 self.apply(th::STATE_IDLE, kept, String::new());
             }
             th::Plan::Direct(url) => self.apply(th::STATE_READY, url, String::new()),
@@ -472,7 +481,11 @@ impl qobject::ThumbnailRequest {
                 th::Lookup::Ready(path) => self.apply(th::STATE_READY, path, String::new()),
                 th::Lookup::Failed(why) => self.apply(th::STATE_FAILED, String::new(), why),
                 th::Lookup::Miss(job) => {
-                    let kept = if self.retain { self.cache_path.clone() } else { String::new() };
+                    let kept = if self.retain {
+                        self.cache_path.clone()
+                    } else {
+                        String::new()
+                    };
                     self.as_mut().apply(th::STATE_LOADING, kept, String::new());
                     submit(job, self.qt_thread(), generation);
                 }
@@ -489,7 +502,11 @@ impl qobject::ThumbnailRequest {
             Ok(path) => self.apply(th::STATE_READY, path, String::new()),
             Err(why) => {
                 // As in the original: with keeping, the previous picture stays.
-                let kept = if self.retain { self.cache_path.clone() } else { String::new() };
+                let kept = if self.retain {
+                    self.cache_path.clone()
+                } else {
+                    String::new()
+                };
                 self.apply(th::STATE_FAILED, kept, why)
             }
         }

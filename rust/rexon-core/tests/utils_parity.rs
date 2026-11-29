@@ -48,8 +48,14 @@ fn logging_settings_match_original() {
     assert_eq!(utils::LOGGER_NAME, g["logger_name"].as_str().unwrap());
     assert_eq!(utils::LOG_FORMAT, g["log_format"].as_str().unwrap());
     assert_eq!(utils::LOG_DATE_FORMAT, g["log_datefmt"].as_str().unwrap());
-    assert_eq!(i64::from(utils::LEVEL_DEBUG), g["file_level"].as_i64().unwrap());
-    assert_eq!(i64::from(utils::LEVEL_DEBUG), g["root_level"].as_i64().unwrap());
+    assert_eq!(
+        i64::from(utils::LEVEL_DEBUG),
+        g["file_level"].as_i64().unwrap()
+    );
+    assert_eq!(
+        i64::from(utils::LEVEL_DEBUG),
+        g["root_level"].as_i64().unwrap()
+    );
     assert_eq!(
         i64::from(utils::LEVEL_WARNING),
         g["stream_level"].as_i64().unwrap()
@@ -59,9 +65,18 @@ fn logging_settings_match_original() {
     // reference: the log is state, not a setting (`$XDG_STATE_HOME`), and the
     // Python window is already archived. We check against the new rule, not the reference.
     assert_eq!(utils::log_dir("/home/u"), "/home/u/.local/state/rexon");
-    assert_eq!(utils::log_file("/home/u"), "/home/u/.local/state/rexon/rexon.log");
-    assert_eq!(utils::log_dir_xdg(Some("/x/state/"), "/home/u"), "/x/state/rexon");
-    assert_eq!(utils::log_dir_xdg(Some(""), "/home/u"), "/home/u/.local/state/rexon");
+    assert_eq!(
+        utils::log_file("/home/u"),
+        "/home/u/.local/state/rexon/rexon.log"
+    );
+    assert_eq!(
+        utils::log_dir_xdg(Some("/x/state/"), "/home/u"),
+        "/x/state/rexon"
+    );
+    assert_eq!(
+        utils::log_dir_xdg(Some(""), "/home/u"),
+        "/home/u/.local/state/rexon"
+    );
 }
 
 #[test]
@@ -96,36 +111,91 @@ fn run_duration_by_meaning_of_command() {
 
     // A query is fast, even for an AUR helper.
     assert_eq!(utils::run_duration(&a(&["pacman", "-Q", "mate"])), Quick);
-    assert_eq!(utils::run_duration(&a(&["pacman", "-Qi", "mate-tweak"])), Quick);
+    assert_eq!(
+        utils::run_duration(&a(&["pacman", "-Qi", "mate-tweak"])),
+        Quick
+    );
     assert_eq!(utils::run_duration(&a(&["pacman", "-Ss", "yaru"])), Quick);
-    assert_eq!(utils::run_duration(&a(&["systemctl", "is-enabled", "sddm"])), Quick);
-    assert_eq!(utils::run_duration(&a(&["gsettings", "get", "org.mate.interface", "gtk-theme"])), Quick);
+    assert_eq!(
+        utils::run_duration(&a(&["systemctl", "is-enabled", "sddm"])),
+        Quick
+    );
+    assert_eq!(
+        utils::run_duration(&a(&["gsettings", "get", "org.mate.interface", "gtk-theme"])),
+        Quick
+    );
     assert_eq!(utils::run_duration(&a(&["yay", "-Q", "mate-tweak"])), Quick);
 
     // Downloading from repositories.
-    assert_eq!(utils::run_duration(&a(&["pacman", "-S", "--noconfirm", "mate"])), Download);
+    assert_eq!(
+        utils::run_duration(&a(&["pacman", "-S", "--noconfirm", "mate"])),
+        Download
+    );
     assert_eq!(utils::run_duration(&a(&["pacman", "-Syu"])), Download);
-    assert_eq!(utils::run_duration(&a(&["pkexec", "pacman", "-S", "mate"])), Download);
-    assert_eq!(utils::run_duration(&a(&["apt-get", "install", "-y", "mate-desktop-environment"])), Download);
-    assert_eq!(utils::run_duration(&a(&["flatpak", "install", "-y", "org.kde.kate"])), Download);
-    assert_eq!(utils::run_duration(&a(&["git", "clone", "--depth", "1", "https://example/x"])), Download);
+    assert_eq!(
+        utils::run_duration(&a(&["pkexec", "pacman", "-S", "mate"])),
+        Download
+    );
+    assert_eq!(
+        utils::run_duration(&a(&[
+            "apt-get",
+            "install",
+            "-y",
+            "mate-desktop-environment"
+        ])),
+        Download
+    );
+    assert_eq!(
+        utils::run_duration(&a(&["flatpak", "install", "-y", "org.kde.kate"])),
+        Download
+    );
+    assert_eq!(
+        utils::run_duration(&a(&["git", "clone", "--depth", "1", "https://example/x"])),
+        Download
+    );
     // Our privileged wrappers: behind the script name is a desktop install.
-    assert_eq!(utils::run_duration(&a(&["pkexec", "bash", "/tmp/rexon_install_ab12.sh"])), Download);
-    assert_eq!(utils::run_duration(&a(&["pkexec", "/usr/local/lib/rexon-de-helper", "mate", "arch", "/tmp/x.log"])), Download);
+    assert_eq!(
+        utils::run_duration(&a(&["pkexec", "bash", "/tmp/rexon_install_ab12.sh"])),
+        Download
+    );
+    assert_eq!(
+        utils::run_duration(&a(&[
+            "pkexec",
+            "/usr/local/lib/rexon-de-helper",
+            "mate",
+            "arch",
+            "/tmp/x.log"
+        ])),
+        Download
+    );
 
     // Building from source.
     assert_eq!(
         utils::run_duration(&a(&[
-            "yay", "-S", "--needed", "--noconfirm", "mate-tweak", "mate-menu"
+            "yay",
+            "-S",
+            "--needed",
+            "--noconfirm",
+            "mate-tweak",
+            "mate-menu"
         ])),
         Build
     );
-    assert_eq!(utils::run_duration(&a(&["paru", "-S", "vala-panel-appmenu"])), Build);
+    assert_eq!(
+        utils::run_duration(&a(&["paru", "-S", "vala-panel-appmenu"])),
+        Build
+    );
     assert_eq!(utils::run_duration(&a(&["makepkg", "-si"])), Build);
-    assert_eq!(utils::run_duration(&a(&["emerge", "mate-base/mate"])), Build);
+    assert_eq!(
+        utils::run_duration(&a(&["emerge", "mate-base/mate"])),
+        Build
+    );
 
     // Class timeouts differ and grow in the right direction.
-    assert_eq!(utils::default_timeout_secs(&a(&["pacman", "-Q"])), utils::QUICK_TIMEOUT_SECS);
+    assert_eq!(
+        utils::default_timeout_secs(&a(&["pacman", "-Q"])),
+        utils::QUICK_TIMEOUT_SECS
+    );
     assert_eq!(
         utils::default_timeout_secs(&a(&["pacman", "-S", "mate"])),
         utils::DOWNLOAD_TIMEOUT_SECS
@@ -149,12 +219,18 @@ fn messages() {
         utils::msg_run_failed("['ls']", "нет доступа"),
         "Ошибка выполнения команды ['ls']: нет доступа"
     );
-    assert_eq!(utils::msg_no_sound_player(""), "Нечем проиграть звук: в системе нет проигрывателя");
+    assert_eq!(
+        utils::msg_no_sound_player(""),
+        "Нечем проиграть звук: в системе нет проигрывателя"
+    );
     assert_eq!(
         utils::msg_missing_tool(&["qdbus6", "qdbus-qt6"], ""),
         "Не найден инструмент qdbus6 (пробовали: qdbus6, qdbus-qt6)"
     );
-    assert_eq!(utils::msg_missing_tool(&["tar"], ""), "Не найден инструмент tar");
+    assert_eq!(
+        utils::msg_missing_tool(&["tar"], ""),
+        "Не найден инструмент tar"
+    );
     let run = utils::run(&utils::RunSpec::default(), None);
     assert_eq!(run.error, "пустая команда");
 }
@@ -168,7 +244,10 @@ fn has_cyrillic(text: &str) -> bool {
 #[test]
 fn english_tool_messages_have_no_russian() {
     let _lang = i18n_pin::en();
-    assert_eq!(utils::msg_timeout("pacman", "30"), "Command pacman: timed out (30 s)");
+    assert_eq!(
+        utils::msg_timeout("pacman", "30"),
+        "Command pacman: timed out (30 s)"
+    );
     assert_eq!(
         utils::msg_run_failed("['ls']", "Permission denied"),
         "Couldn't run the command ['ls']: Permission denied"
@@ -187,7 +266,10 @@ fn english_tool_messages_have_no_russian() {
         "Tool qdbus6 not found (tried: qdbus6, qdbus-qt6). Install the “x” package"
     );
     let dbus = utils::msg_no_dbus_tool(&["qdbus6", "qdbus"]);
-    assert!(dbus.starts_with("Neither dbus-send nor qdbus (qdbus6, qdbus) is installed"), "{dbus}");
+    assert!(
+        dbus.starts_with("Neither dbus-send nor qdbus (qdbus6, qdbus) is installed"),
+        "{dbus}"
+    );
     let run = utils::run(&utils::RunSpec::default(), None);
     assert_eq!(run.error, "empty command");
     for (binary, _) in utils::TOOL_PACKAGES {
@@ -273,7 +355,11 @@ fn expand_user_prefix_boundary_fixed() {
         ("~/.config/rexon", "/tmp/cfg/rexon"),
         ("~/.local/share/icons", "/tmp/dat/icons"),
     ] {
-        assert_eq!(utils::expand_user_xdg(path, h, cfg, dat), want, "путь {path}");
+        assert_eq!(
+            utils::expand_user_xdg(path, h, cfg, dat),
+            want,
+            "путь {path}"
+        );
     }
 }
 
@@ -281,12 +367,21 @@ fn expand_user_prefix_boundary_fixed() {
 fn expand_user_checked_refuses_what_core_cannot_do() {
     // `~name` needs pwd, which the core does not have; an unknown `$HOME` even
     // more so. In both cases live Python must expand the path itself.
-    assert_eq!(utils::expand_user_checked("~root/x", Some("/home/u"), None, None), None);
+    assert_eq!(
+        utils::expand_user_checked("~root/x", Some("/home/u"), None, None),
+        None
+    );
     assert_eq!(utils::expand_user_checked("~", None, None, None), None);
-    assert_eq!(utils::expand_user_checked("~/x", Some(""), None, None), None);
+    assert_eq!(
+        utils::expand_user_checked("~/x", Some(""), None, None),
+        None
+    );
     // `~~/x` is also given to Python: the original returns the path as is only
     // because the user `~` does not exist — that is pwd's answer, not ours.
-    assert_eq!(utils::expand_user_checked("~~/x", Some("/home/u"), None, None), None);
+    assert_eq!(
+        utils::expand_user_checked("~~/x", Some("/home/u"), None, None),
+        None
+    );
     // Everything else the core takes on itself.
     assert_eq!(
         utils::expand_user_checked("~/.config/rexon", Some("/home/u"), None, None),
@@ -308,7 +403,10 @@ fn config_home_never_returns_empty() {
     // os.path.join built a RELATIVE path, and the config would end up in cwd.
     assert_eq!(utils::config_home(Some("/"), "/home/u"), "/");
     assert_eq!(utils::config_home(Some("///"), "/home/u"), "/");
-    assert_eq!(utils::expand_user_xdg("~/.config/rexon", "/home/u", Some("/"), None), "/rexon");
+    assert_eq!(
+        utils::expand_user_xdg("~/.config/rexon", "/home/u", Some("/"), None),
+        "/rexon"
+    );
     assert_eq!(utils::expand_user_xdg("~", "/", None, None), "/");
     assert_eq!(utils::expand_user_xdg("~/x", "/", None, None), "/x");
 }
@@ -328,7 +426,10 @@ fn config_home_never_returns_empty() {
 // real breakage. The technique is explained in `rexon-core/Cargo.toml`.
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: resolves real binaries in the golden PATH")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: resolves real binaries in the golden PATH"
+)]
 fn which_matches_shutil_which() {
     let g = fx();
     let path = golden_path(&g);
@@ -342,7 +443,10 @@ fn which_matches_shutil_which() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: resolves real binaries, including /bin/sh")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: resolves real binaries, including /bin/sh"
+)]
 fn which_honours_path_env_quirks() {
     let g = fx();
     for case in g["which_path_env"].as_array().unwrap() {
@@ -356,27 +460,56 @@ fn which_honours_path_env_quirks() {
     }
     // No PATH at all → the same list shutil.which takes from CS_PATH.
     assert_eq!(utils::CS_PATH_FALLBACK, "/bin:/usr/bin");
-    assert!(utils::which("sh", None).is_some(), "sh обязан находиться в /bin");
+    assert!(
+        utils::which("sh", None).is_some(),
+        "sh обязан находиться в /bin"
+    );
 }
 
 #[test]
 fn tool_tables_match_original() {
     let g = fx();
     let sets = g["tool_sets"].as_object().unwrap();
-    assert_eq!(utils::TOOL_SETS.len(), sets.len(), "число наборов синонимов");
+    assert_eq!(
+        utils::TOOL_SETS.len(),
+        sets.len(),
+        "число наборов синонимов"
+    );
     for (tool, pair) in sets {
-        let want_names: Vec<&str> = pair[0].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-        let want_dirs: Vec<&str> = pair[1].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let want_names: Vec<&str> = pair[0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        let want_dirs: Vec<&str> = pair[1]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
         let (names, dirs) = utils::tool_candidates(tool);
         assert_eq!(names, want_names, "кандидаты {tool}");
         assert_eq!(dirs, want_dirs, "каталоги {tool}");
-        assert!(utils::tool_has_variants(tool), "{tool} должен считаться подменяемым");
+        assert!(
+            utils::tool_has_variants(tool),
+            "{tool} должен считаться подменяемым"
+        );
     }
     let subs = g["tool_subcommands"].as_object().unwrap();
     assert_eq!(utils::TOOL_SUBCOMMANDS.len(), subs.len());
     for (tool, prefix) in subs {
-        let want: Vec<&str> = prefix.as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-        assert_eq!(utils::tool_subcommand(tool).unwrap(), want.as_slice(), "префикс {tool}");
+        let want: Vec<&str> = prefix
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert_eq!(
+            utils::tool_subcommand(tool).unwrap(),
+            want.as_slice(),
+            "префикс {tool}"
+        );
         assert!(utils::tool_has_variants(tool));
     }
     // An unknown name is its own candidate and is not substituted.
@@ -387,7 +520,10 @@ fn tool_tables_match_original() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: looks up real binaries in the golden PATH")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: looks up real binaries in the golden PATH"
+)]
 fn resolve_tool_matches_original() {
     let g = fx();
     let path = golden_path(&g);
@@ -401,7 +537,10 @@ fn resolve_tool_matches_original() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds argv around the real binary")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds argv around the real binary"
+)]
 fn tool_argv_matches_original() {
     let g = fx();
     let path = golden_path(&g);
@@ -458,7 +597,10 @@ fn tool_argv_matches_original() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: substitutes the real binary path")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: substitutes the real binary path"
+)]
 fn resolved_argv_matches_original() {
     let g = fx();
     let path = golden_path(&g);
@@ -486,7 +628,11 @@ fn resolved_argv_matches_original() {
             "nosuchtool42" => vec!["nosuchtool42".into(), "-v".into()],
             other => panic!("неописанный случай эталона: {other}"),
         };
-        assert_eq!(utils::resolved_argv(&cmd, Some(&path)), want, "случай {key}");
+        assert_eq!(
+            utils::resolved_argv(&cmd, Some(&path)),
+            want,
+            "случай {key}"
+        );
     }
 }
 
@@ -496,7 +642,11 @@ fn resolved_argv_matches_original() {
 fn lookup_tool_finds_binary_outside_path_by_glob() {
     let root = std::env::temp_dir().join("rexon-utils-parity-Загрузки");
     let _ = fs::remove_dir_all(&root);
-    let bin = root.join("lib").join("x86_64-linux-gnu").join("qt6").join("bin");
+    let bin = root
+        .join("lib")
+        .join("x86_64-linux-gnu")
+        .join("qt6")
+        .join("bin");
     fs::create_dir_all(&bin).unwrap();
     // A non-executable namesake in a directory that sorts earlier: a check that
     // exactly the executable file is taken.
@@ -530,7 +680,10 @@ fn lookup_tool_finds_binary_outside_path_by_glob() {
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn tool_package_names_match_original() {
     // The reference is the original's Russian hints, checked via po/ru.po.
     let _lang = i18n_pin::ru();
@@ -561,8 +714,14 @@ fn tool_package_names_match_original() {
 #[test]
 fn english_package_hints_have_no_russian() {
     let _lang = i18n_pin::en();
-    assert_eq!(utils::tool_package_hint("git", "arch"), "Install the “git” package");
-    assert_eq!(utils::tool_package_name("win2xcur", "arch"), "win2xcur (from the AUR)");
+    assert_eq!(
+        utils::tool_package_hint("git", "arch"),
+        "Install the “git” package"
+    );
+    assert_eq!(
+        utils::tool_package_name("win2xcur", "arch"),
+        "win2xcur (from the AUR)"
+    );
     assert_eq!(
         utils::tool_package_hint("win2xcur", "arch"),
         "Install the “win2xcur (from the AUR)” package"
@@ -574,7 +733,9 @@ fn english_package_hints_have_no_russian() {
             let hint = utils::tool_package_hint(binary, family);
             for text in [&name, &hint] {
                 assert!(
-                    !text.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+                    !text
+                        .chars()
+                        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
                     "{binary}/{family}: {text}"
                 );
             }
@@ -584,7 +745,10 @@ fn english_package_hints_have_no_russian() {
 
 /// Choosing the sound player: by WHAT is installed and WHAT it can do.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn sound_player_selection() {
     // The reference is the original's Russian hints, checked via po/ru.po.
     let _lang = i18n_pin::ru();
@@ -598,11 +762,9 @@ fn sound_player_selection() {
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
         let file = c["file"].as_str().unwrap();
-        let want: Option<Vec<String>> = c["argv"].as_array().map(|a| {
-            a.iter()
-                .map(|v| v.as_str().unwrap().to_string())
-                .collect()
-        });
+        let want: Option<Vec<String>> = c["argv"]
+            .as_array()
+            .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect());
         assert_eq!(
             utils::sound_play_argv(&available, file),
             want,
@@ -616,11 +778,9 @@ fn sound_player_selection() {
             .iter()
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
-        let want: Option<Vec<String>> = c["argv"].as_array().map(|a| {
-            a.iter()
-                .map(|v| v.as_str().unwrap().to_string())
-                .collect()
-        });
+        let want: Option<Vec<String>> = c["argv"]
+            .as_array()
+            .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect());
         assert_eq!(
             utils::sound_play_event_argv(&available, c["event"].as_str().unwrap()),
             want
@@ -641,7 +801,10 @@ fn sound_player_selection() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn missing_tool_message_matches_original() {
     // The reference is the original's Russian hints, checked via po/ru.po.
     let _lang = i18n_pin::ru();
@@ -676,8 +839,14 @@ fn dbus_send_arg_matches_original() {
         utils::DbusArg::Str("org.kde.KWin".into()).to_dbus_send(),
         s("str")
     );
-    assert_eq!(utils::DbusArg::Str("Загрузки".into()).to_dbus_send(), s("str_cyr"));
-    assert_eq!(utils::DbusArg::Str(String::new()).to_dbus_send(), s("empty"));
+    assert_eq!(
+        utils::DbusArg::Str("Загрузки".into()).to_dbus_send(),
+        s("str_cyr")
+    );
+    assert_eq!(
+        utils::DbusArg::Str(String::new()).to_dbus_send(),
+        s("empty")
+    );
     // A float in Python goes as a string (isinstance(1.5, int) is False).
     assert_eq!(utils::DbusArg::Str("1.5".into()).to_dbus_send(), s("float"));
 }
@@ -776,13 +945,21 @@ fn notify_argv_matches_original() {
         want(&g["notify_dbus_argv"])
     );
     assert_eq!(
-        utils::notify_send_argv("/usr/bin/notify-send", "Тема применена", "Breeze Dark", "rexon"),
+        utils::notify_send_argv(
+            "/usr/bin/notify-send",
+            "Тема применена",
+            "Breeze Dark",
+            "rexon"
+        ),
         want(&g["notify_send_argv"])
     );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: picks the real dbus tool")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: picks the real dbus tool"
+)]
 fn dbus_tool_preference_matches_original() {
     // The reference is the original's Russian text, checked via po/ru.po.
     let _lang = i18n_pin::ru();
@@ -809,9 +986,9 @@ fn dbus_tool_preference_matches_original() {
     // On the live machine the choice is the same as the original made.
     let live = g["dbus_tool_live"].as_array().unwrap();
     let path = golden_path(&g);
-    let chosen = utils::DBUS_TOOL_PREFERENCE
-        .iter()
-        .find_map(|(tool, kind)| utils::resolve_tool(tool, &[], Some(&path)).map(|exe| (*kind, exe)));
+    let chosen = utils::DBUS_TOOL_PREFERENCE.iter().find_map(|(tool, kind)| {
+        utils::resolve_tool(tool, &[], Some(&path)).map(|exe| (*kind, exe))
+    });
     match chosen {
         Some((kind, exe)) => {
             assert_eq!(kind, live[0].as_str().unwrap());
@@ -847,12 +1024,41 @@ fn run_plan_takes_timeout_from_command_class() {
     // of `pacman -Q` were used to measure a build of nine AUR packages, and the
     // desktop install failed entirely.
     let cases: &[(&[&str], u64, utils::RunDuration)] = &[
-        (&["pacman", "-Q", "kvantum"], utils::QUICK_TIMEOUT_SECS, utils::RunDuration::Quick),
-        (&["pacman", "-S", "--noconfirm", "mate"], utils::DOWNLOAD_TIMEOUT_SECS, utils::RunDuration::Download),
-        (&["yay", "-S", "--noconfirm", "mate-tweak"], utils::BUILD_TIMEOUT_SECS, utils::RunDuration::Build),
-        (&["pkexec", "pacman", "-S", "--noconfirm", "mate"], utils::DOWNLOAD_TIMEOUT_SECS, utils::RunDuration::Download),
-        (&["pkexec", "bash", "/tmp/rexon_install_ab12.sh"], utils::DOWNLOAD_TIMEOUT_SECS, utils::RunDuration::Download),
-        (&["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"], utils::QUICK_TIMEOUT_SECS, utils::RunDuration::Quick),
+        (
+            &["pacman", "-Q", "kvantum"],
+            utils::QUICK_TIMEOUT_SECS,
+            utils::RunDuration::Quick,
+        ),
+        (
+            &["pacman", "-S", "--noconfirm", "mate"],
+            utils::DOWNLOAD_TIMEOUT_SECS,
+            utils::RunDuration::Download,
+        ),
+        (
+            &["yay", "-S", "--noconfirm", "mate-tweak"],
+            utils::BUILD_TIMEOUT_SECS,
+            utils::RunDuration::Build,
+        ),
+        (
+            &["pkexec", "pacman", "-S", "--noconfirm", "mate"],
+            utils::DOWNLOAD_TIMEOUT_SECS,
+            utils::RunDuration::Download,
+        ),
+        (
+            &["pkexec", "bash", "/tmp/rexon_install_ab12.sh"],
+            utils::DOWNLOAD_TIMEOUT_SECS,
+            utils::RunDuration::Download,
+        ),
+        (
+            &[
+                "gsettings",
+                "get",
+                "org.gnome.desktop.interface",
+                "gtk-theme",
+            ],
+            utils::QUICK_TIMEOUT_SECS,
+            utils::RunDuration::Quick,
+        ),
         (&[], utils::QUICK_TIMEOUT_SECS, utils::RunDuration::Quick),
     ];
     for (argv, want_secs, want_class) in cases {
@@ -900,13 +1106,20 @@ fn run_plan_always_closes_stdin() {
     // None of our commands reads the keyboard. A question like «Enter a
     // selection (default=all):» on an inherited stdin would hang until the end of
     // the timeout, and the build timeout is four hours.
-    for argv in [&["pacman", "-S", "mate"][..], &["/bin/echo", "x"][..], &[][..]] {
+    for argv in [
+        &["pacman", "-S", "mate"][..],
+        &["/bin/echo", "x"][..],
+        &[][..],
+    ] {
         assert!(utils::run_plan(&spec(argv), None).stdin_null, "{argv:?}");
     }
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: substitutes the real binary path")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: substitutes the real binary path"
+)]
 fn run_plan_substitutes_tool_synonyms() {
     // Binary name substitution also applies to argv plans built by the core: the
     // plan names the canonical `kwriteconfig6`, while on Kubuntu 24.04 only
@@ -937,19 +1150,28 @@ fn decode_text_matches_python_text_mode() {
 /// Parsed output: the child sees the C locale and does NOT see `LANGUAGE`,
 /// which the Rexon window sets to its language (`cli::qt_ui_language_env`).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real /bin/sh")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real /bin/sh"
+)]
 fn parsed_output_has_no_ui_language() {
     let mut cmd = std::process::Command::new("/bin/sh");
-    cmd.args(["-c", "printf '%s|%s|%s' \"${LANGUAGE-нет}\" \"$LC_ALL\" \"$LANG\""])
-        .env("LANGUAGE", "de")
-        .env("LC_ALL", "de_DE.UTF-8");
+    cmd.args([
+        "-c",
+        "printf '%s|%s|%s' \"${LANGUAGE-нет}\" \"$LC_ALL\" \"$LANG\"",
+    ])
+    .env("LANGUAGE", "de")
+    .env("LC_ALL", "de_DE.UTF-8");
     let out = utils::parsed_output_locale(&mut cmd).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), "нет|C|C");
     assert_eq!(utils::PARSED_OUTPUT_ENV_REMOVE, &["LANGUAGE"]);
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real /bin/sh and /bin/echo")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real /bin/sh and /bin/echo"
+)]
 fn run_reports_every_outcome_apart() {
     // The reference is the original's Russian texts: the language is pinned
     // (without the lock the check went red or green depending on neighbouring threads).
@@ -980,14 +1202,21 @@ fn run_reports_every_outcome_apart() {
 
     let r = utils::run(&spec(&["/nosuchbinary42"]), None);
     assert_eq!(r.outcome, utils::RunOutcome::Error);
-    assert!(r.error.starts_with("Ошибка выполнения команды"), "{}", r.error);
+    assert!(
+        r.error.starts_with("Ошибка выполнения команды"),
+        "{}",
+        r.error
+    );
 
     let r = utils::run(&spec(&[]), None);
     assert_eq!(r.outcome, utils::RunOutcome::Error);
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real /bin/sh")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real /bin/sh"
+)]
 fn run_delivers_muted_locale_to_the_child() {
     // The yardstick is not «we put the variable into the plan» but «the child saw it».
     let mut s = spec(&["/bin/sh", "-c", "echo $LC_ALL/$LANG"]);
@@ -1005,7 +1234,10 @@ fn run_delivers_muted_locale_to_the_child() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real /bin/sh")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real /bin/sh"
+)]
 fn run_writes_output_to_file_for_live_progress() {
     // This is how a long install goes: output into a file, the live progress is
     // read from it separately. stderr is merged there too — otherwise half of the
@@ -1039,7 +1271,10 @@ fn run_writes_output_to_file_for_live_progress() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: runs the real /bin/sh")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: runs the real /bin/sh"
+)]
 fn run_merges_stderr_into_stdout_when_asked() {
     let mut s = spec(&["/bin/sh", "-c", "echo раз; echo два >&2"]);
     s.output = utils::RunOutput::Capture;

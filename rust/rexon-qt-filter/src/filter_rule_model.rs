@@ -50,8 +50,11 @@ pub mod qobject {
         fn rexon_default_gadget(type_name: &str) -> QVariant;
         fn rexon_coerce_gadget(type_name: &str, value: &QVariant) -> QVariant;
         fn rexon_gadget_read_by_role(gadget: &QVariant, role_index: i32) -> QVariant;
-        fn rexon_gadget_set_by_role(gadget: &QVariant, role_index: i32, value: &QVariant)
-            -> QVariant;
+        fn rexon_gadget_set_by_role(
+            gadget: &QVariant,
+            role_index: i32,
+            value: &QVariant,
+        ) -> QVariant;
         fn rexon_gadget_read_int(gadget: &QVariant, prop: &str) -> i32;
         fn rexon_gadget_read_i64(gadget: &QVariant, prop: &str) -> i64;
         fn rexon_gadget_read_named(gadget: &QVariant, prop: &str) -> QVariant;
@@ -486,7 +489,12 @@ impl qobject::WallpaperFilterRuleModel {
         qobject::rexon_gadget_read_by_role(&self.rows[row as usize], i)
     }
 
-    fn set_data(mut self: Pin<&mut Self>, index: &QModelIndex, value: &QVariant, role: i32) -> bool {
+    fn set_data(
+        mut self: Pin<&mut Self>,
+        index: &QModelIndex,
+        value: &QVariant,
+        role: i32,
+    ) -> bool {
         let row = index.row();
         if !index.is_valid() || row < 0 || row as usize >= self.rows.len() {
             return false;
@@ -508,11 +516,7 @@ impl qobject::WallpaperFilterRuleModel {
     }
 
     fn remove_rows(mut self: Pin<&mut Self>, row: i32, count: i32, parent: &QModelIndex) -> bool {
-        if parent.is_valid()
-            || row < 0
-            || count <= 0
-            || (row + count) as usize > self.rows.len()
-        {
+        if parent.is_valid() || row < 0 || count <= 0 || (row + count) as usize > self.rows.len() {
             return false;
         }
         unsafe {
@@ -701,7 +705,8 @@ impl qobject::WallpaperFilterRuleModel {
             }
             let mut logic = qobject::rexon_default_gadget(LOGIC_TYPE);
             logic = qobject::rexon_gadget_set_int(&logic, "op", op);
-            logic = qobject::rexon_gadget_set_int(&logic, "groupA", groups[section_index as usize - 1]);
+            logic =
+                qobject::rexon_gadget_set_int(&logic, "groupA", groups[section_index as usize - 1]);
             logic = qobject::rexon_gadget_set_int(&logic, "groupB", groups[section_index as usize]);
             self.as_mut().rust_mut().logics.push(logic);
         } else {
@@ -761,7 +766,8 @@ impl qobject::WallpaperFilterRuleModel {
     fn delete_group(mut self: Pin<&mut Self>, group: i32) {
         for i in (0..self.rows.len()).rev() {
             if qobject::rexon_gadget_read_int(&self.rows[i], "group") == group {
-                self.as_mut().remove_rows(i as i32, 1, &QModelIndex::default());
+                self.as_mut()
+                    .remove_rows(i as i32, 1, &QModelIndex::default());
             }
         }
         let mut changed = false;
@@ -819,7 +825,12 @@ mod tests {
     use super::{filter_state_valid, orphan_logic_indices, LogicView, RuleView};
 
     fn name_contains(group: i32) -> RuleView {
-        RuleView { group, ty: 1, string_condition: Some(1), ..RuleView::default() }
+        RuleView {
+            group,
+            ty: 1,
+            string_condition: Some(1),
+            ..RuleView::default()
+        }
     }
 
     #[test]
@@ -829,14 +840,23 @@ mod tests {
 
     #[test]
     fn rule_without_its_payload_is_invalid() {
-        let bare = RuleView { group: 0, ty: 1, ..RuleView::default() };
+        let bare = RuleView {
+            group: 0,
+            ty: 1,
+            ..RuleView::default()
+        };
         assert!(!filter_state_valid(&[bare], &[]));
         assert!(filter_state_valid(&[name_contains(0)], &[]));
     }
 
     #[test]
     fn size_needs_positive_value_and_low_condition() {
-        let size = |c, v| RuleView { group: 0, ty: 3, int_filter: Some((c, v)), ..RuleView::default() };
+        let size = |c, v| RuleView {
+            group: 0,
+            ty: 3,
+            int_filter: Some((c, v)),
+            ..RuleView::default()
+        };
         assert!(filter_state_valid(&[size(1, 10)], &[]));
         assert!(!filter_state_valid(&[size(1, 0)], &[]));
         assert!(!filter_state_valid(&[size(3, 10)], &[]));
@@ -845,10 +865,17 @@ mod tests {
     #[test]
     fn logic_must_link_existing_groups_with_known_op() {
         let rules = [name_contains(0), name_contains(1)];
-        let ok = LogicView { op: 1, group_a: 0, group_b: 1 };
+        let ok = LogicView {
+            op: 1,
+            group_a: 0,
+            group_b: 1,
+        };
         assert!(filter_state_valid(&rules, &[ok]));
         assert!(!filter_state_valid(&rules, &[LogicView { op: 0, ..ok }]));
-        assert!(!filter_state_valid(&rules, &[LogicView { group_b: 5, ..ok }]));
+        assert!(!filter_state_valid(
+            &rules,
+            &[LogicView { group_b: 5, ..ok }]
+        ));
     }
 
     #[test]

@@ -116,8 +116,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut SettingsGetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut SettingsGetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut SettingsGetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "globalChanged"]
         fn global_changed(self: Pin<&mut SettingsGetQuery>);
@@ -153,8 +157,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut SettingsSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut SettingsSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut SettingsSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "globalChanged"]
         fn global_changed(self: Pin<&mut SettingsSetQuery>);
@@ -184,8 +192,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut AudioOutputListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut AudioOutputListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut AudioOutputListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "outputsChanged"]
         fn outputs_changed(self: Pin<&mut AudioOutputListQuery>);

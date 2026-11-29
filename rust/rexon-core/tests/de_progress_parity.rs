@@ -120,7 +120,10 @@ impl Dialog {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn initial_state_matches_original() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -131,10 +134,17 @@ fn initial_state_matches_original() {
 /// title)`. `plasma_backup` → `panel_backup` (25.11.2026): before installing
 /// or switching, Rexon copies the panels of every installed desktop, not only
 /// of KDE Plasma.
-const STAGE_RENAMES: &[(&str, &str, &str)] = &[("plasma_backup", "panel_backup", "Сохраняем копии панелей...")];
+const STAGE_RENAMES: &[(&str, &str, &str)] = &[(
+    "plasma_backup",
+    "panel_backup",
+    "Сохраняем копии панелей...",
+)];
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn stage_titles_match_original() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -147,9 +157,21 @@ fn stage_titles_match_original() {
     for (stage, title) in want {
         // A stage renamed after the golden file was taken: its new name and words.
         if let Some((_, new, words)) = STAGE_RENAMES.iter().find(|(old, _, _)| old == stage) {
-            assert_eq!(dp::stage_title(stage), None, "{stage} is back under its former name");
-            assert_ne!(title.as_str(), Some(*words), "{stage}: the golden file already knows the new words");
-            assert_eq!(dp::stage_title(new).as_deref(), Some(*words), "заголовок этапа {new}");
+            assert_eq!(
+                dp::stage_title(stage),
+                None,
+                "{stage} is back under its former name"
+            );
+            assert_ne!(
+                title.as_str(),
+                Some(*words),
+                "{stage}: the golden file already knows the new words"
+            );
+            assert_eq!(
+                dp::stage_title(new).as_deref(),
+                Some(*words),
+                "заголовок этапа {new}"
+            );
             continue;
         }
         assert_eq!(
@@ -167,7 +189,10 @@ fn stage_titles_match_original() {
 
 /// Every single message — on a fresh dialog, the way the golden file was captured.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn single_messages_match_original() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -206,7 +231,10 @@ fn single_messages_match_original() {
 /// `OverflowError`. The golden file recorded that crash; instead of crashing, the port
 /// leaves the bar in place — as with "not a number".
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn infinite_fraction_no_longer_crashes() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -266,7 +294,10 @@ fn replay(case: &str) {
 
 /// A real installation sequence.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn sequence_matches_original_step_by_step() {
     let _lang = i18n_pin::ru();
     replay("sequence");
@@ -278,14 +309,20 @@ fn sequence_matches_original_step_by_step() {
 /// there is something to show. On a fresh dialog the difference is not visible (it is empty anyway),
 /// so it is checked exactly this way.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn empty_message_overwrites_only_for_pkg_install() {
     let _lang = i18n_pin::ru();
     replay("current_overwrite");
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn done_matches_original() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -306,7 +343,10 @@ fn done_matches_original() {
 /// On failure the log is NOT appended: the error text is already there, put there by
 /// the `error` stage. And the bar stays where it was.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn failure_keeps_log_and_bar() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -328,7 +368,10 @@ fn failure_keeps_log_and_bar() {
 /// live River installation 24.10.2026). On a fresh dialog both differences are not
 /// visible — the bar is at zero there and the line is empty.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn done_over_populated_dialog() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -353,7 +396,11 @@ fn done_over_populated_dialog() {
     // The same trouble with a raw output line (the `raw` stage does not set the step line,
     // but the pacman parsing stage does).
     let mut raw = Dialog::new();
-    raw.apply(&dp::on_progress("pkg_install", "🔍 looking for conflicting packages...", Some(0.6)));
+    raw.apply(&dp::on_progress(
+        "pkg_install",
+        "🔍 looking for conflicting packages...",
+        Some(0.6),
+    ));
     raw.apply_done(&dp::on_done(true, ""));
     assert_eq!(raw.current, "", "строка шага пережила итог");
     assert_eq!(raw.status, "Завершено ✅");
@@ -400,7 +447,10 @@ fn worker_error_emit_matches_original() {
         Some("бум"),
         "текст исключения становится сообщением"
     );
-    assert_eq!(dp::worker_error_emit(false, false, "бум"), Some("бум".into()));
+    assert_eq!(
+        dp::worker_error_emit(false, false, "бум"),
+        Some("бум".into())
+    );
 }
 
 // ── Install confirmation and the "decoration fell behind" window ───────────
@@ -419,10 +469,18 @@ fn verdict(allowed: bool, outcome: &str, title: &str, explanation: &str) -> dp::
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn blocked_verdict_gets_window_without_install_button() {
     let _lang = i18n_pin::ru();
-    let v = verdict(false, "blocked", "Astra Linux SE: ЗПС включена", "Что мешает\nЧто делать");
+    let v = verdict(
+        false,
+        "blocked",
+        "Astra Linux SE: ЗПС включена",
+        "Что мешает\nЧто делать",
+    );
     match dp::confirm_install_plan(Some(&v), "Установить KDE?") {
         dp::ConfirmPlan::Blocked {
             window_title,
@@ -445,7 +503,12 @@ fn blocked_verdict_gets_window_without_install_button() {
 fn warning_verdict_shares_the_question_window() {
     // Chains of dialogs in a row are inconvenient in Big Picture (rule #16):
     // the warning goes INTO THE SAME question window.
-    let v = verdict(true, "warning", "ROSA: нет метапакета", "Строка один\nСтрока два");
+    let v = verdict(
+        true,
+        "warning",
+        "ROSA: нет метапакета",
+        "Строка один\nСтрока два",
+    );
     match dp::confirm_install_plan(Some(&v), "Установить XFCE?") {
         dp::ConfirmPlan::Ask { body } => {
             assert_eq!(
@@ -468,7 +531,10 @@ fn ok_verdict_asks_the_plain_question() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn unknown_verdict_warns_but_does_not_block() {
     let _lang = i18n_pin::ru();
     // "Unknown" is not "forbidden": otherwise Rexon is useless on an unknown distro.
@@ -483,7 +549,10 @@ fn unknown_verdict_warns_but_does_not_block() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn aeroshell_details_describe_every_package() {
     let _lang = i18n_pin::ru();
     let packages = vec![
@@ -517,16 +586,25 @@ aeroshell-icons: версия сборки не указана"
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn aeroshell_result_keeps_the_builder_output() {
     let _lang = i18n_pin::ru();
     let (title, body) = dp::aeroshell_result(true, "неважно");
     assert_eq!(title, "Оформление восстановлено");
-    assert!(!body.contains("неважно"), "при удаче вывод сборщика не нужен");
+    assert!(
+        !body.contains("неважно"),
+        "при удаче вывод сборщика не нужен"
+    );
 
     let (title, body) = dp::aeroshell_result(false, "makepkg: ошибка &lt;3&gt;");
     assert_eq!(title, "Восстановить не удалось");
-    assert!(body.starts_with("makepkg: ошибка &lt;3&gt;<br><br>"), "{body}");
+    assert!(
+        body.starts_with("makepkg: ошибка &lt;3&gt;<br><br>"),
+        "{body}"
+    );
     // The main thing in the failure window is that the system is intact.
     assert!(body.contains("система не пострадала"), "{body}");
 }
@@ -535,7 +613,10 @@ fn aeroshell_result_keeps_the_builder_output() {
 /// risk ("needs a rebuild") — «Пересобрать», with a breakage ("stopped
 /// working") — «Восстановить».
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn aeroshell_confirm_button_matches_the_title() {
     use rexon_core::aeroshell::{self, Marker, PackageVerdict, Report};
     let _lang = i18n_pin::ru();
@@ -550,7 +631,9 @@ fn aeroshell_confirm_button_matches_the_title() {
             installed: Some("6.7.5".to_string()),
             compiled: true,
             stale: true,
-            problems: vec!["libcorebindingsplugin.so: Qt 6.11 private API, installed Qt 6.12".to_string()],
+            problems: vec![
+                "libcorebindingsplugin.so: Qt 6.11 private API, installed Qt 6.12".to_string(),
+            ],
         }],
         ..Report::empty()
     };
@@ -558,20 +641,27 @@ fn aeroshell_confirm_button_matches_the_title() {
     // Built for the same Plasma, only Qt diverged — a risk, the desktop works.
     let risk = report("6.7.5");
     assert!(risk.at_risk_only());
-    assert_eq!(aeroshell::confirm_title_for(&risk), "Оформление нужно пересобрать");
+    assert_eq!(
+        aeroshell::confirm_title_for(&risk),
+        "Оформление нужно пересобрать"
+    );
     assert_eq!(aeroshell::confirm_button_for(&risk), "🛠️ Пересобрать");
 
     // The Plasma version diverged — a breakage, the caption is the same.
     let broken = report("6.7.4");
     assert!(!broken.at_risk_only());
-    assert_eq!(aeroshell::confirm_title_for(&broken), "Оформление перестало работать");
+    assert_eq!(
+        aeroshell::confirm_title_for(&broken),
+        "Оформление перестало работать"
+    );
     assert_eq!(aeroshell::confirm_button_for(&broken), "🛠️ Восстановить");
 }
 
 // ── English interface ──────────────────────────────────────────────────────
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All captions of the progress window and the confirmation windows in English — not a single
@@ -635,14 +725,21 @@ fn english_progress_has_no_russian() {
 #[test]
 fn english_progress_reads_naturally() {
     let _lang = i18n_pin::en();
-    assert_eq!(dp::stage_title("install").as_deref(), Some("Installing packages…"));
+    assert_eq!(
+        dp::stage_title("install").as_deref(),
+        Some("Installing packages…")
+    );
     assert_eq!(dp::stage_title("done").as_deref(), Some("Finished"));
     assert_eq!(dp::initial_status(), "Preparing…");
     assert_eq!(dp::on_done(true, "").log_line.as_deref(), Some("\n✅ Done"));
     assert_eq!(dp::on_done(false, "").status, "Failed ❌");
     let v = verdict(false, "blocked", "Blocked", "Why");
     match dp::confirm_install_plan(Some(&v), "Install KDE?") {
-        dp::ConfirmPlan::Blocked { window_title, button, .. } => {
+        dp::ConfirmPlan::Blocked {
+            window_title,
+            button,
+            ..
+        } => {
             assert_eq!(window_title, "Can't Install");
             assert_eq!(button, "Got It");
         }

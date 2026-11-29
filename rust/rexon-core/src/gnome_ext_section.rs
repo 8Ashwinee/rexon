@@ -23,7 +23,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::gnome_shell_ext::{self as gse, ExtInfo, ExtState, InstallOutcome, ShellExtError, ShellExtIo};
+use crate::gnome_shell_ext::{
+    self as gse, ExtInfo, ExtState, InstallOutcome, ShellExtError, ShellExtIo,
+};
 use crate::i18n::{tr, trf};
 use crate::models::ThemeItem;
 
@@ -80,13 +82,19 @@ pub fn live_snapshot() -> Option<Vec<ExtInfo>> {
 /// uuids of extensions the shell has started (`state` = enabled) — "Active" on
 /// the tile.
 pub fn active_uuids(list: &[ExtInfo]) -> Vec<String> {
-    list.iter().filter(|e| e.state == ExtState::Active).map(|e| e.uuid.clone()).collect()
+    list.iter()
+        .filter(|e| e.state == ExtState::Active)
+        .map(|e| e.uuid.clone())
+        .collect()
 }
 
 /// uuids of extensions enabled in the shell's settings (even if they failed to
 /// start) — they decide whether it is "Enable" or "Disable".
 pub fn enabled_uuids(list: &[ExtInfo]) -> Vec<String> {
-    list.iter().filter(|e| e.enabled || e.state == ExtState::Active).map(|e| e.uuid.clone()).collect()
+    list.iter()
+        .filter(|e| e.enabled || e.state == ExtState::Active)
+        .map(|e| e.uuid.clone())
+        .collect()
 }
 
 // ── Tile marks ───────────────────────────────────────────────────────────
@@ -148,7 +156,11 @@ pub fn folder_action(info: &ExtInfo) -> Option<FolderAction> {
     if info.path.is_empty() {
         return None;
     }
-    Some(if info.is_system { FolderAction::Copy(info.path.clone()) } else { FolderAction::Open(info.path.clone()) })
+    Some(if info.is_system {
+        FolderAction::Copy(info.path.clone())
+    } else {
+        FolderAction::Open(info.path.clone())
+    })
 }
 
 /// Tile fields from the shell's information. `shell` — the GNOME version label
@@ -161,7 +173,8 @@ pub fn folder_action(info: &ExtInfo) -> Option<FolderAction> {
 /// `gnomeMarks` (`[{key, text}]` in order).
 pub fn shell_fields(info: &ExtInfo, shell: &str) -> Map<String, Value> {
     let mut m = Map::new();
-    let error = info.state == ExtState::Error || (!info.error.is_empty() && info.state != ExtState::Active);
+    let error =
+        info.state == ExtState::Error || (!info.error.is_empty() && info.state != ExtState::Active);
     let out_of_date = info.state == ExtState::OutOfDate;
     let mut marks = Vec::new();
     if error {
@@ -178,7 +191,10 @@ pub fn shell_fields(info: &ExtInfo, shell: &str) -> Map<String, Value> {
     m.insert("gnomeUuid".into(), Value::from(info.uuid.clone()));
     m.insert("gnomeState".into(), Value::from(info.state.key()));
     m.insert("gnomeEnabled".into(), Value::from(info.enabled));
-    m.insert("gnomeActive".into(), Value::from(info.state == ExtState::Active));
+    m.insert(
+        "gnomeActive".into(),
+        Value::from(info.state == ExtState::Active),
+    );
     m.insert("gnomeCanChange".into(), Value::from(info.can_change));
     m.insert("gnomeHasPrefs".into(), Value::from(info.has_prefs));
     m.insert("gnomeSystem".into(), Value::from(info.is_system));
@@ -189,11 +205,21 @@ pub fn shell_fields(info: &ExtInfo, shell: &str) -> Map<String, Value> {
     m.insert("gnomeUnsupported".into(), Value::from(out_of_date));
     m.insert(
         "gnomeUnsupportedText".into(),
-        Value::from(if out_of_date { out_of_date_label(shell) } else { String::new() }),
+        Value::from(if out_of_date {
+            out_of_date_label(shell)
+        } else {
+            String::new()
+        }),
     );
-    m.insert("gnomeFolderAction".into(), Value::from(folder.as_ref().map(FolderAction::key).unwrap_or("")));
+    m.insert(
+        "gnomeFolderAction".into(),
+        Value::from(folder.as_ref().map(FolderAction::key).unwrap_or("")),
+    );
     m.insert("gnomePath".into(), Value::from(info.path.clone()));
-    m.insert("gnomeVersion".into(), Value::from(info.display_version().to_string()));
+    m.insert(
+        "gnomeVersion".into(),
+        Value::from(info.display_version().to_string()),
+    );
     m.insert("gnomeUrl".into(), Value::from(info.url.clone()));
     m.insert("gnomeMarks".into(), Value::Array(marks));
     m
@@ -205,7 +231,10 @@ pub fn unseen_fields(uuid: &str) -> Map<String, Value> {
     let mut m = Map::new();
     m.insert("gnomeShellKnown".into(), Value::from(false));
     m.insert("gnomeUuid".into(), Value::from(uuid.to_string()));
-    m.insert("gnomeMarks".into(), Value::Array(vec![mark("next-login", next_login_label())]));
+    m.insert(
+        "gnomeMarks".into(),
+        Value::Array(vec![mark("next-login", next_login_label())]),
+    );
     m
 }
 
@@ -257,7 +286,11 @@ pub fn state_badge(info: &ExtInfo) -> Option<String> {
 pub fn author_with_state(author: &str, info: &ExtInfo) -> Option<String> {
     let badge = state_badge(info)?;
     let head = author.split(" · ").next().unwrap_or(author).trim_end();
-    Some(if head.is_empty() { badge } else { format!("{head} · {badge}") })
+    Some(if head.is_empty() {
+        badge
+    } else {
+        format!("{head} · {badge}")
+    })
 }
 
 /// The section list in a GNOME session: tiles from disk plus what only the shell
@@ -277,10 +310,18 @@ pub fn merge_installed(mut items: Vec<ThemeItem>, list: &[ExtInfo]) -> Vec<Theme
 /// a storefront card that is already installed gets `installed`.
 pub fn stamp_rows(rows: &mut [Value], list: &[ExtInfo], shell: &str) {
     for row in rows.iter_mut() {
-        let id = row.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let id = row
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let local = id.starts_with(&local_prefix());
-        let Some(uuid) = uuid_of_id(&id).map(str::to_string) else { continue };
-        let Some(m) = row.as_object_mut() else { continue };
+        let Some(uuid) = uuid_of_id(&id).map(str::to_string) else {
+            continue;
+        };
+        let Some(m) = row.as_object_mut() else {
+            continue;
+        };
         match list.iter().find(|e| e.uuid == uuid) {
             Some(info) => {
                 m.extend(shell_fields(info, shell));
@@ -307,10 +348,17 @@ pub fn stamp_rows(rows: &mut [Value], list: &[ExtInfo], shell: &str) {
 /// site are made here.
 pub fn stamp_ego_pictures(rows: &mut [Value], picture_file: &dyn Fn(&str) -> Option<String>) {
     for row in rows.iter_mut() {
-        let Some(m) = row.as_object_mut() else { continue };
+        let Some(m) = row.as_object_mut() else {
+            continue;
+        };
         let id = m.get("id").and_then(Value::as_str).unwrap_or("");
-        let Some(uuid) = id.strip_prefix(&local_prefix()).map(str::to_string) else { continue };
-        if m.get("preview_local").and_then(Value::as_str).is_some_and(|p| !p.is_empty()) {
+        let Some(uuid) = id.strip_prefix(&local_prefix()).map(str::to_string) else {
+            continue;
+        };
+        if m.get("preview_local")
+            .and_then(Value::as_str)
+            .is_some_and(|p| !p.is_empty())
+        {
             continue;
         }
         if let Some(file) = picture_file(&uuid).filter(|f| !f.is_empty()) {
@@ -354,9 +402,14 @@ pub fn install_message(name: &str, outcome: InstallOutcome) -> (bool, String) {
     match outcome {
         InstallOutcome::Installed => (true, trf("✅ Installed and turned on: %1", &[&name])),
         InstallOutcome::Cancelled => (true, trf("Installation of “%1” was cancelled.", &[&name])),
-        InstallOutcome::InstalledNextLogin => {
-            (true, format!("{} — {}", trf("✅ Installed: %1", &[&name]), gse::next_login_note()))
-        }
+        InstallOutcome::InstalledNextLogin => (
+            true,
+            format!(
+                "{} — {}",
+                trf("✅ Installed: %1", &[&name]),
+                gse::next_login_note()
+            ),
+        ),
     }
 }
 
@@ -406,16 +459,27 @@ pub fn live_fetch_zip(
     token: &crate::net::CancelToken,
 ) -> Result<PathBuf, String> {
     let releases = crate::gnome_ego::live_releases(uuid, token).map_err(|e| e.message())?;
-    let version = offline_release(&releases, shell)
-        .ok_or_else(|| tr("extensions.gnome.org has no release of this extension for your GNOME version"))?;
-    let url = crate::gnome_ego::release_zip_url(uuid, version).ok_or_else(|| ShellExtError::BadUuid(uuid.into()).message())?;
+    let version = offline_release(&releases, shell).ok_or_else(|| {
+        tr("extensions.gnome.org has no release of this extension for your GNOME version")
+    })?;
+    let url = crate::gnome_ego::release_zip_url(uuid, version)
+        .ok_or_else(|| ShellExtError::BadUuid(uuid.into()).message())?;
     std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
     let dest = work.join(format!("{uuid}.shell-extension.zip"));
     let mut net = crate::net::UreqNet::new().with_cancel(token.clone());
-    if crate::ocs::http_download(&mut net, &url, &dest.to_string_lossy(), false, 60, 64 * 1024 * 1024) {
+    if crate::ocs::http_download(
+        &mut net,
+        &url,
+        &dest.to_string_lossy(),
+        false,
+        60,
+        64 * 1024 * 1024,
+    ) {
         Ok(dest)
     } else {
-        Err(tr("couldn't download the extension from extensions.gnome.org"))
+        Err(tr(
+            "couldn't download the extension from extensions.gnome.org",
+        ))
     }
 }
 
@@ -477,22 +541,37 @@ pub fn unsupported_reason(
 /// The result line for the person; `None` — nothing to say (it was already
 /// installed). `without` — what will not work without the extension
 /// (appearance kinds).
-pub fn dependency_note(uuid: &str, without: &str, r: &Result<DepOutcome, ShellExtError>) -> Option<String> {
+pub fn dependency_note(
+    uuid: &str,
+    without: &str,
+    r: &Result<DepOutcome, ShellExtError>,
+) -> Option<String> {
     let lost = |why: String| {
         let why = why.trim();
-        let why = if why.ends_with(['.', '!', '?']) { why.to_string() } else { format!("{why}.") };
-        let mut s = trf("The GNOME extension %1 was not installed: %2", &[&uuid, &why]);
+        let why = if why.ends_with(['.', '!', '?']) {
+            why.to_string()
+        } else {
+            format!("{why}.")
+        };
+        let mut s = trf(
+            "The GNOME extension %1 was not installed: %2",
+            &[&uuid, &why],
+        );
         if !without.is_empty() {
             s.push(' ');
-            s.push_str(&trf("Without it, this part won't work fully: %1.", &[&without]));
+            s.push_str(&trf(
+                "Without it, this part won't work fully: %1.",
+                &[&without],
+            ));
         }
         s
     };
     match r {
         Ok(DepOutcome::AlreadyInstalled) => None,
-        Ok(DepOutcome::Done(InstallOutcome::Installed)) => {
-            Some(trf("The GNOME extension %1 was installed and turned on.", &[&uuid]))
-        }
+        Ok(DepOutcome::Done(InstallOutcome::Installed)) => Some(trf(
+            "The GNOME extension %1 was installed and turned on.",
+            &[&uuid],
+        )),
         Ok(DepOutcome::Done(InstallOutcome::InstalledNextLogin)) => Some(format!(
             "{} {}",
             trf("The GNOME extension %1 was installed.", &[&uuid]),
@@ -517,17 +596,30 @@ pub fn live_install_dependency(uuid: &str) -> Result<DepOutcome, ShellExtError> 
     let home = std::env::var("HOME").unwrap_or_default();
     let data_home = crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref(), &home);
     let mut io = gse::LiveShell::new();
-    let shell = gse::detect_shell_version(&mut io).as_deref().and_then(crate::gnome_ego::parse_shell_version);
+    let shell = gse::detect_shell_version(&mut io)
+        .as_deref()
+        .and_then(crate::gnome_ego::parse_shell_version);
     let token = crate::net::CancelToken::new();
     // One release list serves both the check and the zip choice; if the site
     // did not answer, the check does not get in the way (the shell will decide,
     // or the fallback path will say so itself).
     let releases = crate::gnome_ego::live_releases(uuid, &token).ok();
-    let mut unsupported = || releases.as_deref().and_then(|r| unsupported_reason(r, shell.as_ref()));
+    let mut unsupported = || {
+        releases
+            .as_deref()
+            .and_then(|r| unsupported_reason(r, shell.as_ref()))
+    };
     let work = std::env::temp_dir().join(format!("rexon-gext-dep-{}", std::process::id()));
     let mut fetch = || live_fetch_zip(uuid, shell.as_ref(), &work, &token);
     let on_disk = |u: &str| crate::distro_looks::extension_installed_live(u);
-    let r = install_dependency(&mut io, uuid, &data_home, &on_disk, &mut unsupported, &mut fetch);
+    let r = install_dependency(
+        &mut io,
+        uuid,
+        &data_home,
+        &on_disk,
+        &mut unsupported,
+        &mut fetch,
+    );
     let _ = std::fs::remove_dir_all(&work);
     if let Ok(DepOutcome::Done(o)) = r {
         if o != InstallOutcome::Cancelled {
@@ -535,9 +627,14 @@ pub fn live_install_dependency(uuid: &str) -> Result<DepOutcome, ShellExtError> 
             let (name, version) = info.map(|i| (i.name, i.version)).unwrap_or_default();
             let entry = journal_item(uuid, &name, &version, "");
             let now = crate::engine_update::now_iso(
-                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0),
             );
-            if let Err(e) = live_journal_edit(&home, |log| journal_record(log, &entry, &data_home, uuid, &now)) {
+            if let Err(e) = live_journal_edit(&home, |log| {
+                journal_record(log, &entry, &data_home, uuid, &now)
+            }) {
                 crate::log_warn!("gnome-ext", "журнал установленного: {e}");
             }
         }
@@ -556,7 +653,11 @@ pub fn set_enabled(
 ) -> Result<String, ShellExtError> {
     if io.shell_running() {
         gse::set_enabled(io, uuid, on)?;
-        return Ok(if on { trf("▶️ Enabled: %1", &[&uuid]) } else { trf("⏸️ Disabled: %1", &[&uuid]) });
+        return Ok(if on {
+            trf("▶️ Enabled: %1", &[&uuid])
+        } else {
+            trf("⏸️ Disabled: %1", &[&uuid])
+        });
     }
     if !crate::rxn_manifest::is_extension_uuid(uuid) {
         return Err(ShellExtError::BadUuid(uuid.to_string()));
@@ -569,8 +670,15 @@ pub fn set_enabled(
     };
     match io.run(&["sh".to_string(), "-c".into(), script]) {
         Ok(out) if out.success => {
-            let done = if on { trf("▶️ Enabled: %1", &[&uuid]) } else { trf("⏸️ Disabled: %1", &[&uuid]) };
-            Ok(format!("{done} — {}", tr("takes effect the next time you log in to GNOME")))
+            let done = if on {
+                trf("▶️ Enabled: %1", &[&uuid])
+            } else {
+                trf("⏸️ Disabled: %1", &[&uuid])
+            };
+            Ok(format!(
+                "{done} — {}",
+                tr("takes effect the next time you log in to GNOME")
+            ))
         }
         Ok(out) => Err(ShellExtError::Offline(out.text.trim().to_string())),
         Err(e) => Err(ShellExtError::Offline(e)),
@@ -578,7 +686,11 @@ pub fn set_enabled(
 }
 
 /// "Enable/Disable" by the shell's truth: enabled — disable.
-pub fn toggle(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Result<String, ShellExtError> {
+pub fn toggle(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+    data_home: &str,
+) -> Result<String, ShellExtError> {
     if io.shell_running() {
         let info = gse::extension_info(io, uuid)?.ok_or(ShellExtError::NotInstalled)?;
         let on = !(info.enabled || info.state == ExtState::Active);
@@ -586,8 +698,15 @@ pub fn toggle(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Result<St
     }
     // Without a shell the truth is the keys: enabled if the uuid is in
     // `enabled-extensions` and not in `disabled-extensions` (which is stronger).
-    let mut listed = |key: &str| match io.run(&["gsettings".into(), "get".into(), "org.gnome.shell".into(), key.into()]) {
-        Ok(out) if out.success => crate::de_apply::parse_gsettings_list(&out.text).iter().any(|u| u == uuid),
+    let mut listed = |key: &str| match io.run(&[
+        "gsettings".into(),
+        "get".into(),
+        "org.gnome.shell".into(),
+        key.into(),
+    ]) {
+        Ok(out) if out.success => crate::de_apply::parse_gsettings_list(&out.text)
+            .iter()
+            .any(|u| u == uuid),
         _ => false,
     };
     let enabled = listed("enabled-extensions") && !listed("disabled-extensions");
@@ -597,7 +716,11 @@ pub fn toggle(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Result<St
 /// Remove the user's own: with a shell — `UninstallExtension` (it does not
 /// remove system-wide ones — a refusal in words); without it — the directory in
 /// `~/.local/share` and only that. `Ok(true)` — removed.
-pub fn uninstall_own(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Result<(), ShellExtError> {
+pub fn uninstall_own(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+    data_home: &str,
+) -> Result<(), ShellExtError> {
     if io.shell_running() {
         return gse::uninstall(io, uuid);
     }
@@ -608,7 +731,11 @@ pub fn uninstall_own(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Re
     if !dir.is_dir() {
         return Err(ShellExtError::SystemExtension);
     }
-    let _ = io.run(&["sh".to_string(), "-c".into(), crate::de_customization::gnome_extension_disable_script(uuid)]);
+    let _ = io.run(&[
+        "sh".to_string(),
+        "-c".into(),
+        crate::de_customization::gnome_extension_disable_script(uuid),
+    ]);
     if crate::ext_utils::safe_rmtree(&dir) {
         Ok(())
     } else {
@@ -617,7 +744,12 @@ pub fn uninstall_own(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str) -> Re
 }
 
 /// What to do with the folder: per the shell, without it — per the location on disk.
-pub fn folder_for(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str, disk_path: &str) -> Option<FolderAction> {
+pub fn folder_for(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+    data_home: &str,
+    disk_path: &str,
+) -> Option<FolderAction> {
     if io.shell_running() {
         if let Ok(Some(info)) = gse::extension_info(io, uuid) {
             return folder_action(&info);
@@ -627,7 +759,11 @@ pub fn folder_for(io: &mut dyn ShellExtIo, uuid: &str, data_home: &str, disk_pat
         return None;
     }
     let own = Path::new(disk_path).starts_with(gse::user_extension_dir(data_home, "").as_path());
-    Some(if own { FolderAction::Open(disk_path.to_string()) } else { FolderAction::Copy(disk_path.to_string()) })
+    Some(if own {
+        FolderAction::Open(disk_path.to_string())
+    } else {
+        FolderAction::Copy(disk_path.to_string())
+    })
 }
 
 /// Text of the "Error details" window: the last error from the information and
@@ -684,13 +820,20 @@ pub fn action_answer(action: Action, uuid: &str, r: Result<Value, ShellExtError>
 /// folder without a shell). The settings window and the folder are opened by the
 /// live layer — here there is only the decision (`folder`, `path`) and the
 /// settings call through the shell.
-pub fn run_action(io: &mut dyn ShellExtIo, action: Action, uuid: &str, data_home: &str, disk_path: &str) -> Value {
+pub fn run_action(
+    io: &mut dyn ShellExtIo,
+    action: Action,
+    uuid: &str,
+    data_home: &str,
+    disk_path: &str,
+) -> Value {
     let r: Result<Value, ShellExtError> = match action {
         Action::Toggle => toggle(io, uuid, data_home).map(Value::from),
         Action::Enable => set_enabled(io, uuid, true, data_home).map(Value::from),
         Action::Disable => set_enabled(io, uuid, false, data_home).map(Value::from),
         Action::Prefs => gse::open_prefs(io, uuid, "").map(|()| Value::from(String::new())),
-        Action::Uninstall => uninstall_own(io, uuid, data_home).map(|()| Value::from(trf("🗑️ Removed: %1", &[&uuid]))),
+        Action::Uninstall => uninstall_own(io, uuid, data_home)
+            .map(|()| Value::from(trf("🗑️ Removed: %1", &[&uuid]))),
         Action::Folder => match folder_for(io, uuid, data_home, disk_path) {
             Some(f) => {
                 let msg = match &f {
@@ -702,11 +845,19 @@ pub fn run_action(io: &mut dyn ShellExtIo, action: Action, uuid: &str, data_home
             None => Err(ShellExtError::NotInstalled),
         },
         Action::ErrorDetails => error_details(io, uuid).map(|d| {
-            let text = if d.is_empty() { tr("GNOME Shell reported no errors for this extension.") } else { d };
+            let text = if d.is_empty() {
+                tr("GNOME Shell reported no errors for this extension.")
+            } else {
+                d
+            };
             // The name for the window title and the home page for "Write to the
             // author" — the window is also opened from a tile that lacks them.
             let info = gse::extension_info(io, uuid).ok().flatten();
-            let name = info.as_ref().map(|i| i.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| uuid.to_string());
+            let name = info
+                .as_ref()
+                .map(|i| i.name.clone())
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| uuid.to_string());
             let url = info.map(|i| i.url).unwrap_or_default();
             serde_json::json!({ "details": text, "message": "", "name": name, "url": url })
         }),
@@ -718,14 +869,26 @@ pub fn run_action(io: &mut dyn ShellExtIo, action: Action, uuid: &str, data_home
 
 /// Installed-items journal entry: `content_id = ego:<uuid>`, `provider_id =
 /// ego`, the release version and the user's extension directory.
-pub fn journal_item(uuid: &str, name: &str, version: &str, author: &str) -> crate::ocs_store::InstalledItem {
+pub fn journal_item(
+    uuid: &str,
+    name: &str,
+    version: &str,
+    author: &str,
+) -> crate::ocs_store::InstalledItem {
     crate::ocs_store::InstalledItem {
         content_id: crate::gnome_ego::item_id(uuid),
-        name: if name.is_empty() { uuid.to_string() } else { name.to_string() },
+        name: if name.is_empty() {
+            uuid.to_string()
+        } else {
+            name.to_string()
+        },
         rexon_type: KIND.to_string(),
         author: author.to_string(),
         version: version.to_string(),
-        web_url: format!("{}/extension-query/?uuid={uuid}", crate::gnome_ego::HOME_URL),
+        web_url: format!(
+            "{}/extension-query/?uuid={uuid}",
+            crate::gnome_ego::HOME_URL
+        ),
         provider_id: crate::gnome_ego::PROVIDER_ID.to_string(),
         category_id: crate::gnome_ego::CATEGORY_ID,
         ..Default::default()
@@ -734,8 +897,16 @@ pub fn journal_item(uuid: &str, name: &str, version: &str, author: &str) -> crat
 
 /// Record the installation in the journal (`log` — the contents of
 /// `ocs_installed.json`).
-pub fn journal_record(log: &mut Map<String, Value>, item: &crate::ocs_store::InstalledItem, data_home: &str, uuid: &str, now: &str) {
-    let path = gse::user_extension_dir(data_home, uuid).to_string_lossy().into_owned();
+pub fn journal_record(
+    log: &mut Map<String, Value>,
+    item: &crate::ocs_store::InstalledItem,
+    data_home: &str,
+    uuid: &str,
+    now: &str,
+) {
+    let path = gse::user_extension_dir(data_home, uuid)
+        .to_string_lossy()
+        .into_owned();
     crate::ocs_store::record_installed(log, item, &[path], now);
 }
 
@@ -746,8 +917,13 @@ pub fn journal_forget(log: &mut Map<String, Value>, uuid: &str) -> bool {
 
 /// Live journal edit (`~/.config/rexon/ocs_installed.json` through the shared
 /// install journal).
-pub fn live_journal_edit(home: &str, edit: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
-    let cfg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
+pub fn live_journal_edit(
+    home: &str,
+    edit: impl FnOnce(&mut Map<String, Value>),
+) -> Result<(), String> {
+    let cfg = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     let path = crate::ocs_store::install_log_path_xdg(cfg.as_deref(), home);
     let mut data = crate::install_journal::store_log_view(&path);
     edit(&mut data);
@@ -773,7 +949,10 @@ pub fn removal_question(name: &str) -> (String, String) {
 /// `theme_removal::live_commit`).
 pub fn split_pending(
     pending: Vec<crate::theme_removal::PendingRemoval>,
-) -> (Vec<(String, crate::theme_removal::PendingRemoval)>, Vec<crate::theme_removal::PendingRemoval>) {
+) -> (
+    Vec<(String, crate::theme_removal::PendingRemoval)>,
+    Vec<crate::theme_removal::PendingRemoval>,
+) {
     let mut gnome = Vec::new();
     let mut rest = Vec::new();
     for p in pending {
@@ -791,10 +970,18 @@ pub fn split_pending(
 /// as [`toggle`]: enabled in the settings or running — "Disable". The words are
 /// the same as on an add-on tile (`appearance_page::card_local_button_for`).
 /// `can_change = false` (administrator, session mode) — the button is disabled.
-pub fn toggle_button(enabled: bool, active: bool, can_change: bool) -> crate::appearance_page::CardButton {
+pub fn toggle_button(
+    enabled: bool,
+    active: bool,
+    can_change: bool,
+) -> crate::appearance_page::CardButton {
     let on = enabled || active;
     crate::appearance_page::CardButton {
-        text: if on { tr("⏸️ Disable") } else { tr("▶️ Enable") },
+        text: if on {
+            tr("⏸️ Disable")
+        } else {
+            tr("▶️ Enable")
+        },
         state: if on { "true" } else { "false" },
         enabled: can_change,
     }
@@ -836,7 +1023,12 @@ pub fn page_texts() -> Value {
         ("write_author", tr("✉️ Write to the author")),
         ("write_author_tooltip", tr("Open the extension's home page: there you can report the error to its author")),
     ];
-    Value::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), Value::from(v))).collect())
+    Value::Object(
+        pairs
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), Value::from(v)))
+            .collect(),
+    )
 }
 
 // ── Updates ──────────────────────────────────────────────────────────────
@@ -847,8 +1039,11 @@ pub fn updates_status(count: usize) -> String {
     if count == 0 {
         return String::new();
     }
-    // TRANSLATORS: %1 is a number of GNOME extension updates.
-    trf("Updates downloaded: %1. They will apply after you log out.", &[&count])
+    trf(
+        // TRANSLATORS: %1 is a number of GNOME extension updates.
+        "Updates downloaded: %1. They will apply after you log out.",
+        &[&count],
+    )
 }
 
 /// Label of the "Log out" button.
@@ -921,8 +1116,15 @@ mod tests {
         m.insert("state".into(), Field::Num(state));
         m.insert("type".into(), Field::Num(if system { 1.0 } else { 2.0 }));
         m.insert("enabled".into(), Field::Bool(state == 1.0 || state == 3.0));
-        let base = if system { "/usr/share" } else { "/h/.local/share" };
-        m.insert("path".into(), Field::Str(format!("{base}/gnome-shell/extensions/{uuid}")));
+        let base = if system {
+            "/usr/share"
+        } else {
+            "/h/.local/share"
+        };
+        m.insert(
+            "path".into(),
+            Field::Str(format!("{base}/gnome-shell/extensions/{uuid}")),
+        );
         m.insert("hasPrefs".into(), Field::Bool(true));
         m.insert("canChange".into(), Field::Bool(true));
         m.insert("version".into(), Field::Num(7.0));
@@ -931,13 +1133,19 @@ mod tests {
 
     impl Shell {
         fn up() -> Self {
-            let mut s = Shell { running: true, ..Default::default() };
+            let mut s = Shell {
+                running: true,
+                ..Default::default()
+            };
             s.exts.insert(U.into(), raw(U, 2.0, false));
             s.exts.insert(SYS.into(), raw(SYS, 1.0, true));
             s
         }
         fn down() -> Self {
-            Shell { running: false, ..Default::default() }
+            Shell {
+                running: false,
+                ..Default::default()
+            }
         }
         fn set_state(&mut self, uuid: &str, state: f64) -> bool {
             match self.exts.get_mut(uuid) {
@@ -966,8 +1174,14 @@ mod tests {
         }
         fn install_remote(&mut self, uuid: &str, timeout: Duration) -> Result<String, BusFailure> {
             self.calls.push(format!("install {uuid}"));
-            assert!(timeout >= Duration::from_secs(60), "окно оболочки ждёт человека");
-            let r = self.install_reply.clone().unwrap_or(Ok(gse::INSTALL_SUCCESSFUL.into()));
+            assert!(
+                timeout >= Duration::from_secs(60),
+                "окно оболочки ждёт человека"
+            );
+            let r = self
+                .install_reply
+                .clone()
+                .unwrap_or(Ok(gse::INSTALL_SUCCESSFUL.into()));
             if r.as_deref() == Ok(gse::INSTALL_SUCCESSFUL) {
                 self.exts.insert(uuid.into(), raw(uuid, 1.0, false));
             }
@@ -1020,12 +1234,22 @@ mod tests {
             self.runs.push(argv.join(" "));
             if argv.first().map(String::as_str) == Some("gsettings") {
                 if argv.last().map(String::as_str) == Some("disabled-extensions") {
-                    let items: Vec<String> = self.disabled.iter().map(|u| format!("'{u}'")).collect();
-                    return Ok(CmdOutput { success: true, text: format!("[{}]", items.join(", ")) });
+                    let items: Vec<String> =
+                        self.disabled.iter().map(|u| format!("'{u}'")).collect();
+                    return Ok(CmdOutput {
+                        success: true,
+                        text: format!("[{}]", items.join(", ")),
+                    });
                 }
-                return Ok(CmdOutput { success: true, text: format!("['{U}']") });
+                return Ok(CmdOutput {
+                    success: true,
+                    text: format!("['{U}']"),
+                });
             }
-            Ok(CmdOutput { success: true, text: String::new() })
+            Ok(CmdOutput {
+                success: true,
+                text: String::new(),
+            })
         }
     }
 
@@ -1050,14 +1274,30 @@ mod tests {
         assert_eq!(toggle_button(true, false, true).text, tr("⏸️ Disable"));
         assert_eq!(toggle_button(false, true, true).state, "true");
         let off = toggle_button(false, false, true);
-        assert_eq!((off.text, off.state, off.enabled), (tr("▶️ Enable"), "false", true));
+        assert_eq!(
+            (off.text, off.state, off.enabled),
+            (tr("▶️ Enable"), "false", true)
+        );
         assert!(!toggle_button(true, true, false).enabled);
         let t = page_texts();
         for key in [
-            "prefs", "folder_open", "folder_copy", "error_details", "uninstall", "locked_tooltip",
-            "only_compatible", "only_compatible_tooltip", "install_tooltip", "error_title", "copy", "write_author",
+            "prefs",
+            "folder_open",
+            "folder_copy",
+            "error_details",
+            "uninstall",
+            "locked_tooltip",
+            "only_compatible",
+            "only_compatible_tooltip",
+            "install_tooltip",
+            "error_title",
+            "copy",
+            "write_author",
         ] {
-            assert!(t[key].as_str().is_some_and(|v| !v.is_empty()), "нет подписи {key}");
+            assert!(
+                t[key].as_str().is_some_and(|v| !v.is_empty()),
+                "нет подписи {key}"
+            );
         }
         assert!(t["error_title"].as_str().unwrap().contains("%1"));
         let f = shell_fields(&info(U, 1.0, false), "51");
@@ -1070,9 +1310,20 @@ mod tests {
     #[test]
     fn pending_removals_split_by_tile_id() {
         use crate::theme_removal::PendingRemoval;
-        let p = |id: &str| PendingRemoval { path: format!("/p/{id}"), name: id.into(), item_id: id.into() };
-        let (gnome, rest) = split_pending(vec![p(&local_id(U)), p("local:gtk:Arc"), p(&format!("ego:{SYS}"))]);
-        assert_eq!(gnome.iter().map(|(u, _)| u.as_str()).collect::<Vec<_>>(), [U, SYS]);
+        let p = |id: &str| PendingRemoval {
+            path: format!("/p/{id}"),
+            name: id.into(),
+            item_id: id.into(),
+        };
+        let (gnome, rest) = split_pending(vec![
+            p(&local_id(U)),
+            p("local:gtk:Arc"),
+            p(&format!("ego:{SYS}")),
+        ]);
+        assert_eq!(
+            gnome.iter().map(|(u, _)| u.as_str()).collect::<Vec<_>>(),
+            [U, SYS]
+        );
         assert_eq!(rest.len(), 1);
         assert_eq!(rest[0].item_id, "local:gtk:Arc");
         let (_, text) = removal_question("Dash to Dock");
@@ -1107,8 +1358,16 @@ mod tests {
         old.has_update = true;
         let f = shell_fields(&old, "51");
         assert_eq!(f["gnomeUnsupported"], true);
-        assert_eq!(f["gnomeUnsupportedText"], crate::gnome_ego::unsupported_label("51"));
-        let keys: Vec<&str> = f["gnomeMarks"].as_array().unwrap().iter().map(|m| m["key"].as_str().unwrap()).collect();
+        assert_eq!(
+            f["gnomeUnsupportedText"],
+            crate::gnome_ego::unsupported_label("51")
+        );
+        let keys: Vec<&str> = f["gnomeMarks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["key"].as_str().unwrap())
+            .collect();
         assert_eq!(keys, ["out-of-date", "update"]);
 
         let sys = shell_fields(&info(SYS, 1.0, true), "51");
@@ -1119,24 +1378,46 @@ mod tests {
         // System-wide is not a mark: marks take the place of "⏸️ Off".
         assert_eq!(sys["gnomeMarks"].as_array().map(Vec::len), Some(0));
         let sys_off = info(SYS, 2.0, true);
-        assert_eq!(shell_fields(&sys_off, "51")["gnomeMarks"].as_array().map(Vec::len), Some(0));
-        assert_eq!(state_badge(&sys_off), Some(crate::qt_extensions::state_disabled_text()));
+        assert_eq!(
+            shell_fields(&sys_off, "51")["gnomeMarks"]
+                .as_array()
+                .map(Vec::len),
+            Some(0)
+        );
+        assert_eq!(
+            state_badge(&sys_off),
+            Some(crate::qt_extensions::state_disabled_text())
+        );
         assert_eq!(
             item_from_info(&sys_off).author,
-            format!("🧩 {} · {}", tr("GNOME Shell extension"), crate::qt_extensions::state_disabled_text())
+            format!(
+                "🧩 {} · {}",
+                tr("GNOME Shell extension"),
+                crate::qt_extensions::state_disabled_text()
+            )
         );
-        assert_eq!(out_of_date_label(""), tr("Doesn't support this GNOME version"));
+        assert_eq!(
+            out_of_date_label(""),
+            tr("Doesn't support this GNOME version")
+        );
     }
 
     #[test]
     fn list_from_shell_with_disk_fallback() {
-        let disk = vec![ThemeItem { id: local_id(U), name: "С диска".into(), ..Default::default() }];
+        let disk = vec![ThemeItem {
+            id: local_id(U),
+            name: "С диска".into(),
+            ..Default::default()
+        }];
         let list = vec![info(U, 2.0, false), info(SYS, 1.0, true)];
         let merged = merge_installed(disk, &list);
         assert_eq!(merged.len(), 2);
         assert_eq!(merged[0].name, "С диска", "плитка с диска остаётся своей");
         assert_eq!(merged[1].id, local_id(SYS));
-        assert_eq!(merged[1].install_path, format!("/usr/share/gnome-shell/extensions/{SYS}"));
+        assert_eq!(
+            merged[1].install_path,
+            format!("/usr/share/gnome-shell/extensions/{SYS}")
+        );
         assert_eq!(merged[1].local_kind.as_deref(), Some("active"));
 
         let unseen = "new@example.org";
@@ -1183,11 +1464,24 @@ mod tests {
             serde_json::json!({ "id": format!("ego:{U}"), "author": "Автор витрины" }),
         ];
         stamp_rows(&mut rows, &[off.clone()], "51");
-        assert!(rows[0]["author"].as_str().unwrap().ends_with(&disabled), "{}", rows[0]["author"]);
-        assert_eq!(rows[1]["author"], "Автор витрины", "у карточки витрины подпись — автор");
+        assert!(
+            rows[0]["author"].as_str().unwrap().ends_with(&disabled),
+            "{}",
+            rows[0]["author"]
+        );
+        assert_eq!(
+            rows[1]["author"], "Автор витрины",
+            "у карточки витрины подпись — автор"
+        );
         // A tile known only from the shell — the same look.
-        assert_eq!(item_from_info(&off).author, format!("🧩 {} · {disabled}", tr("GNOME Shell extension")));
-        assert_eq!(item_from_info(&on).author, format!("🧩 {} · {enabled}", tr("GNOME Shell extension")));
+        assert_eq!(
+            item_from_info(&off).author,
+            format!("🧩 {} · {disabled}", tr("GNOME Shell extension"))
+        );
+        assert_eq!(
+            item_from_info(&on).author,
+            format!("🧩 {} · {enabled}", tr("GNOME Shell extension"))
+        );
     }
 
     /// An installed one gets the storefront picture if it is already there; tiles
@@ -1206,27 +1500,41 @@ mod tests {
         stamp_ego_pictures(&mut rows, &files);
         assert_eq!(rows[0]["preview_local"], format!("/cache/{U}.png"));
         assert_eq!(rows[1]["preview_local"], "/own.png", "своя картинка важнее");
-        assert!(rows[2].get("preview_local").is_none(), "нет картинки — заглушка");
-        assert!(rows[3].get("preview_local").is_none(), "карточку витрины не трогаем");
+        assert!(
+            rows[2].get("preview_local").is_none(),
+            "нет картинки — заглушка"
+        );
+        assert!(
+            rows[3].get("preview_local").is_none(),
+            "карточку витрины не трогаем"
+        );
         assert!(rows[4].get("preview_local").is_none());
     }
 
     #[test]
     fn install_through_shell() {
         let mut io = Shell::up();
-        let mut never = || -> Result<PathBuf, String> { panic!("при оболочке zip не качается") };
+        let mut never = || -> Result<PathBuf, String> {
+            panic!("при оболочке zip не качается")
+        };
         let new = "fresh@example.org";
         let r = install(&mut io, new, "/h/.local/share", &mut never).unwrap();
         assert_eq!(r, InstallOutcome::Installed);
         assert_eq!(io.calls, [format!("install {new}")]);
         let (ok, msg) = install_message("Fresh", r);
         assert!(ok);
-        assert!(!msg.contains(&gse::next_login_note()), "после установки через оболочку перезаход не нужен: {msg}");
+        assert!(
+            !msg.contains(&gse::next_login_note()),
+            "после установки через оболочку перезаход не нужен: {msg}"
+        );
     }
 
     #[test]
     fn install_cancelled_and_refused() {
-        let mut io = Shell { install_reply: Some(Ok(gse::INSTALL_CANCELLED.into())), ..Shell::up() };
+        let mut io = Shell {
+            install_reply: Some(Ok(gse::INSTALL_CANCELLED.into())),
+            ..Shell::up()
+        };
         let mut never = || -> Result<PathBuf, String> { unreachable!() };
         let r = install(&mut io, "c@example.org", "/h", &mut never).unwrap();
         assert_eq!(r, InstallOutcome::Cancelled);
@@ -1234,7 +1542,10 @@ mod tests {
         assert!(ok, "отмена — не ошибка");
         assert!(msg.contains('C'));
         let mut io = Shell {
-            install_reply: Some(Err(BusFailure::Method { name: "org.gnome.Shell.Error".into(), message: "nope".into() })),
+            install_reply: Some(Err(BusFailure::Method {
+                name: "org.gnome.Shell.Error".into(),
+                message: "nope".into(),
+            })),
             ..Shell::up()
         };
         let e = install(&mut io, "c@example.org", "/h", &mut never).unwrap_err();
@@ -1254,7 +1565,10 @@ mod tests {
         assert_eq!(e, ShellExtError::Offline("нет сети".into()));
         assert!(io.calls.is_empty(), "оболочку не зовём");
         let mut never = || -> Result<PathBuf, String> { unreachable!() };
-        assert!(matches!(install(&mut io, "../x", "/h", &mut never), Err(ShellExtError::BadUuid(_))));
+        assert!(matches!(
+            install(&mut io, "../x", "/h", &mut never),
+            Err(ShellExtError::BadUuid(_))
+        ));
         let (_, msg) = install_message("X", InstallOutcome::InstalledNextLogin);
         assert!(msg.contains(&gse::next_login_note()));
     }
@@ -1265,10 +1579,19 @@ mod tests {
         let rel = |version, status, major| Release {
             version,
             status,
-            shell_versions: vec![ReleaseShell { major, minor: -1, point: -1 }],
+            shell_versions: vec![ReleaseShell {
+                major,
+                minor: -1,
+                point: -1,
+            }],
             ..Default::default()
         };
-        let list = vec![rel(10, 3, 50), rel(11, 3, 51), rel(12, 1, 51), rel(13, 3, 52)];
+        let list = vec![
+            rel(10, 3, 50),
+            rel(11, 3, 51),
+            rel(12, 1, 51),
+            rel(13, 3, 52),
+        ];
         let v51 = parse_shell_version("51.1").unwrap();
         assert_eq!(offline_release(&list, Some(&v51)), Some(11));
         assert_eq!(offline_release(&list, None), Some(13));
@@ -1285,33 +1608,55 @@ mod tests {
         const NEW: &str = "dash-to-panel@jderose9.github.com";
         let no = |_: &str| false;
         let mut fine = || None;
-        let mut never = || -> Result<PathBuf, String> { unreachable!("zip при оболочке") };
+        let mut never =
+            || -> Result<PathBuf, String> { unreachable!("zip при оболочке") };
 
         let mut io = Shell::up();
         let disk = |u: &str| u == NEW;
-        assert_eq!(install_dependency(&mut io, NEW, "/h", &disk, &mut fine, &mut never), Ok(DepOutcome::AlreadyInstalled));
-        assert_eq!(install_dependency(&mut io, U, "/h", &no, &mut fine, &mut never), Ok(DepOutcome::AlreadyInstalled));
+        assert_eq!(
+            install_dependency(&mut io, NEW, "/h", &disk, &mut fine, &mut never),
+            Ok(DepOutcome::AlreadyInstalled)
+        );
+        assert_eq!(
+            install_dependency(&mut io, U, "/h", &no, &mut fine, &mut never),
+            Ok(DepOutcome::AlreadyInstalled)
+        );
         assert!(io.calls.is_empty(), "{:?}", io.calls);
 
         let r = install_dependency(&mut io, NEW, "/h", &no, &mut fine, &mut never);
         assert_eq!(r, Ok(DepOutcome::Done(InstallOutcome::Installed)));
         assert_eq!(io.calls, [format!("install {NEW}")]);
         assert!(dependency_note(NEW, "Panel", &r).unwrap().contains(NEW));
-        assert_eq!(dependency_note(NEW, "Panel", &Ok(DepOutcome::AlreadyInstalled)), None);
+        assert_eq!(
+            dependency_note(NEW, "Panel", &Ok(DepOutcome::AlreadyInstalled)),
+            None
+        );
 
         let mut io = Shell::up();
         io.install_reply = Some(Ok(gse::INSTALL_CANCELLED.into()));
         let r = install_dependency(&mut io, NEW, "/h", &no, &mut fine, &mut never);
         assert_eq!(r, Ok(DepOutcome::Done(InstallOutcome::Cancelled)));
         let note = dependency_note(NEW, "Panel", &r).unwrap();
-        assert!(note.contains("cancelled") && note.contains("Panel"), "{note}");
+        assert!(
+            note.contains("cancelled") && note.contains("Panel"),
+            "{note}"
+        );
 
         let mut io = Shell::up();
         let mut old = || Some("no release for your GNOME".to_string());
         let r = install_dependency(&mut io, NEW, "/h", &no, &mut old, &mut never);
-        assert_eq!(r, Err(ShellExtError::Offline("no release for your GNOME".into())));
-        assert!(io.calls.is_empty(), "окно оболочки не показывается: {:?}", io.calls);
-        assert!(dependency_note(NEW, "", &r).unwrap().contains("no release for your GNOME"));
+        assert_eq!(
+            r,
+            Err(ShellExtError::Offline("no release for your GNOME".into()))
+        );
+        assert!(
+            io.calls.is_empty(),
+            "окно оболочки не показывается: {:?}",
+            io.calls
+        );
+        assert!(dependency_note(NEW, "", &r)
+            .unwrap()
+            .contains("no release for your GNOME"));
 
         let mut io = Shell::down();
         let mut fetched = 0;
@@ -1336,13 +1681,24 @@ mod tests {
         let rel = |version, major| Release {
             version,
             status: crate::gnome_ego::STATUS_ACTIVE,
-            shell_versions: vec![ReleaseShell { major, minor: -1, point: -1 }],
+            shell_versions: vec![ReleaseShell {
+                major,
+                minor: -1,
+                point: -1,
+            }],
             ..Default::default()
         };
         let list = vec![rel(10, 50), rel(11, 51)];
-        assert_eq!(unsupported_reason(&list, Some(&parse_shell_version("51.2").unwrap())), None);
+        assert_eq!(
+            unsupported_reason(&list, Some(&parse_shell_version("51.2").unwrap())),
+            None
+        );
         assert!(unsupported_reason(&list, Some(&parse_shell_version("49").unwrap())).is_some());
-        assert_eq!(unsupported_reason(&list, None), None, "версию не узнать — решает оболочка");
+        assert_eq!(
+            unsupported_reason(&list, None),
+            None,
+            "версию не узнать — решает оболочка"
+        );
     }
 
     #[test]
@@ -1354,7 +1710,10 @@ mod tests {
         toggle(&mut io, U, "/h").unwrap();
         assert_eq!(io.calls.last().unwrap(), &format!("disable {U}"));
         assert!(io.runs.is_empty(), "при оболочке сценарий не нужен");
-        assert_eq!(toggle(&mut io, "missing@example.org", "/h"), Err(ShellExtError::NotInstalled));
+        assert_eq!(
+            toggle(&mut io, "missing@example.org", "/h"),
+            Err(ShellExtError::NotInstalled)
+        );
 
         // Without a shell — a script; `enabled-extensions` already has U → disable.
         let mut down = Shell::down();
@@ -1363,25 +1722,44 @@ mod tests {
         assert!(down.runs[0].starts_with("gsettings get"));
         assert!(down.runs[1].ends_with("disabled-extensions"));
         assert!(down.runs[2].starts_with("sh -c"));
-        assert!(down.runs[2].contains("disabled-extensions"), "выключение ставит uuid в disabled-extensions");
+        assert!(
+            down.runs[2].contains("disabled-extensions"),
+            "выключение ставит uuid в disabled-extensions"
+        );
         set_enabled(&mut down, "b@example.org", true, "/h").unwrap();
         assert!(down.runs.last().unwrap().contains("b@example.org"));
 
         // It is also in `disabled-extensions` (which is stronger) — so it is off: the
         // toggle enables it.
-        let mut down = Shell { disabled: vec![U.to_string()], ..Shell::down() };
+        let mut down = Shell {
+            disabled: vec![U.to_string()],
+            ..Shell::down()
+        };
         toggle(&mut down, U, "/h").unwrap();
-        assert!(down.runs.last().unwrap().contains("gnome-extensions enable"), "{:?}", down.runs);
+        assert!(
+            down.runs
+                .last()
+                .unwrap()
+                .contains("gnome-extensions enable"),
+            "{:?}",
+            down.runs
+        );
     }
 
     #[test]
     fn uninstall_only_own() {
         let mut io = Shell::up();
-        assert_eq!(uninstall_own(&mut io, SYS, "/h"), Err(ShellExtError::SystemExtension));
+        assert_eq!(
+            uninstall_own(&mut io, SYS, "/h"),
+            Err(ShellExtError::SystemExtension)
+        );
         assert!(!io.calls.iter().any(|c| c.starts_with("uninstall")));
         uninstall_own(&mut io, U, "/h").unwrap();
         assert_eq!(io.calls, [format!("uninstall {U}")]);
-        assert_eq!(uninstall_own(&mut io, U, "/h"), Err(ShellExtError::NotInstalled));
+        assert_eq!(
+            uninstall_own(&mut io, U, "/h"),
+            Err(ShellExtError::NotInstalled)
+        );
 
         // Without a shell: the user's own is a directory in data_home, nothing foreign
         // there.
@@ -1390,7 +1768,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("metadata.json"), "{}").unwrap();
         let mut down = Shell::down();
-        assert_eq!(uninstall_own(&mut down, SYS, &data.to_string_lossy()), Err(ShellExtError::SystemExtension));
+        assert_eq!(
+            uninstall_own(&mut down, SYS, &data.to_string_lossy()),
+            Err(ShellExtError::SystemExtension)
+        );
         uninstall_own(&mut down, U, &data.to_string_lossy()).unwrap();
         assert!(!dir.exists());
         let _ = std::fs::remove_dir_all(&data);
@@ -1401,23 +1782,41 @@ mod tests {
         let mut io = Shell::up();
         assert_eq!(
             folder_for(&mut io, SYS, "/h/.local/share", ""),
-            Some(FolderAction::Copy(format!("/usr/share/gnome-shell/extensions/{SYS}")))
+            Some(FolderAction::Copy(format!(
+                "/usr/share/gnome-shell/extensions/{SYS}"
+            )))
         );
-        assert_eq!(folder_for(&mut io, U, "/h/.local/share", "").unwrap().key(), "open");
+        assert_eq!(
+            folder_for(&mut io, U, "/h/.local/share", "").unwrap().key(),
+            "open"
+        );
         let mut down = Shell::down();
         let own = format!("/h/.local/share/gnome-shell/extensions/{U}");
-        assert_eq!(folder_for(&mut down, U, "/h/.local/share", &own), Some(FolderAction::Open(own)));
+        assert_eq!(
+            folder_for(&mut down, U, "/h/.local/share", &own),
+            Some(FolderAction::Open(own))
+        );
         let sys = format!("/usr/share/gnome-shell/extensions/{SYS}");
-        assert_eq!(folder_for(&mut down, SYS, "/h/.local/share", &sys), Some(FolderAction::Copy(sys)));
+        assert_eq!(
+            folder_for(&mut down, SYS, "/h/.local/share", &sys),
+            Some(FolderAction::Copy(sys))
+        );
 
         if let Some(m) = io.exts.get_mut(U) {
             m.insert("error".into(), Field::Str("boom".into()));
         }
-        assert_eq!(error_details(&mut io, U).unwrap(), "boom\nTypeError: x is undefined");
+        assert_eq!(
+            error_details(&mut io, U).unwrap(),
+            "boom\nTypeError: x is undefined"
+        );
         let a = run_action(&mut io, Action::ErrorDetails, U, "/h", "");
         assert_eq!(a["ok"], true);
         assert!(a["details"].as_str().unwrap().contains("boom"));
-        assert_eq!(a["name"], format!("Name {U}"), "заголовок окна — имя расширения");
+        assert_eq!(
+            a["name"],
+            format!("Name {U}"),
+            "заголовок окна — имя расширения"
+        );
         let a = run_action(&mut down, Action::ErrorDetails, U, "/h", "");
         assert_eq!(a["ok"], false);
         assert_eq!(a["message"], ShellExtError::ShellNotRunning.message());
@@ -1450,7 +1849,10 @@ mod tests {
         let rec = &log[&format!("ego:{U}")];
         assert_eq!(rec["provider_id"], "ego");
         assert_eq!(rec["version"], "7");
-        assert_eq!(rec["paths"][0], format!("/h/.local/share/gnome-shell/extensions/{U}"));
+        assert_eq!(
+            rec["paths"][0],
+            format!("/h/.local/share/gnome-shell/extensions/{U}")
+        );
         assert!(journal_forget(&mut log, U));
         assert!(!journal_forget(&mut log, U));
     }
@@ -1459,13 +1861,21 @@ mod tests {
     fn updates_counter() {
         assert_eq!(updates_status(0), "");
         assert!(updates_status(3).contains('3'));
-        let mut io = Shell { updates_after_check: vec![U.into()], ..Shell::up() };
+        let mut io = Shell {
+            updates_after_check: vec![U.into()],
+            ..Shell::up()
+        };
         let mut seen = Vec::new();
         let mut rounds = 0;
-        let n = check_updates(&mut io, 2, &mut || {
-            rounds += 1;
-            true
-        }, &mut |n| seen.push(n))
+        let n = check_updates(
+            &mut io,
+            2,
+            &mut || {
+                rounds += 1;
+                true
+            },
+            &mut |n| seen.push(n),
+        )
         .unwrap();
         assert_eq!(n, 1);
         assert_eq!(seen, [1], "одно и то же число не повторяется");
@@ -1474,7 +1884,10 @@ mod tests {
         let a = updates_answer(1);
         assert_eq!(a["count"], 1);
         assert_eq!(a["logoutLabel"], logout_label());
-        assert_eq!(check_updates(&mut Shell::down(), 1, &mut || true, &mut |_| {}), Err(ShellExtError::ShellNotRunning));
+        assert_eq!(
+            check_updates(&mut Shell::down(), 1, &mut || true, &mut |_| {}),
+            Err(ShellExtError::ShellNotRunning)
+        );
         assert_eq!(LOGOUT_ARGV, ["gnome-session-quit", "--logout"]);
     }
 }

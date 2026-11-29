@@ -85,7 +85,10 @@ impl FakeEngine {
 
     /// The same engine, but corrupting the name placeholder in the answer.
     fn spoiling(spoil: Spoil) -> Self {
-        FakeEngine { spoil, ..FakeEngine::enru() }
+        FakeEngine {
+            spoil,
+            ..FakeEngine::enru()
+        }
     }
 
     /// An engine that does not exist (the model turned out to be missing from the package).
@@ -100,7 +103,13 @@ impl FakeEngine {
 
     /// All sentences the engine saw.
     fn seen(&self) -> Vec<String> {
-        self.blocks.lock().unwrap().iter().flatten().cloned().collect()
+        self.blocks
+            .lock()
+            .unwrap()
+            .iter()
+            .flatten()
+            .cloned()
+            .collect()
     }
 
     /// Block lengths in order.
@@ -111,11 +120,17 @@ impl FakeEngine {
 
 impl TranslateEngine for FakeEngine {
     fn available(&self, src: &str, tgt: &str) -> bool {
-        self.pair.as_ref().is_some_and(|(s, t)| s == src && t == tgt)
+        self.pair
+            .as_ref()
+            .is_some_and(|(s, t)| s == src && t == tgt)
     }
 
     fn translate_block(&self, src: &str, tgt: &str, block: &[&str]) -> Vec<String> {
-        assert_eq!((src, tgt), ("en", "ru"), "движок позвали не на своё направление");
+        assert_eq!(
+            (src, tgt),
+            ("en", "ru"),
+            "движок позвали не на своё направление"
+        );
         assert!(
             block.len() <= MAX_BLOCK_SENTENCES,
             "блок из {} предложений — больше предела {MAX_BLOCK_SENTENCES}",
@@ -132,7 +147,11 @@ impl TranslateEngine for FakeEngine {
                 let mut answer = format!("перевод: {s}");
                 // Names get "translated" — otherwise the stand-in engine would be more honest than
                 // the live one (see MANGLED_NAMES).
-                for (name, ru) in MANGLED_NAMES.iter().chain(MANGLED_TECH).chain(MANGLED_TERMS) {
+                for (name, ru) in MANGLED_NAMES
+                    .iter()
+                    .chain(MANGLED_TECH)
+                    .chain(MANGLED_TERMS)
+                {
                     answer = answer.replace(name, ru);
                 }
                 match self.spoil {
@@ -167,8 +186,10 @@ const MANGLED_NAMES: &[(&str, &str)] = &[
 /// Technical bits the stand-in engine "translates" in the bare pass — for the same
 /// reason as [`MANGLED_NAMES`]: otherwise a path in the first pass would always survive,
 /// and the path under a placeholder would not be checked.
-const MANGLED_TECH: &[(&str, &str)] =
-    &[("~/.themes", "~/.темы"), ("/usr/share/sounds", "/usr/доля/звуки")];
+const MANGLED_TECH: &[(&str, &str)] = &[
+    ("~/.themes", "~/.темы"),
+    ("/usr/share/sounds", "/usr/доля/звуки"),
+];
 
 /// Terms the stand-in engine "translates" as crookedly as the live
 /// Firefox model (measured 03.10: "Just unzip the file…" → «Просто расстегните
@@ -275,7 +296,10 @@ fn a_lost_placeholder_returns_the_original_segment() {
         let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
         assert!(engine.calls() >= 1, "движок не позвали — сверка ни о чём");
         assert_eq!(out.text, source, "в вывод пошла каша вместо оригинала");
-        assert!(!out.was_translated, "испорченный перевод объявлен переводом");
+        assert!(
+            !out.was_translated,
+            "испорченный перевод объявлен переводом"
+        );
         assert!(
             !out.text.contains('@'),
             "заполнитель уехал покупателю в лицо: {}",
@@ -307,9 +331,17 @@ fn names_come_back_verbatim_through_the_whole_path() {
     );
     assert!(out.was_translated);
     for name in ["Kvantum", "Cinnamon", "KDE Plasma"] {
-        assert!(out.text.contains(name), "имя {name} потерялось: {}", out.text);
+        assert!(
+            out.text.contains(name),
+            "имя {name} потерялось: {}",
+            out.text
+        );
     }
-    assert!(!out.text.contains('@'), "заполнитель остался в выводе: {}", out.text);
+    assert!(
+        !out.text.contains('@'),
+        "заполнитель остался в выводе: {}",
+        out.text
+    );
     // The translation is taken from the SECOND pass: the names went under placeholders, and
     // it is its answer that went to the output.
     assert!(
@@ -350,7 +382,10 @@ fn prose_next_to_a_link_is_translated_and_the_link_is_left_alone() {
     let mut cache = LiveCache::open(&home.0);
     let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
 
-    assert!(out.was_translated, "перевод не случился — вкладка не покажет «оригинал»");
+    assert!(
+        out.was_translated,
+        "перевод не случился — вкладка не покажет «оригинал»"
+    );
     assert_eq!(
         engine.seen(),
         vec![
@@ -360,12 +395,14 @@ fn prose_next_to_a_link_is_translated_and_the_link_is_left_alone() {
         "движку досталось не то"
     );
     assert!(
-        out.text.contains("перевод: hddtemp shows only the first digit."),
+        out.text
+            .contains("перевод: hddtemp shows only the first digit."),
         "проза не переведена: {}",
         out.text
     );
     assert!(
-        out.text.contains("перевод: here is a screenshot http://i.imgur.com/abc.png"),
+        out.text
+            .contains("перевод: here is a screenshot http://i.imgur.com/abc.png"),
         "фраза со ссылкой не переведена или ссылку тронули: {}",
         out.text
     );
@@ -389,9 +426,15 @@ fn technical_segments_and_tags_survive_verbatim() {
         // A link inside a phrase is intact.
         "<p>Перевод: Preview: https://example.invalid/shot.png</p>",
     ] {
-        assert!(out.contains(verbatim), "пропал дословный кусок «{verbatim}»\n{out}");
+        assert!(
+            out.contains(verbatim),
+            "пропал дословный кусок «{verbatim}»\n{out}"
+        );
     }
-    assert!(!out.contains("~/.темы"), "в вывод пошёл испорченный путь\n{out}");
+    assert!(
+        !out.contains("~/.темы"),
+        "в вывод пошёл испорченный путь\n{out}"
+    );
     // The markup is in place: as many tags as there were.
     for tag in ["<p>", "</p>", "<pre>", "</pre>"] {
         assert_eq!(
@@ -401,7 +444,10 @@ fn technical_segments_and_tags_survive_verbatim() {
         );
     }
     // The translation landed in text nodes, not over the markup.
-    assert!(out.starts_with("<p>Перевод: This global theme"), "начало вывода:\n{out}");
+    assert!(
+        out.starts_with("<p>Перевод: This global theme"),
+        "начало вывода:\n{out}"
+    );
 }
 
 /// ⭐ The lowercase first letter the engine answers with is raised by the glue —
@@ -420,10 +466,16 @@ fn the_engine_lowercase_first_letter_is_lifted() {
     .text;
 
     // The engine answered «перевод: …» in lowercase; the output has «Перевод: …».
-    assert!(out.contains("<p>Перевод: This theme is warm."), "не поднята заглавная:\n{out}");
+    assert!(
+        out.contains("<p>Перевод: This theme is warm."),
+        "не поднята заглавная:\n{out}"
+    );
     // The node "and also readable." continues the phrase after `<b>`, and in the source
     // it starts with a lowercase letter: it must not be raised.
-    assert!(out.contains("перевод: and also readable."), "поднято лишнее:\n{out}");
+    assert!(
+        out.contains("перевод: and also readable."),
+        "поднято лишнее:\n{out}"
+    );
 }
 
 /// A block is no longer than the limit: a long description gets several of them.
@@ -437,12 +489,17 @@ fn a_long_description_is_split_into_blocks() {
     // one unique text).
     let mut text = String::from("<p>");
     for i in 0..20 {
-        text.push_str(&format!("The theme number {i} repaints the whole desktop. "));
+        text.push_str(&format!(
+            "The theme number {i} repaints the whole desktop. "
+        ));
     }
     text.push_str("</p>");
     te::translate_live(&text, "ru_RU.UTF-8", &engine, &mut cache);
 
-    assert_eq!(engine.block_sizes(), vec![MAX_BLOCK_SENTENCES, 20 - MAX_BLOCK_SENTENCES]);
+    assert_eq!(
+        engine.block_sizes(),
+        vec![MAX_BLOCK_SENTENCES, 20 - MAX_BLOCK_SENTENCES]
+    );
 }
 
 /// The model from the PACKAGE is found by the same layout used to look for the vendor
@@ -452,7 +509,11 @@ fn a_long_description_is_split_into_blocks() {
 #[test]
 fn a_shipped_model_is_found_inside_the_package() {
     let root = TempHome::new("package");
-    let dir = format!("{}/{}/translate/enru", root.0, rexon_core::installer::DEV_TREE_DATA_DIR);
+    let dir = format!(
+        "{}/{}/translate/enru",
+        root.0,
+        rexon_core::installer::DEV_TREE_DATA_DIR
+    );
     std::fs::create_dir_all(&dir).expect("каталог модели");
     for name in ["model.enru.intgemm.alphas.bin", "vocab.enru.spm"] {
         std::fs::write(format!("{dir}/{name}"), b"").expect("файл модели");
@@ -532,8 +593,15 @@ fn a_page_of_short_comments_goes_to_the_engine_in_full_blocks() {
     let asked: Vec<&str> = texts.iter().map(String::as_str).collect();
     let done = te::translate_live_batch(&asked, "ru_RU.UTF-8", &engine, &mut cache);
 
-    assert_eq!(done.len(), asked.len(), "ответ обязан быть по тексту на текст");
-    assert!(done.iter().all(|d| d.was_translated), "перевелись не все: {done:?}");
+    assert_eq!(
+        done.len(),
+        asked.len(),
+        "ответ обязан быть по тексту на текст"
+    );
+    assert!(
+        done.iter().all(|d| d.was_translated),
+        "перевелись не все: {done:?}"
+    );
     assert_eq!(
         engine.block_sizes(),
         vec![MAX_BLOCK_SENTENCES, 20 - MAX_BLOCK_SENTENCES],
@@ -541,7 +609,11 @@ fn a_page_of_short_comments_goes_to_the_engine_in_full_blocks() {
     );
     // The answer order is the question order: a translation did not slide onto another
     // comment.
-    assert!(done[7].text.contains("theme number 7"), "съехал порядок: {:?}", done[7].text);
+    assert!(
+        done[7].text.contains("theme number 7"),
+        "съехал порядок: {:?}",
+        done[7].text
+    );
 }
 
 /// A Russian comment among English ones does not go to the engine at all and comes
@@ -557,9 +629,15 @@ fn a_russian_comment_in_the_batch_is_left_alone() {
     let asked = vec!["Thanks, works like a charm.", russian, "   "];
     let done = te::translate_live_batch(&asked, "ru_RU.UTF-8", &engine, &mut cache);
 
-    assert!(done[0].was_translated, "английский комментарий не перевёлся");
+    assert!(
+        done[0].was_translated,
+        "английский комментарий не перевёлся"
+    );
     assert_eq!(done[1].text, russian, "русский комментарий переписали");
-    assert!(!done[1].was_translated, "у русского зажглась бы кнопка «оригинал»");
+    assert!(
+        !done[1].was_translated,
+        "у русского зажглась бы кнопка «оригинал»"
+    );
     assert!(!done[2].was_translated, "пустой комментарий «перевёлся»");
     let seen = engine.seen();
     assert!(
@@ -588,7 +666,10 @@ fn model_ships_where_core_looks_for_it() {
     // The direction directory: `<data>/translate/<pair>`.
     let dir = format!("$data/{}/$mt_pair", te::MODEL_DIR_REL);
     assert!(pkgbuild.contains(&dir), "пакет кладёт модель не в «{dir}»");
-    assert!(pkgbuild.contains("mt_pair=enru"), "в PKGBUILD нет направления en→ru");
+    assert!(
+        pkgbuild.contains("mt_pair=enru"),
+        "в PKGBUILD нет направления en→ru"
+    );
 
     // The file names are those `model_files_in` looks for; in the PKGBUILD the pair is moved
     // into a variable, so the name pattern is checked.
@@ -596,14 +677,21 @@ fn model_ships_where_core_looks_for_it() {
     for path in [want.model, want.src_vocab] {
         let name = path.rsplit('/').next().unwrap().to_string();
         let tmpl = name.replace(&te::model_pair("en", "ru"), "${mt_pair}");
-        assert!(pkgbuild.contains(&tmpl), "пакет не кладёт файл модели {name}");
+        assert!(
+            pkgbuild.contains(&tmpl),
+            "пакет не кладёт файл модели {name}"
+        );
     }
 
     // The archives are verified by makepkg (sha256sums); gzip checks the unpacked
     // data with its own CRC, so the package gets exactly the measured edition.
-    let sums = pkgbuild.split("sha256sums=(").nth(1).expect("sha256sums in PKGBUILD");
+    let sums = pkgbuild
+        .split("sha256sums=(")
+        .nth(1)
+        .expect("sha256sums in PKGBUILD");
     assert!(
-        !sums.trim_start().starts_with(')') && pkgbuild.contains("model.enru.intgemm.alphas.bin.gz::"),
+        !sums.trim_start().starts_with(')')
+            && pkgbuild.contains("model.enru.intgemm.alphas.bin.gz::"),
         "PKGBUILD не сверяет архив модели"
     );
     assert!(
@@ -642,17 +730,34 @@ fn model_ships_where_core_looks_for_it() {
 #[test]
 fn the_item_name_from_the_caller_comes_back_verbatim() {
     for (name, source) in [
-        ("Nordic", "<p>Nordic Kvantum theme for the whole desktop.</p>"),
-        ("Sweet Kvantum", "<p>Sweet Kvantum theme for the whole desktop.</p>"),
-        ("NT Legacy", "<p>NT Legacy brings the old look back to the desktop.</p>"),
+        (
+            "Nordic",
+            "<p>Nordic Kvantum theme for the whole desktop.</p>",
+        ),
+        (
+            "Sweet Kvantum",
+            "<p>Sweet Kvantum theme for the whole desktop.</p>",
+        ),
+        (
+            "NT Legacy",
+            "<p>NT Legacy brings the old look back to the desktop.</p>",
+        ),
     ] {
         let home = TempHome::new("item-name");
         let engine = FakeEngine::enru();
         let mut cache = LiveCache::open(&home.0);
         let out = te::translate_live_guarded(source, "ru_RU.UTF-8", &engine, &mut cache, &[name]);
         assert!(out.was_translated, "перевод не случился на {source:?}");
-        assert!(out.text.contains(name), "название {name:?} потерялось: {}", out.text);
-        assert!(!out.text.contains('@'), "заполнитель уехал в вывод: {}", out.text);
+        assert!(
+            out.text.contains(name),
+            "название {name:?} потерялось: {}",
+            out.text
+        );
+        assert!(
+            !out.text.contains('@'),
+            "заполнитель уехал в вывод: {}",
+            out.text
+        );
         // The translation of the title did not get into the output: "Nordic" did not become
         // «скандинавской», and "Sweet Kvantum" did not become «сладкой квантской».
         for mangled in ["скандинавская", "квантская"] {
@@ -681,9 +786,17 @@ fn the_caller_may_pass_several_names_and_empty_ones() {
     );
     assert!(out.was_translated);
     for name in ["Sweet Kvantum", "Rtlewis"] {
-        assert!(out.text.contains(name), "имя {name} потерялось: {}", out.text);
+        assert!(
+            out.text.contains(name),
+            "имя {name} потерялось: {}",
+            out.text
+        );
     }
-    assert!(!out.text.contains('@'), "заполнитель остался в выводе: {}", out.text);
+    assert!(
+        !out.text.contains('@'),
+        "заполнитель остался в выводе: {}",
+        out.text
+    );
 }
 
 /// The old contract is intact: [`te::translate_live`] without guarded names works exactly
@@ -702,7 +815,11 @@ fn the_call_without_guarded_names_behaves_as_before() {
     let empty = te::translate_live_guarded(source, "ru_RU.UTF-8", &empty_engine, &mut cache, &[]);
 
     assert_eq!(plain.text, empty.text, "пустой список имён изменил перевод");
-    assert_eq!(plain_engine.seen(), empty_engine.seen(), "пустой список изменил вопрос движку");
+    assert_eq!(
+        plain_engine.seen(),
+        empty_engine.seen(),
+        "пустой список изменил вопрос движку"
+    );
     // Without guarding, the title goes to the engine — exactly what the fix cures.
     assert!(
         plain_engine.seen().iter().any(|s| s.contains("Nordic")),
@@ -723,7 +840,10 @@ fn a_spoiled_item_name_returns_the_original_segment() {
             te::translate_live_guarded(source, "ru_RU.UTF-8", &engine, &mut cache, &["Nordic"]);
         assert!(engine.calls() >= 1, "движок не позвали — сверка ни о чём");
         assert_eq!(out.text, source, "в вывод пошла каша вместо оригинала");
-        assert!(!out.was_translated, "испорченный перевод объявлен переводом");
+        assert!(
+            !out.was_translated,
+            "испорченный перевод объявлен переводом"
+        );
 
         let again = FakeEngine::spoiling(spoil);
         let mut cache = LiveCache::open(&home.0);
@@ -762,7 +882,11 @@ fn a_sentence_with_a_path_inside_is_translated_and_the_path_is_kept() {
         "фраза с путём не переведена или путь испорчен: {}",
         out.text
     );
-    assert!(!out.text.contains("звуки"), "в вывод пошёл испорченный путь: {}", out.text);
+    assert!(
+        !out.text.contains("звуки"),
+        "в вывод пошёл испорченный путь: {}",
+        out.text
+    );
     assert!(
         engine.seen().iter().any(|s| s.contains("the @0@ folder")),
         "второго прохода с путём под заполнителем не было: {:?}",
@@ -780,7 +904,10 @@ fn a_lost_path_placeholder_returns_the_original() {
         let engine = FakeEngine::spoiling(spoil);
         let mut cache = LiveCache::open(&home.0);
         let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
-        assert!(engine.calls() >= 2, "второго прохода не было — сверка ни о чём");
+        assert!(
+            engine.calls() >= 2,
+            "второго прохода не было — сверка ни о чём"
+        );
         assert_eq!(out.text, source, "в вывод пошла порча вместо оригинала");
     }
 }
@@ -798,7 +925,12 @@ fn pure_commands_never_reach_the_engine() {
     let engine = FakeEngine::enru();
     let mut cache = LiveCache::open(&home.0);
     let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
-    assert_eq!(engine.calls(), 0, "движку показали команду: {:?}", engine.seen());
+    assert_eq!(
+        engine.calls(),
+        0,
+        "движку показали команду: {:?}",
+        engine.seen()
+    );
     assert_eq!(out.text, source);
 }
 
@@ -811,10 +943,26 @@ fn a_term_slip_of_the_engine_is_fixed_on_the_way_out() {
     let mut cache = LiveCache::open(&home.0);
     let source = "Unzip the file into ~/.themes now.";
     let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
-    assert!(out.text.contains("распакуйте"), "термин не поправлен: {}", out.text);
-    assert!(!out.text.contains("расстегните"), "термин не поправлен: {}", out.text);
-    assert!(out.text.contains("~/.themes"), "техника потеряна: {}", out.text);
-    assert!(out.text.starts_with('П'), "регистр первой буквы: {}", out.text);
+    assert!(
+        out.text.contains("распакуйте"),
+        "термин не поправлен: {}",
+        out.text
+    );
+    assert!(
+        !out.text.contains("расстегните"),
+        "термин не поправлен: {}",
+        out.text
+    );
+    assert!(
+        out.text.contains("~/.themes"),
+        "техника потеряна: {}",
+        out.text
+    );
+    assert!(
+        out.text.starts_with('П'),
+        "регистр первой буквы: {}",
+        out.text
+    );
 }
 
 /// The stand model directory is in the home directory of whoever runs the check.
@@ -844,11 +992,18 @@ fn live_paragraph_is_translated_by_the_real_engine() {
     let files = te::model_files_in(&dir, "en", "ru", &|p: &str| {
         std::path::Path::new(p).is_file()
     });
-    assert!(files.is_some(), "модели нет в «{dir}» — задайте {}", te::MODEL_DIR_ENV);
+    assert!(
+        files.is_some(),
+        "модели нет в «{dir}» — задайте {}",
+        te::MODEL_DIR_ENV
+    );
 
     let home = TempHome::new("live");
     let engine = te::LiveEngine::new();
-    assert!(engine.available("en", "ru"), "модель не загрузилась из «{dir}»");
+    assert!(
+        engine.available("en", "ru"),
+        "модель не загрузилась из «{dir}»"
+    );
 
     let source = concat!(
         "<p>This global theme brings a warm, muted palette to the whole desktop. ",
@@ -883,11 +1038,16 @@ fn live_paragraph_is_translated_by_the_real_engine() {
     );
     // Technical bits intact, markup intact.
     assert!(
-        cold.text.contains("<pre>sudo apt-get install gtk2-engines-murrine</pre>"),
+        cold.text
+            .contains("<pre>sudo apt-get install gtk2-engines-murrine</pre>"),
         "команду тронули: {}",
         cold.text
     );
-    assert!(cold.text.contains("~/.themes"), "путь тронули: {}", cold.text);
+    assert!(
+        cold.text.contains("~/.themes"),
+        "путь тронули: {}",
+        cold.text
+    );
     assert_eq!(
         cold.text.matches("<p>").count(),
         source.matches("<p>").count(),
@@ -897,9 +1057,19 @@ fn live_paragraph_is_translated_by_the_real_engine() {
     // The first letter is a capital (case fix on the engine's live answer).
     // ⚠️ Taking "the first letter of the output" is wrong: it would be the `p` of `<p>`. The letter
     // is looked for in the FIRST text node, that is after the first closed tag.
-    let first_node = cold.text.trim_start_matches(|c: char| c != '>').trim_start_matches('>');
-    let first_letter = first_node.chars().find(|c| c.is_alphabetic()).unwrap_or(' ');
-    assert!(first_letter.is_uppercase(), "первая буква строчная: {}", cold.text);
+    let first_node = cold
+        .text
+        .trim_start_matches(|c: char| c != '>')
+        .trim_start_matches('>');
+    let first_letter = first_node
+        .chars()
+        .find(|c| c.is_alphabetic())
+        .unwrap_or(' ');
+    assert!(
+        first_letter.is_uppercase(),
+        "первая буква строчная: {}",
+        cold.text
+    );
 }
 
 /// Live check of NAME PROTECTION on the real model: the same phrase is first
@@ -968,7 +1138,15 @@ fn live_names_survive_the_real_engine() {
         println!("  после  : {after}");
         assert!(!after.contains('@'), "заполнитель уехал в вывод: {after}");
         // Every name from the phrase stands in the output verbatim.
-        for name in ["Kvantum", "Cinnamon", "GNOME", "KDE Plasma", "Papirus", "Dolphin", "kde"] {
+        for name in [
+            "Kvantum",
+            "Cinnamon",
+            "GNOME",
+            "KDE Plasma",
+            "Papirus",
+            "Dolphin",
+            "kde",
+        ] {
             if source.contains(name) {
                 assert!(after.contains(name), "имя {name} потерялось: {after}");
             }
@@ -976,8 +1154,10 @@ fn live_names_survive_the_real_engine() {
     }
     // At least one phrase is really translated (and not returned as the original).
     assert!(
-        guarded.iter().zip(phrases.iter()).any(|(a, s)| a != s
-            && a.chars().any(|c| ('а'..='я').contains(&c))),
+        guarded
+            .iter()
+            .zip(phrases.iter())
+            .any(|(a, s)| a != s && a.chars().any(|c| ('а'..='я').contains(&c))),
         "ни одна фраза не переведена: {guarded:?}"
     );
 }
@@ -1037,7 +1217,10 @@ fn live_technique_inside_prose_survives_the_real_engine() {
         assert!(!after.contains('@'), "заполнитель уехал в вывод: {after}");
         for (a, b) in rexon_core::translator::technical_spans(source) {
             let piece = &source[a..b];
-            assert!(after.contains(piece), "техника «{piece}» не дословно: {after}");
+            assert!(
+                after.contains(piece),
+                "техника «{piece}» не дословно: {after}"
+            );
         }
         if after != *source && after.chars().any(|c| ('а'..='я').contains(&c)) {
             translated += 1;
@@ -1049,7 +1232,10 @@ fn live_technique_inside_prose_survives_the_real_engine() {
         assert_eq!(after, source, "команду тронули");
     }
     println!("переведено фраз: {translated} из {}", prose.len());
-    assert!(translated * 3 >= prose.len() * 2, "переведено меньше двух третей: {translated}");
+    assert!(
+        translated * 3 >= prose.len() * 2,
+        "переведено меньше двух третей: {translated}"
+    );
 }
 
 /// Live check of ITEM TITLE PROTECTION on the real model: the same phrase first
@@ -1127,10 +1313,26 @@ fn live_item_name_survives_the_real_engine() {
     let cases = [
         ("Nordic", "Nordic Kvantum theme", Some("Nordic")),
         ("Sweet", "Sweet Kvantum theme", Some("Sweet")),
-        ("NT Legacy", "NT Legacy is a global theme for Plasma.", Some("NT Legacy")),
-        ("Layan", "Install Layan and enjoy the rounded look of the desktop.", Some("Layan")),
-        ("Sweet Mars", "Sweet Mars is a dark global theme with red accents.", Some("Sweet Mars")),
-        ("Nordic", "Nordic Kvantum theme based on the Nord palette.", Some("Nordic")),
+        (
+            "NT Legacy",
+            "NT Legacy is a global theme for Plasma.",
+            Some("NT Legacy"),
+        ),
+        (
+            "Layan",
+            "Install Layan and enjoy the rounded look of the desktop.",
+            Some("Layan"),
+        ),
+        (
+            "Sweet Mars",
+            "Sweet Mars is a dark global theme with red accents.",
+            Some("Sweet Mars"),
+        ),
+        (
+            "Nordic",
+            "Nordic Kvantum theme based on the Nord palette.",
+            Some("Nordic"),
+        ),
         ("Dark", "A dark and quiet theme for everyone", None),
         // ⭐ Acceptance 23.09, COMPOUND titles: lines verbatim from the descriptions
         // of the live items "Nordic KDE" (eliverlara) and "Sweet Mars LAF Plasma 6".
@@ -1143,8 +1345,16 @@ fn live_item_name_survives_the_real_engine() {
         ("Nordic KDE", "Nordic Plasma theme", Some("Nordic Plasma")),
         ("Nordic KDE", "Nordic Kvantum theme", Some("Nordic Kvantum")),
         ("Nordic KDE", "Nordic color scheme", Some("Nordic")),
-        ("Sweet Mars LAF Plasma 6", "Sweet-Mars Kvantum theme", Some("Sweet-Mars Kvantum")),
-        ("Sweet Mars LAF Plasma 6", "Sweet Plasma theme", Some("Sweet Plasma")),
+        (
+            "Sweet Mars LAF Plasma 6",
+            "Sweet-Mars Kvantum theme",
+            Some("Sweet-Mars Kvantum"),
+        ),
+        (
+            "Sweet Mars LAF Plasma 6",
+            "Sweet Plasma theme",
+            Some("Sweet Plasma"),
+        ),
         ("Sweet Mars LAF Plasma 6", "Sweet wallpaper", Some("Sweet")),
     ];
 
@@ -1154,7 +1364,10 @@ fn live_item_name_survives_the_real_engine() {
     let bare: Vec<String> = cases
         .iter()
         .map(|(_, text, _)| {
-            engine.translate_block("en", "ru", &[text]).pop().unwrap_or_default()
+            engine
+                .translate_block("en", "ru", &[text])
+                .pop()
+                .unwrap_or_default()
         })
         .collect();
 
@@ -1169,7 +1382,10 @@ fn live_item_name_survives_the_real_engine() {
         println!("  после  : {after}");
         assert!(!after.contains('@'), "заполнитель уехал в вывод: {after}");
         if let Some(word) = must_survive {
-            assert!(after.contains(word), "название {word:?} потерялось: {after}");
+            assert!(
+                after.contains(word),
+                "название {word:?} потерялось: {after}"
+            );
             assert!(
                 after.chars().any(|c| ('а'..='я').contains(&c)),
                 "фраза не переведена вовсе: {after}"
@@ -1177,7 +1393,10 @@ fn live_item_name_survives_the_real_engine() {
         } else {
             // A dictionary title in lowercase is an ordinary word, and it is
             // TRANSLATED (otherwise the rule would eat prose).
-            assert!(!after.contains("dark"), "слово `dark` осталось латиницей: {after}");
+            assert!(
+                !after.contains("dark"),
+                "слово `dark` осталось латиницей: {after}"
+            );
         }
     }
 }
@@ -1255,7 +1474,10 @@ fn live_acceptance_defects_of_24_09_are_fixed() {
             widgets,
             "hddtemp shows only the first digit. here is a screenshot http://i.imgur.com/abc.png",
         ),
-        (nordic, " becoming a supporter for the  KDE Themes and Extensions section "),
+        (
+            nordic,
+            " becoming a supporter for the  KDE Themes and Extensions section ",
+        ),
         (widgets, " graphical item support - tooltips, bars"),
     ];
 
@@ -1263,20 +1485,36 @@ fn live_acceptance_defects_of_24_09_are_fixed() {
     let mut cache = LiveCache::open(&home.0);
     let mut out: Vec<String> = Vec::new();
     for ((name, author), source) in cases.iter() {
-        let bare = engine.translate_block("en", "ru", &[source]).pop().unwrap_or_default();
+        let bare = engine
+            .translate_block("en", "ru", &[source])
+            .pop()
+            .unwrap_or_default();
         let done =
             te::translate_live_guarded(source, "ru_RU.UTF-8", &engine, &mut cache, &[name, author]);
         println!("источник     : {source:?}");
         println!("  голый      : {bare:?}");
-        println!("  полный путь: переведено={} {:?}", done.was_translated, done.text);
-        assert!(!done.text.contains('@'), "заполнитель уехал в вывод: {}", done.text);
+        println!(
+            "  полный путь: переведено={} {:?}",
+            done.was_translated, done.text
+        );
+        assert!(
+            !done.text.contains('@'),
+            "заполнитель уехал в вывод: {}",
+            done.text
+        );
         out.push(done.text);
     }
 
     // D4a: BOTH sentences of the comment are translated, names in Latin letters.
     let comment = &out[0];
-    assert!(comment.starts_with("Очень"), "первая фраза осталась английской: {comment}");
-    assert!(!comment.contains("Can we expect"), "вторая фраза осталась английской: {comment}");
+    assert!(
+        comment.starts_with("Очень"),
+        "первая фраза осталась английской: {comment}"
+    );
+    assert!(
+        !comment.contains("Can we expect"),
+        "вторая фраза осталась английской: {comment}"
+    );
     for name in ["Nordic", "Gnome", "KDE"] {
         assert!(comment.contains(name), "имя {name} потерялось: {comment}");
     }
@@ -1294,13 +1532,22 @@ fn live_acceptance_defects_of_24_09_are_fixed() {
 
     // D1: no extra letter in «Темы», the name in Latin letters.
     let supporter = &out[2];
-    assert!(!supporter.contains("Теммы"), "лишняя буква на месте: {supporter}");
-    assert!(supporter.contains("Темы"), "раздел назван не по-русски: {supporter}");
+    assert!(
+        !supporter.contains("Теммы"),
+        "лишняя буква на месте: {supporter}"
+    );
+    assert!(
+        supporter.contains("Темы"),
+        "раздел назван не по-русски: {supporter}"
+    );
     assert!(supporter.contains("KDE"), "имя KDE потерялось: {supporter}");
 
     // D2: the engine's made-up word did not get into the output — the line stayed the original.
     let tooltips = &out[3];
-    assert!(!tooltips.contains("toolbep"), "каша движка уехала покупателю: {tooltips}");
+    assert!(
+        !tooltips.contains("toolbep"),
+        "каша движка уехала покупателю: {tooltips}"
+    );
     assert_eq!(
         tooltips.trim(),
         "graphical item support - tooltips, bars",
@@ -1368,12 +1615,18 @@ fn live_term_fixes_survive_the_real_engine() {
         let bare = engine.translate_block("en", "ru", &[source]);
         let after = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache).text;
         println!("источник : {source}");
-        println!("  движок : {}", bare.first().map(String::as_str).unwrap_or(""));
+        println!(
+            "  движок : {}",
+            bare.first().map(String::as_str).unwrap_or("")
+        );
         println!("  после  : {after}");
         assert!(!after.contains('@'), "заполнитель уехал в вывод: {after}");
         for (a, b) in technical_spans(source) {
             let piece = &source[a..b];
-            assert!(after.contains(piece), "техника «{piece}» не дословно: {after}");
+            assert!(
+                after.contains(piece),
+                "техника «{piece}» не дословно: {after}"
+            );
         }
         assert_eq!(
             apply_term_fixes("en", "ru", source, &after),
@@ -1391,11 +1644,17 @@ fn live_term_fixes_survive_the_real_engine() {
             }
         }
         if control.contains(source) {
-            assert!(lower.contains("извлек") || lower.contains("извлеч"), "контроль тронут: {after}");
+            assert!(
+                lower.contains("извлек") || lower.contains("извлеч"),
+                "контроль тронут: {after}"
+            );
         }
     }
     println!("«распак…» в {unpacked} из {asked_unpack} фраз про архив");
-    assert!(unpacked * 4 >= asked_unpack * 3, "«распаковать» меньше чем в трёх четвертях");
+    assert!(
+        unpacked * 4 >= asked_unpack * 3,
+        "«распаковать» меньше чем в трёх четвертях"
+    );
 }
 
 // ============================================================================
@@ -1421,7 +1680,10 @@ struct ScriptedEngine {
 
 impl ScriptedEngine {
     fn new(answer: impl Fn(&str) -> Option<String> + 'static) -> Self {
-        ScriptedEngine { answer: Box::new(answer), seen: Mutex::default() }
+        ScriptedEngine {
+            answer: Box::new(answer),
+            seen: Mutex::default(),
+        }
     }
 
     fn seen(&self) -> Vec<String> {
@@ -1435,7 +1697,10 @@ impl TranslateEngine for ScriptedEngine {
     }
 
     fn translate_block(&self, _src: &str, _tgt: &str, block: &[&str]) -> Vec<String> {
-        self.seen.lock().unwrap().extend(block.iter().map(|s| s.to_string()));
+        self.seen
+            .lock()
+            .unwrap()
+            .extend(block.iter().map(|s| s.to_string()));
         block
             .iter()
             .map(|s| (self.answer)(s).unwrap_or_else(|| format!("перевод: {s}")))
@@ -1447,7 +1712,13 @@ impl TranslateEngine for ScriptedEngine {
 fn xp_translate(source: &str, engine: &ScriptedEngine) -> te::LiveTranslation {
     let home = TempHome::new("xp");
     let mut cache = LiveCache::open(&home.0);
-    te::translate_live_guarded(source, "ru_RU.UTF-8", engine, &mut cache, &[XP_NAME, XP_AUTHOR])
+    te::translate_live_guarded(
+        source,
+        "ru_RU.UTF-8",
+        engine,
+        &mut cache,
+        &[XP_NAME, XP_AUTHOR],
+    )
 }
 
 /// (a) Names from the core's tables (distributions, programs) — in Latin letters. The node
@@ -1477,8 +1748,16 @@ fn xp_product_names_from_core_tables_stay_latin() {
          volume control.</p>",
         &engine,
     );
-    assert!(out.text.contains("<strong>Bazzite Linux</strong>"), "{}", out.text);
-    assert!(out.text.contains("(Discord, Steam и т. Д.)"), "{}", out.text);
+    assert!(
+        out.text.contains("<strong>Bazzite Linux</strong>"),
+        "{}",
+        out.text
+    );
+    assert!(
+        out.text.contains("(Discord, Steam и т. Д.)"),
+        "{}",
+        out.text
+    );
     assert!(!out.text.contains("раздор"), "{}", out.text);
     assert!(
         !engine.seen().iter().any(|s| s == "Bazzite Linux"),
@@ -1486,7 +1765,9 @@ fn xp_product_names_from_core_tables_stay_latin() {
         engine.seen()
     );
     // Ordinary lowercase words are still prose: "a steam cloud" is not a name.
-    assert!(rexon_core::translator::is_prose_segment("a steam cloud over windows"));
+    assert!(rexon_core::translator::is_prose_segment(
+        "a steam cloud over windows"
+    ));
 }
 
 /// (b) Picture characters are not shown to the engine: ✨ at an edge is cut off and
@@ -1498,7 +1779,10 @@ fn xp_pictographs_survive_byte_for_byte() {
         "### ✨ Features:" => Some("### 👍 Особенности:".to_string()),
         "Features:" => Some("особенности:".to_string()),
         _ if s.contains('✨') => Some(s.replace('✨', "👍").replace("Enjoy the", "наслаждайтесь")),
-        _ if s.contains("@0@") => Some(s.replace("Enjoy the", "наслаждайтесь").replace(" look", " видом")),
+        _ if s.contains("@0@") => Some(
+            s.replace("Enjoy the", "наслаждайтесь")
+                .replace(" look", " видом"),
+        ),
         _ => None,
     });
     let out = xp_translate("<p>### ✨ Features:<br />Enjoy the ✨ look</p>", &engine);
@@ -1516,8 +1800,9 @@ fn xp_pictographs_survive_byte_for_byte() {
 #[test]
 fn xp_leading_colon_after_bold_label_is_kept() {
     let engine = ScriptedEngine::new(|s| {
-        (s == "Choose between the authentic welcome screen and the classic dialog.")
-            .then(|| "выбор между аутентичным экраном приветствия и классическим диалогом.".to_string())
+        (s == "Choose between the authentic welcome screen and the classic dialog.").then(|| {
+            "выбор между аутентичным экраном приветствия и классическим диалогом.".to_string()
+        })
     });
     let out = xp_translate(
         "<p><strong>Screen</strong>: Choose between the authentic welcome screen and the classic dialog.</p>",
@@ -1549,10 +1834,26 @@ fn xp_invented_repeats_and_leading_marks_are_dropped() {
          <p><strong>Lock Screen</strong></p><p>This is very very nice.</p>",
         &engine,
     );
-    assert!(out.text.contains("</strong> и <strong>"), "«и и» осталось: {}", out.text);
-    assert!(out.text.contains("<p>Полная документация и исходный код"), "{}", out.text);
-    assert!(out.text.contains("<strong>Экран блокировки</strong>"), "{}", out.text);
-    assert!(out.text.contains("Это очень очень мило."), "авторский повтор съеден: {}", out.text);
+    assert!(
+        out.text.contains("</strong> и <strong>"),
+        "«и и» осталось: {}",
+        out.text
+    );
+    assert!(
+        out.text.contains("<p>Полная документация и исходный код"),
+        "{}",
+        out.text
+    );
+    assert!(
+        out.text.contains("<strong>Экран блокировки</strong>"),
+        "{}",
+        out.text
+    );
+    assert!(
+        out.text.contains("Это очень очень мило."),
+        "авторский повтор съеден: {}",
+        out.text
+    );
 }
 
 /// Term corrections on lone captions: "Explorer", "Logon", "Windows XP
@@ -1571,7 +1872,12 @@ fn xp_windows_terms_are_fixed() {
          <p><strong>Windows XP System Tray (</strong></p><p><strong>Classic Start Menu (</strong></p>",
         &engine,
     );
-    for want in ["Проводник", "Вход в систему", "Системный лоток Windows XP (", "Classic Меню «Пуск» ("] {
+    for want in [
+        "Проводник",
+        "Вход в систему",
+        "Системный лоток Windows XP (",
+        "Classic Меню «Пуск» (",
+    ] {
         assert!(out.text.contains(want), "нет «{want}»: {}", out.text);
     }
 }
@@ -1596,16 +1902,35 @@ fn xp_paragraph_with_a_lost_title_word_is_not_left_in_english() {
             );
         }
         // Second pass: live corruption — the placeholder multiplied.
-        s.contains("@0@").then(|| "полная @0@ реплика @0@ с видом категории.".to_string())
+        s.contains("@0@")
+            .then(|| "полная @0@ реплика @0@ с видом категории.".to_string())
     });
-    let out = xp_translate(&format!("<p><strong>Explorer</strong>: {CORE}</p>"), &engine);
+    let out = xp_translate(
+        &format!("<p><strong>Explorer</strong>: {CORE}</p>"),
+        &engine,
+    );
     assert!(out.was_translated);
-    assert!(out.text.contains(": Полная копия проводника Windows XP"), "{}", out.text);
-    assert!(!out.text.contains("Full Windows"), "абзац остался английским: {}", out.text);
+    assert!(
+        out.text.contains(": Полная копия проводника Windows XP"),
+        "{}",
+        out.text
+    );
+    assert!(
+        !out.text.contains("Full Windows"),
+        "абзац остался английским: {}",
+        out.text
+    );
     // The second pass hid ONE name — the lost `Classic`, not all four.
-    let masked: Vec<String> = engine.seen().into_iter().filter(|s| s.contains('@')).collect();
+    let masked: Vec<String> = engine
+        .seen()
+        .into_iter()
+        .filter(|s| s.contains('@'))
+        .collect();
     assert_eq!(masked.len(), 1, "{masked:?}");
-    assert!(masked[0].contains("@0@ View") && !masked[0].contains("@1@"), "{masked:?}");
+    assert!(
+        masked[0].contains("@0@ View") && !masked[0].contains("@1@"),
+        "{masked:?}"
+    );
 }
 
 /// The strictness is as before for "hard" names: a name from the core's lists that is kept
@@ -1634,7 +1959,10 @@ fn xp_translations_cached_under_old_rules_are_not_shown() {
     let home = TempHome::new("xp-old-cache");
     let mut cache = LiveCache::open(&home.0);
     let segment = "Explorer";
-    cache.put_translation(&translation_cache_key_versioned(6, "en", "ru", segment), "Исследователь");
+    cache.put_translation(
+        &translation_cache_key_versioned(6, "en", "ru", segment),
+        "Исследователь",
+    );
     assert_ne!(
         translation_cache_key_versioned(6, "en", "ru", segment),
         translation_cache_key("en", "ru", segment),
@@ -1655,8 +1983,14 @@ fn xp_translations_cached_under_old_rules_are_not_shown() {
 #[test]
 fn xp_rule_helpers() {
     use rexon_core::translator as tr;
-    assert_eq!(tr::split_sentence_edges("### ✨ Features:"), ("### ✨ ", "Features:", ""));
-    assert_eq!(tr::split_sentence_edges(": Full text."), (": ", "Full text.", ""));
+    assert_eq!(
+        tr::split_sentence_edges("### ✨ Features:"),
+        ("### ✨ ", "Features:", "")
+    );
+    assert_eq!(
+        tr::split_sentence_edges(": Full text."),
+        (": ", "Full text.", "")
+    );
     assert_eq!(tr::split_sentence_edges("Enjoy! 🎉"), ("", "Enjoy!", " 🎉"));
     // A command flag and a bracket are not an edge.
     assert_eq!(tr::split_sentence_edges("-r flag"), ("", "-r flag", ""));
@@ -1669,15 +2003,23 @@ fn xp_rule_helpers() {
     assert_eq!(only.names, ["Classic"]);
 
     assert!(tr::is_soft_guarded_name("Classic", &[XP_NAME]));
-    assert!(!tr::is_soft_guarded_name("Windows", &[XP_NAME]), "имя из списка ядра");
-    assert!(!tr::is_soft_guarded_name("Nordic", &["Nordic"]), "название целиком");
+    assert!(
+        !tr::is_soft_guarded_name("Windows", &[XP_NAME]),
+        "имя из списка ядра"
+    );
+    assert!(
+        !tr::is_soft_guarded_name("Nordic", &["Nordic"]),
+        "название целиком"
+    );
     assert!(!tr::is_soft_guarded_name("CPU/PF", &[XP_NAME]), "техника");
 
     assert_eq!(tr::drop_invented_repeats("en", "ru", "and", "и и"), "и");
-    assert_eq!(tr::drop_invented_repeats("en", "ru", "Both A and B", "и A, и B"), "и A, и B");
+    assert_eq!(
+        tr::drop_invented_repeats("en", "ru", "Both A and B", "и A, и B"),
+        "и A, и B"
+    );
     assert!(tr::is_pictograph('✨') && tr::is_pictograph('🚀') && !tr::is_pictograph('ё'));
 }
-
 
 // ============================================================================
 // The "Candy icons" description (KDE Store 1305251, eliverlara, 08.11): link names
@@ -1705,10 +2047,19 @@ fn assert_candy_is_fixed(text: &str) {
         text.contains("<a href=\"https://www.opendesktop.org/p/1284047/\">sweet-folders</a>"),
         "{text}"
     );
-    for bad in ["сладк", "тема темы", "икона", "иконы", "записка", "открыть вопрос", "вытащить"] {
+    for bad in [
+        "сладк",
+        "тема темы",
+        "икона",
+        "иконы",
+        "записка",
+        "открыть вопрос",
+        "вытащить",
+    ] {
         assert!(!lower.contains(bad), "осталось «{bad}»: {text}");
     }
-    for want in ["<b>Примечание</b>", "заявку", "запрос на слияние", "тем"] {
+    for want in ["<b>Примечание</b>", "заявку", "запрос на слияние", "тем"]
+    {
         assert!(text.contains(want), "нет «{want}»: {text}");
     }
 }
@@ -1752,22 +2103,36 @@ fn candy_name_link_is_folded_into_its_sentence_and_kept() {
     assert!(out.text.contains("темой <a href"), "{}", out.text);
     assert!(out.text.contains("Запросить значки"), "{}", out.text);
     // Prose links are still translated: "Become a sponsor on github".
-    assert!(!out.text.contains(">Become a sponsor on github<"), "{}", out.text);
+    assert!(
+        !out.text.contains(">Become a sponsor on github<"),
+        "{}",
+        out.text
+    );
     // A slug is not glued: neighboring pieces go to the engine as before, the slug itself
     // never does.
     assert!(
-        engine.seen().iter().any(|s| s == "as shown in the second screenshot"),
+        engine
+            .seen()
+            .iter()
+            .any(|s| s == "as shown in the second screenshot"),
         "{:?}",
         engine.seen()
     );
-    assert!(!engine.seen().iter().any(|s| s.contains("sweet-folders")), "{:?}", engine.seen());
+    assert!(
+        !engine.seen().iter().any(|s| s.contains("sweet-folders")),
+        "{:?}",
+        engine.seen()
+    );
 }
 
 /// Without a translation the glued phrase comes back as the original markup byte for byte.
 #[test]
 fn candy_untranslated_folded_sentence_keeps_its_markup() {
-    use rexon_core::translator::{fold_name_links, render_folded, segment_html, translatable_flags};
-    let html = "<p>Made to fit my <a href=\"https://www.gnome-look.org/p/1253385/\">Sweet</a> theme \
+    use rexon_core::translator::{
+        fold_name_links, render_folded, segment_html, translatable_flags,
+    };
+    let html =
+        "<p>Made to fit my <a href=\"https://www.gnome-look.org/p/1253385/\">Sweet</a> theme \
                 and <a href=\"https://github.com/EliverLara/Nordic\">Nordic</a>.</p>";
     let (segs, runs) = fold_name_links(segment_html(html));
     let flags = translatable_flags(&segs);
@@ -1777,8 +2142,13 @@ fn candy_untranslated_folded_sentence_keeps_its_markup() {
     assert_eq!(run.names(), ["Sweet", "Nordic"]);
     assert_eq!(run.plain(), "Made to fit my Sweet theme and Nordic.");
     // A translation without the name — also the original markup, not a lost link.
-    assert_eq!(render_folded(&segs, &flags, &runs, |_| "без имён".to_string()), html);
-    let linked = render_folded(&segs, &flags, &runs, |_| "под мою тему Sweet и Nordic.".to_string());
+    assert_eq!(
+        render_folded(&segs, &flags, &runs, |_| "без имён".to_string()),
+        html
+    );
+    let linked = render_folded(&segs, &flags, &runs, |_| {
+        "под мою тему Sweet и Nordic.".to_string()
+    });
     assert_eq!(
         linked,
         "<p>под мою тему <a href=\"https://www.gnome-look.org/p/1253385/\">Sweet</a> и \
@@ -1794,7 +2164,8 @@ fn candy_untranslated_folded_sentence_keeps_its_markup() {
     );
     // The engine lost one occurrence — the nearest one by position is taken.
     assert_eq!(
-        render_folded(&segs, &flags, &runs, |_| "значки под мою тему Sweet".to_string()),
+        render_folded(&segs, &flags, &runs, |_| "значки под мою тему Sweet"
+            .to_string()),
         "<p>значки под мою тему <a href=\"https://www.gnome-look.org/p/1253385/\">Sweet</a></p>"
     );
 }
@@ -1802,24 +2173,63 @@ fn candy_untranslated_folded_sentence_keeps_its_markup() {
 /// What counts as a link name and what as prose.
 #[test]
 fn candy_name_link_rules() {
-    use rexon_core::translator::{is_name_link, is_product_page_url, markdown_name_links, technical_spans};
-    assert!(is_name_link("Sweet", "https://www.gnome-look.org/p/1253385/"));
-    assert!(is_name_link("sweet-folders", "https://www.opendesktop.org/p/1284047/"));
-    assert!(is_name_link("Nordic", "https://github.com/EliverLara/Nordic"));
-    assert!(is_name_link("Sweet Dark", "https://store.kde.org/p/1294174"));
-    assert!(!is_name_link("open an issue", "https://github.com/EliverLara/candy-icons/issues"));
-    assert!(!is_name_link("pull request", "https://github.com/EliverLara/candy-icons/pulls"));
-    assert!(!is_name_link("Become a sponsor on github", "https://github.com/sponsors/eliverlara"));
-    assert!(!is_name_link("Download", "https://www.gnome-look.org/p/1253385/"));
-    assert!(!is_name_link("Here", "https://github.com/EliverLara/Nordic"));
-    assert!(!is_name_link("Sweet", "https://www.paypal.com/paypalme/eliverlara"));
-    assert!(!is_product_page_url("https://github.com/sponsors/eliverlara"));
-    assert!(!is_product_page_url("https://github.com/EliverLara/candy-icons/issues"));
+    use rexon_core::translator::{
+        is_name_link, is_product_page_url, markdown_name_links, technical_spans,
+    };
+    assert!(is_name_link(
+        "Sweet",
+        "https://www.gnome-look.org/p/1253385/"
+    ));
+    assert!(is_name_link(
+        "sweet-folders",
+        "https://www.opendesktop.org/p/1284047/"
+    ));
+    assert!(is_name_link(
+        "Nordic",
+        "https://github.com/EliverLara/Nordic"
+    ));
+    assert!(is_name_link(
+        "Sweet Dark",
+        "https://store.kde.org/p/1294174"
+    ));
+    assert!(!is_name_link(
+        "open an issue",
+        "https://github.com/EliverLara/candy-icons/issues"
+    ));
+    assert!(!is_name_link(
+        "pull request",
+        "https://github.com/EliverLara/candy-icons/pulls"
+    ));
+    assert!(!is_name_link(
+        "Become a sponsor on github",
+        "https://github.com/sponsors/eliverlara"
+    ));
+    assert!(!is_name_link(
+        "Download",
+        "https://www.gnome-look.org/p/1253385/"
+    ));
+    assert!(!is_name_link(
+        "Here",
+        "https://github.com/EliverLara/Nordic"
+    ));
+    assert!(!is_name_link(
+        "Sweet",
+        "https://www.paypal.com/paypalme/eliverlara"
+    ));
+    assert!(!is_product_page_url(
+        "https://github.com/sponsors/eliverlara"
+    ));
+    assert!(!is_product_page_url(
+        "https://github.com/EliverLara/candy-icons/issues"
+    ));
     // Markdown: the name is guarded as a whole, a prose link is not.
     let md = "Made to fit my [Sweet Dark](https://store.kde.org/p/1294174) theme, [open an issue](https://github.com/a/b/issues).";
     let spans = markdown_name_links(md);
     assert_eq!(spans.len(), 1);
-    assert_eq!(&md[spans[0].0..spans[0].1], "[Sweet Dark](https://store.kde.org/p/1294174)");
+    assert_eq!(
+        &md[spans[0].0..spans[0].1],
+        "[Sweet Dark](https://store.kde.org/p/1294174)"
+    );
     assert!(technical_spans(md).contains(&spans[0]));
 }
 
@@ -1831,33 +2241,90 @@ fn candy_stable_terms_are_fixed() {
     assert_eq!(fix("Note", "записка"), "примечание");
     assert_eq!(fix("Note:", "заметка:"), "примечание:");
     assert_eq!(fix("NOTE", "НОТЕ ПРИМЕЧАНИЕ"), "Примечание");
-    assert_eq!(fix("Note: requires Kvantum.", "заметка: требует Kvantum."), "примечание: требует Kvantum.");
+    assert_eq!(
+        fix("Note: requires Kvantum.", "заметка: требует Kvantum."),
+        "примечание: требует Kvantum."
+    );
     // "Note" not at the start is just a word.
-    assert_eq!(fix("Take a note of it.", "сделайте заметку."), "сделайте заметку.");
+    assert_eq!(
+        fix("Take a note of it.", "сделайте заметку."),
+        "сделайте заметку."
+    );
     assert_eq!(fix("open an issue", "открыть вопрос"), "создать заявку");
     assert_eq!(
-        fix("Feel free to open an issue if you find a bug.", "не стесняйтесь открывать проблему, если вы обнаружите ошибку."),
+        fix(
+            "Feel free to open an issue if you find a bug.",
+            "не стесняйтесь открывать проблему, если вы обнаружите ошибку."
+        ),
         "не стесняйтесь создавать заявку, если вы обнаружите ошибку."
     );
-    assert_eq!(fix("Report bugs on the issue tracker.", "сообщить об ошибках в трекере вопросов."), "сообщить об ошибках в трекере заявок.");
+    assert_eq!(
+        fix(
+            "Report bugs on the issue tracker.",
+            "сообщить об ошибках в трекере вопросов."
+        ),
+        "сообщить об ошибках в трекере заявок."
+    );
     assert_eq!(fix("pull request", "вытащить запрос"), "запрос на слияние");
-    assert_eq!(fix("Pull requests are welcome.", "вытащитные запросы приветствуются."), "запросы на слияние приветствуются.");
-    assert_eq!(fix("An icon theme for KDE.", "иконописная тема для KDE."), "тема значков для KDE.");
+    assert_eq!(
+        fix(
+            "Pull requests are welcome.",
+            "вытащитные запросы приветствуются."
+        ),
+        "запросы на слияние приветствуются."
+    );
+    assert_eq!(
+        fix("An icon theme for KDE.", "иконописная тема для KDE."),
+        "тема значков для KDE."
+    );
     assert_eq!(fix("Icon theme", "икона тема"), "тема значков");
     assert_eq!(
         fix("Sweet gradient icon theme", "Sweet тема иконы градиента"),
         "Sweet тема значков градиента"
     );
-    assert_eq!(fix("This icon set is based on Papirus.", "этот набор иконок основан на Papirus."), "этот набор значков основан на Papirus.");
-    assert_eq!(fix("To request for icons please", "запросить иконки, пожалуйста"), "запросить значки, пожалуйста");
+    assert_eq!(
+        fix(
+            "This icon set is based on Papirus.",
+            "этот набор иконок основан на Papirus."
+        ),
+        "этот набор значков основан на Papirus."
+    );
+    assert_eq!(
+        fix(
+            "To request for icons please",
+            "запросить иконки, пожалуйста"
+        ),
+        "запросить значки, пожалуйста"
+    );
     // «иконки» with a single `icon` may be the genitive case.
     assert_eq!(fix("The icon color", "цвет иконки"), "цвет иконки");
-    assert_eq!(fix("A cursor theme for Linux.", "курсорная тема для Linux."), "тема курсоров для Linux.");
+    assert_eq!(
+        fix("A cursor theme for Linux.", "курсорная тема для Linux."),
+        "тема курсоров для Linux."
+    );
     assert_eq!(fix("theme", "тема темы"), "тема");
-    assert_eq!(fix("Please star the repository if you like it.", "пожалуйста, отведайте репозиторий, если вам это нравится."), "пожалуйста, отметьте звёздочкой репозиторий, если вам это нравится.");
-    assert_eq!(fix("A plasma widget that shows the weather.", "плазменный виджет, который показывает погоду."), "виджет Plasma, который показывает погоду.");
+    assert_eq!(
+        fix(
+            "Please star the repository if you like it.",
+            "пожалуйста, отведайте репозиторий, если вам это нравится."
+        ),
+        "пожалуйста, отметьте звёздочкой репозиторий, если вам это нравится."
+    );
+    assert_eq!(
+        fix(
+            "A plasma widget that shows the weather.",
+            "плазменный виджет, который показывает погоду."
+        ),
+        "виджет Plasma, который показывает погоду."
+    );
     // Already correct — not touched.
-    assert_eq!(fix("A dark GTK theme with Kvantum support.", "темная тема GTK с поддержкой Kvantum."), "темная тема GTK с поддержкой Kvantum.");
+    assert_eq!(
+        fix(
+            "A dark GTK theme with Kvantum support.",
+            "темная тема GTK с поддержкой Kvantum."
+        ),
+        "темная тема GTK с поддержкой Kvantum."
+    );
 }
 
 /// Live check of the whole description on the real model.
@@ -1880,5 +2347,9 @@ fn live_candy_icons_description_is_fixed() {
     );
     println!("{}", out.text);
     assert_candy_is_fixed(&out.text);
-    assert!(out.text.contains("скриншот"), "фраза у «sweet-folders» обрублена: {}", out.text);
+    assert!(
+        out.text.contains("скриншот"),
+        "фраза у «sweet-folders» обрублена: {}",
+        out.text
+    );
 }

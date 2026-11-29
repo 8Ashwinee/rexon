@@ -49,8 +49,8 @@ fn main() {
         .compile_protos(&[&control, &filter], &[&proto_dir])
         .expect("prost-build: компиляция .proto (нужен protoc в PATH)");
 
-    let bytes = std::fs::read(&descriptor_path)
-        .expect("prost-build должен был записать FileDescriptorSet");
+    let bytes =
+        std::fs::read(&descriptor_path).expect("prost-build должен был записать FileDescriptorSet");
     let set = prost_types::FileDescriptorSet::decode(&bytes[..])
         .expect("FileDescriptorSet должен разбираться");
 
@@ -135,7 +135,10 @@ fn helper_catalogs(manifest: &std::path::Path, out_dir: &std::path::Path) {
         .flat_map(str::split_whitespace)
     {
         // The code goes into the text of a root script: safe characters only.
-        if !code.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '@')) {
+        if !code
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '@'))
+        {
             println!("cargo:warning=po/LINGUAS: код языка {code:?} пропущен");
             continue;
         }
@@ -145,7 +148,10 @@ fn helper_catalogs(manifest: &std::path::Path, out_dir: &std::path::Path) {
             continue;
         };
         println!("cargo:rerun-if-changed={}", po.display());
-        out.push_str(&format!("    ({code:?}, include_str!({:?})),\n", po.display().to_string()));
+        out.push_str(&format!(
+            "    ({code:?}, include_str!({:?})),\n",
+            po.display().to_string()
+        ));
     }
     out.push_str("];\n");
     std::fs::write(out_dir.join("helper_catalogs.rs"), out).expect("запись helper_catalogs.rs");
@@ -178,11 +184,7 @@ fn request_payload_table(set: &prost_types::FileDescriptorSet) -> String {
         if field.oneof_index != Some(payload_index) {
             continue;
         }
-        out.push_str(&format!(
-            "    ({:?}, {}),\n",
-            field.name(),
-            field.number()
-        ));
+        out.push_str(&format!("    ({:?}, {}),\n", field.name(), field.number()));
     }
     out.push_str("];\n");
     out

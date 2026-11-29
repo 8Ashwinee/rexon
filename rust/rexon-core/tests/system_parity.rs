@@ -30,8 +30,8 @@ use std::collections::HashSet;
 use rexon_core::system::{
     expand_groups, filter_removable_transitive, get_aur_packages, get_check_binary,
     get_config_paths, get_packages, is_available, list_de_ids, parse_group_members,
-    polkit_missing_message, qi_field, required_by_outside, DistroDetector, PkgFamily,
-    DE_DATABASE, DE_META, ID_MAP,
+    polkit_missing_message, qi_field, required_by_outside, DistroDetector, PkgFamily, DE_DATABASE,
+    DE_META, ID_MAP,
 };
 use rexon_core::system_plan::{
     file_owner_queries, foreign_packages_query, gentoo_overlay_for,
@@ -105,14 +105,30 @@ fn detect_cases_match_python() {
             "{label}: разбор os-release"
         );
         assert_eq!(json!(d.name()), exp["name"], "{label}: name");
-        assert_eq!(json!(d.pretty_name()), exp["pretty_name"], "{label}: pretty_name");
+        assert_eq!(
+            json!(d.pretty_name()),
+            exp["pretty_name"],
+            "{label}: pretty_name"
+        );
         assert_eq!(json!(d.distro_id()), exp["distro_id"], "{label}: distro_id");
         assert_eq!(json!(d.id_like()), exp["id_like"], "{label}: id_like");
-        assert_eq!(json!(d.version_id()), exp["version_id"], "{label}: version_id");
+        assert_eq!(
+            json!(d.version_id()),
+            exp["version_id"],
+            "{label}: version_id"
+        );
         let family = d.family(&|b: &str| binaries.contains(b));
         assert_eq!(json!(family.as_str()), exp["family"], "{label}: family");
-        assert_eq!(json!(d.is_steamos()), exp["is_steamos"], "{label}: is_steamos");
-        assert_eq!(json!(d.is_immutable()), exp["is_immutable"], "{label}: is_immutable");
+        assert_eq!(
+            json!(d.is_steamos()),
+            exp["is_steamos"],
+            "{label}: is_steamos"
+        );
+        assert_eq!(
+            json!(d.is_immutable()),
+            exp["is_immutable"],
+            "{label}: is_immutable"
+        );
     }
 }
 
@@ -142,8 +158,14 @@ fn kylin_family_by_id_or_binaries() {
     assert_eq!(openkylin.family(&none), PkgFamily::Debian);
 
     let kylin = det("ID=kylin\nNAME=\"Kylin\"\nVERSION_ID=\"V10\"\n");
-    assert_eq!(kylin.family(&|b: &str| matches!(b, "apt-get" | "dpkg")), PkgFamily::Debian);
-    assert_eq!(kylin.family(&|b: &str| matches!(b, "dnf" | "rpm")), PkgFamily::Fedora);
+    assert_eq!(
+        kylin.family(&|b: &str| matches!(b, "apt-get" | "dpkg")),
+        PkgFamily::Debian
+    );
+    assert_eq!(
+        kylin.family(&|b: &str| matches!(b, "dnf" | "rpm")),
+        PkgFamily::Fedora
+    );
     assert_eq!(kylin.family(&|b: &str| b == "yum"), PkgFamily::Fedora);
     assert_eq!(kylin.family(&none), PkgFamily::Unknown);
 }
@@ -154,7 +176,9 @@ fn kylin_family_by_id_or_binaries() {
 /// honest line for the person.
 #[test]
 fn ukui_session_recognized_but_unsupported() {
-    use rexon_core::system::{detect_current_de, unsupported_desktop_name, unsupported_desktop_notice};
+    use rexon_core::system::{
+        detect_current_de, unsupported_desktop_name, unsupported_desktop_notice,
+    };
     for (xdg, session, wayland) in [
         ("UKUI", "ukui", false),
         ("UKUI", "kylin-wlcom", true),
@@ -162,17 +186,28 @@ fn ukui_session_recognized_but_unsupported() {
         ("", "ukui", false),
         ("", "kylin-wlcom", true),
     ] {
-        assert_eq!(detect_current_de(xdg, session, wayland).as_deref(), Some("ukui"), "{xdg:?} / {session:?}");
+        assert_eq!(
+            detect_current_de(xdg, session, wayland).as_deref(),
+            Some("ukui"),
+            "{xdg:?} / {session:?}"
+        );
     }
     assert!(!list_de_ids().contains(&"ukui"), "UKUI пока не в каталоге");
-    assert_eq!(rexon_core::de_customization::de_from_id("ukui"), None, "не тайловый и не MATE");
+    assert_eq!(
+        rexon_core::de_customization::de_from_id("ukui"),
+        None,
+        "не тайловый и не MATE"
+    );
     assert!(!rexon_core::qt_desktops::TILING_IDS.contains(&"ukui"));
     assert_eq!(unsupported_desktop_name("ukui"), Some("UKUI"));
     assert_eq!(unsupported_desktop_name("mate"), None);
     assert_eq!(unsupported_desktop_notice("kde"), None);
     let _lang = i18n_pin::en();
     let notice = unsupported_desktop_notice("ukui").unwrap();
-    assert!(notice.contains("UKUI") && notice.contains("doesn't support"), "{notice}");
+    assert!(
+        notice.contains("UKUI") && notice.contains("doesn't support"),
+        "{notice}"
+    );
 }
 
 #[test]
@@ -188,9 +223,17 @@ fn de_database_matches_python() {
         for (fam, pkgs) in entry.packages {
             packages.insert(fam.as_str().to_string(), json!(pkgs));
         }
-        assert_eq!(Value::Object(packages), want["packages"], "{de_id}: packages");
+        assert_eq!(
+            Value::Object(packages),
+            want["packages"],
+            "{de_id}: packages"
+        );
         let fam_order: Vec<&str> = entry.packages.iter().map(|(f, _)| f.as_str()).collect();
-        assert_eq!(json!(fam_order), want["packages_order"], "{de_id}: порядок семейств");
+        assert_eq!(
+            json!(fam_order),
+            want["packages_order"],
+            "{de_id}: порядок семейств"
+        );
         assert_eq!(json!(entry.aur), want["aur"], "{de_id}: aur");
         assert_eq!(
             json!(entry.check_package),
@@ -217,7 +260,10 @@ fn de_database_matches_python() {
 /// the same way the interface shows them (`description_text`/`compositor_text`,
 /// load — as the `CpuLoad` label).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn de_meta_matches_python_in_russian() {
     let _lang = i18n_pin::ru();
     let fx = db_fx();
@@ -235,12 +281,17 @@ fn de_meta_english_has_no_russian() {
     let _lang = i18n_pin::en();
     let text = serde_json::to_string(DE_META).unwrap();
     assert!(
-        !text.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+        !text
+            .chars()
+            .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
         "русское в английской мете столов: {text}"
     );
     let kde = DE_META.iter().find(|m| m.id == "kde").unwrap();
     assert_eq!(kde.cpu_usage.label(), "Medium");
-    assert_eq!(kde.description_text(), "A powerful, customizable desktop with beautiful effects");
+    assert_eq!(
+        kde.description_text(),
+        "A powerful, customizable desktop with beautiful effects"
+    );
 }
 
 #[test]
@@ -311,7 +362,10 @@ fn package_group_query_only_where_groups_exist() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    for case in fx["group_query"]["commands"].as_array().expect("commands[]") {
+    for case in fx["group_query"]["commands"]
+        .as_array()
+        .expect("commands[]")
+    {
         let label = case["label"].as_str().unwrap();
         let family = PkgFamily::from_value(case["family"].as_str().unwrap()).unwrap();
         let got = package_group_query(family, case["group"].as_str().unwrap());
@@ -324,7 +378,11 @@ fn package_group_query_only_where_groups_exist() {
                 assert_eq!(json!(q.cmd.argv), case["argv"], "{label}: argv");
                 assert_eq!(json!(q.binary), case["binary"], "{label}: бинарь");
                 assert_eq!(json!(q.cmd.lang_c), case["lang_c"], "{label}: LANG=C");
-                assert_eq!(json!(q.cmd.timeout_secs), case["timeout"], "{label}: таймаут");
+                assert_eq!(
+                    json!(q.cmd.timeout_secs),
+                    case["timeout"],
+                    "{label}: таймаут"
+                );
             }
         }
     }
@@ -366,7 +424,10 @@ fn expand_groups_uses_the_single_parser() {
             // Order-preserving dedup is already `expand_groups`'s job.
             Some(members) => {
                 let mut seen = HashSet::new();
-                members.into_iter().filter(|m| seen.insert(m.clone())).collect()
+                members
+                    .into_iter()
+                    .filter(|m| seen.insert(m.clone()))
+                    .collect()
             }
             None => asked.clone(),
         };
@@ -421,7 +482,9 @@ fn foreign_packages_query_only_where_origin_is_known() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    let cases = fx["foreign_query"]["commands"].as_array().expect("commands[]");
+    let cases = fx["foreign_query"]["commands"]
+        .as_array()
+        .expect("commands[]");
     assert!(!cases.is_empty(), "фикстура кейсов пуста");
     for case in cases {
         let label = case["label"].as_str().unwrap();
@@ -435,7 +498,11 @@ fn foreign_packages_query_only_where_origin_is_known() {
                 assert_eq!(json!(q.cmd.argv), case["argv"], "{label}: argv");
                 assert_eq!(json!(q.binary), case["binary"], "{label}: бинарь");
                 assert_eq!(json!(q.cmd.lang_c), case["lang_c"], "{label}: LANG=C");
-                assert_eq!(json!(q.cmd.timeout_secs), case["timeout"], "{label}: таймаут");
+                assert_eq!(
+                    json!(q.cmd.timeout_secs),
+                    case["timeout"],
+                    "{label}: таймаут"
+                );
             }
         }
     }
@@ -451,7 +518,9 @@ fn file_owner_queries_only_where_format_is_known() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    let cases = fx["file_owner_query"]["commands"].as_array().expect("commands[]");
+    let cases = fx["file_owner_query"]["commands"]
+        .as_array()
+        .expect("commands[]");
     assert!(!cases.is_empty(), "фикстура кейсов пуста");
     for case in cases {
         let label = case["label"].as_str().unwrap();
@@ -490,12 +559,13 @@ fn file_owner_queries_batch_by_the_engine_limit() {
         .collect();
     let qs = file_owner_queries(PkgFamily::Arch, &paths).expect("Arch отвечает");
     assert_eq!(qs.len(), 2, "201 путь — две пачки");
-    assert_eq!(qs[0].cmd.argv.len(), 2 + FILE_OWNER_BATCH, "первая пачка полная");
+    assert_eq!(
+        qs[0].cmd.argv.len(),
+        2 + FILE_OWNER_BATCH,
+        "первая пачка полная"
+    );
     assert_eq!(qs[1].cmd.argv.len(), 2 + 1, "во второй остаток");
-    let seen: Vec<String> = qs
-        .iter()
-        .flat_map(|q| q.cmd.argv[2..].to_vec())
-        .collect();
+    let seen: Vec<String> = qs.iter().flat_map(|q| q.cmd.argv[2..].to_vec()).collect();
     assert_eq!(seen, paths, "пути не потерялись и не переставились");
     // Exactly the boundary: there must be no extra empty batch.
     let exact = file_owner_queries(PkgFamily::Arch, &paths[..FILE_OWNER_BATCH]).unwrap();
@@ -539,10 +609,18 @@ fn sync_repo_cmd_only_where_repos_are_separate() {
 #[test]
 fn every_known_overlay_can_be_synced() {
     for (de_id, overlay) in GENTOO_OVERLAYS {
-        assert_eq!(gentoo_overlay_for(de_id), Some(*overlay), "{de_id}: таблица");
+        assert_eq!(
+            gentoo_overlay_for(de_id),
+            Some(*overlay),
+            "{de_id}: таблица"
+        );
         let argv = sync_repo_cmd(PkgFamily::Gentoo, overlay)
             .unwrap_or_else(|| panic!("{de_id}: overlay '{overlay}' движок не берёт"));
-        assert_eq!(argv.last().map(String::as_str), Some(*overlay), "{de_id}: имя");
+        assert_eq!(
+            argv.last().map(String::as_str),
+            Some(*overlay),
+            "{de_id}: имя"
+        );
     }
 }
 
@@ -554,7 +632,9 @@ fn gentoo_overlay_tool_install_cmd_matches_golden() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    let cases = fx["gentoo_overlay_tool"]["commands"].as_array().expect("commands[]");
+    let cases = fx["gentoo_overlay_tool"]["commands"]
+        .as_array()
+        .expect("commands[]");
     assert!(!cases.is_empty(), "фикстура кейсов пуста");
     assert_eq!(
         json!(GENTOO_OVERLAY_TOOL_PACKAGE),
@@ -607,7 +687,9 @@ fn install_argv_matches_golden() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    let cases = fx["install_argv"]["commands"].as_array().expect("commands[]");
+    let cases = fx["install_argv"]["commands"]
+        .as_array()
+        .expect("commands[]");
     assert!(!cases.is_empty(), "фикстура кейсов пуста");
     for case in cases {
         let label = case["label"].as_str().unwrap();
@@ -636,15 +718,28 @@ fn install_argv_has_no_table_of_its_own() {
     let _lang = i18n_pin::en();
     let packages = vec!["mpv".to_string()];
     for family in [
-        PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-        PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Nix,
-        PkgFamily::Solus, PkgFamily::Clear, PkgFamily::Alt, PkgFamily::Unknown,
+        PkgFamily::Arch,
+        PkgFamily::Debian,
+        PkgFamily::Fedora,
+        PkgFamily::Suse,
+        PkgFamily::Gentoo,
+        PkgFamily::Alpine,
+        PkgFamily::Void,
+        PkgFamily::Nix,
+        PkgFamily::Solus,
+        PkgFamily::Clear,
+        PkgFamily::Alt,
+        PkgFamily::Unknown,
     ] {
         let fam = family.as_str();
         let Ok(base) = install_cmd(family, &packages) else {
             // UNKNOWN: no command in any helper state.
             assert_eq!(install_argv(family, &packages, false), None, "{fam}: сырой");
-            assert_eq!(install_argv(family, &packages, true), None, "{fam}: именованный");
+            assert_eq!(
+                install_argv(family, &packages, true),
+                None,
+                "{fam}: именованный"
+            );
             continue;
         };
         // NixOS installs into the user profile — pkexec would be a mistake here.
@@ -683,9 +778,18 @@ fn install_argv_has_no_table_of_its_own() {
 #[test]
 fn install_argv_refuses_empty_package_list() {
     for family in [
-        PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-        PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Nix,
-        PkgFamily::Solus, PkgFamily::Clear, PkgFamily::Alt, PkgFamily::Unknown,
+        PkgFamily::Arch,
+        PkgFamily::Debian,
+        PkgFamily::Fedora,
+        PkgFamily::Suse,
+        PkgFamily::Gentoo,
+        PkgFamily::Alpine,
+        PkgFamily::Void,
+        PkgFamily::Nix,
+        PkgFamily::Solus,
+        PkgFamily::Clear,
+        PkgFamily::Alt,
+        PkgFamily::Unknown,
     ] {
         for avail in [false, true] {
             assert_eq!(
@@ -727,7 +831,10 @@ fn required_by_outside_matches_python() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    for case in fx["required_by_outside"].as_array().expect("required_by_outside[]") {
+    for case in fx["required_by_outside"]
+        .as_array()
+        .expect("required_by_outside[]")
+    {
         let label = case["label"].as_str().unwrap();
         let family = PkgFamily::from_value(case["family"].as_str().unwrap()).unwrap();
         let candidate: HashSet<String> = str_vec(&case["candidate"]).into_iter().collect();
@@ -751,7 +858,10 @@ fn filter_removable_matches_python() {
     // (`system_plan::retarget_helper_paths`).
     let _lang = i18n_pin::ru();
     let fx = installer_fx();
-    for case in fx["filter_removable"].as_array().expect("filter_removable[]") {
+    for case in fx["filter_removable"]
+        .as_array()
+        .expect("filter_removable[]")
+    {
         let label = case["label"].as_str().unwrap();
         let family = PkgFamily::from_value(case["family"].as_str().unwrap()).unwrap();
         let packages = str_vec(&case["packages"]);
@@ -765,7 +875,10 @@ fn filter_removable_matches_python() {
 /// Without pkexec everything privileged silently fails — the message about it
 /// is one for the whole project and carries the package name for the current distro.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn polkit_missing_message_matches_python() {
     // The reference is the original's Russian texts: checked via po/ru.po.
     let _lang = i18n_pin::ru();
@@ -820,15 +933,33 @@ fn detects_every_installable_desktop() {
     }
     // Pantheon is recognised even without Wayland, and by the session name (X11
     // «Classic Session» — pantheon, Wayland «Secure Session» — pantheon-wayland).
-    assert_eq!(detect_current_de("Pantheon", "pantheon", false).as_deref(), Some("pantheon"));
-    assert_eq!(detect_current_de("", "pantheon-wayland", false).as_deref(), Some("pantheon"));
+    assert_eq!(
+        detect_current_de("Pantheon", "pantheon", false).as_deref(),
+        Some("pantheon")
+    );
+    assert_eq!(
+        detect_current_de("", "pantheon-wayland", false).as_deref(),
+        Some("pantheon")
+    );
     // Deepin: deepin 20, the Treeland Wayland session and the X11 session name.
-    assert_eq!(detect_current_de("Deepin", "", false).as_deref(), Some("deepin"));
-    assert_eq!(detect_current_de("Treeland", "treeland", true).as_deref(), Some("deepin"));
-    assert_eq!(detect_current_de("", "deepin", false).as_deref(), Some("deepin"));
+    assert_eq!(
+        detect_current_de("Deepin", "", false).as_deref(),
+        Some("deepin")
+    );
+    assert_eq!(
+        detect_current_de("Treeland", "treeland", true).as_deref(),
+        Some("deepin")
+    );
+    assert_eq!(
+        detect_current_de("", "deepin", false).as_deref(),
+        Some("deepin")
+    );
     // River from the login screen without the startup init: `XDG_CURRENT_DESKTOP`
     // is empty, but the login screen names the session after the `river.desktop` file.
-    assert_eq!(detect_current_de("", "river", true).as_deref(), Some("river"));
+    assert_eq!(
+        detect_current_de("", "river", true).as_deref(),
+        Some("river")
+    );
     // Not a single desktop from the database is forgotten.
     for de_id in list_de_ids() {
         assert!(
@@ -844,23 +975,53 @@ fn detect_handles_case_and_session_fallback() {
     use rexon_core::system::detect_current_de;
 
     assert_eq!(detect_current_de("kde", "", false).as_deref(), Some("kde"));
-    assert_eq!(detect_current_de("KDE:plasma", "", false).as_deref(), Some("kde"));
-    assert_eq!(detect_current_de("ubuntu:GNOME", "", false).as_deref(), Some("gnome"));
+    assert_eq!(
+        detect_current_de("KDE:plasma", "", false).as_deref(),
+        Some("kde")
+    );
+    assert_eq!(
+        detect_current_de("ubuntu:GNOME", "", false).as_deref(),
+        Some("gnome")
+    );
     // Budgie declares itself together with GNOME — Budgie must win.
-    assert_eq!(detect_current_de("Budgie:GNOME", "", false).as_deref(), Some("budgie"));
+    assert_eq!(
+        detect_current_de("Budgie:GNOME", "", false).as_deref(),
+        Some("budgie")
+    );
     // The session name as the fallback (on Plasma it is exactly "plasma").
-    assert_eq!(detect_current_de("", "plasma", false).as_deref(), Some("kde"));
-    assert_eq!(detect_current_de("", "gnome-xorg", false).as_deref(), Some("gnome"));
-    assert_eq!(detect_current_de("", "cinnamon", false).as_deref(), Some("cinnamon-mint"));
+    assert_eq!(
+        detect_current_de("", "plasma", false).as_deref(),
+        Some("kde")
+    );
+    assert_eq!(
+        detect_current_de("", "gnome-xorg", false).as_deref(),
+        Some("gnome")
+    );
+    assert_eq!(
+        detect_current_de("", "cinnamon", false).as_deref(),
+        Some("cinnamon-mint")
+    );
     // An unfamiliar compositor on Wayland — returned as is, not «don't know».
     // (river no longer fits for this: since 30.09 it is in the shared table.)
-    assert_eq!(detect_current_de("hikari", "", true).as_deref(), Some("hikari"));
+    assert_eq!(
+        detect_current_de("hikari", "", true).as_deref(),
+        Some("hikari")
+    );
     assert_eq!(detect_current_de("hikari", "", false), None);
     // river, wayfire and labwc are recognised even without Wayland and by the
     // session name — the wallpaper engine knew them, now the shared table does.
-    assert_eq!(detect_current_de("river", "", false).as_deref(), Some("river"));
-    assert_eq!(detect_current_de("labwc:wlroots", "", false).as_deref(), Some("labwc"));
-    assert_eq!(detect_current_de("", "wayfire", false).as_deref(), Some("wayfire"));
+    assert_eq!(
+        detect_current_de("river", "", false).as_deref(),
+        Some("river")
+    );
+    assert_eq!(
+        detect_current_de("labwc:wlroots", "", false).as_deref(),
+        Some("labwc")
+    );
+    assert_eq!(
+        detect_current_de("", "wayfire", false).as_deref(),
+        Some("wayfire")
+    );
     assert_eq!(detect_current_de("", "", false), None);
 }
 
@@ -889,7 +1050,10 @@ fn de_package_sets_do_not_pull_foreign_desktops() {
 
     // Package → what is wrong with it.
     const PULLS_FOREIGN_DESKTOP: &[(&str, &str)] = &[
-        ("vala-panel-appmenu", "общий пакет: тянет budgie-desktop и vala-panel"),
+        (
+            "vala-panel-appmenu",
+            "общий пакет: тянет budgie-desktop и vala-panel",
+        ),
         ("vala-panel-appmenu-budgie", "тянет budgie-desktop"),
         ("vala-panel-appmenu-valapanel", "тянет vala-panel"),
     ];
@@ -897,8 +1061,14 @@ fn de_package_sets_do_not_pull_foreign_desktops() {
     // Packages Rexon does not install, with the reason (see the MATE entry of
     // `system::DE_DATABASE`).
     const NOT_INSTALLED: &[(&str, &str)] = &[
-        ("brisk-menu", "abandoned, the MATE Menu takes its place (24.11.2026)"),
-        ("mate-layouts", "broken GSettings schema — bring back after a fixed release (25.11.2026)"),
+        (
+            "brisk-menu",
+            "abandoned, the MATE Menu takes its place (24.11.2026)",
+        ),
+        (
+            "mate-layouts",
+            "broken GSettings schema — bring back after a fixed release (25.11.2026)",
+        ),
     ];
 
     let mut sets: Vec<(String, Vec<String>)> = Vec::new();
@@ -920,7 +1090,10 @@ fn de_package_sets_do_not_pull_foreign_desktops() {
     for family in ["arch", "debian", "fedora", "suse"] {
         sets.push((
             format!("MATE panel layout parts ({family})"),
-            rexon_core::mate_panel::all_part_packages(family).iter().map(|p| p.to_string()).collect(),
+            rexon_core::mate_panel::all_part_packages(family)
+                .iter()
+                .map(|p| p.to_string())
+                .collect(),
         ));
     }
 
@@ -929,7 +1102,10 @@ fn de_package_sets_do_not_pull_foreign_desktops() {
     let gtk_greeter_used = sets
         .iter()
         .any(|(_, pkgs)| pkgs.iter().any(|p| p == "lightdm-gtk-greeter"));
-    assert!(gtk_greeter_used, "в наборах нет lightdm-gtk-greeter — пересмотреть сторож");
+    assert!(
+        gtk_greeter_used,
+        "в наборах нет lightdm-gtk-greeter — пересмотреть сторож"
+    );
 
     let mut bad = Vec::new();
     for (where_, pkgs) in &sets {
@@ -950,11 +1126,17 @@ fn de_package_sets_do_not_pull_foreign_desktops() {
     // The MATE global menu — exactly its own part and the menu registrar.
     let mate_aur = get_aur_packages("mate", PkgFamily::Arch);
     for p in ["vala-panel-appmenu-mate", "vala-panel-appmenu-registrar"] {
-        assert!(mate_aur.iter().any(|x| x == p), "MATE без {p}: {mate_aur:?}");
+        assert!(
+            mate_aur.iter().any(|x| x == p),
+            "MATE без {p}: {mate_aur:?}"
+        );
     }
     // The Mint look stays: themes and icons are in place.
     let mint_aur = get_aur_packages("cinnamon-mint", PkgFamily::Arch);
     for p in ["mint-themes", "mint-y-icons", "mint-x-icons"] {
-        assert!(mint_aur.iter().any(|x| x == p), "Cinnamon без {p}: {mint_aur:?}");
+        assert!(
+            mint_aur.iter().any(|x| x == p),
+            "Cinnamon без {p}: {mint_aur:?}"
+        );
     }
 }

@@ -36,6 +36,7 @@ use std::sync::OnceLock;
 
 use khronos_egl as egl;
 
+use smithay_client_toolkit::reexports::client as wayland_client;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_compositor, delegate_layer, delegate_output, delegate_registry,
@@ -50,7 +51,6 @@ use smithay_client_toolkit::{
         WaylandSurface,
     },
 };
-use smithay_client_toolkit::reexports::client as wayland_client;
 use wayland_client::{
     globals::registry_queue_init,
     protocol::{wl_output, wl_surface},
@@ -524,22 +524,11 @@ impl OutputHandler for State {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.output_state
     }
-    fn new_output(
-        &mut self,
-        _c: &Connection,
-        qh: &QueueHandle<Self>,
-        output: wl_output::WlOutput,
-    ) {
+    fn new_output(&mut self, _c: &Connection, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
         self.add_view(qh, output);
         self.debug_report("+выход");
     }
-    fn update_output(
-        &mut self,
-        _c: &Connection,
-        _q: &QueueHandle<Self>,
-        _o: wl_output::WlOutput,
-    ) {
-    }
+    fn update_output(&mut self, _c: &Connection, _q: &QueueHandle<Self>, _o: wl_output::WlOutput) {}
     fn output_destroyed(
         &mut self,
         _c: &Connection,
@@ -697,14 +686,14 @@ fn main() {
 
 fn run(args: Args) -> Result<(), String> {
     // --- Wayland ---
-    let conn = Connection::connect_to_env()
-        .map_err(|e| format!("нет подключения к Wayland: {e}"))?;
+    let conn =
+        Connection::connect_to_env().map_err(|e| format!("нет подключения к Wayland: {e}"))?;
     let (globals, mut event_queue) =
         registry_queue_init::<State>(&conn).map_err(|e| format!("registry init: {e}"))?;
     let qh = event_queue.handle();
 
-    let compositor = CompositorState::bind(&globals, &qh)
-        .map_err(|e| format!("нет wl_compositor: {e}"))?;
+    let compositor =
+        CompositorState::bind(&globals, &qh).map_err(|e| format!("нет wl_compositor: {e}"))?;
     let layer_shell = LayerShell::bind(&globals, &qh)
         .map_err(|e| format!("нет wlr-layer-shell (нужен KWin/wlroots): {e}"))?;
     let output_state = OutputState::new(&globals, &qh);
@@ -715,8 +704,8 @@ fn run(args: Args) -> Result<(), String> {
 
     // --- EGL: display/config/context (no surface yet) ---
     let egl_instance = egl::Instance::new(egl::Static);
-    let egl_display = unsafe { egl_instance.get_display(display_ptr) }
-        .ok_or("EGL: get_display вернул None")?;
+    let egl_display =
+        unsafe { egl_instance.get_display(display_ptr) }.ok_or("EGL: get_display вернул None")?;
     let (maj, min) = egl_instance
         .initialize(egl_display)
         .map_err(|e| format!("EGL initialize: {e:?}"))?;
@@ -811,8 +800,8 @@ fn run(args: Args) -> Result<(), String> {
     }
 
     // Load the video.
-    let cpath = CString::new(args.video.clone())
-        .map_err(|_| "путь к видео содержит NUL".to_string())?;
+    let cpath =
+        CString::new(args.video.clone()).map_err(|_| "путь к видео содержит NUL".to_string())?;
     // The command name is a C string literal (`c"…"`): the terminating NUL is added by
     // the compiler itself, there is no need to append it to a byte string by hand.
     let load_cmd: [*const c_char; 3] = [c"loadfile".as_ptr(), cpath.as_ptr(), ptr::null()];
@@ -930,11 +919,7 @@ fn create_egl_context(
 }
 
 // Draws the current mpv frame into the surface of one output.
-fn render_view(
-    state: &mut State,
-    mpv_gl: *mut mpv::mpv_render_context,
-    idx: usize,
-) {
+fn render_view(state: &mut State, mpv_gl: *mut mpv::mpv_render_context, idx: usize) {
     let egl = EGL.get().expect("EGL");
     if !state.make_current_view(idx) {
         return;

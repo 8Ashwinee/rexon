@@ -26,15 +26,16 @@ use serde_json::Value;
 /// and the order (including skipping records without a link) match Python
 /// `_fetch_owned`.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn parse_owned_matches_python() {
     let _lang = i18n_pin::ru();
-    let raw: Value =
-        serde_json::from_str(include_str!("golden/steam_owned_raw.json")).unwrap();
+    let raw: Value = serde_json::from_str(include_str!("golden/steam_owned_raw.json")).unwrap();
     let got = parse_owned_backgrounds(&raw);
 
-    let cases: Value =
-        serde_json::from_str(include_str!("golden/steam_owned_cases.json")).unwrap();
+    let cases: Value = serde_json::from_str(include_str!("golden/steam_owned_cases.json")).unwrap();
     let want = cases["parsed"].as_array().unwrap();
 
     assert_eq!(got.len(), want.len(), "число фонов (пропуск без ссылки)");
@@ -44,8 +45,18 @@ fn parse_owned_matches_python() {
         assert_eq!(g.name, w["name"].as_str().unwrap(), "name {}", g.id);
         assert_eq!(g.game, w["game"].as_str().unwrap(), "game {}", g.id);
         assert_eq!(g.url, w["url"].as_str().unwrap(), "url {}", g.id);
-        assert_eq!(g.preview, w["preview"].as_str().unwrap(), "preview {}", g.id);
-        assert_eq!(g.animated, w["animated"].as_bool().unwrap(), "animated {}", g.id);
+        assert_eq!(
+            g.preview,
+            w["preview"].as_str().unwrap(),
+            "preview {}",
+            g.id
+        );
+        assert_eq!(
+            g.animated,
+            w["animated"].as_bool().unwrap(),
+            "animated {}",
+            g.id
+        );
     }
 }
 
@@ -71,11 +82,13 @@ fn empty_response_yields_empty() {
 /// they have `data: null`, and here we only check that Python returned an
 /// empty list.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn broken_owned_responses_match_python() {
     let _lang = i18n_pin::ru();
-    let cases: Value =
-        serde_json::from_str(include_str!("golden/steam_owned_cases.json")).unwrap();
+    let cases: Value = serde_json::from_str(include_str!("golden/steam_owned_cases.json")).unwrap();
     let broken = cases["broken"].as_array().expect("секция broken");
     assert!(broken.len() >= 12, "батарея кейсов не должна усохнуть");
 
@@ -91,7 +104,12 @@ fn broken_owned_responses_match_python() {
         assert_eq!(got.len(), want.len(), "[{name}] число фонов");
         for (g, w) in got.iter().zip(want) {
             assert_eq!(g.id, w["id"].as_str().unwrap(), "[{name}] id");
-            assert_eq!(g.name, w["name"].as_str().unwrap(), "[{name}] name {}", g.id);
+            assert_eq!(
+                g.name,
+                w["name"].as_str().unwrap(),
+                "[{name}] name {}",
+                g.id
+            );
             assert_eq!(g.url, w["url"].as_str().unwrap(), "[{name}] url {}", g.id);
             assert_eq!(
                 g.preview,

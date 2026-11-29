@@ -246,7 +246,12 @@ impl SystemIo for FakeIo {
     ) -> Option<RunOut> {
         let r = self.session.clone()?;
         self.priv_ops.borrow_mut().push(op.clone());
-        Some(RunOut { outcome: r.outcome, returncode: r.returncode, stdout: r.stdout, stderr: r.stderr })
+        Some(RunOut {
+            outcome: r.outcome,
+            returncode: r.returncode,
+            stdout: r.stdout,
+            stderr: r.stderr,
+        })
     }
 
     fn exists(&self, path: &str) -> bool {
@@ -342,7 +347,9 @@ impl SystemIo for FakeIo {
 
     fn write_text(&self, path: &str, content: &str) -> Result<(), String> {
         let r = self.resolve(path);
-        self.log.borrow_mut().push(Op("write_text".into(), r.clone()));
+        self.log
+            .borrow_mut()
+            .push(Op("write_text".into(), r.clone()));
         if self.readonly.contains(&r) {
             return Err("Permission denied".to_string());
         }
@@ -373,7 +380,10 @@ impl SystemIo for FakeIo {
 /// A CachyOS (Arch) machine — the common base of half the checks.
 fn arch() -> FakeIo {
     FakeIo::new()
-        .file("/etc/os-release", "ID=cachyos\nID_LIKE=arch\nNAME=CachyOS\n")
+        .file(
+            "/etc/os-release",
+            "ID=cachyos\nID_LIKE=arch\nNAME=CachyOS\n",
+        )
         .tool("pacman")
 }
 
@@ -421,7 +431,10 @@ fn is_pkg_installed_reads_return_code() {
     let _lang = i18n_pin::en();
     let io = arch()
         .reply("pacman -Q bash", Reply::ok("bash 5.2\n"))
-        .reply("pacman -Q nope", Reply::failed(1, "", "error: package not found"));
+        .reply(
+            "pacman -Q nope",
+            Reply::failed(1, "", "error: package not found"),
+        );
     let ex = SystemExec::new(&io);
     assert!(ex.is_pkg_installed("bash"));
     assert!(!ex.is_pkg_installed("nope"));
@@ -433,10 +446,19 @@ fn is_pkg_installed_reads_return_code() {
 fn repo_target_exists_tells_no_from_cannot_ask() {
     let _lang = i18n_pin::en();
     let io = arch()
-        .reply("pacman -Si libplasma", Reply::ok("Repository : extra\nVersion : 6.5\n"))
-        .reply("pacman -Si plasma-framework", Reply::failed(1, "", "error: target not found"));
+        .reply(
+            "pacman -Si libplasma",
+            Reply::ok("Repository : extra\nVersion : 6.5\n"),
+        )
+        .reply(
+            "pacman -Si plasma-framework",
+            Reply::failed(1, "", "error: target not found"),
+        );
     let ex = SystemExec::new(&io);
-    assert_eq!(ex.repo_target_exists("libplasma", PkgFamily::Arch), Some(true));
+    assert_eq!(
+        ex.repo_target_exists("libplasma", PkgFamily::Arch),
+        Some(true)
+    );
     assert_eq!(
         ex.repo_target_exists("plasma-framework", PkgFamily::Arch),
         Some(false)
@@ -461,7 +483,11 @@ fn polkit_missing_named_once_with_package_hint() {
     let logs = ex.logs();
     assert_eq!(logs.len(), 1, "объяснение пишется РОВНО один раз: {logs:?}");
     assert!(logs[0].contains("Не найден pkexec"), "{}", logs[0]);
-    assert!(logs[0].contains("polkit"), "имя пакета для Arch: {}", logs[0]);
+    assert!(
+        logs[0].contains("polkit"),
+        "имя пакета для Arch: {}",
+        logs[0]
+    );
 }
 
 #[test]
@@ -570,7 +596,10 @@ fn dm_symlink_target_alive() {
     let ex = SystemExec::new(&io);
     assert_eq!(
         ex.dm_symlink_target(),
-        (Some("/usr/lib/systemd/system/sddm.service".to_string()), true)
+        (
+            Some("/usr/lib/systemd/system/sddm.service".to_string()),
+            true
+        )
     );
     assert_eq!(ex.active_login_manager(), "sddm");
     // The symlink is alive → `systemctl is-enabled` is not asked at all.
@@ -589,7 +618,10 @@ fn dm_symlink_target_dangling_is_named() {
     let ex = SystemExec::new(&io);
     assert_eq!(
         ex.dm_symlink_target(),
-        (Some("/usr/lib/systemd/system/sddm.service".to_string()), false)
+        (
+            Some("/usr/lib/systemd/system/sddm.service".to_string()),
+            false
+        )
     );
 }
 
@@ -689,9 +721,10 @@ fn display_manager_present_true_without_systemd() {
 #[test]
 fn display_manager_present_from_enabled_unit() {
     let _lang = i18n_pin::en();
-    let io = arch()
-        .tool("systemctl")
-        .reply("systemctl is-enabled greetd.service", Reply::ok("enabled\n"));
+    let io = arch().tool("systemctl").reply(
+        "systemctl is-enabled greetd.service",
+        Reply::ok("enabled\n"),
+    );
     assert!(SystemExec::new(&io).display_manager_present());
 }
 
@@ -709,9 +742,10 @@ fn plymouth_theme(io: FakeIo, name: &str) -> FakeIo {
 #[test]
 fn detect_plymouth_theme_from_binary() {
     let _lang = i18n_pin::en();
-    let io = arch()
-        .tool("plymouth-set-default-theme")
-        .reply("plymouth-set-default-theme", Reply::ok("cachyos-bootanimation\n"));
+    let io = arch().tool("plymouth-set-default-theme").reply(
+        "plymouth-set-default-theme",
+        Reply::ok("cachyos-bootanimation\n"),
+    );
     assert_eq!(
         SystemExec::new(&io).detect_plymouth_theme().as_deref(),
         Some("cachyos-bootanimation")
@@ -848,12 +882,19 @@ fn reset_plymouth_reports_pkexec_denial() {
         .reply("plymouth-set-default-theme", Reply::ok("aeroshell-boot\n"))
         .reply(
             "pkexec sh -c set -e; plymouth-set-default-theme bgrt -R",
-            Reply::failed(126, "", "Error executing command as another user: Not authorized"),
+            Reply::failed(
+                126,
+                "",
+                "Error executing command as another user: Not authorized",
+            ),
         );
     let (ok, msg) = SystemExec::new(&io).reset_plymouth_to_default(Some("bgrt"));
     assert!(!ok);
     // No terminal command for the person (27.11.2026).
-    assert!(msg.contains("Try again") && !msg.contains("plymouth-set-default-theme"), "{msg}");
+    assert!(
+        msg.contains("Try again") && !msg.contains("plymouth-set-default-theme"),
+        "{msg}"
+    );
 }
 
 #[test]
@@ -923,7 +964,9 @@ fn sddm_read_current_theme_last_wins() {
     let _lang = i18n_pin::en();
     let io = sddm_machine();
     assert_eq!(
-        SystemExec::new(&io).sddm_read_current_theme(FAKE_CONF_D).as_deref(),
+        SystemExec::new(&io)
+            .sddm_read_current_theme(FAKE_CONF_D)
+            .as_deref(),
         Some("Se7enAero"),
         "поздний файл перекрывает ранние"
     );
@@ -934,7 +977,10 @@ fn sddm_reset_plan_keeps_kde_and_user_files() {
     let _lang = i18n_pin::en();
     let io = sddm_machine();
     let p = SystemExec::new(&io).sddm_reset_plan(FAKE_CONF_D);
-    assert_eq!(p.to_remove, vec!["10-wackyideas.conf", "zz-rexon-theme.conf"]);
+    assert_eq!(
+        p.to_remove,
+        vec!["10-wackyideas.conf", "zz-rexon-theme.conf"]
+    );
     assert_eq!(p.default_theme.as_deref(), Some("breeze"));
 }
 
@@ -957,7 +1003,12 @@ fn apply_sddm_reset_executes_exactly_the_shown_plan() {
     assert!(ok, "{msg}");
     assert_eq!(removed, p.to_remove);
     assert!(msg.contains("breeze"), "{msg}");
-    assert_eq!(io.commands().len(), 1, "ровно один pkexec: {:?}", io.commands());
+    assert_eq!(
+        io.commands().len(),
+        1,
+        "ровно один pkexec: {:?}",
+        io.commands()
+    );
 }
 
 #[test]
@@ -977,7 +1028,10 @@ fn reset_sddm_reports_failure_with_manual_command() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn reset_sddm_denial_shows_manual_command() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -991,7 +1045,10 @@ fn reset_sddm_denial_shows_manual_command() {
     let (ok, msg, removed) = SystemExec::new(&io).reset_sddm_to_default(FAKE_CONF_D);
     assert!(!ok);
     assert!(removed.is_empty());
-    assert!(msg.contains("Пароль администратора не подтверждён"), "{msg}");
+    assert!(
+        msg.contains("Пароль администратора не подтверждён"),
+        "{msg}"
+    );
     // No terminal command for the person (27.11.2026).
     assert!(!msg.contains("sudo "), "{msg}");
 }
@@ -1121,7 +1178,11 @@ fn remove_plasma_forks_one_pkexec_in_fixed_order() {
         .into_iter()
         .filter(|c| c.starts_with("pkexec"))
         .collect();
-    assert_eq!(pkexecs.len(), 1, "один пароль на всю транзакцию: {pkexecs:?}");
+    assert_eq!(
+        pkexecs.len(),
+        1,
+        "один пароль на всю транзакцию: {pkexecs:?}"
+    );
 }
 
 /// The window removes exactly the set it showed the person: the package
@@ -1147,11 +1208,18 @@ fn remove_plasma_forks_takes_the_shown_set_without_asking_again() {
         !cmds.iter().any(|c| c == "pacman -Qq"),
         "показанный набор опрошен заново: {cmds:?}"
     );
-    assert_eq!(cmds.iter().filter(|c| c.starts_with("pkexec")).count(), 1, "{cmds:?}");
+    assert_eq!(
+        cmds.iter().filter(|c| c.starts_with("pkexec")).count(),
+        1,
+        "{cmds:?}"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn remove_plasma_forks_memoizes_repo_probe() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1166,7 +1234,10 @@ fn remove_plasma_forks_memoizes_repo_probe() {
     let ex = SystemExec::new(&io);
     let (ok, msg) = ex.remove_plasma_forks(None);
     assert!(!ok);
-    assert!(msg.contains("Пароль администратора не подтверждён"), "{msg}");
+    assert!(
+        msg.contains("Пароль администратора не подтверждён"),
+        "{msg}"
+    );
     // No terminal command for the person (27.11.2026).
     assert!(!msg.contains("sudo "), "{msg}");
     let si = io
@@ -1174,7 +1245,10 @@ fn remove_plasma_forks_memoizes_repo_probe() {
         .into_iter()
         .filter(|c| c == "pacman -Si libplasma")
         .count();
-    assert_eq!(si, 1, "проба репозитория спрошена {si} раз(а) вместо одного");
+    assert_eq!(
+        si, 1,
+        "проба репозитория спрошена {si} раз(а) вместо одного"
+    );
 }
 
 // ============================================================================
@@ -1291,8 +1365,14 @@ fn guard_only_pkexec_changes_system() {
             "[Theme]\nCurrent=Se7enAero\n",
         )
         .reply("plymouth-set-default-theme", Reply::ok("aeroshell-boot\n"))
-        .reply("pacman -Q cachyos-plymouth-bootanimation", Reply::failed(1, "", ""))
-        .reply(&format!("pkexec sh -c set -e; {fork_shell}"), Reply::ok("ok\n"))
+        .reply(
+            "pacman -Q cachyos-plymouth-bootanimation",
+            Reply::failed(1, "", ""),
+        )
+        .reply(
+            &format!("pkexec sh -c set -e; {fork_shell}"),
+            Reply::ok("ok\n"),
+        )
         .reply(
             "pkexec sh -c set -e; plymouth-set-default-theme bgrt -R",
             Reply::ok(""),
@@ -1339,7 +1419,10 @@ fn guard_idempotent_resets_run_nothing() {
             "[Theme]\nCurrent=breeze\n",
         )
         .reply("plymouth-set-default-theme", Reply::ok("bgrt\n"))
-        .reply("pacman -Q cachyos-plymouth-bootanimation", Reply::failed(1, "", ""));
+        .reply(
+            "pacman -Q cachyos-plymouth-bootanimation",
+            Reply::failed(1, "", ""),
+        );
 
     let ex = SystemExec::new(&io);
     let (ok, msg) = ex.reset_plymouth_to_default(None);
@@ -1377,7 +1460,10 @@ fn plasma() -> FakeIo {
         .tool("kwriteconfig6")
         .file(BACKUP, "org.kde.oxygen.desktop\n")
         .reply("pacman -Qq", Reply::ok("bash\nplasma-desktop\n"))
-        .reply(&format!("plasma-apply-lookandfeel -a {SAVED_THEME}"), Reply::ok(""))
+        .reply(
+            &format!("plasma-apply-lookandfeel -a {SAVED_THEME}"),
+            Reply::ok(""),
+        )
         .reply("plasma-apply-colorscheme BreezeDark", Reply::ok(""))
 }
 
@@ -1436,7 +1522,11 @@ fn recover_kde_refuses_on_foreign_desktop() {
     assert_eq!(rc, 1, "чужой рабочий стол — это неудача, а не тихий ноль");
     assert_eq!(said.len(), 3, "{said:?}");
     assert!(said[0].contains("только KDE Plasma"), "{}", said[0]);
-    assert!(said[1].contains("GNOME"), "имя чужого стола названо: {}", said[1]);
+    assert!(
+        said[1].contains("GNOME"),
+        "имя чужого стола названо: {}",
+        said[1]
+    );
     assert!(
         io.commands().is_empty() && io.written().is_empty(),
         "на чужом рабочем столе не запускается и не пишется НИЧЕГО: {:?}",
@@ -1463,7 +1553,10 @@ fn recover_kde_full_route_order() {
     let _lang = i18n_pin::en();
     let io = plasma()
         .file(APPLETSRC, LAYOUT_CLEAN)
-        .file("/cfg/Kvantum/kvantum.kvconfig", "[General]\ntheme=SevenAero\n")
+        .file(
+            "/cfg/Kvantum/kvantum.kvconfig",
+            "[General]\ntheme=SevenAero\n",
+        )
         .dir("/usr/share/wallpapers/Next")
         .tool("dbus-send")
         .reply(
@@ -1499,9 +1592,16 @@ fn recover_kde_full_route_order() {
     assert_eq!(cmds[2], "plasma-apply-colorscheme BreezeDark");
     // The wallpaper is rewritten for ONE desktop: the «Folder View» applet in the panel
     // does not count as a desktop (fix of the original).
-    let wallpaper: Vec<&String> = cmds.iter().filter(|c| c.contains("wallpaperplugin")).collect();
+    let wallpaper: Vec<&String> = cmds
+        .iter()
+        .filter(|c| c.contains("wallpaperplugin"))
+        .collect();
     assert_eq!(wallpaper.len(), 1, "{cmds:?}");
-    assert!(wallpaper[0].contains("Containments --group 2"), "{}", wallpaper[0]);
+    assert!(
+        wallpaper[0].contains("Containments --group 2"),
+        "{}",
+        wallpaper[0]
+    );
     // It ends with a plasmashell restart — otherwise what was written is picked up
     // only at the next login.
     assert_eq!(
@@ -1511,7 +1611,10 @@ fn recover_kde_full_route_order() {
             "systemctl --user restart plasma-plasmashell.service".to_string(),
         ]
     );
-    assert!(io.written().is_empty(), "на исправной машине ничего не переписывается");
+    assert!(
+        io.written().is_empty(),
+        "на исправной машине ничего не переписывается"
+    );
 }
 
 /// The theme did not apply — the route exits with failure RIGHT AWAY and goes no further:
@@ -1540,10 +1643,14 @@ fn recover_kde_stops_when_theme_fails() {
 fn recover_kde_names_missing_plasma_tool() {
     let _lang = i18n_pin::en();
     let mut io = plasma();
-    io.replies.remove(&format!("plasma-apply-lookandfeel -a {SAVED_THEME}"));
+    io.replies
+        .remove(&format!("plasma-apply-lookandfeel -a {SAVED_THEME}"));
     let (rc, said) = recover(&io);
     assert_eq!(rc, 1);
-    assert_eq!(said.last().unwrap(), rexon_core::app::LOOKANDFEEL_MISSING_LINE);
+    assert_eq!(
+        said.last().unwrap(),
+        rexon_core::app::LOOKANDFEEL_MISSING_LINE
+    );
 }
 
 /// Plasma forks are named BEFORE the reset, together with the full rollback command.
@@ -1576,27 +1683,37 @@ fn recover_kde_warns_about_plasma_forks_first() {
 fn recover_kde_strips_fork_applets_and_keeps_backup() {
     // The words compared are Russian — as the original printed them (the `po/ru.po` catalog).
     let _lang = i18n_pin::ru();
-    let io = plasma().file(APPLETSRC, LAYOUT_FORKED).dir("/usr/share/wallpapers");
+    let io = plasma()
+        .file(APPLETSRC, LAYOUT_FORKED)
+        .dir("/usr/share/wallpapers");
     let (rc, said) = recover(&io);
     assert_eq!(rc, 0);
     assert!(
-        said.iter().any(|l| l == rexon_core::app::PANEL_AGGRESSIVE_LINE),
+        said.iter()
+            .any(|l| l == rexon_core::app::PANEL_AGGRESSIVE_LINE),
         "следы форка обязаны включить чистку раскладки: {said:?}"
     );
     assert!(
-        said.iter().any(|l| l.contains("убраны сломанные виджеты от замен Plasma: 1")),
+        said.iter()
+            .any(|l| l.contains("убраны сломанные виджеты от замен Plasma: 1")),
         "{said:?}"
     );
 
     let written = io.written();
     assert_eq!(
         written.iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
-        vec![APPLETSRC, "/cfg/plasma-org.kde.plasma.desktop-appletsrc.rexon-bak"],
+        vec![
+            APPLETSRC,
+            "/cfg/plasma-org.kde.plasma.desktop-appletsrc.rexon-bak"
+        ],
         "маршрут пишет РОВНО два файла: новую раскладку и копию старой"
     );
     let (_, new_layout) = written.iter().find(|(p, _)| p == APPLETSRC).unwrap();
     assert!(!new_layout.contains("sevenstart"), "{new_layout}");
-    assert!(new_layout.contains("org.kde.panel"), "панель на месте: {new_layout}");
+    assert!(
+        new_layout.contains("org.kde.panel"),
+        "панель на месте: {new_layout}"
+    );
     // A full `--resetLayout` was not called: the surgery succeeded, and the
     // user's widgets survived.
     assert!(
@@ -1618,7 +1735,8 @@ fn recover_kde_says_when_layout_cannot_be_rewritten() {
         .tool("lookandfeeltool");
     let (_rc, said) = recover(&io);
     assert!(
-        said.iter().any(|l| l.contains("Не удалось переписать панель")),
+        said.iter()
+            .any(|l| l.contains("Не удалось переписать панель")),
         "{said:?}"
     );
     // Traces of the fork remained → the full layout reset kicks in.
@@ -1636,7 +1754,9 @@ fn recover_kde_says_when_layout_cannot_be_rewritten() {
 #[test]
 fn recover_kde_names_missing_lookandfeeltool() {
     let _lang = i18n_pin::en();
-    let io = plasma().file(APPLETSRC, LAYOUT_FORKED).readonly_path(APPLETSRC);
+    let io = plasma()
+        .file(APPLETSRC, LAYOUT_FORKED)
+        .readonly_path(APPLETSRC);
     let (_rc, said) = recover(&io);
     assert!(
         said.iter()
@@ -1656,8 +1776,14 @@ fn guard_sddm_reset_shows_the_plan_it_executes() {
     let _lang = i18n_pin::ru();
     let io = plasma()
         .tool("pkexec")
-        .file("/etc/sddm.conf.d/zz-rexon-theme.conf", "[Theme]\nCurrent=Sweet\n")
-        .file("/etc/sddm.conf.d/kde_settings.conf", "[Theme]\nCurrent=breeze\n");
+        .file(
+            "/etc/sddm.conf.d/zz-rexon-theme.conf",
+            "[Theme]\nCurrent=Sweet\n",
+        )
+        .file(
+            "/etc/sddm.conf.d/kde_settings.conf",
+            "[Theme]\nCurrent=breeze\n",
+        );
     let ex = SystemExec::new(&io);
     let mut said: Vec<String> = Vec::new();
     ex.reset_sddm_step(&mut |s| said.push(s.to_string()));
@@ -1677,8 +1803,14 @@ fn guard_sddm_reset_shows_the_plan_it_executes() {
         .into_iter()
         .find(|c| c.contains("rm -f"))
         .unwrap_or_else(|| panic!("удаление не запускалось: {:?}", io.commands()));
-    assert!(removal.starts_with("pkexec "), "root-ное только через pkexec: {removal}");
-    assert!(removal.contains("/etc/sddm.conf.d/zz-rexon-theme.conf"), "{removal}");
+    assert!(
+        removal.starts_with("pkexec "),
+        "root-ное только через pkexec: {removal}"
+    );
+    assert!(
+        removal.contains("/etc/sddm.conf.d/zz-rexon-theme.conf"),
+        "{removal}"
+    );
     assert!(!removal.contains("kde_settings.conf"), "{removal}");
     assert_eq!(
         io.lists_of("/etc/sddm.conf.d"),
@@ -1722,7 +1854,12 @@ fn kwin_reconfigure_falls_back_to_qdbus() {
         );
     let ex = SystemExec::new(&io);
     assert!(ex.kwin_reconfigure(), "{:?}", io.commands());
-    assert_eq!(io.commands().len(), 2, "пробуются ОБА бинаря: {:?}", io.commands());
+    assert_eq!(
+        io.commands().len(),
+        2,
+        "пробуются ОБА бинаря: {:?}",
+        io.commands()
+    );
 }
 
 /// The bus could not be reached at all — the edit went into the file, and the person is
@@ -1734,8 +1871,14 @@ fn kwin_reconfigure_failure_is_named_in_log() {
     let ex = SystemExec::new(&io);
     let mut said: Vec<String> = Vec::new();
     ex.reset_kwin_theme_effects(&mut |s| said.push(s.to_string()));
-    assert_eq!(said, vec![rexon_core::app::KWIN_EFFECTS_RESET_LINE.to_string()]);
-    assert_eq!(ex.logs(), vec![rexon_core::app::KWIN_RECONFIGURE_FAILED_LOG.to_string()]);
+    assert_eq!(
+        said,
+        vec![rexon_core::app::KWIN_EFFECTS_RESET_LINE.to_string()]
+    );
+    assert_eq!(
+        ex.logs(),
+        vec![rexon_core::app::KWIN_RECONFIGURE_FAILED_LOG.to_string()]
+    );
 }
 
 /// ⛔ BOUNDARY WATCHDOG. During the whole emergency rollback not a single
@@ -1748,8 +1891,14 @@ fn guard_recover_kde_touches_only_what_it_promised() {
         .tool("pkexec")
         .tool("dbus-send")
         .file(APPLETSRC, LAYOUT_FORKED)
-        .file("/etc/sddm.conf.d/zz-rexon-theme.conf", "[Theme]\nCurrent=Sweet\n")
-        .file("/cfg/Kvantum/kvantum.kvconfig", "[General]\ntheme=SevenAero\n")
+        .file(
+            "/etc/sddm.conf.d/zz-rexon-theme.conf",
+            "[Theme]\nCurrent=Sweet\n",
+        )
+        .file(
+            "/cfg/Kvantum/kvantum.kvconfig",
+            "[General]\ntheme=SevenAero\n",
+        )
         .dir("/usr/share/wallpapers/Next");
     let (rc, _said) = recover(&io);
     assert_eq!(rc, 0);
@@ -1761,15 +1910,15 @@ fn guard_recover_kde_touches_only_what_it_promised() {
             !root_level || head == "pkexec",
             "системное меняется только через pkexec: {cmd}"
         );
-        assert!(!cmd.contains("sudo "), "своего повышения прав здесь нет: {cmd}");
+        assert!(
+            !cmd.contains("sudo "),
+            "своего повышения прав здесь нет: {cmd}"
+        );
     }
     let touched: Vec<String> = io.written().into_iter().map(|(p, _)| p).collect();
     assert_eq!(
         touched,
-        vec![
-            APPLETSRC.to_string(),
-            format!("{APPLETSRC}.rexon-bak"),
-        ],
+        vec![APPLETSRC.to_string(), format!("{APPLETSRC}.rexon-bak"),],
         "маршрут пишет своими руками только раскладку панели"
     );
 }
@@ -1781,15 +1930,33 @@ struct SandboxIo {
 }
 
 impl SystemIo for SandboxIo {
-    fn exists(&self, path: &str) -> bool { rexon_core::system_exec::LiveSystemIo.exists(path) }
-    fn is_file(&self, path: &str) -> bool { rexon_core::system_exec::LiveSystemIo.is_file(path) }
-    fn is_dir(&self, path: &str) -> bool { rexon_core::system_exec::LiveSystemIo.is_dir(path) }
-    fn is_executable(&self, _: &str) -> bool { false }
-    fn realpath(&self, path: &str) -> Option<String> { rexon_core::system_exec::LiveSystemIo.realpath(path) }
-    fn read_text(&self, path: &str) -> Option<String> { rexon_core::system_exec::LiveSystemIo.read_text(path) }
-    fn list_dir(&self, dir: &str) -> Option<Vec<String>> { rexon_core::system_exec::LiveSystemIo.list_dir(dir) }
-    fn which(&self, _: &str) -> bool { false }
-    fn run(&self, _: &[String], _: Option<u64>, _: bool) -> RunOut { RunOut::missing() }
+    fn exists(&self, path: &str) -> bool {
+        rexon_core::system_exec::LiveSystemIo.exists(path)
+    }
+    fn is_file(&self, path: &str) -> bool {
+        rexon_core::system_exec::LiveSystemIo.is_file(path)
+    }
+    fn is_dir(&self, path: &str) -> bool {
+        rexon_core::system_exec::LiveSystemIo.is_dir(path)
+    }
+    fn is_executable(&self, _: &str) -> bool {
+        false
+    }
+    fn realpath(&self, path: &str) -> Option<String> {
+        rexon_core::system_exec::LiveSystemIo.realpath(path)
+    }
+    fn read_text(&self, path: &str) -> Option<String> {
+        rexon_core::system_exec::LiveSystemIo.read_text(path)
+    }
+    fn list_dir(&self, dir: &str) -> Option<Vec<String>> {
+        rexon_core::system_exec::LiveSystemIo.list_dir(dir)
+    }
+    fn which(&self, _: &str) -> bool {
+        false
+    }
+    fn run(&self, _: &[String], _: Option<u64>, _: bool) -> RunOut {
+        RunOut::missing()
+    }
     fn env(&self, name: &str) -> String {
         match name {
             "HOME" => self.home.clone(),
@@ -1797,7 +1964,9 @@ impl SystemIo for SandboxIo {
             _ => String::new(),
         }
     }
-    fn which_path(&self, _: &str) -> Option<String> { None }
+    fn which_path(&self, _: &str) -> Option<String> {
+        None
+    }
     fn write_text(&self, path: &str, content: &str) -> Result<(), String> {
         rexon_core::system_exec::LiveSystemIo.write_text(path, content)
     }
@@ -1826,7 +1995,14 @@ fn font_reset_strips_every_rexon_layer_on_real_files() {
     let _ = fs::remove_dir_all(&root);
     let home = root.join("home");
     let cfg = home.join(".config");
-    for dir in ["gtk-3.0", "gtk-4.0", "qt6ct", "qt5ct", "fontconfig", "cosmic/com.system76.CosmicTk/v1"] {
+    for dir in [
+        "gtk-3.0",
+        "gtk-4.0",
+        "qt6ct",
+        "qt5ct",
+        "fontconfig",
+        "cosmic/com.system76.CosmicTk/v1",
+    ] {
         fs::create_dir_all(cfg.join(dir)).unwrap();
     }
     let theme = root.join("theme/gtk-4.0/gtk.css");
@@ -1851,18 +2027,25 @@ fn font_reset_strips_every_rexon_layer_on_real_files() {
     // Our layers — with the same functions the «Fonts» page writes with.
     struct Files(std::path::PathBuf);
     impl FontFileIo for Files {
-        fn read(&self, rel: &str) -> Option<String> { fs::read_to_string(self.0.join(rel)).ok() }
+        fn read(&self, rel: &str) -> Option<String> {
+            fs::read_to_string(self.0.join(rel)).ok()
+        }
         fn link_target(&self, rel: &str) -> Option<String> {
             let p = self.0.join(rel);
-            fs::symlink_metadata(&p).ok()?.file_type().is_symlink().then(|| {
-                fs::canonicalize(&p).unwrap().to_string_lossy().into_owned()
-            })
+            fs::symlink_metadata(&p)
+                .ok()?
+                .file_type()
+                .is_symlink()
+                .then(|| fs::canonicalize(&p).unwrap().to_string_lossy().into_owned())
         }
     }
     let base = cfg.to_string_lossy().into_owned();
     let files = Files(cfg.clone());
     let write = |file: FontFile| {
-        for w in file.file_writes(&base, &files, "Fira Sans", 9).expect("слой пишется") {
+        for w in file
+            .file_writes(&base, &files, "Fira Sans", 9)
+            .expect("слой пишется")
+        {
             let p = cfg.join(&w.rel_path);
             if w.replace_link {
                 fs::remove_file(&p).unwrap();
@@ -1873,51 +2056,105 @@ fn font_reset_strips_every_rexon_layer_on_real_files() {
     };
     for version in ["3.0", "4.0"] {
         for target in ["small", "menu"] {
-            write(FontFile::GtkCss { version: version.into(), target: target.into() });
+            write(FontFile::GtkCss {
+                version: version.into(),
+                target: target.into(),
+            });
         }
     }
     for tool in ["qt6ct", "qt5ct"] {
-        write(FontFile::QtCtQss { tool: tool.into(), target: "toolbar".into() });
+        write(FontFile::QtCtQss {
+            tool: tool.into(),
+            target: "toolbar".into(),
+        });
     }
-    write(FontFile::CosmicTk { key: "interface_font".into() });
-    let fc = qs::fontconfig_with_block(None, &qs::fontconfig_block(&qs::FontRendering::default(), Some(120))).unwrap();
+    write(FontFile::CosmicTk {
+        key: "interface_font".into(),
+    });
+    let fc = qs::fontconfig_with_block(
+        None,
+        &qs::fontconfig_block(&qs::FontRendering::default(), Some(120)),
+    )
+    .unwrap();
     fs::write(cfg.join("fontconfig/fonts.conf"), fc).unwrap();
     let xr = qs::xresources_with_dpi(Some("Xcursor.size: 24\n"), Some(120)).unwrap();
     fs::write(home.join(".Xresources"), xr).unwrap();
 
     // The layers are in place — otherwise there is nothing to check.
-    assert!(fs::read_to_string(cfg.join("gtk-3.0/gtk.css")).unwrap().contains("Rexon: fonts"));
-    assert!(!fs::symlink_metadata(cfg.join("gtk-4.0/gtk.css")).unwrap().file_type().is_symlink());
+    assert!(fs::read_to_string(cfg.join("gtk-3.0/gtk.css"))
+        .unwrap()
+        .contains("Rexon: fonts"));
+    assert!(!fs::symlink_metadata(cfg.join("gtk-4.0/gtk.css"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
     assert!(cfg.join("qt6ct/qss/rexon-fonts.qss").exists());
-    assert!(fs::read_to_string(cfg.join("qt5ct/qt5ct.conf")).unwrap().contains("rexon-fonts.qss"));
-    assert!(fs::read_to_string(home.join(".Xresources")).unwrap().contains("Xft.dpi"));
+    assert!(fs::read_to_string(cfg.join("qt5ct/qt5ct.conf"))
+        .unwrap()
+        .contains("rexon-fonts.qss"));
+    assert!(fs::read_to_string(home.join(".Xresources"))
+        .unwrap()
+        .contains("Xft.dpi"));
     assert!(cosmic.join("interface_font").exists());
 
-    let io = SandboxIo { home: home.to_string_lossy().into_owned() };
+    let io = SandboxIo {
+        home: home.to_string_lossy().into_owned(),
+    };
     let ex = SystemExec::new(&io);
     let mut said = Vec::new();
     ex.reset_kde_fonts(&mut |s| said.push(s.to_string()));
     assert!(ex.logs().is_empty(), "{:?}", ex.logs());
 
-    assert_eq!(fs::read_to_string(cfg.join("gtk-3.0/gtk.css")).unwrap(), gtk3_foreign);
+    assert_eq!(
+        fs::read_to_string(cfg.join("gtk-3.0/gtk.css")).unwrap(),
+        gtk3_foreign
+    );
     let gtk4 = cfg.join("gtk-4.0/gtk.css");
-    assert!(fs::symlink_metadata(&gtk4).unwrap().file_type().is_symlink(), "снова ссылка на тему");
-    assert_eq!(fs::canonicalize(&gtk4).unwrap(), fs::canonicalize(&theme).unwrap());
+    assert!(
+        fs::symlink_metadata(&gtk4)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "снова ссылка на тему"
+    );
+    assert_eq!(
+        fs::canonicalize(&gtk4).unwrap(),
+        fs::canonicalize(&theme).unwrap()
+    );
     assert!(!cfg.join("qt6ct/qss/rexon-fonts.qss").exists());
     assert!(!cfg.join("qt5ct/qss/rexon-fonts.qss").exists());
     let qt6 = fs::read_to_string(cfg.join("qt6ct/qt6ct.conf")).unwrap();
-    assert_eq!(qs::qtct_conf_stylesheets(&qt6), vec!["/usr/share/qt6ct/qss/fusion-fixes.qss".to_string()]);
+    assert_eq!(
+        qs::qtct_conf_stylesheets(&qt6),
+        vec!["/usr/share/qt6ct/qss/fusion-fixes.qss".to_string()]
+    );
     assert!(qt6.contains("style=Fusion"));
     let qt5 = fs::read_to_string(cfg.join("qt5ct/qt5ct.conf")).unwrap();
-    assert!(qs::qtct_conf_stylesheets(&qt5).is_empty() && qt5.contains("style=Fusion"), "{qt5}");
-    assert!(!cfg.join("fontconfig/fonts.conf").exists(), "fonts.conf заводили мы — убран");
-    assert_eq!(fs::read_to_string(home.join(".Xresources")).unwrap(), "Xcursor.size: 24\n");
+    assert!(
+        qs::qtct_conf_stylesheets(&qt5).is_empty() && qt5.contains("style=Fusion"),
+        "{qt5}"
+    );
+    assert!(
+        !cfg.join("fontconfig/fonts.conf").exists(),
+        "fonts.conf заводили мы — убран"
+    );
+    assert_eq!(
+        fs::read_to_string(home.join(".Xresources")).unwrap(),
+        "Xcursor.size: 24\n"
+    );
     assert!(!cosmic.join("interface_font").exists());
-    assert_eq!(fs::read_to_string(cosmic.join("monospace_font")).unwrap(), cosmic_foreign, "чужой шрифт COSMIC цел");
+    assert_eq!(
+        fs::read_to_string(cosmic.join("monospace_font")).unwrap(),
+        cosmic_foreign,
+        "чужой шрифт COSMIC цел"
+    );
 
     // A second reset touches nothing.
     assert_eq!(ex.reset_font_layers(), 0);
-    assert_eq!(fs::read_to_string(home.join(".Xresources")).unwrap(), "Xcursor.size: 24\n");
+    assert_eq!(
+        fs::read_to_string(home.join(".Xresources")).unwrap(),
+        "Xcursor.size: 24\n"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -1936,7 +2173,10 @@ fn active_login_manager_opt_reads_symlink_then_units() {
         SystemExec::new(&live).active_login_manager_opt().as_deref(),
         Some("plasmalogin")
     );
-    assert!(live.commands().is_empty(), "живой симлинк решает без systemctl");
+    assert!(
+        live.commands().is_empty(),
+        "живой симлинк решает без systemctl"
+    );
 
     // A dangling symlink and nothing enabled — "we do not know", without "sddm".
     let dangling = arch()
@@ -1944,9 +2184,16 @@ fn active_login_manager_opt_reads_symlink_then_units() {
         .link(DM_LINK, "/usr/lib/systemd/system/sddm.service");
     let ex = SystemExec::new(&dangling);
     assert_eq!(ex.active_login_manager_opt(), None);
-    assert_eq!(ex.active_login_manager(), "sddm", "прежний ответ не изменился");
+    assert_eq!(
+        ex.active_login_manager(),
+        "sddm",
+        "прежний ответ не изменился"
+    );
     assert!(
-        dangling.commands().iter().all(|c| c.starts_with("systemctl is-enabled ")),
+        dangling
+            .commands()
+            .iter()
+            .all(|c| c.starts_with("systemctl is-enabled ")),
         "только чтение состояния юнитов: {:?}",
         dangling.commands()
     );
@@ -1959,26 +2206,42 @@ fn installed_login_managers_scan_unit_dirs() {
     let io = arch()
         .file("/usr/lib/systemd/system/sddm.service", alias)
         .file("/usr/lib/systemd/system/lightdm.service", alias)
-        .file("/usr/lib/systemd/system/cosmic-greeter-daemon.service", "[Install]\nWantedBy=multi-user.target\n")
+        .file(
+            "/usr/lib/systemd/system/cosmic-greeter-daemon.service",
+            "[Install]\nWantedBy=multi-user.target\n",
+        )
         .file("/usr/lib/systemd/system/getty@.service", alias)
         .file("/usr/lib/systemd/system/lemurs.service", alias)
-        .file("/usr/lib/systemd/system/sshd.service", "[Install]\nWantedBy=multi-user.target\n")
+        .file(
+            "/usr/lib/systemd/system/sshd.service",
+            "[Install]\nWantedBy=multi-user.target\n",
+        )
         .file("/dev/null", "")
         .dir("/etc/systemd/system")
         // A mask does not hide the packaged lightdm in the list.
         .link("/etc/systemd/system/lightdm.service", "/dev/null")
         .link(DM_LINK, "/usr/lib/systemd/system/sddm.service");
     let ex = SystemExec::new(&io);
-    assert_eq!(ex.installed_login_managers(), vec!["sddm", "lightdm", "lemurs"]);
+    assert_eq!(
+        ex.installed_login_managers(),
+        vec!["sddm", "lightdm", "lemurs"]
+    );
     assert!(io.commands().is_empty(), "список строится без команд");
-    assert_eq!(io.reads_of("/usr/lib/systemd/system/getty@.service"), 0, "шаблоны не читаются");
+    assert_eq!(
+        io.reads_of("/usr/lib/systemd/system/getty@.service"),
+        0,
+        "шаблоны не читаются"
+    );
 }
 
 #[test]
 fn dm_switch_backend_from_probes() {
     let _lang = i18n_pin::en();
     let io = arch().tool("systemctl").dir("/run/systemd/system");
-    assert_eq!(SystemExec::new(&io).dm_switch_backend(), plan::DmSwitchBackend::Systemd);
+    assert_eq!(
+        SystemExec::new(&io).dm_switch_backend(),
+        plan::DmSwitchBackend::Systemd
+    );
     assert!(io.commands().is_empty(), "пробы — без команд");
 
     let debian = FakeIo::new()
@@ -1987,23 +2250,37 @@ fn dm_switch_backend_from_probes() {
         .tool("systemctl")
         .dir("/run/systemd/system")
         .file("/etc/X11/default-display-manager", "/usr/sbin/gdm3\n");
-    assert_eq!(SystemExec::new(&debian).dm_switch_backend(), plan::DmSwitchBackend::SystemdDebian);
+    assert_eq!(
+        SystemExec::new(&debian).dm_switch_backend(),
+        plan::DmSwitchBackend::SystemdDebian
+    );
 
     let suse = FakeIo::new()
-        .file("/etc/os-release", "ID=opensuse-tumbleweed\nID_LIKE=\"opensuse suse\"\n")
+        .file(
+            "/etc/os-release",
+            "ID=opensuse-tumbleweed\nID_LIKE=\"opensuse suse\"\n",
+        )
         .tool("zypper")
         .tool("systemctl")
         .dir("/run/systemd/system")
-        .file("/usr/lib/systemd/system/display-manager.service", "[Service]\nExecStart=/usr/lib/X11/display-manager start\n")
+        .file(
+            "/usr/lib/systemd/system/display-manager.service",
+            "[Service]\nExecStart=/usr/lib/X11/display-manager start\n",
+        )
         .link(DM_LINK, "/usr/lib/systemd/system/display-manager.service")
         .file("/usr/lib/X11/displaymanagers/sddm", "")
-        .link("/etc/alternatives/default-displaymanager", "/usr/lib/X11/displaymanagers/sddm");
+        .link(
+            "/etc/alternatives/default-displaymanager",
+            "/usr/lib/X11/displaymanagers/sddm",
+        );
     assert_eq!(
         SystemExec::new(&suse).dm_switch_backend(),
         plan::DmSwitchBackend::SystemdSuseAlternatives
     );
 
-    let artix = arch().tool("rc-update").file("/etc/conf.d/display-manager", "DISPLAYMANAGER=\"sddm\"\n");
+    let artix = arch()
+        .tool("rc-update")
+        .file("/etc/conf.d/display-manager", "DISPLAYMANAGER=\"sddm\"\n");
     assert_eq!(
         SystemExec::new(&artix).dm_switch_backend(),
         plan::DmSwitchBackend::Unsupported("OpenRC".into())
@@ -2016,8 +2293,14 @@ fn lightdm_greeters_and_session_read_only() {
     let io = arch()
         .tool("lightdm")
         .tool("slick-greeter")
-        .file("/usr/share/xgreeters/lightdm-slick-greeter.desktop", "[Desktop Entry]\nName=Slick Greeter\nExec=slick-greeter\n")
-        .file("/usr/share/xgreeters/lightdm-gtk-greeter.desktop", "[Desktop Entry]\nName=LightDM GTK Greeter\nExec=lightdm-gtk-greeter\n")
+        .file(
+            "/usr/share/xgreeters/lightdm-slick-greeter.desktop",
+            "[Desktop Entry]\nName=Slick Greeter\nExec=slick-greeter\n",
+        )
+        .file(
+            "/usr/share/xgreeters/lightdm-gtk-greeter.desktop",
+            "[Desktop Entry]\nName=LightDM GTK Greeter\nExec=lightdm-gtk-greeter\n",
+        )
         .reply(
             "lightdm --show-config",
             // LightDM prints the config to stderr.
@@ -2031,7 +2314,10 @@ fn lightdm_greeters_and_session_read_only() {
     let ex = SystemExec::new(&io);
     let ids: Vec<String> = ex.lightdm_greeters().into_iter().map(|g| g.id).collect();
     assert_eq!(ids, vec!["lightdm-slick-greeter"], "у GTK нет программы");
-    assert_eq!(ex.lightdm_greeter_session().as_deref(), Some("lightdm-slick-greeter"));
+    assert_eq!(
+        ex.lightdm_greeter_session().as_deref(),
+        Some("lightdm-slick-greeter")
+    );
     assert_eq!(io.commands(), vec!["lightdm --show-config"]);
 }
 
@@ -2040,7 +2326,9 @@ fn lightdm_greeters_and_session_read_only() {
 /// cosmic-greeter are installed. No helpers — the test adds them.
 fn owner_like_machine() -> FakeIo {
     let sys = "/usr/lib/systemd/system";
-    let alias = |exec: &str| format!("[Service]\nExecStart={exec}\n[Install]\nAlias=display-manager.service\n");
+    let alias = |exec: &str| {
+        format!("[Service]\nExecStart={exec}\n[Install]\nAlias=display-manager.service\n")
+    };
     let mut io = arch()
         .tool("systemctl")
         .dir("/run/systemd/system")
@@ -2073,10 +2361,18 @@ fn owner_like_machine() -> FakeIo {
         .file("/usr/lib/sysusers.d/greetd.conf", "u greeter - \"greetd greeter user\" - /bin/bash\n")
         .file("/usr/share/xsessions/mate.desktop", "")
         .file("/usr/share/wayland-sessions/plasma.desktop", "");
-    for pam in ["/usr/lib/pam.d/plasmalogin", "/etc/pam.d/sddm", "/etc/pam.d/lightdm", "/etc/pam.d/greetd"] {
+    for pam in [
+        "/usr/lib/pam.d/plasmalogin",
+        "/etc/pam.d/sddm",
+        "/etc/pam.d/lightdm",
+        "/etc/pam.d/greetd",
+    ] {
         io = io.file(pam, "");
     }
-    io.reply("lightdm --show-config", Reply::ok("   [Seat:*]\nA  session-wrapper=/etc/lightdm/Xsession\n"))
+    io.reply(
+        "lightdm --show-config",
+        Reply::ok("   [Seat:*]\nA  session-wrapper=/etc/lightdm/Xsession\n"),
+    )
 }
 
 /// Wehrwolfmann's machine in a stand-in FS: plasmalogin is the default; sddm and
@@ -2089,7 +2385,10 @@ fn login_managers_on_owner_like_machine() {
     let io = owner_like_machine();
     let list = SystemExec::new(&io).login_managers();
     let units: Vec<&str> = list.iter().map(|m| m.unit.as_str()).collect();
-    assert_eq!(units, vec!["plasmalogin", "sddm", "lightdm", "greetd", "cosmic-greeter"]);
+    assert_eq!(
+        units,
+        vec!["plasmalogin", "sddm", "lightdm", "greetd", "cosmic-greeter"]
+    );
     let by = |u: &str| list.iter().find(|m| m.unit == u).unwrap();
     assert!(by("plasmalogin").active);
     assert_eq!(list.iter().filter(|m| m.active).count(), 1);
@@ -2097,28 +2396,41 @@ fn login_managers_on_owner_like_machine() {
     assert_eq!(by("sddm").readiness, plan::DmReadiness::Ready);
     assert_eq!(by("cosmic-greeter").readiness, plan::DmReadiness::Ready);
     assert_eq!(by("cosmic-greeter").label, "COSMIC Greeter");
-    assert!(matches!(by("lightdm").readiness, plan::DmReadiness::NeedsGreeterChoice(_)));
-    assert_eq!(by("lightdm").suggested_greeter().unwrap().id, "lightdm-slick-greeter");
+    assert!(matches!(
+        by("lightdm").readiness,
+        plan::DmReadiness::NeedsGreeterChoice(_)
+    ));
+    assert_eq!(
+        by("lightdm").suggested_greeter().unwrap().id,
+        "lightdm-slick-greeter"
+    );
     assert_eq!(
         by("greetd").readiness,
-        plan::DmReadiness::Blocked("greetd is set up for text sign-in — the desktop won't start.".into())
+        plan::DmReadiness::Blocked(
+            "greetd is set up for text sign-in — the desktop won't start.".into()
+        )
     );
     assert!(list.iter().all(|m| m.present && m.warnings.is_empty()));
-    assert_eq!(io.commands(), vec!["lightdm --show-config"], "только чтение");
+    assert_eq!(
+        io.commands(),
+        vec!["lightdm --show-config"],
+        "только чтение"
+    );
 }
 
 #[test]
 fn login_managers_without_systemd_show_only() {
     let _lang = i18n_pin::en();
-    let io = arch()
-        .tool("rc-update")
-        .tool("lightdm")
-        .tool("sddm")
-        .file("/etc/conf.d/display-manager", "DISPLAYMANAGER=\"lightdm\"\n");
+    let io = arch().tool("rc-update").tool("lightdm").tool("sddm").file(
+        "/etc/conf.d/display-manager",
+        "DISPLAYMANAGER=\"lightdm\"\n",
+    );
     let list = SystemExec::new(&io).login_managers();
     let units: Vec<(&str, bool)> = list.iter().map(|m| (m.unit.as_str(), m.active)).collect();
     assert_eq!(units, vec![("sddm", false), ("lightdm", true)]);
-    assert!(list.iter().all(|m| m.readiness == plan::DmReadiness::Unsupported));
+    assert!(list
+        .iter()
+        .all(|m| m.readiness == plan::DmReadiness::Unsupported));
     assert!(io.commands().is_empty());
 }
 
@@ -2136,9 +2448,10 @@ fn is_active(states: &[&str]) -> Reply {
 #[test]
 fn login_screen_view_on_owner_like_machine() {
     let _lang = i18n_pin::en();
-    let io = owner_like_machine()
-        .with_helpers()
-        .reply(IS_ACTIVE_ALL, is_active(&["active", "inactive", "inactive", "inactive", "inactive"]));
+    let io = owner_like_machine().with_helpers().reply(
+        IS_ACTIVE_ALL,
+        is_active(&["active", "inactive", "inactive", "inactive", "inactive"]),
+    );
     let view = SystemExec::new(&io).login_screen_view();
     assert_eq!(view.backend, "systemd");
     assert!(view.switchable);
@@ -2147,28 +2460,50 @@ fn login_screen_view_on_owner_like_machine() {
     assert_eq!(view.rollback, "", "файла с подсказкой нет");
     let by = |u: &str| view.managers.iter().find(|m| m.unit == u).unwrap();
     let main = by("plasmalogin");
-    assert!(main.active && main.running && !main.can_switch, "у основного — метка, а не кнопка");
+    assert!(
+        main.active && main.running && !main.can_switch,
+        "у основного — метка, а не кнопка"
+    );
     assert!(by("sddm").can_switch && by("cosmic-greeter").can_switch);
     assert_eq!(by("sddm").state, "ready");
     assert_eq!(by("sddm").confirm_title, "Make SDDM the login screen?");
     assert!(
-        by("sddm").confirm.contains("sudo systemctl enable --force plasmalogin.service && sudo reboot"),
+        by("sddm")
+            .confirm
+            .contains("sudo systemctl enable --force plasmalogin.service && sudo reboot"),
         "окно подтверждения называет, как вернуть прежний: {}",
         by("sddm").confirm
     );
     let lightdm = by("lightdm");
     assert_eq!(lightdm.state, "needs_greeter");
     assert!(lightdm.can_switch);
-    assert_eq!(lightdm.greeter, "lightdm-slick-greeter", "предвыбор — Slick");
+    assert_eq!(
+        lightdm.greeter, "lightdm-slick-greeter",
+        "предвыбор — Slick"
+    );
     let names: Vec<&str> = lightdm.greeters.iter().map(|g| g.name.as_str()).collect();
     assert_eq!(names, vec!["LightDM GTK Greeter", "Slick Greeter"]);
-    assert!(lightdm.greeters[1].confirm.contains("Greeter: Slick Greeter."));
+    assert!(lightdm.greeters[1]
+        .confirm
+        .contains("Greeter: Slick Greeter."));
     let greetd = by("greetd");
     assert_eq!(greetd.state, "blocked");
     assert!(!greetd.can_switch, "UI запирает кнопку");
-    assert_eq!(greetd.reason, "greetd is set up for text sign-in — the desktop won't start.");
-    assert_eq!(io.commands(), vec!["lightdm --show-config".to_string(), IS_ACTIVE_ALL.to_string()]);
-    assert!(io.commands().iter().all(|c| !c.starts_with("pkexec")), "проба только читает");
+    assert_eq!(
+        greetd.reason,
+        "greetd is set up for text sign-in — the desktop won't start."
+    );
+    assert_eq!(
+        io.commands(),
+        vec![
+            "lightdm --show-config".to_string(),
+            IS_ACTIVE_ALL.to_string()
+        ]
+    );
+    assert!(
+        io.commands().iter().all(|c| !c.starts_with("pkexec")),
+        "проба только читает"
+    );
 }
 
 /// Autologin on the default one: the confirmation window BEFORE the password says what will
@@ -2178,17 +2513,41 @@ fn login_screen_view_warns_about_autologin_before_switch() {
     let _lang = i18n_pin::en();
     let io = owner_like_machine()
         .with_helpers()
-        .file("/etc/plasmalogin.conf", "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n")
-        .reply(IS_ACTIVE_ALL, is_active(&["active", "inactive", "inactive", "inactive", "inactive"]));
+        .file(
+            "/etc/plasmalogin.conf",
+            "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n",
+        )
+        .reply(
+            IS_ACTIVE_ALL,
+            is_active(&["active", "inactive", "inactive", "inactive", "inactive"]),
+        );
     let view = SystemExec::new(&io).login_screen_view();
     let by = |u: &str| view.managers.iter().find(|m| m.unit == u).unwrap();
-    assert!(by("sddm").confirm.contains("Automatic sign-in for alice moves to SDDM as well."), "{}", by("sddm").confirm);
+    assert!(
+        by("sddm")
+            .confirm
+            .contains("Automatic sign-in for alice moves to SDDM as well."),
+        "{}",
+        by("sddm").confirm
+    );
     let lightdm = &by("lightdm").greeters[1].confirm;
-    assert!(lightdm.contains("moves to LightDM") && lightdm.contains("game mode"), "{lightdm}");
+    assert!(
+        lightdm.contains("moves to LightDM") && lightdm.contains("game mode"),
+        "{lightdm}"
+    );
     let cosmic = &by("cosmic-greeter").confirm;
-    assert!(cosmic.contains("Automatic sign-in for alice will be lost"), "{cosmic}");
-    assert!(!by("plasmalogin").confirm.contains("Automatic sign-in"), "у основного — ничего");
-    assert!(io.commands().iter().all(|c| !c.starts_with("pkexec")), "проба только читает");
+    assert!(
+        cosmic.contains("Automatic sign-in for alice will be lost"),
+        "{cosmic}"
+    );
+    assert!(
+        !by("plasmalogin").confirm.contains("Automatic sign-in"),
+        "у основного — ничего"
+    );
+    assert!(
+        io.commands().iter().all(|c| !c.starts_with("pkexec")),
+        "проба только читает"
+    );
 }
 
 #[test]
@@ -2212,12 +2571,18 @@ fn login_screen_view_tells_restart_pending_and_rollback() {
         .with_helpers()
         .link(DM_LINK, "/usr/lib/systemd/system/sddm.service")
         .file(plan::PREVIOUS_DM_FILE, previous)
-        .reply(IS_ACTIVE_ALL, is_active(&["active", "inactive", "inactive", "inactive", "inactive"]));
+        .reply(
+            IS_ACTIVE_ALL,
+            is_active(&["active", "inactive", "inactive", "inactive", "inactive"]),
+        );
     let view = SystemExec::new(&io).login_screen_view();
     let by = |u: &str| view.managers.iter().find(|m| m.unit == u).unwrap();
     assert!(by("sddm").active && !by("sddm").running);
     assert!(by("plasmalogin").running && !by("plasmalogin").active);
-    assert!(by("plasmalogin").can_switch, "вернуть прежний — той же кнопкой");
+    assert!(
+        by("plasmalogin").can_switch,
+        "вернуть прежний — той же кнопкой"
+    );
     assert_eq!(
         view.pending,
         "SDDM becomes the login screen after a restart. Plasma Login Manager is still running now."
@@ -2233,7 +2598,10 @@ fn login_screen_view_without_systemd_shows_command_instead_of_button() {
         .tool("lightdm")
         .tool("sddm")
         .with_helpers()
-        .file("/etc/conf.d/display-manager", "DISPLAYMANAGER=\"lightdm\"\n");
+        .file(
+            "/etc/conf.d/display-manager",
+            "DISPLAYMANAGER=\"lightdm\"\n",
+        );
     let view = SystemExec::new(&io).login_screen_view();
     assert_eq!(view.backend, "other");
     assert!(!view.switchable);
@@ -2241,7 +2609,11 @@ fn login_screen_view_without_systemd_shows_command_instead_of_button() {
     let sddm = view.managers.iter().find(|m| m.unit == "sddm").unwrap();
     assert!(!sddm.can_switch);
     // No terminal command for the person (27.11.2026).
-    assert!(sddm.reason.contains("OpenRC") && !sddm.reason.contains("DISPLAYMANAGER"), "{}", sddm.reason);
+    assert!(
+        sddm.reason.contains("OpenRC") && !sddm.reason.contains("DISPLAYMANAGER"),
+        "{}",
+        sddm.reason
+    );
     assert!(io.commands().is_empty(), "без systemd — ни одной команды");
 }
 
@@ -2250,13 +2622,19 @@ fn login_screen_view_on_immutable_system_has_no_buttons() {
     let _lang = i18n_pin::en();
     let io = owner_like_machine()
         .with_helpers()
-        .file("/etc/os-release", "ID=kinoite\nID_LIKE=fedora\nNAME=Fedora Kinoite\n")
+        .file(
+            "/etc/os-release",
+            "ID=kinoite\nID_LIKE=fedora\nNAME=Fedora Kinoite\n",
+        )
         .tool("rpm-ostree")
         .tool("dnf")
         .reply(IS_ACTIVE_ALL, is_active(&["active"; 5]));
     let view = SystemExec::new(&io).login_screen_view();
     assert!(!view.switchable);
-    assert_eq!(view.note, rexon_core::system_exec::login_manager_immutable_note());
+    assert_eq!(
+        view.note,
+        rexon_core::system_exec::login_manager_immutable_note()
+    );
     assert!(view.managers.iter().all(|m| !m.can_switch));
 }
 
@@ -2275,17 +2653,25 @@ fn login_screen_view_unknown_login_screen_is_listed_without_button() {
     assert_eq!(lemurs.label, "lemurs", "незнакомый — по имени юнита");
     assert_eq!(lemurs.state, "unsupported");
     assert!(!lemurs.can_switch);
-    assert_eq!(lemurs.reason, rexon_core::system_exec::login_manager_cant_switch_reason());
+    assert_eq!(
+        lemurs.reason,
+        rexon_core::system_exec::login_manager_cant_switch_reason()
+    );
 }
 
 // ── «Make default» (G2): a stub executor instead of pkexec ─────────
 
 fn switch_argv(unit: &str, greeter: Option<&str>) -> String {
-    plan::switch_dm_cmd(PkgFamily::Arch, unit, greeter, true).unwrap().join(" ")
+    plan::switch_dm_cmd(PkgFamily::Arch, unit, greeter, true)
+        .unwrap()
+        .join(" ")
 }
 
 fn pkexec_runs(io: &FakeIo) -> Vec<String> {
-    io.commands().into_iter().filter(|c| c.starts_with("pkexec")).collect()
+    io.commands()
+        .into_iter()
+        .filter(|c| c.starts_with("pkexec"))
+        .collect()
 }
 
 /// The core refuses by itself, even if the interface did not lock the button (rule
@@ -2296,17 +2682,51 @@ fn switch_login_manager_refuses_before_password() {
     let io = owner_like_machine().with_helpers();
     let ex = SystemExec::new(&io);
     let cases: Vec<(&str, Option<&str>, String)> = vec![
-        ("greetd", None, plan::login_manager_switch_failed("greetd is set up for text sign-in — the desktop won't start.")),
-        ("plasmalogin", None, "Plasma Login Manager is already the login screen.".into()),
-        ("lightdm", None, "First choose which greeter LightDM should show.".into()),
-        ("lightdm", Some("lightdm-webkit2-greeter"), "First choose which greeter LightDM should show.".into()),
-        ("lightdm", Some("../../bin/sh"), "First choose which greeter LightDM should show.".into()),
-        ("lemurs", None, plan::login_manager_switch_failed("this login screen isn't installed")),
+        (
+            "greetd",
+            None,
+            plan::login_manager_switch_failed(
+                "greetd is set up for text sign-in — the desktop won't start.",
+            ),
+        ),
+        (
+            "plasmalogin",
+            None,
+            "Plasma Login Manager is already the login screen.".into(),
+        ),
+        (
+            "lightdm",
+            None,
+            "First choose which greeter LightDM should show.".into(),
+        ),
+        (
+            "lightdm",
+            Some("lightdm-webkit2-greeter"),
+            "First choose which greeter LightDM should show.".into(),
+        ),
+        (
+            "lightdm",
+            Some("../../bin/sh"),
+            "First choose which greeter LightDM should show.".into(),
+        ),
+        (
+            "lemurs",
+            None,
+            plan::login_manager_switch_failed("this login screen isn't installed"),
+        ),
     ];
     for (unit, greeter, want) in cases {
-        assert_eq!(ex.switch_login_manager(unit, greeter), (false, want), "{unit} {greeter:?}");
+        assert_eq!(
+            ex.switch_login_manager(unit, greeter),
+            (false, want),
+            "{unit} {greeter:?}"
+        );
     }
-    assert!(pkexec_runs(&io).is_empty(), "ни одного pkexec: {:?}", io.commands());
+    assert!(
+        pkexec_runs(&io).is_empty(),
+        "ни одного pkexec: {:?}",
+        io.commands()
+    );
 }
 
 #[test]
@@ -2321,11 +2741,18 @@ fn switch_login_manager_without_helper_has_no_raw_pkexec() {
 #[test]
 fn switch_login_manager_refuses_where_rexon_does_not_switch() {
     let _lang = i18n_pin::en();
-    let kinoite = owner_like_machine()
-        .with_helpers()
-        .file("/etc/os-release", "ID=kinoite\nID_LIKE=fedora\nNAME=Fedora Kinoite\n");
+    let kinoite = owner_like_machine().with_helpers().file(
+        "/etc/os-release",
+        "ID=kinoite\nID_LIKE=fedora\nNAME=Fedora Kinoite\n",
+    );
     let got = SystemExec::new(&kinoite).switch_login_manager("sddm", None);
-    assert_eq!(got, (false, rexon_core::system_exec::login_manager_immutable_note()));
+    assert_eq!(
+        got,
+        (
+            false,
+            rexon_core::system_exec::login_manager_immutable_note()
+        )
+    );
     assert!(pkexec_runs(&kinoite).is_empty());
 
     let artix = arch().tool("rc-update").tool("sddm").with_helpers();
@@ -2340,15 +2767,25 @@ fn switch_login_manager_refuses_where_rexon_does_not_switch() {
 fn switch_login_manager_runs_helper_once_and_says_how_to_go_back() {
     let _lang = i18n_pin::en();
     let argv = switch_argv("sddm", None);
-    let io = owner_like_machine().with_helpers().reply(&argv, Reply::ok("rexon-pkg-helper: done\n"));
+    let io = owner_like_machine()
+        .with_helpers()
+        .reply(&argv, Reply::ok("rexon-pkg-helper: done\n"));
     let (ok, msg) = SystemExec::new(&io).switch_login_manager("sddm", None);
     assert!(ok, "{msg}");
-    assert!(msg.starts_with("Done: SDDM will be the login screen after a restart."), "{msg}");
+    assert!(
+        msg.starts_with("Done: SDDM will be the login screen after a restart."),
+        "{msg}"
+    );
     assert!(msg.contains("Ctrl+Alt+F3"), "{msg}");
-    assert!(msg.contains("sudo systemctl enable --force plasmalogin.service && sudo reboot"), "{msg}");
+    assert!(
+        msg.contains("sudo systemctl enable --force plasmalogin.service && sudo reboot"),
+        "{msg}"
+    );
     assert_eq!(pkexec_runs(&io), vec![argv]);
     assert!(
-        io.commands().iter().all(|c| !c.contains(" start") && !c.contains("restart") && !c.contains(" stop")),
+        io.commands()
+            .iter()
+            .all(|c| !c.contains(" start") && !c.contains("restart") && !c.contains(" stop")),
         "в живом сеансе службы не трогаются: {:?}",
         io.commands()
     );
@@ -2361,24 +2798,51 @@ fn switch_login_manager_runs_helper_once_and_says_how_to_go_back() {
 fn switch_login_manager_goes_through_privilege_session() {
     use rexon_core::privilege::op::PrivOp;
     let _lang = i18n_pin::en();
-    for io in [owner_like_machine().with_helpers(), owner_like_machine().tool("pkexec")] {
-        let io = FakeIo { session: Some(Reply::ok("")), ..io };
+    for io in [
+        owner_like_machine().with_helpers(),
+        owner_like_machine().tool("pkexec"),
+    ] {
+        let io = FakeIo {
+            session: Some(Reply::ok("")),
+            ..io
+        };
         let (ok, msg) = SystemExec::new(&io).switch_login_manager("sddm", None);
         assert!(ok, "{msg}");
-        assert!(msg.starts_with("Done: SDDM will be the login screen after a restart."), "{msg}");
+        assert!(
+            msg.starts_with("Done: SDDM will be the login screen after a restart."),
+            "{msg}"
+        );
         assert!(pkexec_runs(&io).is_empty(), "{:?}", io.commands());
         assert_eq!(
             io.priv_ops.borrow().as_slice(),
-            [PrivOp::SwitchDm { family: PkgFamily::Arch, unit: "sddm".into(), greeter: None }]
+            [PrivOp::SwitchDm {
+                family: PkgFamily::Arch,
+                unit: "sddm".into(),
+                greeter: None
+            }]
         );
     }
-    let refused = Reply::failed(1, "", "rexon-priv-helper: помощник отказал: refused.display-manager");
-    let io = FakeIo { session: Some(refused), ..owner_like_machine().with_helpers() };
+    let refused = Reply::failed(
+        1,
+        "",
+        "rexon-priv-helper: помощник отказал: refused.display-manager",
+    );
+    let io = FakeIo {
+        session: Some(refused),
+        ..owner_like_machine().with_helpers()
+    };
     let (ok, _) = SystemExec::new(&io).switch_login_manager("sddm", None);
     assert!(!ok);
-    assert!(pkexec_runs(&io).is_empty(), "после отказа сеанса прежней команды нет: {:?}", io.commands());
+    assert!(
+        pkexec_runs(&io).is_empty(),
+        "после отказа сеанса прежней команды нет: {:?}",
+        io.commands()
+    );
     // The password was not confirmed — retry and enter it (no terminal command since 27.11.2026).
-    let io = FakeIo { session: Some(Reply::failed(126, "", "")), ..owner_like_machine().with_helpers() };
+    let io = FakeIo {
+        session: Some(Reply::failed(126, "", "")),
+        ..owner_like_machine().with_helpers()
+    };
     let (ok, msg) = SystemExec::new(&io).switch_login_manager("sddm", None);
     assert!(!ok);
     assert!(msg.contains("Try again") && !msg.contains("sudo "), "{msg}");
@@ -2388,15 +2852,27 @@ fn switch_login_manager_goes_through_privilege_session() {
 fn switch_login_manager_passes_chosen_greeter_to_helper() {
     let _lang = i18n_pin::en();
     let argv = switch_argv("lightdm", Some("lightdm-slick-greeter"));
-    assert!(argv.ends_with("switch-dm lightdm lightdm-slick-greeter"), "{argv}");
-    let io = owner_like_machine().with_helpers().reply(&argv, Reply::ok(""));
-    let (ok, msg) = SystemExec::new(&io).switch_login_manager("lightdm", Some("lightdm-slick-greeter"));
+    assert!(
+        argv.ends_with("switch-dm lightdm lightdm-slick-greeter"),
+        "{argv}"
+    );
+    let io = owner_like_machine()
+        .with_helpers()
+        .reply(&argv, Reply::ok(""));
+    let (ok, msg) =
+        SystemExec::new(&io).switch_login_manager("lightdm", Some("lightdm-slick-greeter"));
     assert!(ok, "{msg}");
     assert_eq!(pkexec_runs(&io), vec![argv]);
     // A ready non-LightDM gets no greeter passed at all.
     let sddm = switch_argv("sddm", None);
-    let io = owner_like_machine().with_helpers().reply(&sddm, Reply::ok(""));
-    assert!(SystemExec::new(&io).switch_login_manager("sddm", Some("lightdm-slick-greeter")).0);
+    let io = owner_like_machine()
+        .with_helpers()
+        .reply(&sddm, Reply::ok(""));
+    assert!(
+        SystemExec::new(&io)
+            .switch_login_manager("sddm", Some("lightdm-slick-greeter"))
+            .0
+    );
     assert_eq!(pkexec_runs(&io), vec![sddm]);
 }
 
@@ -2405,15 +2881,26 @@ fn switch_login_manager_password_not_confirmed() {
     let _lang = i18n_pin::en();
     let argv = switch_argv("sddm", None);
     for reply in [
-        Reply::failed(126, "", "Error executing command as another user: Not authorized"),
+        Reply::failed(
+            126,
+            "",
+            "Error executing command as another user: Not authorized",
+        ),
         Reply::failed(127, "", ""),
         // A different code, but pkexec said "Not authorized" — the same refusal.
-        Reply::failed(1, "", "Error executing command as another user: Not authorized\n"),
+        Reply::failed(
+            1,
+            "",
+            "Error executing command as another user: Not authorized\n",
+        ),
     ] {
         let io = owner_like_machine().with_helpers().reply(&argv, reply);
         let (ok, msg) = SystemExec::new(&io).switch_login_manager("sddm", None);
         assert!(!ok);
-        assert!(msg.starts_with("The administrator password wasn't confirmed."), "{msg}");
+        assert!(
+            msg.starts_with("The administrator password wasn't confirmed."),
+            "{msg}"
+        );
         // No terminal command for the person (27.11.2026).
         assert!(!msg.contains(&plan::pkg_helper_path()), "{msg}");
         assert!(!msg.contains("pkexec"), "{msg}");
@@ -2424,9 +2911,14 @@ fn switch_login_manager_password_not_confirmed() {
 fn switch_login_manager_reports_helper_reason() {
     let _lang = i18n_pin::en();
     let argv = switch_argv("sddm", None);
-    let io = owner_like_machine()
-        .with_helpers()
-        .reply(&argv, Reply::failed(1, "", "rexon-pkg-helper: the link points elsewhere — the previous login screen is back\n"));
+    let io = owner_like_machine().with_helpers().reply(
+        &argv,
+        Reply::failed(
+            1,
+            "",
+            "rexon-pkg-helper: the link points elsewhere — the previous login screen is back\n",
+        ),
+    );
     let got = SystemExec::new(&io).switch_login_manager("sddm", None);
     assert_eq!(
         got,

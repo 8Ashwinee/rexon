@@ -85,7 +85,9 @@ fn icon_theme_dirs(text: &str) -> Option<Vec<String>> {
         if !in_section {
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         if matches!(key.trim(), "Directories" | "ScaledDirectories") {
             for d in value.split(',').map(str::trim).filter(|d| !d.is_empty()) {
                 if !dirs.iter().any(|x| x == d) {
@@ -101,7 +103,9 @@ fn icon_theme_dirs(text: &str) -> Option<Vec<String>> {
 /// (`system`; `None` — no system file was found, then only the section and an
 /// empty list are judged).
 pub fn judge_hicolor_index(user: &str, system: Option<&str>) -> HicolorVerdict {
-    let Some(dirs) = icon_theme_dirs(user) else { return HicolorVerdict::NoSection };
+    let Some(dirs) = icon_theme_dirs(user) else {
+        return HicolorVerdict::NoSection;
+    };
     if dirs.is_empty() {
         return HicolorVerdict::NoDirectories;
     }
@@ -110,7 +114,10 @@ pub fn judge_hicolor_index(user: &str, system: Option<&str>) -> HicolorVerdict {
     };
     let missing = sys_dirs.iter().filter(|d| !dirs.contains(d)).count();
     if missing > 0 {
-        return HicolorVerdict::MissingSystemDirs { missing, system: sys_dirs.len() };
+        return HicolorVerdict::MissingSystemDirs {
+            missing,
+            system: sys_dirs.len(),
+        };
     }
     HicolorVerdict::Healthy
 }
@@ -148,12 +155,18 @@ fn free_backup_name(dir: &Path, date: &str) -> PathBuf {
 /// Healing `<data_home>/icons/hicolor/index.theme`: a truncated file is renamed
 /// to `index.theme.bak-rexon-<date>`. `None` — there is no file, it is
 /// complete, or renaming failed (then there is a line in the log).
-pub fn heal_user_hicolor(data_home: &Path, data_dirs: &[PathBuf], date: &str) -> Option<HealedIndex> {
+pub fn heal_user_hicolor(
+    data_home: &Path,
+    data_dirs: &[PathBuf],
+    date: &str,
+) -> Option<HealedIndex> {
     let dir = data_home.join("icons/hicolor");
     let path = dir.join("index.theme");
     // A symlink is also judged by its contents, but the link itself is renamed.
     std::fs::symlink_metadata(&path).ok()?;
-    let user = std::fs::read(&path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let user = std::fs::read(&path)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
     let system = system_hicolor_index(data_dirs, data_home);
     let verdict = judge_hicolor_index(&user, system.as_deref());
     if !verdict.is_truncated() {
@@ -161,7 +174,12 @@ pub fn heal_user_hicolor(data_home: &Path, data_dirs: &[PathBuf], date: &str) ->
     }
     let backup = free_backup_name(&dir, date);
     if let Err(e) = std::fs::rename(&path, &backup) {
-        crate::log_warn!("icons", "урезанный {} ({}) не переименован: {e}", path.display(), verdict.reason());
+        crate::log_warn!(
+            "icons",
+            "урезанный {} ({}) не переименован: {e}",
+            path.display(),
+            verdict.reason()
+        );
         return None;
     }
     crate::log_warn!(
@@ -171,14 +189,24 @@ pub fn heal_user_hicolor(data_home: &Path, data_dirs: &[PathBuf], date: &str) ->
         verdict.reason(),
         backup.display()
     );
-    Some(HealedIndex { path, backup, verdict })
+    Some(HealedIndex {
+        path,
+        backup,
+        verdict,
+    })
 }
 
 /// A line for the person about the healed file.
 pub fn healed_message(h: &HealedIndex) -> String {
     trf(
         "Icon protection: a truncated %1 was hiding system icons — renamed to %2",
-        &[&h.path.display(), &h.backup.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()],
+        &[
+            &h.path.display(),
+            &h.backup
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        ],
     )
 }
 
@@ -186,9 +214,9 @@ pub fn healed_message(h: &HealedIndex) -> String {
 /// `/usr/local/share:/usr/share`) of the live session.
 fn live_dirs() -> (PathBuf, Vec<PathBuf>) {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    let data_home = env("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(env("HOME").unwrap_or_default()).join(".local/share")
-    });
+    let data_home = env("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env("HOME").unwrap_or_default()).join(".local/share"));
     let data_dirs = env("XDG_DATA_DIRS")
         .unwrap_or_else(|| "/usr/local/share:/usr/share".into())
         .split(':')
@@ -227,10 +255,12 @@ mod tests {
     const SYSTEM: &str = "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=16x16/actions,16x16/apps,22x22/apps,48x48/apps,scalable/apps\n\
                           ScaledDirectories=16x16@2/apps\n\n[16x16/actions]\nSize=16\n";
     /// As in the 09.11 defect: only `*/apps`.
-    const TRUNCATED: &str = "[Icon Theme]\nName=Hicolor\nDirectories=16x16/apps,48x48/apps,scalable/apps\n";
+    const TRUNCATED: &str =
+        "[Icon Theme]\nName=Hicolor\nDirectories=16x16/apps,48x48/apps,scalable/apps\n";
 
     fn scratch(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rexon_icon_hygiene_{tag}_{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("rexon_icon_hygiene_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -261,27 +291,54 @@ mod tests {
         assert!(is_reserved_icon_set("hicolor/"));
         assert!(!is_reserved_icon_set("Papirus"));
         assert!(!is_reserved_icon_set("hicolor-imported"));
-        assert!(!is_reserved_icon_set("default"), "default — место курсора по умолчанию, не запрещено");
+        assert!(
+            !is_reserved_icon_set("default"),
+            "default — место курсора по умолчанию, не запрещено"
+        );
     }
 
     #[test]
     fn verdicts_by_meaning_not_size() {
-        assert_eq!(judge_hicolor_index("", Some(SYSTEM)), HicolorVerdict::NoSection);
-        assert_eq!(judge_hicolor_index("[Other]\nDirectories=48x48/apps\n", Some(SYSTEM)), HicolorVerdict::NoSection);
-        assert_eq!(judge_hicolor_index("[Icon Theme]\nName=Hicolor\nDirectories=\n", None), HicolorVerdict::NoDirectories);
+        assert_eq!(
+            judge_hicolor_index("", Some(SYSTEM)),
+            HicolorVerdict::NoSection
+        );
+        assert_eq!(
+            judge_hicolor_index("[Other]\nDirectories=48x48/apps\n", Some(SYSTEM)),
+            HicolorVerdict::NoSection
+        );
+        assert_eq!(
+            judge_hicolor_index("[Icon Theme]\nName=Hicolor\nDirectories=\n", None),
+            HicolorVerdict::NoDirectories
+        );
         assert_eq!(
             judge_hicolor_index(TRUNCATED, Some(SYSTEM)),
-            HicolorVerdict::MissingSystemDirs { missing: 3, system: 6 }
+            HicolorVerdict::MissingSystemDirs {
+                missing: 3,
+                system: 6
+            }
         );
         // A copy of the system file is complete; one with the person's additions too.
-        assert_eq!(judge_hicolor_index(SYSTEM, Some(SYSTEM)), HicolorVerdict::Healthy);
+        assert_eq!(
+            judge_hicolor_index(SYSTEM, Some(SYSTEM)),
+            HicolorVerdict::Healthy
+        );
         let extra = SYSTEM.replace("scalable/apps", "scalable/apps,64x64/apps,");
-        assert_eq!(judge_hicolor_index(&extra, Some(SYSTEM)), HicolorVerdict::Healthy);
+        assert_eq!(
+            judge_hicolor_index(&extra, Some(SYSTEM)),
+            HicolorVerdict::Healthy
+        );
         // A huge file without the required directories is still truncated.
-        let long = format!("[Icon Theme]\nComment={}\nDirectories=48x48/apps\n", "x".repeat(100_000));
+        let long = format!(
+            "[Icon Theme]\nComment={}\nDirectories=48x48/apps\n",
+            "x".repeat(100_000)
+        );
         assert!(judge_hicolor_index(&long, Some(SYSTEM)).is_truncated());
         // No system file — only the section and emptiness are judged.
-        assert_eq!(judge_hicolor_index(TRUNCATED, None), HicolorVerdict::Healthy);
+        assert_eq!(
+            judge_hicolor_index(TRUNCATED, None),
+            HicolorVerdict::Healthy
+        );
     }
 
     #[test]
@@ -293,7 +350,10 @@ mod tests {
         assert_eq!(healed.backup, dir.join("index.theme.bak-rexon-20261114"));
         assert_eq!(std::fs::read_to_string(&healed.backup).unwrap(), TRUNCATED);
         assert!(dir.join("48x48/apps").is_dir(), "значки программ на месте");
-        assert_eq!(std::fs::read_to_string(sys.join("icons/hicolor/index.theme")).unwrap(), SYSTEM);
+        assert_eq!(
+            std::fs::read_to_string(sys.join("icons/hicolor/index.theme")).unwrap(),
+            SYSTEM
+        );
         // Second run — the file is already gone, nothing to do.
         assert_eq!(heal_user_hicolor(&home, &[sys], "20261114"), None);
         let _ = std::fs::remove_dir_all(root);
@@ -306,7 +366,10 @@ mod tests {
         put(&dir.join("index.theme.bak-rexon-20261114"), "прежняя копия");
         let healed = heal_user_hicolor(&home, &[sys], "20261114").expect("вылечен");
         assert_eq!(healed.backup, dir.join("index.theme.bak-rexon-20261114-2"));
-        assert_eq!(std::fs::read_to_string(dir.join("index.theme.bak-rexon-20261114")).unwrap(), "прежняя копия");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("index.theme.bak-rexon-20261114")).unwrap(),
+            "прежняя копия"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -315,12 +378,18 @@ mod tests {
         let full = format!("{SYSTEM}\n# моя правка\n");
         let (root, home, sys) = sandbox("full", Some(&full));
         assert_eq!(heal_user_hicolor(&home, &[sys.clone()], "20261114"), None);
-        assert_eq!(std::fs::read_to_string(home.join("icons/hicolor/index.theme")).unwrap(), full);
+        assert_eq!(
+            std::fs::read_to_string(home.join("icons/hicolor/index.theme")).unwrap(),
+            full
+        );
         let _ = std::fs::remove_dir_all(root);
 
         let (root, home, sys) = sandbox("absent", None);
         assert_eq!(heal_user_hicolor(&home, &[sys], "20261114"), None);
-        assert!(!home.join("icons/hicolor/index.theme").exists(), "файл не создаётся");
+        assert!(
+            !home.join("icons/hicolor/index.theme").exists(),
+            "файл не создаётся"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -329,7 +398,11 @@ mod tests {
         // XDG_DATA_DIRS sometimes contains XDG_DATA_HOME itself: a truncated file must
         // not serve as its own reference.
         let (root, home, _sys) = sandbox("self", Some(TRUNCATED));
-        assert_eq!(heal_user_hicolor(&home, &[home.clone()], "20261114"), None, "эталона нет — судим по разделу");
+        assert_eq!(
+            heal_user_hicolor(&home, &[home.clone()], "20261114"),
+            None,
+            "эталона нет — судим по разделу"
+        );
         let empty = "[Icon Theme]\nName=Hicolor\nDirectories=\n";
         put(&home.join("icons/hicolor/index.theme"), empty);
         assert!(heal_user_hicolor(&home, &[home.clone()], "20261114").is_some());

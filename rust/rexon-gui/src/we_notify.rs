@@ -100,8 +100,11 @@ pub mod qobject {
         /// waywallen 0.4.4: wallpapers were hidden or restored.
         #[qsignal]
         #[cxx_name = "wallpaperHiddenChanged"]
-        fn wallpaper_hidden_changed(self: Pin<&mut Notify>, wallpaper_ids: QStringList,
-                                    hidden: bool);
+        fn wallpaper_hidden_changed(
+            self: Pin<&mut Notify>,
+            wallpaper_ids: QStringList,
+            hidden: bool,
+        );
 
         #[qsignal]
         #[cxx_name = "librariesAdded"]
@@ -242,7 +245,10 @@ fn plugin_text_variant(text: &we_notify::PluginText) -> QVariant {
         "pluginId".into(),
         serde_json::Value::String(text.plugin_id.clone()),
     );
-    map.insert("msgid".into(), serde_json::Value::String(text.msgid.clone()));
+    map.insert(
+        "msgid".into(),
+        serde_json::Value::String(text.msgid.clone()),
+    );
     map.insert(
         "arguments".into(),
         serde_json::Value::Array(
@@ -346,7 +352,10 @@ impl qobject::Notify {
                 NotifySignal::WallpaperSyncFinished { count, error } => self
                     .as_mut()
                     .wallpaper_sync_finished(*count, QString::from(error)),
-                NotifySignal::WallpaperHiddenChanged { wallpaper_ids, hidden } => {
+                NotifySignal::WallpaperHiddenChanged {
+                    wallpaper_ids,
+                    hidden,
+                } => {
                     let list = QStringList::from_iter(wallpaper_ids.iter().map(QString::from));
                     self.as_mut().wallpaper_hidden_changed(list, *hidden);
                 }

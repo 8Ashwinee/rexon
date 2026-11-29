@@ -986,8 +986,7 @@ impl qobject::ExtensionsModel {
 
     fn my_header(&self) -> QString {
         QString::from(
-            &qe::my_header(self.rust().visible.len(), self.rust().all.len())
-                .unwrap_or_default(),
+            &qe::my_header(self.rust().visible.len(), self.rust().all.len()).unwrap_or_default(),
         )
     }
 
@@ -1149,11 +1148,7 @@ impl qobject::ExtensionsModel {
 
     fn confirm_uninstall(&self, ext_id: &QString) -> QString {
         let id = ext_id.to_string();
-        let name = self
-            .rust()
-            .by_id(&id)
-            .map(|e| e.name.clone())
-            .unwrap_or(id);
+        let name = self.rust().by_id(&id).map(|e| e.name.clone()).unwrap_or(id);
         QString::from(&qe::confirm_uninstall(&name))
     }
 
@@ -1167,13 +1162,7 @@ impl qobject::ExtensionsModel {
 
     fn display_name(&self, ext_id: &QString) -> QString {
         let id = ext_id.to_string();
-        QString::from(
-            &self
-                .rust()
-                .by_id(&id)
-                .map(|e| e.name.clone())
-                .unwrap_or(id),
-        )
+        QString::from(&self.rust().by_id(&id).map(|e| e.name.clone()).unwrap_or(id))
     }
 
     fn accepts_drop(&self, path: &QString) -> bool {

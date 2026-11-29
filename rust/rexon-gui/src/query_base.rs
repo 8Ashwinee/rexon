@@ -44,10 +44,7 @@ macro_rules! impl_query_base {
                 self.base.forward_error
             }
 
-            pub fn set_forward_error(
-                mut self: ::core::pin::Pin<&mut Self>,
-                value: bool,
-            ) {
+            pub fn set_forward_error(mut self: ::core::pin::Pin<&mut Self>, value: bool) {
                 let signals = ::rexon_core::we_query::set_forward_error(
                     &mut ::cxx_qt::CxxQtType::rust_mut(self.as_mut()).base,
                     value,
@@ -86,14 +83,8 @@ macro_rules! impl_query_base {
                     debug_assert!(false, "поле {field} неизвестно протоколу");
                     return ::core::option::Option::None;
                 };
-                let raw: *mut Self =
-                    unsafe { ::core::pin::Pin::get_unchecked_mut(self.as_mut()) };
-                unsafe {
-                    $crate::we_transport::remember(
-                        token,
-                        raw.cast::<::std::ffi::c_void>(),
-                    )
-                };
+                let raw: *mut Self = unsafe { ::core::pin::Pin::get_unchecked_mut(self.as_mut()) };
+                unsafe { $crate::we_transport::remember(token, raw.cast::<::std::ffi::c_void>()) };
                 self.as_mut().send_request(
                     token,
                     ::cxx_qt_lib::QString::from(field),
@@ -115,9 +106,7 @@ macro_rules! impl_query_base {
                         QuerySignal::StatusChanged(v) => self.as_mut().status_changed(v),
                         QuerySignal::QueryingChanged => self.as_mut().querying_changed(),
                         QuerySignal::ErrorChanged => self.as_mut().error_changed(),
-                        QuerySignal::ForwardErrorChanged => {
-                            self.as_mut().forward_error_changed()
-                        }
+                        QuerySignal::ForwardErrorChanged => self.as_mut().forward_error_changed(),
                         QuerySignal::Finished => self.as_mut().finished(),
                         QuerySignal::ErrorOccurred(text) => {
                             self.as_mut()
@@ -139,7 +128,10 @@ macro_rules! impl_query_base {
 pub fn decode_failed(
     st: &mut rexon_core::we_query::QueryState,
 ) -> Vec<rexon_core::we_query::QuerySignal> {
-    let mut out = rexon_core::we_query::set_error(st, &rexon_core::i18n::tr("could not parse the daemon response"));
+    let mut out = rexon_core::we_query::set_error(
+        st,
+        &rexon_core::i18n::tr("could not parse the daemon response"),
+    );
     out.extend(rexon_core::we_query::set_status(
         st,
         rexon_core::we_query::STATUS_ERROR,
@@ -205,14 +197,15 @@ pub mod progress {
     pub fn dispatch(query_id: &str, snapshot: &TaskProgressSnapshot) -> usize {
         let mut delivered = 0usize;
         let mut reg = registry().lock().expect("реестр прогресса не отравлен");
-        reg.entries.retain(|(_, deliver)| match deliver(query_id, snapshot) {
-            Ok(()) => {
-                delivered += 1;
-                true
-            }
-            // The object died — the entry is no longer needed.
-            Err(()) => false,
-        });
+        reg.entries
+            .retain(|(_, deliver)| match deliver(query_id, snapshot) {
+                Ok(()) => {
+                    delivered += 1;
+                    true
+                }
+                // The object died — the entry is no longer needed.
+                Err(()) => false,
+            });
         delivered
     }
 }

@@ -177,7 +177,10 @@ fn audio_spec_parsing() {
 #[test]
 fn exit_codes_and_messages_match_original() {
     let g = fx();
-    assert_eq!(g["no_video"]["rc"].as_i64(), Some(rxn::EXIT_NO_VIDEO as i64));
+    assert_eq!(
+        g["no_video"]["rc"].as_i64(),
+        Some(rxn::EXIT_NO_VIDEO as i64)
+    );
     assert_eq!(
         g["missing_video"]["rc"].as_i64(),
         Some(rxn::EXIT_VIDEO_NOT_FOUND as i64)
@@ -272,9 +275,15 @@ fn fallbacks() {
     assert_eq!(rxn::fallback_video(&[]), None);
 
     let tracks = pairs(&[("ru", "data/audio/ru.ogg"), ("en", "data/audio/en.mp3")]);
-    assert_eq!(rxn::fallback_audio(&tracks, "en"), Some("data/audio/en.mp3"));
+    assert_eq!(
+        rxn::fallback_audio(&tracks, "en"),
+        Some("data/audio/en.mp3")
+    );
     // There is no default language — the first given track is taken.
-    assert_eq!(rxn::fallback_audio(&tracks, "de"), Some("data/audio/ru.ogg"));
+    assert_eq!(
+        rxn::fallback_audio(&tracks, "de"),
+        Some("data/audio/ru.ogg")
+    );
     assert_eq!(rxn::fallback_audio(&[], "en"), None);
 }
 
@@ -284,7 +293,10 @@ fn fallbacks() {
 fn absent_keys_are_dropped() {
     let g = fx();
     let minimal = g["minimal"]["manifest"].as_str().unwrap();
-    assert!(!minimal.contains("preview"), "ключ превью не должен появляться");
+    assert!(
+        !minimal.contains("preview"),
+        "ключ превью не должен появляться"
+    );
     assert!(
         !minimal.contains("fallback_audio"),
         "ключ запасной дорожки не должен появляться"
@@ -343,10 +355,7 @@ fn full_build_matches_original() {
             ("720p", src("v720")),
             ("1080p", src("v1080")),
         ],
-        &[
-            format!("en={}", src("a_en")),
-            format!("ru={}", src("a_ru")),
-        ],
+        &[format!("en={}", src("a_en")), format!("ru={}", src("a_ru"))],
     );
     args.description = "Описание".into();
     args.author = "Автор".into();
@@ -358,7 +367,12 @@ fn full_build_matches_original() {
     assert_eq!(names_of(&plan), want_names(case), "порядок имён в архиве");
     assert_eq!(stderr_of(&plan), case["stderr"].as_str().unwrap());
     assert_eq!(
-        stdout_of(&plan, "b.rxn", &format!("{}/b.rxn", g["_tmp"].as_str().unwrap()), 3 * 1024 * 1024),
+        stdout_of(
+            &plan,
+            "b.rxn",
+            &format!("{}/b.rxn", g["_tmp"].as_str().unwrap()),
+            3 * 1024 * 1024
+        ),
         case["stdout"].as_str().unwrap(),
         "печать: заголовок, строки файлов, итог с размером"
     );
@@ -369,10 +383,7 @@ fn full_build_matches_original() {
 fn unknown_audio_ext_warns_but_builds() {
     let g = plan_fx();
     let case = &g["unknown_ext"];
-    let args = args_of(
-        &[("1080p", src("v1080"))],
-        &[format!("de={}", src("a_de"))],
-    );
+    let args = args_of(&[("1080p", src("v1080"))], &[format!("de={}", src("a_de"))]);
     let plan = plan_ok(&args);
     assert_eq!(stderr_of(&plan), case["stderr"].as_str().unwrap());
     assert_eq!(names_of(&plan), want_names(case));
@@ -404,10 +415,7 @@ fn duplicate_language_keeps_both_files() {
     let case = &g["dup_lang"];
     let args = args_of(
         &[("1080p", src("v1080"))],
-        &[
-            format!("ru={}", src("a_ru")),
-            format!("ru={}", src("a_en")),
-        ],
+        &[format!("ru={}", src("a_ru")), format!("ru={}", src("a_en"))],
     );
     let plan = plan_ok(&args);
     assert_eq!(names_of(&plan), want_names(case));
@@ -484,9 +492,7 @@ fn duplicate_language_same_extension_keeps_one_entry() {
         plan.warnings,
         vec![rxn::msg_overwritten_lang("ru", "data/audio/ru.mp3")]
     );
-    assert!(plan
-        .manifest_json
-        .contains("\"ru\": \"data/audio/ru.mp3\""));
+    assert!(plan.manifest_json.contains("\"ru\": \"data/audio/ru.mp3\""));
 }
 
 /// The default language does not occur among the tracks.
@@ -494,10 +500,7 @@ fn duplicate_language_same_extension_keeps_one_entry() {
 fn locale_miss_plan() {
     let g = plan_fx();
     let case = &g["locale_miss"];
-    let mut args = args_of(
-        &[("1080p", src("v1080"))],
-        &[format!("ru={}", src("a_ru"))],
-    );
+    let mut args = args_of(&[("1080p", src("v1080"))], &[format!("ru={}", src("a_ru"))]);
     args.default_locale = "de".into();
     let plan = plan_ok(&args);
     assert_eq!(plan.manifest_json, case["manifest"].as_str().unwrap());

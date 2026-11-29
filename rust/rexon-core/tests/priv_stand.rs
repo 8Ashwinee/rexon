@@ -42,13 +42,18 @@ struct Bench {
 
 impl Bench {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("rexon-priv-stand-{}-{name}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rexon-priv-stand-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("root");
         for d in ["etc", "usr/bin", "var/tmp", "home/stand"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
-        std::fs::write(root.join("etc/os-release"), "ID=arch\nNAME=\"Arch Linux\"\n").unwrap();
+        std::fs::write(
+            root.join("etc/os-release"),
+            "ID=arch\nNAME=\"Arch Linux\"\n",
+        )
+        .unwrap();
         for p in ["pacman", "systemctl", "loginctl"] {
             let f = root.join("usr/bin").join(p);
             std::fs::write(&f, "").unwrap();
@@ -62,7 +67,14 @@ impl Bench {
 
     fn set_session(&self, user: u32, active: bool, locked: bool) {
         let yn = |b: bool| if b { "yes" } else { "no" };
-        self.put("session", &format!("User={user}\nActive={}\nLockedHint={}\nDesktop=KDE\n", yn(active), yn(locked)));
+        self.put(
+            "session",
+            &format!(
+                "User={user}\nActive={}\nLockedHint={}\nDesktop=KDE\n",
+                yn(active),
+                yn(locked)
+            ),
+        );
     }
 
     fn put(&self, name: &str, text: &str) {
@@ -77,7 +89,11 @@ impl Bench {
     }
 
     fn lines(&self, prefix: &str) -> Vec<String> {
-        self.journal().lines().filter(|l| l.starts_with(prefix)).map(str::to_string).collect()
+        self.journal()
+            .lines()
+            .filter(|l| l.starts_with(prefix))
+            .map(str::to_string)
+            .collect()
     }
 
     /// Wait for a log line containing `needle`.
@@ -89,7 +105,10 @@ impl Bench {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        panic!("в журнале стенда нет «{needle}» за {WAIT:?}:\n{}", self.journal());
+        panic!(
+            "в журнале стенда нет «{needle}» за {WAIT:?}:\n{}",
+            self.journal()
+        );
     }
 
     /// How many helpers exited (`exit` lines).
@@ -153,7 +172,11 @@ impl StandSpawner {
 }
 
 impl Spawner for StandSpawner {
-    fn spawn(&mut self, argv: &[String], helper_end: OwnedFd) -> std::io::Result<Box<dyn HelperChild>> {
+    fn spawn(
+        &mut self,
+        argv: &[String],
+        helper_end: OwnedFd,
+    ) -> std::io::Result<Box<dyn HelperChild>> {
         // The window calls `pkexec <helper> [--session …] [--lang …]`; the shim does
         // the same as pkexec after the password: the same fd 0/1 and `PKEXEC_UID`.
         assert_eq!(argv[0], PKEXEC, "окно должно звать pkexec: {argv:?}");
@@ -174,7 +197,12 @@ impl Spawner for StandSpawner {
         if !self.probe {
             return None; // "old helper without the flag": the check is in the handshake
         }
-        let out = self.command(&helper.to_string_lossy()).arg(BUILD_ID_FLAG).stdin(Stdio::null()).output().ok()?;
+        let out = self
+            .command(&helper.to_string_lossy())
+            .arg(BUILD_ID_FLAG)
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
         let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
         (out.status.success() && !text.is_empty()).then_some(text)
     }
@@ -188,7 +216,11 @@ struct RootLookingFs;
 impl HelperFs for RootLookingFs {
     fn lstat(&self, path: &Path) -> std::io::Result<FileMeta> {
         let m = RealFs.lstat(path)?;
-        Ok(FileMeta { kind: m.kind, uid: 0, mode: m.mode & !0o022 })
+        Ok(FileMeta {
+            kind: m.kind,
+            uid: 0,
+            mode: m.mode & !0o022,
+        })
     }
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
         RealFs.canonicalize(path)
@@ -203,7 +235,11 @@ struct Setup {
 
 impl Default for Setup {
     fn default() -> Self {
-        Setup { env: Vec::new(), probe: true, launch: Launch::Exec }
+        Setup {
+            env: Vec::new(),
+            probe: true,
+            launch: Launch::Exec,
+        }
     }
 }
 
@@ -216,20 +252,35 @@ fn client(bench: &Bench, setup: Setup) -> (Client, Arc<AtomicU32>) {
         probe: setup.probe,
         launch: setup.launch,
     };
-    let c = Client::new(Box::new(spawner), Box::new(RootLookingFs), proto::build_id(), Some(SESSION.into()))
-        .with_candidates(vec![PathBuf::from(STAND)]);
+    let c = Client::new(
+        Box::new(spawner),
+        Box::new(RootLookingFs),
+        proto::build_id(),
+        Some(SESSION.into()),
+    )
+    .with_candidates(vec![PathBuf::from(STAND)]);
     (c, spawned)
 }
 
 fn install(pkg: &str) -> PrivOp {
-    PrivOp::PkgInstall { family: PkgFamily::Arch, packages: vec![pkg.into()], source: PkgSource::YtDlp }
+    PrivOp::PkgInstall {
+        family: PkgFamily::Arch,
+        packages: vec![pkg.into()],
+        source: PkgSource::YtDlp,
+    }
 }
 
 fn remove(pkgs: &[&str]) -> PrivOp {
-    PrivOp::PkgRemove { family: PkgFamily::Arch, packages: pkgs.iter().map(|s| s.to_string()).collect() }
+    PrivOp::PkgRemove {
+        family: PkgFamily::Arch,
+        packages: pkgs.iter().map(|s| s.to_string()).collect(),
+    }
 }
 
-fn request(c: &mut Client, op: &PrivOp) -> Result<rexon_core::privilege::client::Outcome, ClientError> {
+fn request(
+    c: &mut Client,
+    op: &PrivOp,
+) -> Result<rexon_core::privilege::client::Outcome, ClientError> {
     c.request(op, Vec::new(), &mut |_| {})
 }
 
@@ -253,12 +304,28 @@ fn one_password_many_operations() {
     let (mut c, spawned) = client(&b, Setup::default());
     let mut progress = Vec::new();
     for _ in 0..3 {
-        let out = c.request(&install("yt-dlp"), Vec::new(), &mut |l| progress.push(l.to_string())).unwrap();
+        let out = c
+            .request(&install("yt-dlp"), Vec::new(), &mut |l| {
+                progress.push(l.to_string())
+            })
+            .unwrap();
         assert!(out.ok, "{out:?}");
     }
-    assert_eq!(spawned.load(Ordering::SeqCst), 1, "три операции — один подъём (один пароль)");
-    assert_eq!(b.lines("run "), vec![YT_DLP_RUN; 3], "журнал argv:\n{}", b.journal());
-    assert!(progress.iter().any(|l| l.contains("pacman -S")), "ход операции не дошёл до окна: {progress:?}");
+    assert_eq!(
+        spawned.load(Ordering::SeqCst),
+        1,
+        "три операции — один подъём (один пароль)"
+    );
+    assert_eq!(
+        b.lines("run "),
+        vec![YT_DLP_RUN; 3],
+        "журнал argv:\n{}",
+        b.journal()
+    );
+    assert!(
+        progress.iter().any(|l| l.contains("pacman -S")),
+        "ход операции не дошёл до окна: {progress:?}"
+    );
     assert!(c.has_session());
     c.shutdown();
     b.wait_for("exit 0");
@@ -272,7 +339,11 @@ fn window_closed_eof_helper_exits() {
     request(&mut c, &install("yt-dlp")).unwrap();
     drop(c); // Drop of the window = session shutdown
     b.wait_for("exit 0");
-    assert!(b.journal().contains("end Revoked(WindowClosed)"), "{}", b.journal());
+    assert!(
+        b.journal().contains("end Revoked(WindowClosed)"),
+        "{}",
+        b.journal()
+    );
 }
 
 /// The window was closed in the middle of a transaction: the helper finishes it and only then
@@ -286,13 +357,20 @@ fn eof_mid_operation_is_finished() {
     b.wait_for("held pacman -S");
     c.shutdown();
     std::thread::sleep(Duration::from_millis(200));
-    assert!(b.exits().is_empty(), "помощник вышел, не доведя операцию:\n{}", b.journal());
+    assert!(
+        b.exits().is_empty(),
+        "помощник вышел, не доведя операцию:\n{}",
+        b.journal()
+    );
     std::fs::remove_file(b.dir.join("hold")).unwrap();
     b.wait_for("exit 0");
     assert_eq!(b.lines("run "), vec![YT_DLP_RUN]);
     assert!(b.journal().contains("ops 1"), "{}", b.journal());
     // The window left before the result: the outcome is unknown to it, but not "not executed".
-    assert!(matches!(pending.wait(&mut |_| {}), Err(ClientError::SessionLost { .. } | ClientError::Closed)));
+    assert!(matches!(
+        pending.wait(&mut |_| {}),
+        Err(ClientError::SessionLost { .. } | ClientError::Closed)
+    ));
 }
 
 fn revoked_by(b: &Bench, c: &mut Client, spawned: &AtomicU32, reason: &str, act: impl FnOnce()) {
@@ -308,7 +386,11 @@ fn revoked_by(b: &Bench, c: &mut Client, spawned: &AtomicU32, reason: &str, act:
     // a new password window.
     b.set_session(uid(), true, false);
     request(c, &install("yt-dlp")).unwrap();
-    assert_eq!(spawned.load(Ordering::SeqCst), 2, "после отзыва — новый пароль");
+    assert_eq!(
+        spawned.load(Ordering::SeqCst),
+        2,
+        "после отзыва — новый пароль"
+    );
     assert_eq!(b.lines("run ").len(), runs_before + 1);
 }
 
@@ -317,7 +399,9 @@ fn revoked_by(b: &Bench, c: &mut Client, spawned: &AtomicU32, reason: &str, act:
 fn screen_lock_revokes() {
     let b = Bench::new("lock");
     let (mut c, spawned) = client(&b, Setup::default());
-    revoked_by(&b, &mut c, &spawned, "screen-locked", || b.set_session(uid(), true, true));
+    revoked_by(&b, &mut c, &spawned, "screen-locked", || {
+        b.set_session(uid(), true, true)
+    });
 }
 
 /// 15 minutes without activity (fake clock) revoke the privilege.
@@ -325,7 +409,9 @@ fn screen_lock_revokes() {
 fn idle_fifteen_minutes_revokes() {
     let b = Bench::new("idle");
     let (mut c, spawned) = client(&b, Setup::default());
-    revoked_by(&b, &mut c, &spawned, "idle", || b.put("clock_ms", &(15 * 60 * 1000 + 1000).to_string()));
+    revoked_by(&b, &mut c, &spawned, "idle", || {
+        b.put("clock_ms", &(15 * 60 * 1000 + 1000).to_string())
+    });
 }
 
 /// 14 minutes of idling — the privilege is still alive.
@@ -338,7 +424,11 @@ fn idle_under_limit_keeps_session() {
     std::thread::sleep(Duration::from_millis(300));
     request(&mut c, &install("yt-dlp")).unwrap();
     assert_eq!(spawned.load(Ordering::SeqCst), 1);
-    assert!(!b.journal().contains("privilege revoked"), "{}", b.journal());
+    assert!(
+        !b.journal().contains("privilege revoked"),
+        "{}",
+        b.journal()
+    );
 }
 
 /// Machine sleep (a jump in `BOOTTIME − MONOTONIC`) revokes the privilege.
@@ -354,7 +444,9 @@ fn sleep_revokes() {
 fn inactive_session_revokes() {
     let b = Bench::new("inactive");
     let (mut c, spawned) = client(&b, Setup::default());
-    revoked_by(&b, &mut c, &spawned, "session-inactive", || b.set_session(uid(), false, false));
+    revoked_by(&b, &mut c, &spawned, "session-inactive", || {
+        b.set_session(uid(), false, false)
+    });
 }
 
 /// Revocation in the middle of an operation: the running one is finished, after it the helper exits.
@@ -370,7 +462,11 @@ fn revoke_during_operation_finishes_it() {
     b.set_session(uid(), true, true);
     b.wait_for("privilege revoked: screen-locked");
     std::thread::sleep(Duration::from_millis(200));
-    assert!(b.exits().is_empty(), "вышел посреди операции:\n{}", b.journal());
+    assert!(
+        b.exits().is_empty(),
+        "вышел посреди операции:\n{}",
+        b.journal()
+    );
     std::fs::remove_file(b.dir.join("hold")).unwrap();
     b.wait_for("exit 0");
     assert_eq!(b.lines("run ").len(), 2, "{}", b.journal());
@@ -384,25 +480,38 @@ fn vital_and_current_desktop_packages_refused() {
     let (mut c, spawned) = client(&b, Setup::default());
     for pkg in ["linux-cachyos", "mesa", "glibc", "systemd"] {
         match request(&mut c, &remove(&[pkg])) {
-            Err(ClientError::Refused { message_key }) => assert_eq!(message_key, "refused.vital", "{pkg}"),
+            Err(ClientError::Refused { message_key }) => {
+                assert_eq!(message_key, "refused.vital", "{pkg}")
+            }
             other => panic!("{pkg}: ждали отказ, пришло {other:?}"),
         }
     }
     let kde = validate::desktop_packages(PkgFamily::Arch, "kde");
     let own = kde.first().expect("у KDE в базе есть пакеты").clone();
     match request(&mut c, &remove(&["gnome-shell", &own])) {
-        Err(ClientError::Refused { message_key }) => assert_eq!(message_key, "refused.current-desktop-package"),
+        Err(ClientError::Refused { message_key }) => {
+            assert_eq!(message_key, "refused.current-desktop-package")
+        }
         other => panic!("{own}: ждали отказ, пришло {other:?}"),
     }
     // Not from the table — a refusal too (the window cannot name just anything).
     match request(&mut c, &install("sddm")) {
-        Err(ClientError::Refused { message_key }) => assert_eq!(message_key, "refused.not-in-table"),
+        Err(ClientError::Refused { message_key }) => {
+            assert_eq!(message_key, "refused.not-in-table")
+        }
         other => panic!("ждали отказ, пришло {other:?}"),
     }
-    assert!(b.lines("run ").is_empty(), "отказ запустил команду:\n{}", b.journal());
+    assert!(
+        b.lines("run ").is_empty(),
+        "отказ запустил команду:\n{}",
+        b.journal()
+    );
     // Another desktop can be removed — with the same session.
     assert!(request(&mut c, &remove(&["gnome-shell"])).unwrap().ok);
-    assert_eq!(b.lines("run "), vec!["run pacman -Rns --noconfirm gnome-shell"]);
+    assert_eq!(
+        b.lines("run "),
+        vec!["run pacman -Rns --noconfirm gnome-shell"]
+    );
     assert_eq!(spawned.load(Ordering::SeqCst), 1);
 }
 
@@ -411,7 +520,10 @@ fn vital_and_current_desktop_packages_refused() {
 #[test]
 fn other_build_found_before_password() {
     let b = Bench::new("build-probe");
-    let setup = Setup { env: vec![("REXON_STAND_BUILD".into(), "0.0.0+чужой".into())], ..Setup::default() };
+    let setup = Setup {
+        env: vec![("REXON_STAND_BUILD".into(), "0.0.0+чужой".into())],
+        ..Setup::default()
+    };
     let (mut c, spawned) = client(&b, setup);
     match request(&mut c, &install("yt-dlp")) {
         Err(e @ ClientError::HelperOtherBuild { .. }) => assert!(e.raw_fallback_allowed()),
@@ -426,8 +538,11 @@ fn other_build_found_before_password() {
 #[test]
 fn build_mismatch_in_handshake_is_sticky() {
     let b = Bench::new("build-hello");
-    let setup =
-        Setup { env: vec![("REXON_STAND_BUILD".into(), "0.0.0+чужой".into())], probe: false, ..Setup::default() };
+    let setup = Setup {
+        env: vec![("REXON_STAND_BUILD".into(), "0.0.0+чужой".into())],
+        probe: false,
+        ..Setup::default()
+    };
     let (mut c, spawned) = client(&b, setup);
     for _ in 0..2 {
         match request(&mut c, &install("yt-dlp")) {
@@ -435,7 +550,11 @@ fn build_mismatch_in_handshake_is_sticky() {
             other => panic!("ждали BuildMismatch, пришло {other:?}"),
         }
     }
-    assert_eq!(spawned.load(Ordering::SeqCst), 1, "после BuildMismatch помощник не поднимается");
+    assert_eq!(
+        spawned.load(Ordering::SeqCst),
+        1,
+        "после BuildMismatch помощник не поднимается"
+    );
     b.wait_for("exit 5");
     assert!(b.lines("run ").is_empty());
 }
@@ -449,7 +568,11 @@ fn foreign_logind_session_rejected() {
     let (mut c, _) = client(&b, Setup::default());
     assert!(request(&mut c, &install("yt-dlp")).is_err());
     b.wait_for("exit 5");
-    assert!(b.journal().contains("handshake rejected: session_mismatch"), "{}", b.journal());
+    assert!(
+        b.journal().contains("handshake rejected: session_mismatch"),
+        "{}",
+        b.journal()
+    );
     assert!(b.lines("run ").is_empty());
 }
 
@@ -461,14 +584,27 @@ fn foreign_logind_session_rejected() {
 #[test]
 fn stranger_cannot_reach_channel() {
     let b = Bench::new("stranger");
-    let (mut c, spawned) = client(&b, Setup { launch: Launch::Forked, ..Setup::default() });
+    let (mut c, spawned) = client(
+        &b,
+        Setup {
+            launch: Launch::Forked,
+            ..Setup::default()
+        },
+    );
     match request(&mut c, &install("yt-dlp")) {
-        Err(ClientError::SessionLost { outcome_unknown: false, .. }) => {}
+        Err(ClientError::SessionLost {
+            outcome_unknown: false,
+            ..
+        }) => {}
         other => panic!("ждали обрыв до рукопожатия, пришло {other:?}"),
     }
     assert_eq!(spawned.load(Ordering::SeqCst), 1);
     b.wait_for("exit 4");
-    assert!(b.journal().contains("foreign peer on the socket"), "{}", b.journal());
+    assert!(
+        b.journal().contains("foreign peer on the socket"),
+        "{}",
+        b.journal()
+    );
     assert!(b.lines("run ").is_empty());
 
     // An ordinary session: the window's child sees not a single socket of the window.
@@ -484,14 +620,24 @@ fn stranger_cannot_reach_channel() {
         .unwrap();
     let child = String::from_utf8_lossy(&out.stdout);
     for s in &own {
-        assert!(!child.lines().any(|l| l == s), "дочка окна унаследовала {s}:\n{child}");
+        assert!(
+            !child.lines().any(|l| l == s),
+            "дочка окна унаследовала {s}:\n{child}"
+        );
     }
     // The pair has no name: in /proc/net/unix these sockets have an empty path.
     let unix = std::fs::read_to_string("/proc/net/unix").unwrap_or_default();
     for s in &own {
         let inode = s.trim_start_matches("socket:[").trim_end_matches(']');
-        for line in unix.lines().filter(|l| l.split_whitespace().nth(6) == Some(inode)) {
-            assert_eq!(line.split_whitespace().count(), 7, "у сокета сеанса есть имя: {line}");
+        for line in unix
+            .lines()
+            .filter(|l| l.split_whitespace().nth(6) == Some(inode))
+        {
+            assert_eq!(
+                line.split_whitespace().count(),
+                7,
+                "у сокета сеанса есть имя: {line}"
+            );
         }
     }
 }
@@ -511,7 +657,11 @@ fn sockets_of(dir: &str) -> Vec<String> {
 /// A bench without a directory is not a helper: a refusal, not a "dry" root.
 #[test]
 fn stand_without_dir_refuses() {
-    let st = Command::new(STAND).env_remove("REXON_STAND_DIR").stdin(Stdio::null()).status().unwrap();
+    let st = Command::new(STAND)
+        .env_remove("REXON_STAND_DIR")
+        .stdin(Stdio::null())
+        .status()
+        .unwrap();
     assert_eq!(st.code(), Some(rexon_core::privilege::helper::EXIT_USAGE));
 }
 
@@ -537,16 +687,37 @@ fn shared_font_install_and_remove() {
         OwnedFd::from(std::fs::File::open(&p).unwrap())
     };
     let op = |name: &str| PrivOp::FontInstall {
-        fonts: vec![FontFile { source: LocalFile { slot: 0, label: format!("/home/stand/{name}") }, name: name.into() }],
+        fonts: vec![FontFile {
+            source: LocalFile {
+                slot: 0,
+                label: format!("/home/stand/{name}"),
+            },
+            name: name.into(),
+        }],
     };
-    let out = c.request(&op("Stand.ttf"), vec![font("a", "шрифт")], &mut |_| {}).unwrap();
+    let out = c
+        .request(&op("Stand.ttf"), vec![font("a", "шрифт")], &mut |_| {})
+        .unwrap();
     assert!(out.ok, "{out:?}\n{}", b.journal());
     let dest = root.join("usr/local/share/fonts/Stand.ttf");
     assert_eq!(std::fs::read_to_string(&dest).unwrap(), "шрифт");
-    assert!(b.journal().contains("copy /usr/local/share/fonts/Stand.ttf"), "{}", b.journal());
-    assert!(b.lines("run ").contains(&"run fc-cache -f /usr/local/share/fonts".to_string()), "{}", b.journal());
+    assert!(
+        b.journal()
+            .contains("copy /usr/local/share/fonts/Stand.ttf"),
+        "{}",
+        b.journal()
+    );
+    assert!(
+        b.lines("run ")
+            .contains(&"run fc-cache -f /usr/local/share/fonts".to_string()),
+        "{}",
+        b.journal()
+    );
     let probes = b.lines("probe fc-query ");
-    assert!(probes.iter().all(|l| l.contains("/var/tmp/")), "fc-query не по копии root: {probes:?}");
+    assert!(
+        probes.iter().all(|l| l.contains("/var/tmp/")),
+        "fc-query не по копии root: {probes:?}"
+    );
 
     // A taken name — a refusal, the file is unchanged.
     match c.request(&op("Stand.ttf"), vec![font("b", "другой")], &mut |_| {}) {
@@ -563,16 +734,28 @@ fn shared_font_install_and_remove() {
     assert!(!root.join("usr/local/share/fonts/Evil.ttf").exists());
 
     // Removal: a package font — a check refusal; a user's own one — removed.
-    let rm = |f: &str| PrivOp::FontRemove { files: vec![f.into()] };
+    let rm = |f: &str| PrivOp::FontRemove {
+        files: vec![f.into()],
+    };
     match request(&mut c, &rm("/usr/share/fonts/noto/N.ttf")) {
-        Err(ClientError::Refused { message_key }) => assert_eq!(message_key, "refused.outside-root"),
+        Err(ClientError::Refused { message_key }) => {
+            assert_eq!(message_key, "refused.outside-root")
+        }
         other => panic!("ждали отказ, пришло {other:?}"),
     }
     let out = request(&mut c, &rm("/usr/local/share/fonts/Stand.ttf")).unwrap();
     assert!(out.ok, "{out:?}\n{}", b.journal());
     assert!(!dest.exists());
-    assert!(b.journal().contains("rm /usr/local/share/fonts/Stand.ttf"), "{}", b.journal());
-    assert_eq!(spawned.load(Ordering::SeqCst), 1, "всё одним сеансом — один пароль");
+    assert!(
+        b.journal().contains("rm /usr/local/share/fonts/Stand.ttf"),
+        "{}",
+        b.journal()
+    );
+    assert_eq!(
+        spawned.load(Ordering::SeqCst),
+        1,
+        "всё одним сеансом — один пароль"
+    );
     c.shutdown();
     b.wait_for("exit 0");
 }

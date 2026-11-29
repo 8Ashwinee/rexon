@@ -91,11 +91,21 @@ fn de_sections_follow_the_matrix() {
         let c = category_by_id(home(), *id).unwrap();
         assert_eq!(c.key, *key);
         // The catalog comes from the section's field, not from the number.
-        assert_eq!(c.store, rexon_core::categories::de_section_store(key), "{key}");
+        assert_eq!(
+            c.store,
+            rexon_core::categories::de_section_store(key),
+            "{key}"
+        );
         let kind = rexon_core::categories::category_kind(key).unwrap();
-        assert!(rexon_core::de_apply::mode(kind).is_some(), "{key}: нет кнопки");
+        assert!(
+            rexon_core::de_apply::mode(kind).is_some(),
+            "{key}: нет кнопки"
+        );
         assert!(!c.install_dir.is_empty(), "{key}: каталог из матрицы");
-        assert!(rexon_core::appearance_installer::applied_by_button(kind), "{key}");
+        assert!(
+            rexon_core::appearance_installer::applied_by_button(kind),
+            "{key}"
+        );
     }
     let shown = |key: &str, de: &str| rexon_core::categories::category_available(key, de);
     assert!(shown("xfwm4", "xfce") && !shown("xfwm4", "kde") && !shown("xfwm4", "mate"));
@@ -103,13 +113,18 @@ fn de_sections_follow_the_matrix() {
     assert!(shown("gnomeshell", "gnome") && !shown("gnomeshell", "cinnamon"));
     assert!(shown("cinnamontheme", "cinnamon") && shown("nemoactions", "cinnamon"));
     assert!(shown("lxqttheme", "lxqt") && !shown("lxqttheme", "kde"));
-    assert!(shown("tabbox", "kde") && shown("kwinscripts", "kde") && !shown("kwinscripts", "gnome"));
+    assert!(
+        shown("tabbox", "kde") && shown("kwinscripts", "kde") && !shown("kwinscripts", "gnome")
+    );
     assert!(shown("gnomeext", "gnome") && !shown("gnomeext", "kde"));
     // Conky is a separate program: it works everywhere.
     for de in ["kde", "gnome", "xfce", "mate", "cinnamon", "lxqt", "sway"] {
         assert!(shown("conky", de), "conky в {de}");
     }
-    assert_eq!(get_category(home(), "xfwm4").unwrap().name, "Window Borders (XFCE)");
+    assert_eq!(
+        get_category(home(), "xfwm4").unwrap().name,
+        "Window Borders (XFCE)"
+    );
 }
 
 /// `category_by_id` — like `CATEGORIES.get`: finds the real one by cat_id.
@@ -120,7 +135,10 @@ fn category_by_id_resolves() {
     let c = category_by_id(home(), 722).unwrap();
     assert_eq!(c.key, "global");
     assert_eq!(c.apply_kind, "global");
-    assert_eq!(c.install_dir, "/home/tester/.local/share/plasma/look-and-feel");
+    assert_eq!(
+        c.install_dir,
+        "/home/tester/.local/share/plasma/look-and-feel"
+    );
     assert!(category_by_id(home(), 999999).is_none());
     // The splash "umbrella" 902 and the real 716/488 — different entries with a shared key.
     assert_eq!(category_by_id(home(), 902).unwrap().ocs_cats(), [716, 488]);
@@ -136,7 +154,10 @@ fn store_sections_and_item_type_ids() {
     let widgets = category_by_id(home(), 705).unwrap();
     assert_eq!(widgets.key, "plasmoids");
     assert!(!widgets.local_only() && widgets.ocs_cats() == [705]);
-    assert_eq!(widgets.install_dir, "/home/tester/.local/share/plasma/plasmoids");
+    assert_eq!(
+        widgets.install_dir,
+        "/home/tester/.local/share/plasma/plasmoids"
+    );
     // Applets, calendars, clocks, menus, monitoring, multimedia, weather.
     for typeid in 706..=712 {
         let c = category_by_id(home(), typeid).unwrap_or_else(|| panic!("{typeid}"));
@@ -159,7 +180,10 @@ fn store_sections_and_item_type_ids() {
     assert_eq!(category_by_id(home(), 913).unwrap().key, "kwineffects");
     // «Расширения GNOME» — the extensions.gnome.org storefront (13.11.2026).
     let ego = category_by_id(home(), 914).unwrap();
-    assert_eq!(ego.store, rexon_core::models::CatalogSource::GnomeExtensions);
+    assert_eq!(
+        ego.store,
+        rexon_core::models::CatalogSource::GnomeExtensions
+    );
     assert!(!ego.local_only() && ego.ocs_cats().is_empty());
     // Visible only in KDE — the matrix decides that.
     let shown = rexon_core::categories::category_available;
@@ -181,7 +205,10 @@ fn category_by_kind_first_declared() {
 #[test]
 fn get_category_from_sidebar() {
     assert!(get_category(home(), "active").unwrap().virtual_);
-    assert_eq!(get_category(home(), "popular").unwrap().default_sort, "high");
+    assert_eq!(
+        get_category(home(), "popular").unwrap().default_sort,
+        "high"
+    );
     let global = get_category(home(), "global").unwrap();
     assert!(!global.virtual_);
     assert_eq!(global.id, 722);
@@ -191,7 +218,10 @@ fn get_category_from_sidebar() {
 /// The constants of the overview keys and the aggregate match Python.
 #[test]
 fn constants_match() {
-    assert_eq!(LOCAL_VIEW_KEYS, ["active", "downloaded", "system", "favorites"]);
+    assert_eq!(
+        LOCAL_VIEW_KEYS,
+        ["active", "downloaded", "system", "favorites"]
+    );
     assert_eq!(AGGREGATE_CATS, [722, 104, 112, 132, 107]);
 }
 
@@ -206,11 +236,21 @@ fn constants_match() {
 fn every_sidebar_section_is_classified() {
     use rexon_core::categories::category_kind;
 
-    const ALWAYS_VISIBLE: &[&str] =
-        &["active", "downloaded", "system", "favorites", "popular", "new"];
+    const ALWAYS_VISIBLE: &[&str] = &[
+        "active",
+        "downloaded",
+        "system",
+        "favorites",
+        "popular",
+        "new",
+    ];
     for c in sidebar(home()) {
         if ALWAYS_VISIBLE.contains(&c.key.as_str()) {
-            assert!(category_kind(&c.key).is_none(), "{} — обзор, тип не нужен", c.key);
+            assert!(
+                category_kind(&c.key).is_none(),
+                "{} — обзор, тип не нужен",
+                c.key
+            );
             continue;
         }
         // «Панель MATE» is not a decoration type but mate-panel layouts: where it is
@@ -242,18 +282,35 @@ fn sections_filtered_by_desktop() {
     use rexon_core::categories::category_available;
 
     // KDE: all of its own is in place, and GTK themes too (Firefox, GIMP, kde-gtk-config).
-    for key in ["plasmoids", "global", "aurorae", "gtk", "wallpapers", "widgetstyle"] {
+    for key in [
+        "plasmoids",
+        "global",
+        "aurorae",
+        "gtk",
+        "wallpapers",
+        "widgetstyle",
+    ] {
         assert!(category_available(key, "kde"), "{key} пропал в KDE");
     }
     // GNOME: nothing KDE-specific, the common things are there.
     for key in ["plasmoids", "aurorae", "plasma"] {
-        assert!(!category_available(key, "gnome"), "{key} не должен быть в GNOME");
+        assert!(
+            !category_available(key, "gnome"),
+            "{key} не должен быть в GNOME"
+        );
     }
     for key in [
-        "gtk", "icons", "cursor", "wallpapers", "fonts", "sounds", "plymouth",
+        "gtk",
+        "icons",
+        "cursor",
+        "wallpapers",
+        "fonts",
+        "sounds",
+        "plymouth",
         // Kvantum is a Qt style engine: VLC, qBittorrent,
         // Krita, OBS live under GNOME, and it paints them just the same.
-        "widgetstyle", "kvantum",
+        "widgetstyle",
+        "kvantum",
         // KDE color schemes outside Plasma (f83e0bff): kdeglobals for KDE
         // programs and the qt6ct palette for Qt — the section is deliberately open in GNOME too.
         "colors",
@@ -274,10 +331,20 @@ fn sections_filtered_by_desktop() {
     }
     // Qt applications are everywhere — so the styles section is everywhere too.
     for de in ["lxqt", "xfce", "cosmic", "sway"] {
-        assert!(category_available("widgetstyle", de), "стили Qt пропали в {de}");
+        assert!(
+            category_available("widgetstyle", de),
+            "стили Qt пропали в {de}"
+        );
     }
     // Overviews and storefronts — always.
-    for key in ["active", "downloaded", "system", "favorites", "popular", "new"] {
+    for key in [
+        "active",
+        "downloaded",
+        "system",
+        "favorites",
+        "popular",
+        "new",
+    ] {
         assert!(category_available(key, "gnome"));
     }
     // An unfamiliar desktop — we hide nothing.
@@ -297,19 +364,27 @@ fn hidden_section_explains_itself() {
         assert!(ru.starts_with("«Виджеты»\n"), "нет названия раздела: {ru}");
         assert!(ru.contains("KDE Plasma") && ru.contains("GNOME"));
         assert!(
-            ru.ends_with("Выберите раздел слева — доступное для вашего рабочего стола осталось на месте."),
+            ru.ends_with(
+                "Выберите раздел слева — доступное для вашего рабочего стола осталось на месте."
+            ),
             "{ru}"
         );
     }
     let _lang = i18n_pin::en();
     let en = category_note(home(), "plasmoids", "gnome").unwrap();
     assert!(en.starts_with("“Widgets”\n"), "{en}");
-    assert!(en.ends_with("everything your desktop can actually use is still there."), "{en}");
+    assert!(
+        en.ends_with("everything your desktop can actually use is still there."),
+        "{en}"
+    );
 }
 
 /// A section that works under a condition is shown — but the condition is named.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn conditional_section_names_its_condition() {
     use rexon_core::categories::{category_available, category_condition};
 
@@ -335,15 +410,31 @@ fn conditional_section_names_its_condition() {
         // river, Wayfire), the caveat says so directly; Hyprland, niri and
         // XFCE get them — we write nothing extra there.
         let sway = category_condition(key, "sway").expect("оговорка sway");
-        assert!(sway.starts_with(&note) && sway.contains("sway") && sway.contains("uwsm"), "{sway}");
+        assert!(
+            sway.starts_with(&note) && sway.contains("sway") && sway.contains("uwsm"),
+            "{sway}"
+        );
         // With Plasma installed the variables are not in environment.d: uwsm
         // would not help, and the file to copy from is Rexon's own.
-        let bound = rexon_core::categories::category_condition_on(key, "sway", true).expect("оговорка sway");
-        assert!(bound.starts_with(&note) && !bound.contains("uwsm"), "{bound}");
-        assert!(bound.contains("~/.config/rexon/session-env/rexon-qt-style.conf"), "{bound}");
-        assert_eq!(rexon_core::categories::category_condition_on(key, "gnome", true).as_deref(), Some(note.as_str()));
+        let bound = rexon_core::categories::category_condition_on(key, "sway", true)
+            .expect("оговорка sway");
+        assert!(
+            bound.starts_with(&note) && !bound.contains("uwsm"),
+            "{bound}"
+        );
+        assert!(
+            bound.contains("~/.config/rexon/session-env/rexon-qt-style.conf"),
+            "{bound}"
+        );
+        assert_eq!(
+            rexon_core::categories::category_condition_on(key, "gnome", true).as_deref(),
+            Some(note.as_str())
+        );
         for de in ["hyprland", "niri", "xfce", "mate"] {
-            assert!(!category_condition(key, de).unwrap().contains("uwsm"), "{de}");
+            assert!(
+                !category_condition(key, de).unwrap().contains("uwsm"),
+                "{de}"
+            );
         }
     }
     // Disk overviews and unfamiliar desktops — without conditions.
@@ -366,13 +457,23 @@ fn login_section_follows_the_login_manager() {
     };
 
     let sddm = sidebar_for(home(), false);
-    assert_eq!(keys(&sddm), keys(&sidebar(home())), "при SDDM панель не меняется");
+    assert_eq!(
+        keys(&sddm),
+        keys(&sidebar(home())),
+        "при SDDM панель не меняется"
+    );
 
     let plm = sidebar_for(home(), true);
     assert_eq!(plm.len(), sddm.len());
-    let at = sddm.iter().position(|c| c.key == "sddm").expect("раздел SDDM есть");
+    let at = sddm
+        .iter()
+        .position(|c| c.key == "sddm")
+        .expect("раздел SDDM есть");
     assert_eq!(plm[at].key, PLASMA_LOGIN_KEY, "раздел PLM на месте SDDM");
-    assert!(plm.iter().all(|c| c.key != "sddm" && c.id != 101), "полки SDDM-тем нет");
+    assert!(
+        plm.iter().all(|c| c.key != "sddm" && c.id != 101),
+        "полки SDDM-тем нет"
+    );
     for (i, (a, b)) in sddm.iter().zip(&plm).enumerate() {
         if i != at {
             assert_eq!(a.key, b.key, "строка {i} сдвинулась");
@@ -398,7 +499,10 @@ fn login_section_follows_the_login_manager() {
         drop(_lang);
         i18n_pin::ru()
     };
-    assert_eq!(plasma_login_category().name, "Экран входа (Plasma Login Manager)");
+    assert_eq!(
+        plasma_login_category().name,
+        "Экран входа (Plasma Login Manager)"
+    );
     // The SDDM section name in Russian is the same as before.
     assert_eq!(get_category(home(), "sddm").unwrap().name, "SDDM (вход)");
 }
@@ -412,9 +516,20 @@ fn steamos_closes_login_and_boot_splash_up_front() {
     let _lang = i18n_pin::en();
 
     assert_eq!(steamos_block("sddm"), Some(SteamOsBlock::LoginScreen));
-    assert_eq!(steamos_block("plasmalogin"), Some(SteamOsBlock::LoginScreen));
+    assert_eq!(
+        steamos_block("plasmalogin"),
+        Some(SteamOsBlock::LoginScreen)
+    );
     assert_eq!(steamos_block("plymouth"), Some(SteamOsBlock::BootSplash));
-    for key in ["global", "icons", "splash", "lockscreen", "wallpapers", "active", "system"] {
+    for key in [
+        "global",
+        "icons",
+        "splash",
+        "lockscreen",
+        "wallpapers",
+        "active",
+        "system",
+    ] {
         assert_eq!(steamos_block(key), None, "{key}");
         assert_eq!(steamos_note(home(), key, true), None, "{key}");
     }
@@ -435,7 +550,9 @@ fn steamos_closes_login_and_boot_splash_up_front() {
          Pick another section on the left — everything your desktop can actually use is still there."
     );
     // The texts are the same as the installer's refusal: one reason per product.
-    assert!(steamos_note(home(), "sddm", true).unwrap().contains(&SteamOsBlock::LoginScreen.reason()));
+    assert!(steamos_note(home(), "sddm", true)
+        .unwrap()
+        .contains(&SteamOsBlock::LoginScreen.reason()));
 
     drop(_lang);
     let _ru = i18n_pin::ru();
@@ -494,7 +611,10 @@ fn mate_sidebar_is_grouped_by_what_it_changes() {
     // 01.11.2026). Titlebar buttons are in Marco's «⚙️ Настройки», there is no «Анимации»
     // in MATE (08.11.2026): Marco has no window animations, the checkbox for
     // programs is in «GTK-темы → ⚙️ Настройки».
-    assert_eq!(keys(SidebarGroup::Desktop), ["global", "marco", "mate-panel", "screeneffects"]);
+    assert_eq!(
+        keys(SidebarGroup::Desktop),
+        ["global", "marco", "mate-panel", "screeneffects"]
+    );
     assert_eq!(
         keys(SidebarGroup::AllApps),
         ["icons", "cursor", "gtk", "wallpapers", "fonts", "sounds"]
@@ -507,23 +627,42 @@ fn mate_sidebar_is_grouped_by_what_it_changes() {
     for (g, _) in &groups {
         assert!(seen.insert(*g), "группа {g:?} встречается дважды");
     }
-    assert_eq!(group_title(SidebarGroup::Desktop, "mate"), "Рабочий стол «MATE»");
-    assert_eq!(group_title(SidebarGroup::System, "mate"), "Система: загрузка и вход");
+    assert_eq!(
+        group_title(SidebarGroup::Desktop, "mate"),
+        "Рабочий стол «MATE»"
+    );
+    assert_eq!(
+        group_title(SidebarGroup::System, "mate"),
+        "Система: загрузка и вход"
+    );
 }
 
 #[test]
 fn kde_keeps_qt_sections_on_the_desktop_and_their_old_names() {
     let _lang = i18n_pin::ru();
     let groups = visible_groups("kde");
-    assert!(groups.iter().all(|(g, _)| *g != SidebarGroup::QtApps), "{groups:?}");
-    let desktop = &groups.iter().find(|(g, _)| *g == SidebarGroup::Desktop).unwrap().1;
+    assert!(
+        groups.iter().all(|(g, _)| *g != SidebarGroup::QtApps),
+        "{groups:?}"
+    );
+    let desktop = &groups
+        .iter()
+        .find(|(g, _)| *g == SidebarGroup::Desktop)
+        .unwrap()
+        .1;
     for k in ["global", "plasma", "colors", "aurorae", "widgetstyle"] {
-        assert!(desktop.iter().any(|x| x == k), "{k} не в группе рабочего стола KDE");
+        assert!(
+            desktop.iter().any(|x| x == k),
+            "{k} не в группе рабочего стола KDE"
+        );
     }
     let all = categories(home());
     let by = |k: &str| all.iter().find(|c| c.key == k).unwrap().clone();
     assert_eq!(display_name(&by("colors"), "kde"), by("colors").name);
-    assert_eq!(display_name(&by("widgetstyle"), "kde"), by("widgetstyle").name);
+    assert_eq!(
+        display_name(&by("widgetstyle"), "kde"),
+        by("widgetstyle").name
+    );
 }
 
 #[test]
@@ -531,12 +670,18 @@ fn section_names_tell_the_truth_outside_plasma() {
     let _lang = i18n_pin::ru();
     let all = categories(home());
     let by = |k: &str| all.iter().find(|c| c.key == k).unwrap().clone();
-    assert_eq!(display_name(&by("widgetstyle"), "mate"), "Стиль Qt-программ (Kvantum)");
+    assert_eq!(
+        display_name(&by("widgetstyle"), "mate"),
+        "Стиль Qt-программ (Kvantum)"
+    );
     assert_eq!(display_name(&by("colors"), "mate"), "Цвета Qt-программ");
     assert_eq!(display_name(&by("marco"), "mate"), "Рамки окон");
     assert_eq!(display_name(&by("xfwm4"), "xfce"), "Рамки окон");
     assert_eq!(display_name(&by("sddm"), "mate"), "Экран входа в систему");
-    assert_eq!(display_name(&by("plymouth"), "kde"), "Заставка загрузки (Plymouth)");
+    assert_eq!(
+        display_name(&by("plymouth"), "kde"),
+        "Заставка загрузки (Plymouth)"
+    );
     // An unknown desktop sees both frames — the annotations stay.
     assert_eq!(display_name(&by("marco"), "nonesuch"), by("marco").name);
 }
@@ -548,11 +693,19 @@ fn login_screen_says_it_is_shared_and_who_draws_it() {
     assert!(plm.contains("Общий для всех рабочих столов"), "{plm}");
     assert!(plm.contains("Plasma Login Manager"), "{plm}");
     let sddm = system_section_note("sddm", "sddm").unwrap();
-    assert!(sddm.contains("SDDM") && !sddm.contains("только если"), "{sddm}");
+    assert!(
+        sddm.contains("SDDM") && !sddm.contains("только если"),
+        "{sddm}"
+    );
     // The SDDM themes shelf with LightDM — warn in advance.
     let light = system_section_note("sddm", "lightdm").unwrap();
-    assert!(light.contains("LightDM") && light.contains("SDDM"), "{light}");
-    assert!(system_section_note("plymouth", "").unwrap().contains("до входа"));
+    assert!(
+        light.contains("LightDM") && light.contains("SDDM"),
+        "{light}"
+    );
+    assert!(system_section_note("plymouth", "")
+        .unwrap()
+        .contains("до входа"));
     assert!(system_section_note("icons", "sddm").is_none());
 }
 
@@ -577,15 +730,31 @@ fn every_section_with_scan_and_store_shows_installed_and_store_together() {
         if scan && store {
             // Installed on top, the section's store right below it — without
             // the «Загрузить новые…» button (owner's decision 18.10.2026).
-            assert!(v.installed_view() && !v.is_local() && v.marks_current(), "{}", c.key);
+            assert!(
+                v.installed_view() && !v.is_local() && v.marks_current(),
+                "{}",
+                c.key
+            );
             assert!(v.request_key().starts_with("combined:"), "{}", c.key);
             let ch = v.chrome();
-            assert!(ch.pagination && ch.sort_combo, "{}: магазин листается и сортируется", c.key);
+            assert!(
+                ch.pagination && ch.sort_combo,
+                "{}: магазин листается и сортируется",
+                c.key
+            );
             assert!(ap::has_installed_grid(&c.key), "{}", c.key);
             checked.push(c.key.clone());
         }
     }
-    for key in ["conky", "tabbox", "kwinscripts", "kwineffects", "icons", "global", "splash"] {
+    for key in [
+        "conky",
+        "tabbox",
+        "kwinscripts",
+        "kwineffects",
+        "icons",
+        "global",
+        "splash",
+    ] {
         assert!(checked.iter().any(|k| k == key), "{key}: {checked:?}");
     }
     // A store section without a scan (wallpapers, Plasma widgets) — still a store.
@@ -640,7 +809,10 @@ fn de_sections_get_their_pling_catalogs() {
         assert_eq!(v.query_category_id(), ocs.to_string(), "{key}");
         assert!(v.request_key().contains(&format!(":ocs:{ocs}:")), "{key}");
         let targets = ap::prefetch_targets(&v, &sidebar(home()));
-        assert!(targets.iter().any(|(id, _)| *id == ocs.to_string()), "{key}: {targets:?}");
+        assert!(
+            targets.iter().any(|(id, _)| *id == ocs.to_string()),
+            "{key}: {targets:?}"
+        );
     }
 }
 
@@ -667,7 +839,10 @@ fn cinnamon_sections_show_installed_and_spices_store() {
         assert!(!c.local_only() && c.ocs_cats().is_empty(), "{key}");
         assert!(ap::has_installed_grid(key), "{key}");
         let mut v = CatalogView::new(c.clone(), "cinnamon");
-        assert!(v.installed_view() && !v.is_local() && v.spices_mode(), "{key}");
+        assert!(
+            v.installed_view() && !v.is_local() && v.spices_mode(),
+            "{key}"
+        );
         assert_eq!(v.spices_json(), Some(json), "{key}");
         assert_eq!(ap::source_keys_for(key), vec![ap::SOURCE_SPICES], "{key}");
         assert!(!v.source_applicable() && !v.aur_mode(), "{key}");
@@ -677,18 +852,36 @@ fn cinnamon_sections_show_installed_and_spices_store() {
         assert!(!v.aur_mode() && v.spices_mode(), "{key}");
         assert_eq!(v.effective_source(), ap::SOURCE_SPICES, "{key}");
         let rk = v.request_key();
-        assert!(rk.starts_with("combined:") && rk.contains(&format!(":spices:{json}:0:")), "{key}: {rk}");
+        assert!(
+            rk.starts_with("combined:") && rk.contains(&format!(":spices:{json}:0:")),
+            "{key}: {rk}"
+        );
         v.query = "weather".into();
         v.page = 2;
-        assert!(v.request_key().ends_with(&format!(":spices:{json}:2:{}:weather", v.active_sort())), "{}", v.request_key());
+        assert!(
+            v.request_key()
+                .ends_with(&format!(":spices:{json}:2:{}:weather", v.active_sort())),
+            "{}",
+            v.request_key()
+        );
         let ch = v.chrome();
-        assert!(ch.search && ch.sort_combo && ch.pagination && !ch.source_bar, "{key}");
-        assert!(ch.search_placeholder.contains("Cinnamon Spices"), "{}", ch.search_placeholder);
+        assert!(
+            ch.search && ch.sort_combo && ch.pagination && !ch.source_bar,
+            "{key}"
+        );
+        assert!(
+            ch.search_placeholder.contains("Cinnamon Spices"),
+            "{}",
+            ch.search_placeholder
+        );
     }
     assert_eq!(category_by_id(home(), 133).unwrap().key, "cinnamontheme");
     // The other store sections have not lost their sources.
     assert_eq!(ap::source_keys_for("icons")[0], ap::SOURCE_OCS);
-    assert_eq!(CatalogView::new(get_category(home(), "icons").unwrap(), "kde").effective_source(), ap::SOURCE_OCS);
+    assert_eq!(
+        CatalogView::new(get_category(home(), "icons").unwrap(), "kde").effective_source(),
+        ap::SOURCE_OCS
+    );
 }
 
 /// Cinnamon Spices themes outside Cinnamon: in «Темы GTK» (in all desktops), in
@@ -701,32 +894,78 @@ fn cinnamon_sections_show_installed_and_spices_store() {
 fn spices_themes_live_in_gtk_and_border_sections_too() {
     use rexon_core::appearance_page::{self as ap, CatalogView, SuggestAction};
     let _lang = i18n_pin::ru();
-    for (key, de) in [("gtk", "kde"), ("gtk", "budgie"), ("gtk", "mate"), ("xfwm4", "xfce"), ("marco", "mate"), ("gnomeshell", "gnome")] {
+    for (key, de) in [
+        ("gtk", "kde"),
+        ("gtk", "budgie"),
+        ("gtk", "mate"),
+        ("xfwm4", "xfce"),
+        ("marco", "mate"),
+        ("gnomeshell", "gnome"),
+    ] {
         let c = get_category(home(), key).unwrap();
-        assert!(ap::source_keys_for(key).contains(&ap::SOURCE_SPICES), "{key}");
-        assert_eq!(ap::source_keys_for(key)[0], ap::SOURCE_OCS, "{key}: KDE Store по-прежнему первый");
-        assert!(ap::source_chips_for(key).iter().any(|ch| ch.key == ap::SOURCE_SPICES && ch.label == "Cinnamon Spices" && !ch.tooltip.is_empty()), "{key}");
+        assert!(
+            ap::source_keys_for(key).contains(&ap::SOURCE_SPICES),
+            "{key}"
+        );
+        assert_eq!(
+            ap::source_keys_for(key)[0],
+            ap::SOURCE_OCS,
+            "{key}: KDE Store по-прежнему первый"
+        );
+        assert!(
+            ap::source_chips_for(key)
+                .iter()
+                .any(|ch| ch.key == ap::SOURCE_SPICES
+                    && ch.label == "Cinnamon Spices"
+                    && !ch.tooltip.is_empty()),
+            "{key}"
+        );
         let mut v = CatalogView::new(c, de);
-        assert!(v.source_applicable() && !v.spices_mode(), "{key}: по умолчанию — KDE Store");
-        assert!(v.chrome().source_bar, "{key}: переключатель магазинов на месте");
+        assert!(
+            v.source_applicable() && !v.spices_mode(),
+            "{key}: по умолчанию — KDE Store"
+        );
+        assert!(
+            v.chrome().source_bar,
+            "{key}: переключатель магазинов на месте"
+        );
         v.source = ap::SOURCE_SPICES.into();
-        assert!(v.spices_mode() && v.spices_parts_mode() && !v.aur_mode(), "{key}");
+        assert!(
+            v.spices_mode() && v.spices_parts_mode() && !v.aur_mode(),
+            "{key}"
+        );
         assert_eq!(v.spices_json(), Some("themes"), "{key}");
         assert_eq!(v.effective_source(), ap::SOURCE_SPICES, "{key}");
         let rk = v.request_key();
-        assert!(rk.contains(&format!(":spices:themes@{key}:0:")), "{key}: {rk}");
-        assert!(v.chrome().search_placeholder.contains("Cinnamon Spices"), "{key}");
-        assert_eq!(ap::suggest_action("adapta", true, &v), SuggestAction::Local, "{key}");
+        assert!(
+            rk.contains(&format!(":spices:themes@{key}:0:")),
+            "{key}: {rk}"
+        );
+        assert!(
+            v.chrome().search_placeholder.contains("Cinnamon Spices"),
+            "{key}"
+        );
+        assert_eq!(
+            ap::suggest_action("adapta", true, &v),
+            SuggestAction::Local,
+            "{key}"
+        );
     }
     // Cinnamon sections: no chip (one store), the suggestions are local too.
     let v = CatalogView::new(get_category(home(), "cinnamontheme").unwrap(), "cinnamon");
-    assert_eq!(ap::source_keys_for("cinnamontheme"), vec![ap::SOURCE_SPICES]);
+    assert_eq!(
+        ap::source_keys_for("cinnamontheme"),
+        vec![ap::SOURCE_SPICES]
+    );
     assert!(ap::source_chips_for("cinnamontheme").is_empty());
     assert!(v.spices_mode() && !v.spices_parts_mode());
     assert_eq!(ap::suggest_action("adapta", true, &v), SuggestAction::Local);
     // Where there can be no Spices themes, there is no chip.
     for key in ["icons", "cursor", "lxqttheme", "plasma", "aurorae"] {
-        assert!(!ap::source_keys_for(key).contains(&ap::SOURCE_SPICES), "{key}");
+        assert!(
+            !ap::source_keys_for(key).contains(&ap::SOURCE_SPICES),
+            "{key}"
+        );
     }
 }
 
@@ -735,7 +974,9 @@ fn spices_themes_live_in_gtk_and_border_sections_too() {
 #[test]
 fn mate_panel_lives_in_the_mate_desktop_group() {
     use rexon_core::appearance_page::{self as ap, CatalogView};
-    use rexon_core::categories::{category_available, category_group, display_name, SidebarGroup, MATE_PANEL_KEY};
+    use rexon_core::categories::{
+        category_available, category_group, display_name, SidebarGroup, MATE_PANEL_KEY,
+    };
     let _lang = i18n_pin::ru();
     let c = get_category(home(), MATE_PANEL_KEY).unwrap();
     assert!(c.local_only() && !ap::has_installed_grid_for(&c));
@@ -743,7 +984,10 @@ fn mate_panel_lives_in_the_mate_desktop_group() {
     for de in ["kde", "xfce", "gnome", "cinnamon", "nonesuch"] {
         assert!(!category_available(MATE_PANEL_KEY, de), "{de}");
     }
-    assert_eq!(category_group(MATE_PANEL_KEY, "mate"), SidebarGroup::Desktop);
+    assert_eq!(
+        category_group(MATE_PANEL_KEY, "mate"),
+        SidebarGroup::Desktop
+    );
     assert_eq!(display_name(&c, "mate"), "Раскладка панели");
     assert!(categories(home()).iter().all(|c| c.key != MATE_PANEL_KEY));
     let v = CatalogView::new(c, "mate");
@@ -783,17 +1027,27 @@ fn every_desktop_has_desktop_widgets_explained() {
             _ => &["conky"],
         };
         assert_eq!(widgets, expect, "{}", m.id);
-        assert_eq!(group_title(SidebarGroup::Widgets, m.id), "Виджеты рабочего стола");
+        assert_eq!(
+            group_title(SidebarGroup::Widgets, m.id),
+            "Виджеты рабочего стола"
+        );
         let note = group_note(SidebarGroup::Widgets, m.id);
         assert!(note.contains("Conky"), "{}: {note}", m.id);
         // Through XWayland the Conky widget stays on the desktop even where
         // Wayland has no layers — nobody has a caveat in the group's explanation.
         assert!(!note.contains("Wayland"), "{}: {note}", m.id);
         if !matches!(de, De::Kde | De::Cinnamon) {
-            assert!(note.starts_with("Часы, погода и датчики системы"), "{}: {note}", m.id);
+            assert!(
+                note.starts_with("Часы, погода и датчики системы"),
+                "{}: {note}",
+                m.id
+            );
         }
         if de == De::Cinnamon {
-            assert!(note.starts_with("Десклеты — родные виджеты Cinnamon"), "{note}");
+            assert!(
+                note.starts_with("Десклеты — родные виджеты Cinnamon"),
+                "{note}"
+            );
         }
     }
     assert!(checked >= 10, "окружений проверено мало: {checked}");
@@ -808,7 +1062,10 @@ fn conky_section_in_cinnamon_wayland_points_to_desklets() {
     use rexon_core::de_apply::conky_section_note;
     let _lang = i18n_pin::ru();
     let cin = conky_section_note(true, true, "cinnamon", true).unwrap();
-    assert!(cin.contains("в соседнем разделе «Десклеты Cinnamon»"), "{cin}");
+    assert!(
+        cin.contains("в соседнем разделе «Десклеты Cinnamon»"),
+        "{cin}"
+    );
     assert!(conky_section_note(true, true, "cinnamon", false).is_none());
     let gnome = conky_section_note(true, true, "gnome", true).unwrap();
     assert!(!gnome.contains("Десклеты"), "{gnome}");
@@ -881,16 +1138,26 @@ fn settings_panels_stand_where_kde_keeps_them() {
     assert_eq!(groups[0].0, SidebarGroup::Overview);
     // Where each is visible: KWin effects — only KDE, icons and toolbars — everywhere
     // except Deepin; the rest — everywhere.
-    for de in ["kde", "gnome", "mate", "xfce", "cinnamon", "hyprland", "deepin", "nonesuch"] {
+    for de in [
+        "kde", "gnome", "mate", "xfce", "cinnamon", "hyprland", "deepin", "nonesuch",
+    ] {
         let known = rexon_core::de_customization::de_from_id(de).is_some();
         // «Эффекты рабочего стола» is the «⚙️ Настройки» view of «Эффекты KWin»
         // (08.11.2026): it has no row of its own in any desktop.
         assert!(get_category(home(), "desktopeffects").is_none(), "{de}");
         let _ = known;
         // «Анимация» — where the window manager has window animations.
-        assert_eq!(category_available("animations", de), ["kde", "gnome", "cinnamon", "hyprland", "nonesuch"].contains(&de), "{de}");
+        assert_eq!(
+            category_available("animations", de),
+            ["kde", "gnome", "cinnamon", "hyprland", "nonesuch"].contains(&de),
+            "{de}"
+        );
         // Screen effects — where they can be enabled in at least one session kind.
-        assert_eq!(category_available("screeneffects", de), de != "deepin", "{de}");
+        assert_eq!(
+            category_available("screeneffects", de),
+            de != "deepin",
+            "{de}"
+        );
     }
     // Captions are the headings of the sections themselves; no store, scan or header,
     // the screen is their own.
@@ -910,12 +1177,18 @@ fn settings_panels_stand_where_kde_keeps_them() {
         assert!(*id > 900 && is_settings_panel(k));
         let c = get_category(home(), k).unwrap();
         assert!(c.local_only() && !ap::has_installed_grid_for(&c), "{k}");
-        assert!(categories(home()).iter().all(|x| x.key != *k), "{k} — не каталог");
+        assert!(
+            categories(home()).iter().all(|x| x.key != *k),
+            "{k} — не каталог"
+        );
         let v = CatalogView::new(c, "kde");
         assert_eq!(v.screen(home()), ap::SCREEN_SETTINGS, "{k}");
         assert_eq!(v.chrome(), ap::Chrome::default(), "{k}");
         let targets = ap::prefetch_targets(&v, &sidebar(home()));
-        assert!(targets.iter().all(|(t, _)| *t != id.to_string()), "{k}: {targets:?}");
+        assert!(
+            targets.iter().all(|(t, _)| *t != id.to_string()),
+            "{k}: {targets:?}"
+        );
     }
 }
 
@@ -928,18 +1201,39 @@ fn settings_panels_stand_where_kde_keeps_them() {
 fn section_settings_open_inside_catalog_section() {
     use rexon_core::appearance_page::{self as ap, CatalogView};
     use rexon_core::categories::{
-        category_available, get_category, grouped_sidebar, section_settings_panels, ANIMATIONS_KEY,
-        APP_WIDGETS_PANEL, DESKTOP_EFFECTS_PANEL, FONT_SETTINGS_PANEL, LAUNCH_FEEDBACK_PANEL, SECTION_SETTINGS, WALLPAPER_BLUR_PANEL, AMBIENT_SOUNDS_PANEL, EVENT_SOUNDS_PANEL, WINDOW_BUTTONS_KEY,
-        AXON_SETTINGS_PANEL, WALLPAPER_PLAYLIST_PANEL,
+        category_available, get_category, grouped_sidebar, section_settings_panels,
+        AMBIENT_SOUNDS_PANEL, ANIMATIONS_KEY, APP_WIDGETS_PANEL, AXON_SETTINGS_PANEL,
+        DESKTOP_EFFECTS_PANEL, EVENT_SOUNDS_PANEL, FONT_SETTINGS_PANEL, LAUNCH_FEEDBACK_PANEL,
+        SECTION_SETTINGS, WALLPAPER_BLUR_PANEL, WALLPAPER_PLAYLIST_PANEL, WINDOW_BUTTONS_KEY,
     };
     let _lang = i18n_pin::ru();
-    let des = ["kde", "gnome", "mate", "xfce", "cinnamon-mint", "lxqt", "labwc", "budgie", "pantheon", "cosmic",
-               "hyprland", "sway", "deepin", "nonesuch"];
+    let des = [
+        "kde",
+        "gnome",
+        "mate",
+        "xfce",
+        "cinnamon-mint",
+        "lxqt",
+        "labwc",
+        "budgie",
+        "pantheon",
+        "cosmic",
+        "hyprland",
+        "sway",
+        "deepin",
+        "nonesuch",
+    ];
     for de in des {
-        let side: Vec<String> = grouped_sidebar(&sidebar(home()), de).into_iter().map(|c| c.key).collect();
+        let side: Vec<String> = grouped_sidebar(&sidebar(home()), de)
+            .into_iter()
+            .map(|c| c.key)
+            .collect();
         for (_, panel) in SECTION_SETTINGS {
             if *panel != ANIMATIONS_KEY {
-                assert!(!side.iter().any(|k| k == panel), "{de}: {panel} в боковой панели");
+                assert!(
+                    !side.iter().any(|k| k == panel),
+                    "{de}: {panel} в боковой панели"
+                );
                 assert!(get_category(home(), panel).is_none(), "{panel} — не раздел");
             }
         }
@@ -949,25 +1243,68 @@ fn section_settings_open_inside_catalog_section() {
         // next to it is the «Razer Axon» block (the catalog view selects it by whether
         // Axon is found).
         // The wallpaper playlist comes first: it is searched for most often.
-        assert_eq!(p("wallpapers"), [WALLPAPER_PLAYLIST_PANEL, WALLPAPER_BLUR_PANEL, AXON_SETTINGS_PANEL], "{de}");
+        assert_eq!(
+            p("wallpapers"),
+            [
+                WALLPAPER_PLAYLIST_PANEL,
+                WALLPAPER_BLUR_PANEL,
+                AXON_SETTINGS_PANEL
+            ],
+            "{de}"
+        );
         // Event sounds and background sounds are in «Звуки».
-        assert_eq!(p("sounds"), [EVENT_SOUNDS_PANEL, AMBIENT_SOUNDS_PANEL], "{de}");
+        assert_eq!(
+            p("sounds"),
+            [EVENT_SOUNDS_PANEL, AMBIENT_SOUNDS_PANEL],
+            "{de}"
+        );
         // Icons and toolbars in Deepin are set by its Control Center.
-        assert_eq!(p("icons"), if de == "deepin" { vec![] } else { vec![APP_WIDGETS_PANEL] }, "{de}");
+        assert_eq!(
+            p("icons"),
+            if de == "deepin" {
+                vec![]
+            } else {
+                vec![APP_WIDGETS_PANEL]
+            },
+            "{de}"
+        );
         // Launch feedback exists only in KDE: where it does not exist, there is no button either
         // (an empty page with «в MATE нет настройки…» is a dead end).
-        assert_eq!(p("cursor"), if de == "kde" { vec![LAUNCH_FEEDBACK_PANEL] } else { vec![] }, "{de}");
+        assert_eq!(
+            p("cursor"),
+            if de == "kde" {
+                vec![LAUNCH_FEEDBACK_PANEL]
+            } else {
+                vec![]
+            },
+            "{de}"
+        );
         // Enabling KWin effects — with a button in «Эффекты KWin» (08.11.2026);
         // only KWin has effects, for an unfamiliar desktop the button is visible.
         let kde_like = de == "kde" || de == "nonesuch";
-        assert_eq!(p("kwineffects"), if kde_like { vec![DESKTOP_EFFECTS_PANEL] } else { vec![] }, "{de}");
+        assert_eq!(
+            p("kwineffects"),
+            if kde_like {
+                vec![DESKTOP_EFFECTS_PANEL]
+            } else {
+                vec![]
+            },
+            "{de}"
+        );
         // Titlebar buttons are in exactly one visible section of the desktop: with
         // window frames, and without them — in «GTK-темы» (the feature is not lost).
         // For an unfamiliar desktop all frame sections are visible — buttons in each.
-        let with_buttons: Vec<&str> = ["aurorae", "xfwm4", "marco", "cinnamontheme", "openbox", "gtk"]
-            .into_iter()
-            .filter(|c| category_available(c, de) && p(c).contains(&WINDOW_BUTTONS_KEY))
-            .collect();
+        let with_buttons: Vec<&str> = [
+            "aurorae",
+            "xfwm4",
+            "marco",
+            "cinnamontheme",
+            "openbox",
+            "gtk",
+        ]
+        .into_iter()
+        .filter(|c| category_available(c, de) && p(c).contains(&WINDOW_BUTTONS_KEY))
+        .collect();
         let expect: &[&str] = match de {
             "kde" => &["aurorae"],
             "xfce" => &["xfwm4"],
@@ -983,7 +1320,10 @@ fn section_settings_open_inside_catalog_section() {
         let gtk_anim = p("gtk").contains(&ANIMATIONS_KEY);
         assert_eq!(gtk_anim, !category_available(ANIMATIONS_KEY, de), "{de}");
     }
-    assert_eq!(section_settings_panels("gtk", "sway"), [WINDOW_BUTTONS_KEY, ANIMATIONS_KEY]);
+    assert_eq!(
+        section_settings_panels("gtk", "sway"),
+        [WINDOW_BUTTONS_KEY, ANIMATIONS_KEY]
+    );
     assert!(section_settings_panels("plymouth", "kde").is_empty());
     for (cat, de, panels) in [
         ("fonts", "kde", "fontsettings"),
@@ -1026,17 +1366,32 @@ fn section_settings_open_inside_catalog_section() {
     assert_eq!(ap::section_settings_btn(), "⚙️ Настройки");
     assert_eq!(ap::detail_back_btn(), "←  Назад к каталогу");
     assert_eq!(
-        ap::section_settings_tooltip(&["windowbuttons", "animations"]).lines().count(),
+        ap::section_settings_tooltip(&["windowbuttons", "animations"])
+            .lines()
+            .count(),
         2,
         "по строке подсказки на раздел"
     );
     // The «Razer Axon» block — only when Axon is found, together with its chip.
     let mut v = CatalogView::new(get_category(home(), "wallpapers").unwrap(), "kde");
-    assert_eq!(v.section_settings_panels(), [WALLPAPER_PLAYLIST_PANEL, WALLPAPER_BLUR_PANEL]);
+    assert_eq!(
+        v.section_settings_panels(),
+        [WALLPAPER_PLAYLIST_PANEL, WALLPAPER_BLUR_PANEL]
+    );
     v.axon = true;
-    assert_eq!(v.section_settings_panels(), [WALLPAPER_PLAYLIST_PANEL, WALLPAPER_BLUR_PANEL, AXON_SETTINGS_PANEL]);
+    assert_eq!(
+        v.section_settings_panels(),
+        [
+            WALLPAPER_PLAYLIST_PANEL,
+            WALLPAPER_BLUR_PANEL,
+            AXON_SETTINGS_PANEL
+        ]
+    );
     v.section_settings = true;
-    assert_eq!(v.settings_panel_key(), "wallpaperplaylist,wallpaperblur,axonsettings");
+    assert_eq!(
+        v.settings_panel_key(),
+        "wallpaperplaylist,wallpaperblur,axonsettings"
+    );
     assert!(!ap::section_settings_tooltip(&[WALLPAPER_PLAYLIST_PANEL]).is_empty());
     assert!(!ap::section_settings_tooltip(&[AXON_SETTINGS_PANEL]).is_empty());
 }
@@ -1048,11 +1403,22 @@ fn section_settings_open_inside_catalog_section() {
 #[test]
 fn sections_follow_session_kind() {
     use rexon_core::appearance_page::CatalogView;
-    use rexon_core::categories::{category_available_in, grouped_sidebar, Session, SCREEN_EFFECTS_KEY};
+    use rexon_core::categories::{
+        category_available_in, grouped_sidebar, Session, SCREEN_EFFECTS_KEY,
+    };
     for de in ["mate", "xfce", "lxqt"] {
-        assert!(category_available_in(SCREEN_EFFECTS_KEY, de, Session::X11), "{de}");
-        assert!(!category_available_in(SCREEN_EFFECTS_KEY, de, Session::Wayland), "{de}");
-        assert!(category_available_in(SCREEN_EFFECTS_KEY, de, Session::Any), "{de}");
+        assert!(
+            category_available_in(SCREEN_EFFECTS_KEY, de, Session::X11),
+            "{de}"
+        );
+        assert!(
+            !category_available_in(SCREEN_EFFECTS_KEY, de, Session::Wayland),
+            "{de}"
+        );
+        assert!(
+            category_available_in(SCREEN_EFFECTS_KEY, de, Session::Any),
+            "{de}"
+        );
         let side = |s: Session| {
             grouped_sidebar(&sidebar(home()), de)
                 .into_iter()
@@ -1063,7 +1429,10 @@ fn sections_follow_session_kind() {
     }
     for de in ["kde", "gnome", "hyprland", "cinnamon-mint"] {
         for s in [Session::X11, Session::Wayland, Session::Any] {
-            assert!(category_available_in(SCREEN_EFFECTS_KEY, de, s), "{de} {s:?}");
+            assert!(
+                category_available_in(SCREEN_EFFECTS_KEY, de, s),
+                "{de} {s:?}"
+            );
         }
     }
     let mut v = CatalogView::new(get_category(home(), SCREEN_EFFECTS_KEY).unwrap(), "mate");
@@ -1072,7 +1441,10 @@ fn sections_follow_session_kind() {
     assert!(v.de_blocked());
     // Sections without a session condition do not depend on it.
     for key in ["icons", "cursor", "marco", "gtk", "fonts"] {
-        assert!(category_available_in(key, "mate", Session::Wayland), "{key}");
+        assert!(
+            category_available_in(key, "mate", Session::Wayland),
+            "{key}"
+        );
     }
 }
 
@@ -1084,10 +1456,18 @@ fn global_note_names_native_and_plasma_themes() {
     use rexon_core::categories::category_condition;
     let _lang = i18n_pin::en();
     let mate = category_condition("global", "mate").expect("note on MATE");
-    assert!(mate.starts_with("MATE themes come first and are applied whole"), "{mate}");
+    assert!(
+        mate.starts_with("MATE themes come first and are applied whole"),
+        "{mate}"
+    );
     assert!(mate.contains("Plasma packages"), "{mate}");
-    assert!(category_condition("global", "cinnamon").unwrap().starts_with("Cinnamon themes"));
+    assert!(category_condition("global", "cinnamon")
+        .unwrap()
+        .starts_with("Cinnamon themes"));
     let xfce = category_condition("global", "xfce").expect("note on XFCE");
-    assert!(xfce.starts_with("A global theme is a Plasma package"), "{xfce}");
+    assert!(
+        xfce.starts_with("A global theme is a Plasma package"),
+        "{xfce}"
+    );
     assert!(category_condition("global", "kde").is_none());
 }

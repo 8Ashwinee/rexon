@@ -173,7 +173,9 @@ impl UpdateEnv {
     /// it is allowed.
     pub fn system_refusal(&self, key: &str) -> Option<String> {
         let system_engine = std::path::Path::new(&self.system_daemon).exists();
-        let owe = eu::owe_manifest_path(&rexon_core::we_client::engine_plugins_path(&self.system_engine_dir));
+        let owe = eu::owe_manifest_path(&rexon_core::we_client::engine_plugins_path(
+            &self.system_engine_dir,
+        ));
         let system_owe = std::path::Path::new(&owe).is_file();
         eu::system_update_refusal(key, system_engine, system_owe)
     }
@@ -555,8 +557,8 @@ async fn check_all_targets(
         );
         let since = eu::state_field(&state, &target.key, "last_check");
         let repo = target.repo.clone();
-        let fetch = blocking_cancellable(token, move |cancel| fetch_outcome(&repo, &since, &cancel))
-            .await;
+        let fetch =
+            blocking_cancellable(token, move |cancel| fetch_outcome(&repo, &since, &cancel)).await;
         let Some(fetch) = fetch else { break };
         let st = eu::check_target(&target, &installed, &fetch);
         if st.ok {
@@ -625,12 +627,9 @@ fn api_net(cancel: net::CancelToken) -> UreqNet {
 /// the Qt layer can ask the daemon over D-Bus.
 async fn engine_current_version(env: &UpdateEnv, daemon_version: &str) -> String {
     let binary = binary_version().await;
-    let busctl = run_capture(
-        &eu::busctl_version_argv(),
-        eu::BUSCTL_TIMEOUT_SECS,
-    )
-    .await
-    .map(|(stdout, _)| stdout);
+    let busctl = run_capture(&eu::busctl_version_argv(), eu::BUSCTL_TIMEOUT_SECS)
+        .await
+        .map(|(stdout, _)| stdout);
     let state = eu::load_state(read_state_text(&env.state_path()).as_deref());
     eu::current_version(
         Some(&binary),
@@ -681,9 +680,11 @@ pub fn owe_installed_version(env: &UpdateEnv) -> String {
     let user = read(&env.plugins_dir());
     // The package copy: from the distribution package, and without it, the one
     // built into Rexon (the order of `we_client::engine_layouts`).
-    let bundled = Some(read(&rexon_core::we_client::engine_plugins_path(&env.system_engine_dir)))
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| read(&rexon_core::we_client::engine_plugins_path(&env.engine_dir)));
+    let bundled = Some(read(&rexon_core::we_client::engine_plugins_path(
+        &env.system_engine_dir,
+    )))
+    .filter(|v| !v.is_empty())
+    .unwrap_or_else(|| read(&rexon_core::we_client::engine_plugins_path(&env.engine_dir)));
     match (bundled.is_empty(), user.is_empty()) {
         (true, _) => user,
         (false, true) => bundled,
@@ -716,7 +717,9 @@ async fn engine_install(
     }
     let tmp = tmp.unwrap_or_default();
 
-    let _ = tx.send(UpdateEvent::Progress(ww::text_validate_appimage().to_string()));
+    let _ = tx.send(UpdateEvent::Progress(
+        ww::text_validate_appimage().to_string(),
+    ));
     let (ok, msg) = validate_appimage(&tmp).await;
     if let Some(out) = ww::after_validate(false, ok, &msg) {
         if out.remove_tmp {
@@ -748,7 +751,9 @@ async fn engine_install(
     // Bring the service up on ANY outcome: on rollback the previous version
     // came back, and the user must not be left without a wallpaper.
     let restarted = match &swap.start_argv {
-        Some(argv) => run_status(argv, rexon_core::we_client::SYSTEMCTL_TIMEOUT_SECS).await == Some(0),
+        Some(argv) => {
+            run_status(argv, rexon_core::we_client::SYSTEMCTL_TIMEOUT_SECS).await == Some(0)
+        }
         None => false,
     };
     let imsg = match (ok, restarted, swap.quit_daemon) {
@@ -793,7 +798,9 @@ async fn owe_install(
     }
     let tmp = tmp.unwrap_or_default();
 
-    let _ = tx.send(UpdateEvent::Progress(ww::text_validate_plugin().to_string()));
+    let _ = tx.send(UpdateEvent::Progress(
+        ww::text_validate_plugin().to_string(),
+    ));
     let path = tmp.clone();
     let validation = tokio::task::spawn_blocking(move || eu::validate_plugin_zip(Path::new(&path)))
         .await
@@ -1029,7 +1036,9 @@ pub fn install_plugin_zip_fs(
     let Some(staging) = mktemp_dir(&plan.staging_prefix) else {
         return (
             false,
-            eu::plugin_install_fail_message(&rexon_core::i18n::tr("could not create the staging directory")),
+            eu::plugin_install_fail_message(&rexon_core::i18n::tr(
+                "could not create the staging directory",
+            )),
         );
     };
     let extract_root = format!("{staging}/{}", plan.extract_subdir);
@@ -1113,7 +1122,10 @@ fn extract_zip(zip_path: &str, root: &str) -> Result<(), String> {
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
         let Some(rel) = entry.enclosed_name() else {
-            return Err(rexon_core::i18n::trf("unsafe path in the archive: %1", &[&entry.name()]));
+            return Err(rexon_core::i18n::trf(
+                "unsafe path in the archive: %1",
+                &[&entry.name()],
+            ));
         };
         let out = Path::new(root).join(rel);
         let mode = entry
@@ -1561,7 +1573,10 @@ mod tests {
         // ia_missing: there is no source — a rollback, no garbage remains.
         let (ok, msg) = install_appimage(&env, &sb.join("nope"), "v1");
         assert!(!ok);
-        assert_eq!(msg.split(':').next().unwrap(), "installation failed, rolled back");
+        assert_eq!(
+            msg.split(':').next().unwrap(),
+            "installation failed, rolled back"
+        );
         assert!(
             !Path::new(&format!("{dest}.new-update")).exists(),
             "ia_no_tmp_left"
@@ -1655,10 +1670,7 @@ version = \"0.1.10\"\n";
         // .bak-update.
         let got = install_plugin_zip_fs(&env, &zp, "0.2.1", &proot);
         assert_eq!(got, expect_pair("ipz_over", &sb.0));
-        assert!(
-            Path::new(&format!("{tgt}.bak-update")).is_dir(),
-            "ipz_bak"
-        );
+        assert!(Path::new(&format!("{tgt}.bak-update")).is_dir(), "ipz_bak");
 
         // ipz_invalid: an archive without plugin.toml.
         let bad = make_zip(&sb.join("bad.zip"), &[("files.txt", "x", 0o644)]);

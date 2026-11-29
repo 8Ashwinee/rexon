@@ -134,8 +134,11 @@ pub fn section_tab_label(id: &str) -> String {
 /// and in simple words — without "skeletons" or names of programming languages.
 pub fn not_ported_notice(id: &str) -> String {
     let name = tray::section_label(id);
-    // TRANSLATORS: %1 is the name of a tab of the main window.
-    trf("The “%1” section is not available in this window yet.", &[&name])
+    trf(
+        // TRANSLATORS: %1 is the name of a tab of the main window.
+        "The “%1” section is not available in this window yet.",
+        &[&name],
+    )
 }
 
 /// Label of a subsection the skeleton already shows for real.

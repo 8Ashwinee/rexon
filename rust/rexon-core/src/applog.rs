@@ -207,7 +207,11 @@ pub fn rotate_files(path: &Path, keep: usize) {
 
 fn open_append(path: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
-    OpenOptions::new().create(true).append(true).mode(0o600).open(path)
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(path)
 }
 
 /// Whether descriptor `fd` refers to the same file as `file` (by device and inode).
@@ -238,7 +242,10 @@ pub fn init_at(path: PathBuf) -> Option<PathBuf> {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if std::fs::metadata(&path).map(|m| m.len() >= MAX_BYTES).unwrap_or(false) {
+    if std::fs::metadata(&path)
+        .map(|m| m.len() >= MAX_BYTES)
+        .unwrap_or(false)
+    {
         rotate_files(&path, KEEP);
     }
     let file = open_append(&path).ok()?;
@@ -249,7 +256,12 @@ pub fn init_at(path: PathBuf) -> Option<PathBuf> {
         ECHO_FD.store(-1, Ordering::SeqCst);
     }
     RAW_LOG_FD.store(file.as_raw_fd(), Ordering::SeqCst);
-    *guard = Some(Sink { path: path.clone(), file, size, stderr_in_file: false });
+    *guard = Some(Sink {
+        path: path.clone(),
+        file,
+        size,
+        stderr_in_file: false,
+    });
     Some(path)
 }
 
@@ -295,7 +307,11 @@ pub fn write_opts(level: Level, area: &str, msg: &str, echo: bool) {
     if !echo && in_file {
         return;
     }
-    let fd = if in_file { ECHO_FD.load(Ordering::SeqCst) } else { 2 };
+    let fd = if in_file {
+        ECHO_FD.load(Ordering::SeqCst)
+    } else {
+        2
+    };
     if fd >= 0 {
         raw_write(fd, line.as_bytes());
     }
@@ -390,7 +406,9 @@ pub fn original_stderr_for_child() -> Option<std::process::Stdio> {
         return None;
     }
     use std::os::fd::FromRawFd;
-    Some(std::process::Stdio::from(unsafe { std::os::fd::OwnedFd::from_raw_fd(dup) }))
+    Some(std::process::Stdio::from(unsafe {
+        std::os::fd::OwnedFd::from_raw_fd(dup)
+    }))
 }
 
 /// The last `max_bytes` of the log (with the tail of the previous file if the
@@ -429,8 +447,13 @@ fn read_tail(path: &Path, max_bytes: u64) -> String {
 // Fatal signal
 // ============================================================================
 
-const FATAL_SIGNALS: [libc::c_int; 5] =
-    [libc::SIGSEGV, libc::SIGBUS, libc::SIGILL, libc::SIGFPE, libc::SIGABRT];
+const FATAL_SIGNALS: [libc::c_int; 5] = [
+    libc::SIGSEGV,
+    libc::SIGBUS,
+    libc::SIGILL,
+    libc::SIGFPE,
+    libc::SIGABRT,
+];
 
 static mut OLD_ACTIONS: [Option<libc::sigaction>; 5] = [None; 5];
 
@@ -566,12 +589,15 @@ pub fn install_exit_signal_logger() {
     for (i, sig) in EXIT_SIGNALS.iter().enumerate() {
         unsafe {
             let mut old: libc::sigaction = std::mem::zeroed();
-            if libc::sigaction(*sig, std::ptr::null(), &mut old) != 0 || old.sa_sigaction == libc::SIG_IGN {
+            if libc::sigaction(*sig, std::ptr::null(), &mut old) != 0
+                || old.sa_sigaction == libc::SIG_IGN
+            {
                 continue;
             }
             let mut act: libc::sigaction = std::mem::zeroed();
-            act.sa_sigaction =
-                on_exit_signal as extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void) as usize;
+            act.sa_sigaction = on_exit_signal
+                as extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void)
+                as usize;
             act.sa_flags = libc::SA_SIGINFO;
             libc::sigemptyset(&mut act.sa_mask);
             if libc::sigaction(*sig, &act, &mut old) == 0 {
@@ -687,12 +713,24 @@ fn read_comm(pid: u64, out: &mut [u8; 32]) -> usize {
     n
 }
 
-extern "C" fn on_exit_signal(sig: libc::c_int, info: *mut libc::siginfo_t, _ctx: *mut libc::c_void) {
+extern "C" fn on_exit_signal(
+    sig: libc::c_int,
+    info: *mut libc::siginfo_t,
+    _ctx: *mut libc::c_void,
+) {
     let mut ts: libc::timespec = unsafe { std::mem::zeroed() };
     unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts) };
-    let sender = if info.is_null() { 0 } else { unsafe { (*info).si_pid() }.max(0) as u64 };
+    let sender = if info.is_null() {
+        0
+    } else {
+        unsafe { (*info).si_pid() }.max(0) as u64
+    };
     let mut comm = [0u8; 32];
-    let comm_len = if sender != 0 { read_comm(sender, &mut comm) } else { 0 };
+    let comm_len = if sender != 0 {
+        read_comm(sender, &mut comm)
+    } else {
+        0
+    };
     let mut buf = [0u8; 256];
     let n = exit_signal_line(
         &mut buf,
@@ -793,7 +831,12 @@ pub fn desktop_env_line() -> String {
         crate::installer::PACKAGED_ENV,
     ];
     keys.iter()
-        .filter_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()).map(|v| format!("{k}={v}")))
+        .filter_map(|k| {
+            std::env::var(k)
+                .ok()
+                .filter(|v| !v.is_empty())
+                .map(|v| format!("{k}={v}"))
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -844,7 +887,11 @@ pub fn redact_argv(argv: &[String]) -> String {
             continue;
         }
         let shown: String = a.chars().take(160).collect();
-        let shown = if shown.len() < a.len() { format!("{shown}…") } else { shown };
+        let shown = if shown.len() < a.len() {
+            format!("{shown}…")
+        } else {
+            shown
+        };
         if shown.contains(' ') || shown.is_empty() {
             out.push(format!("'{shown}'"));
         } else {
@@ -880,8 +927,17 @@ mod tests {
 
     #[test]
     fn line_with_time_process_and_indent() {
-        let line = format_line("2026-10-08 12:00:00.001", 42, Level::Warn, "restart", "раз\nдва\n");
-        assert_eq!(line, "2026-10-08 12:00:00.001 [42] WARN  restart: раз\n    два\n");
+        let line = format_line(
+            "2026-10-08 12:00:00.001",
+            42,
+            Level::Warn,
+            "restart",
+            "раз\nдва\n",
+        );
+        assert_eq!(
+            line,
+            "2026-10-08 12:00:00.001 [42] WARN  restart: раз\n    два\n"
+        );
     }
 
     #[test]
@@ -950,7 +1006,11 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("rexon.log");
         let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "applog::tests::sigterm_leaves_line_and_kills_as_before", "--nocapture"])
+            .args([
+                "--exact",
+                "applog::tests::sigterm_leaves_line_and_kills_as_before",
+                "--nocapture",
+            ])
             .env(CHILD, &log)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -959,20 +1019,36 @@ mod tests {
         use std::os::unix::process::ExitStatusExt;
         assert_eq!(status.signal(), Some(libc::SIGTERM), "{status:?}");
         let text = std::fs::read_to_string(&log).unwrap();
-        assert!(text.contains("] WARN  exit: завершение по сигналу SIGTERM (15) от процесса "), "{text}");
+        assert!(
+            text.contains("] WARN  exit: завершение по сигналу SIGTERM (15) от процесса "),
+            "{text}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn secrets_not_logged() {
-        let argv: Vec<String> = ["pkexec", "/usr/lib/rexon-system-helper", "--password", "x1", "token=abc", "a b"]
+        let argv: Vec<String> = [
+            "pkexec",
+            "/usr/lib/rexon-system-helper",
+            "--password",
+            "x1",
+            "token=abc",
+            "a b",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let s = redact_argv(&argv);
+        assert_eq!(
+            s,
+            "pkexec /usr/lib/rexon-system-helper --password *** token=*** 'a b'"
+        );
+        assert!(is_privileged(&argv));
+        let aur: Vec<String> = ["paru", "-S", "--sudo", "pkexec", "x"]
             .iter()
             .map(|s| s.to_string())
             .collect();
-        let s = redact_argv(&argv);
-        assert_eq!(s, "pkexec /usr/lib/rexon-system-helper --password *** token=*** 'a b'");
-        assert!(is_privileged(&argv));
-        let aur: Vec<String> = ["paru", "-S", "--sudo", "pkexec", "x"].iter().map(|s| s.to_string()).collect();
         assert!(is_privileged(&aur));
         let plain: Vec<String> = ["pacman", "-Q"].iter().map(|s| s.to_string()).collect();
         assert!(!is_privileged(&plain));

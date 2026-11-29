@@ -287,7 +287,10 @@ mod tests {
         let h = spawn(|| std::thread::sleep(Duration::from_millis(600))).unwrap();
         let started = Instant::now();
         assert_eq!(stop_background_workers(150, true), 1, "задача ещё жива");
-        assert!(started.elapsed() < Duration::from_millis(500), "бюджет не соблюдён");
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "бюджет не соблюдён"
+        );
         h.join().unwrap();
         reset();
     }

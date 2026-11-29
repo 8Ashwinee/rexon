@@ -18,9 +18,9 @@ mod metacity;
 pub use metacity::{marco_failure, marco_theme_problem, MarcoProblem};
 mod scheme;
 pub use scheme::{
-    follows_scheme_badge, is_dark, item_tone, plasma_style_tone, q_gray, scheme_look, scheme_window_sample,
-    tone_bar_applies, tone_chips, tone_filter, tone_of_text, tone_passes, SchemeLook, Tone, DARK_GRAY_BELOW,
-    TONE_ALL, TONE_DARK, TONE_FOLLOWS, TONE_LIGHT,
+    follows_scheme_badge, is_dark, item_tone, plasma_style_tone, q_gray, scheme_look,
+    scheme_window_sample, tone_bar_applies, tone_chips, tone_filter, tone_of_text, tone_passes,
+    SchemeLook, Tone, DARK_GRAY_BELOW, TONE_ALL, TONE_DARK, TONE_FOLLOWS, TONE_LIGHT,
 };
 
 // ── frame size and the shared background ───────────────────────────────────
@@ -143,7 +143,11 @@ pub enum DrawOp {
     /// A picture from a file (PNG, JPEG, SVG) in a rectangle, keeping the aspect
     /// ratio: entirely in the center or, with `cover`, filling the whole rectangle
     /// with the excess cropped.
-    Image { rect: Rect, path: String, cover: bool },
+    Image {
+        rect: Rect,
+        path: String,
+        cover: bool,
+    },
     /// A picture from a file at its own size, repeated over the whole rectangle from
     /// its top left corner (the excess is cropped). That is how an xfwm4 theme frame
     /// is assembled: its sides are narrow tile images.
@@ -153,12 +157,26 @@ pub enum DrawOp {
     /// size, sides and the middle stretched. Plasma styles and Aurorae themes store
     /// their frames this way. The first of `prefixes` whose middle is in the file is
     /// taken; if there is none, the frame is not drawn.
-    SvgFrame { rect: Rect, path: String, prefixes: Vec<String> },
+    SvgFrame {
+        rect: Rect,
+        path: String,
+        prefixes: Vec<String>,
+    },
     /// One part of an SVG image by name, stretched over a rectangle.
-    SvgElement { rect: Rect, path: String, element: String },
+    SvgElement {
+        rect: Rect,
+        path: String,
+        element: String,
+    },
     /// Ready RGBA8888 pixels (not premultiplied by alpha) with the top left corner
     /// at `(x, y)`.
-    Pixels { x: f64, y: f64, width: u32, height: u32, rgba: Vec<u8> },
+    Pixels {
+        x: f64,
+        y: f64,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    },
     /// Clipping: everything up to the paired [`DrawOp::Unclip`] is drawn only inside
     /// a rectangle with rounded corners (radii: top left, top right, bottom left,
     /// bottom right) and inside the already opened clips.
@@ -166,22 +184,49 @@ pub enum DrawOp {
     /// End of the last opened clip.
     Unclip,
     /// A segment of thickness `width` between the centers of two points.
-    Line { from: (f64, f64), to: (f64, f64), width: f64, color: Rgba },
+    Line {
+        from: (f64, f64),
+        to: (f64, f64),
+        width: f64,
+        color: Rgba,
+    },
     /// An arc of the ellipse inscribed into a rectangle: from angle `start` for
     /// `extent` degrees clockwise, zero — up. With `filled` — a filled sector,
     /// otherwise a one-point line.
-    Arc { rect: Rect, start: f64, extent: f64, filled: bool, color: Rgba },
+    Arc {
+        rect: Rect,
+        start: f64,
+        extent: f64,
+        filled: bool,
+        color: Rgba,
+    },
     /// Fill a rectangle with a gradient through several colors in equal shares.
-    Shade { rect: Rect, direction: ShadeDirection, colors: Vec<Rgba> },
+    Shade {
+        rect: Rect,
+        direction: ShadeDirection,
+        colors: Vec<Rgba>,
+    },
     /// A picture from a file stretched over a rectangle without keeping the aspect
     /// ratio or, with `tile`, repeated at its own size; `alpha` — opacity (0–1).
     /// With `colorize` the picture is recolored: its brightness goes from black
     /// through the named color to white.
-    Picture { rect: Rect, path: String, tile: bool, alpha: f64, colorize: Option<Rgba> },
+    Picture {
+        rect: Rect,
+        path: String,
+        tile: bool,
+        alpha: f64,
+        colorize: Option<Rgba>,
+    },
     /// A line of text in the center of a rectangle with a font `pixel_size` screen
     /// pixels high; a line wider than the rectangle is drawn with a smaller font —
     /// so that it fits by width.
-    Label { rect: Rect, text: String, pixel_size: i64, bold: bool, color: Rgba },
+    Label {
+        rect: Rect,
+        text: String,
+        pixel_size: i64,
+        bold: bool,
+        color: Rgba,
+    },
 }
 
 /// Where the [`DrawOp::Shade`] gradient goes.
@@ -299,10 +344,22 @@ pub const PREVIEW_RULES: &[PreviewRule] = &[
     rule("plymouth", "кадр заставки", plymouth_sample),
     rule("sddm", "фон экрана входа", sddm_sample),
     rule("xfwm4", "рамка окна из рисунков темы", xfwm4_sample),
-    rule("marco", "рамка окна по командам рисования темы", metacity::marco_sample),
+    rule(
+        "marco",
+        "рамка окна по командам рисования темы",
+        metacity::marco_sample,
+    ),
     rule("openbox", "рамки окон по цветам темы", openbox_sample),
-    rule("gnomeshell", "панель и меню в цветах темы", gnome_shell_sample),
-    rule("cinnamontheme", "панель и меню в цветах темы", cinnamon_sample),
+    rule(
+        "gnomeshell",
+        "панель и меню в цветах темы",
+        gnome_shell_sample,
+    ),
+    rule(
+        "cinnamontheme",
+        "панель и меню в цветах темы",
+        cinnamon_sample,
+    ),
     rule("tabbox", "значок пакета", package_icon_sample),
     rule("kwinscripts", "значок пакета", package_icon_sample),
     rule("kwineffects", "значок пакета", package_icon_sample),
@@ -338,12 +395,14 @@ pub fn card_picture(input: &SampleInput, glyph: &str) -> CardPicture {
     // The theme's own thumbnails (the window frame and GTK widgets) are more
     // honest than a drawn sample — but at their own size, fitted in, not
     // stretched over the tile.
-    let sampled = thumbnails_sample(input).map(|sample| ("миниатюры темы", sample)).or_else(|| {
-        PREVIEW_RULES
-            .iter()
-            .find(|r| r.kind == input.kind)
-            .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)))
-    });
+    let sampled = thumbnails_sample(input)
+        .map(|sample| ("миниатюры темы", sample))
+        .or_else(|| {
+            PREVIEW_RULES
+                .iter()
+                .find(|r| r.kind == input.kind)
+                .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)))
+        });
     let (source, what) = match sampled {
         Some((what, sample)) => {
             ops.extend(sample);
@@ -437,14 +496,18 @@ fn thumbnails_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             Some((p.to_string_lossy().into_owned(), size))
         })
     };
-    let pictures: Vec<(String, (f64, f64))> = [first(FRAME_THUMBS), first(WIDGET_THUMBS)].into_iter().flatten().collect();
+    let pictures: Vec<(String, (f64, f64))> = [first(FRAME_THUMBS), first(WIDGET_THUMBS)]
+        .into_iter()
+        .flatten()
+        .collect();
     if pictures.is_empty() {
         return None;
     }
     const MARGIN: f64 = 20.0;
     const GAP: f64 = 12.0;
     let room_w = PREVIEW_WIDTH as f64 - 2.0 * MARGIN;
-    let room_h = (PREVIEW_HEIGHT as f64 - 2.0 * MARGIN - GAP * (pictures.len() as f64 - 1.0)) / pictures.len() as f64;
+    let room_h = (PREVIEW_HEIGHT as f64 - 2.0 * MARGIN - GAP * (pictures.len() as f64 - 1.0))
+        / pictures.len() as f64;
     let sized: Vec<(String, f64, f64)> = pictures
         .into_iter()
         .map(|(path, (w, h))| {
@@ -452,12 +515,17 @@ fn thumbnails_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             (path, w * k, h * k)
         })
         .collect();
-    let total: f64 = sized.iter().map(|(_, _, h)| h).sum::<f64>() + GAP * (sized.len() as f64 - 1.0);
+    let total: f64 =
+        sized.iter().map(|(_, _, h)| h).sum::<f64>() + GAP * (sized.len() as f64 - 1.0);
     let mut y = (PREVIEW_HEIGHT as f64 - total) / 2.0;
     let mut ops = Vec::new();
     for (path, w, h) in sized {
         let x = (PREVIEW_WIDTH as f64 - w) / 2.0;
-        ops.push(DrawOp::Image { rect: (x.round(), y.round(), w.round(), h.round()), path, cover: false });
+        ops.push(DrawOp::Image {
+            rect: (x.round(), y.round(), w.round(), h.round()),
+            path,
+            cover: false,
+        });
         y += h + GAP;
     }
     Some(ops)
@@ -469,7 +537,11 @@ fn backdrop() -> DrawOp {
 }
 
 fn backdrop_sized(w: f64, h: f64) -> DrawOp {
-    DrawOp::Gradient { rect: (0.0, 0.0, w, h), top: GRADIENT_TOP, bottom: GRADIENT_BOTTOM }
+    DrawOp::Gradient {
+        rect: (0.0, 0.0, w, h),
+        top: GRADIENT_TOP,
+        bottom: GRADIENT_BOTTOM,
+    }
 }
 
 /// A tile picture from a ready snapshot (a KDE window frame is drawn by its own
@@ -489,7 +561,14 @@ pub fn shot_picture(path: &str, what: &'static str) -> CardPicture {
         width: w.round() as i64,
         height: h.round() as i64,
         base: BASE_BACKGROUND,
-        ops: vec![backdrop_sized(w, h), DrawOp::Image { rect: (0.0, 0.0, w, h), path: path.to_string(), cover: false }],
+        ops: vec![
+            backdrop_sized(w, h),
+            DrawOp::Image {
+                rect: (0.0, 0.0, w, h),
+                path: path.to_string(),
+                cover: false,
+            },
+        ],
     }
 }
 
@@ -502,7 +581,9 @@ fn read_text(path: &std::path::Path) -> Option<String> {
     if !meta.is_file() || meta.len() > LIMIT {
         return None;
     }
-    std::fs::read(path).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+    std::fs::read(path)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 /// Value of `key` in group `[group]` of ini-like text (the first one found).
@@ -554,7 +635,11 @@ fn css_color(value: &str) -> Option<Rgb> {
         let byte = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok();
         return match hex.len() {
             3 | 4 => {
-                let d = |at: usize| u8::from_str_radix(hex.get(at..at + 1)?, 16).ok().map(|n| n * 17);
+                let d = |at: usize| {
+                    u8::from_str_radix(hex.get(at..at + 1)?, 16)
+                        .ok()
+                        .map(|n| n * 17)
+                };
                 Some((d(0)?, d(1)?, d(2)?))
             }
             6 | 8 => Some((byte(0)?, byte(2)?, byte(4)?)),
@@ -565,7 +650,11 @@ fn css_color(value: &str) -> Option<Rgb> {
     if low.starts_with("rgb") {
         let inner = low.split_once('(')?.1.split(')').next()?;
         let mut nums = inner.split(',').map(|n| n.trim().parse::<f64>().ok());
-        let mut next = || nums.next().flatten().map(|n| n.clamp(0.0, 255.0).round() as u8);
+        let mut next = || {
+            nums.next()
+                .flatten()
+                .map(|n| n.clamp(0.0, 255.0).round() as u8)
+        };
         return Some((next()?, next()?, next()?));
     }
     match low.as_str() {
@@ -609,7 +698,11 @@ pub fn window_sample(p: &Palette) -> Vec<DrawOp> {
     };
     let (x, y, w, h) = (36.0, 16.0, 228.0, 138.0);
     let edge = mix(p.window, p.text, 0.35);
-    let title_text = if contrast(p.titlebar, p.text) { p.text } else { p.selection_text };
+    let title_text = if contrast(p.titlebar, p.text) {
+        p.text
+    } else {
+        p.selection_text
+    };
     vec![
         // The window's shadow and border.
         fill(x + 3.0, y + 4.0, w, h, (0, 0, 0), 70),
@@ -692,15 +785,23 @@ pub fn kvantum_palette(text: &str) -> Option<Palette> {
 fn gtk_defined_colors(css: &str) -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
     for chunk in css.split("@define-color").skip(1) {
-        let Some(decl) = chunk.split(';').next() else { continue };
+        let Some(decl) = chunk.split(';').next() else {
+            continue;
+        };
         let decl = decl.trim();
-        let Some((name, value)) = decl.split_once(char::is_whitespace) else { continue };
+        let Some((name, value)) = decl.split_once(char::is_whitespace) else {
+            continue;
+        };
         out.insert(name.trim().to_string(), value.trim().to_string());
     }
     out
 }
 
-fn gtk_resolve(colors: &std::collections::HashMap<String, String>, value: &str, depth: u8) -> Option<Rgb> {
+fn gtk_resolve(
+    colors: &std::collections::HashMap<String, String>,
+    value: &str,
+    depth: u8,
+) -> Option<Rgb> {
     if let Some(rgb) = css_color(value) {
         return Some(rgb);
     }
@@ -730,26 +831,49 @@ pub fn gtk_css_palette(css: &str) -> Option<Palette> {
             let exact = colors.get(*want);
             let suffixed = || {
                 let prefix = format!("{want}_");
-                let mut keys: Vec<&String> = colors.keys().filter(|k| k.starts_with(&prefix)).collect();
+                let mut keys: Vec<&String> =
+                    colors.keys().filter(|k| k.starts_with(&prefix)).collect();
                 keys.sort();
                 keys.first().and_then(|k| colors.get(*k))
             };
-            exact.or_else(suffixed).and_then(|v| gtk_resolve(&colors, v, 4))
+            exact
+                .or_else(suffixed)
+                .and_then(|v| gtk_resolve(&colors, v, 4))
         })
     };
     let window = pick(&["theme_bg_color", "bg_color", "window_bg_color"])?;
-    let text = pick(&["theme_fg_color", "fg_color", "window_fg_color", "theme_text_color", "text_color"])?;
+    let text = pick(&[
+        "theme_fg_color",
+        "fg_color",
+        "window_fg_color",
+        "theme_text_color",
+        "text_color",
+    ])?;
     Some(Palette {
         window,
         view: pick(&["theme_base_color", "base_color", "view_bg_color"]).unwrap_or(window),
         text,
-        selection: pick(&["theme_selected_bg_color", "selected_bg_color", "accent_bg_color", "accent_color"])
-            .unwrap_or(text),
-        selection_text: pick(&["theme_selected_fg_color", "selected_fg_color", "accent_fg_color"])
-            .unwrap_or(window),
+        selection: pick(&[
+            "theme_selected_bg_color",
+            "selected_bg_color",
+            "accent_bg_color",
+            "accent_color",
+        ])
+        .unwrap_or(text),
+        selection_text: pick(&[
+            "theme_selected_fg_color",
+            "selected_fg_color",
+            "accent_fg_color",
+        ])
+        .unwrap_or(window),
         button: pick(&["button_bg_color", "theme_button_background_normal"]).unwrap_or(window),
-        titlebar: pick(&["wm_bg", "headerbar_bg_color", "theme_titlebar_background", "titlebar_bg_color"])
-            .unwrap_or_else(|| mix(window, text, 0.15)),
+        titlebar: pick(&[
+            "wm_bg",
+            "headerbar_bg_color",
+            "theme_titlebar_background",
+            "titlebar_bg_color",
+        ])
+        .unwrap_or_else(|| mix(window, text, 0.15)),
     })
 }
 
@@ -764,7 +888,10 @@ pub fn gtk2_palette(gtkrc: &str) -> Option<Palette> {
             // break written out as letters (`\n`) — its `n` is not considered part of
             // the name.
             let head = &gtkrc[..at];
-            let inside_name = head.chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
+            let inside_name = head
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_');
             if inside_name && !head.ends_with("\\n") {
                 return None;
             }
@@ -789,7 +916,9 @@ pub fn gtk2_palette(gtkrc: &str) -> Option<Palette> {
 /// A Kvantum theme: a window in the colors of its settings (`<name>.kvconfig`).
 fn kvantum_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
-    let named = dir.file_name().map(|n| dir.join(format!("{}.kvconfig", n.to_string_lossy())));
+    let named = dir
+        .file_name()
+        .map(|n| dir.join(format!("{}.kvconfig", n.to_string_lossy())));
     let config = named.filter(|p| p.is_file()).or_else(|| {
         let mut found: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
             .ok()?
@@ -809,7 +938,9 @@ fn gtk_css_text(dir: &std::path::Path) -> Option<String> {
     let main = read_text(&dir.join("gtk.css"))?;
     let mut text = String::new();
     for chunk in main.split("@import").skip(1).take(8) {
-        let Some(decl) = chunk.split(';').next() else { continue };
+        let Some(decl) = chunk.split(';').next() else {
+            continue;
+        };
         let name = decl
             .trim()
             .trim_start_matches("url(")
@@ -849,7 +980,8 @@ fn plasma_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         path,
         prefixes: prefixes.iter().map(|p| p.to_string()).collect(),
     };
-    let dialog = svg_file(dir, "dialogs/background").or_else(|| svg_file(dir, "widgets/background"));
+    let dialog =
+        svg_file(dir, "dialogs/background").or_else(|| svg_file(dir, "widgets/background"));
     let panel = svg_file(dir, "widgets/panel-background");
     if dialog.is_none() && panel.is_none() {
         let palette = kde_palette(&read_text(&dir.join("colors"))?)?;
@@ -864,7 +996,10 @@ fn plasma_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .and_then(|t| ini_value(&t, "Colors:Window", "ForegroundNormal").and_then(kde_color))
             .unwrap_or((128, 128, 128));
         for (x, y, w) in [(60.0, 34.0, 120.0), (60.0, 48.0, 86.0), (60.0, 62.0, 104.0)] {
-            ops.push(DrawOp::Fill { rect: (x, y, w, 6.0), color: (ink.0, ink.1, ink.2, 200) });
+            ops.push(DrawOp::Fill {
+                rect: (x, y, w, 6.0),
+                color: (ink.0, ink.1, ink.2, 200),
+            });
         }
         if let Some(path) = svg_file(dir, "widgets/lineedit") {
             ops.push(frame(path, &["base"], (58.0, 82.0, 96.0, 26.0)));
@@ -891,19 +1026,35 @@ fn aurorae_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         .and_then(|n| read_text(&dir.join(format!("{}rc", n.to_string_lossy()))))
         .unwrap_or_default();
     let num = |group: &str, key: &str, default: f64| {
-        ini_value(&rc, group, key).and_then(|v| v.parse::<f64>().ok()).unwrap_or(default)
+        ini_value(&rc, group, key)
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(default)
     };
     let (x, y, w, h) = (30.0, 20.0, 240.0, 130.0);
-    let mut ops = vec![DrawOp::SvgFrame { rect: (x, y, w, h), path: decoration, prefixes: vec!["decoration".to_string()] }];
+    let mut ops = vec![DrawOp::SvgFrame {
+        rect: (x, y, w, h),
+        path: decoration,
+        prefixes: vec!["decoration".to_string()],
+    }];
     let bw = num("Layout", "ButtonWidth", 22.0).clamp(8.0, 30.0);
     let bh = num("Layout", "ButtonHeight", 22.0).clamp(8.0, 30.0);
     let gap = num("Layout", "ButtonSpacing", 4.0).clamp(0.0, 12.0);
-    let top = y + num("Layout", "PaddingTop", 0.0).clamp(0.0, 40.0) + num("Layout", "TitleEdgeTop", 4.0).clamp(0.0, 20.0);
-    let mut right = x + w - num("Layout", "PaddingRight", 0.0).clamp(0.0, 40.0) - num("Layout", "TitleEdgeRight", 4.0).clamp(0.0, 20.0);
+    let top = y
+        + num("Layout", "PaddingTop", 0.0).clamp(0.0, 40.0)
+        + num("Layout", "TitleEdgeTop", 4.0).clamp(0.0, 20.0);
+    let mut right = x + w
+        - num("Layout", "PaddingRight", 0.0).clamp(0.0, 40.0)
+        - num("Layout", "TitleEdgeRight", 4.0).clamp(0.0, 20.0);
     for name in ["close", "maximize", "minimize"] {
-        let Some(path) = svg_file(dir, name) else { continue };
+        let Some(path) = svg_file(dir, name) else {
+            continue;
+        };
         right -= bw;
-        ops.push(DrawOp::SvgElement { rect: (right, top, bw, bh), path, element: "active-center".to_string() });
+        ops.push(DrawOp::SvgElement {
+            rect: (right, top, bw, bh),
+            path,
+            element: "active-center".to_string(),
+        });
         right -= gap;
     }
     Some(ops)
@@ -912,7 +1063,11 @@ fn aurorae_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
 /// The number from a frame name (`animation-0012` → 12) and the name without the
 /// number.
 fn frame_number(stem: &str) -> Option<(&str, u32)> {
-    let digits = stem.chars().rev().take_while(|c| c.is_ascii_digit()).count();
+    let digits = stem
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .count();
     if digits == 0 || digits == stem.len() {
         return None;
     }
@@ -943,26 +1098,46 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     names.sort();
     let stem = |n: &str| n[..n.len() - 4].to_string();
     let named = |want: &[&str]| {
-        want.iter().find_map(|w| names.iter().find(|n| stem(n).eq_ignore_ascii_case(w)).cloned())
+        want.iter().find_map(|w| {
+            names
+                .iter()
+                .find(|n| stem(n).eq_ignore_ascii_case(w))
+                .cloned()
+        })
     };
     // The longest numbered series; for an "animation" we take the last frame
     // (the image is fully assembled on it), for the others — the middle one.
     let mut series: std::collections::BTreeMap<String, Vec<(u32, String)>> = Default::default();
     for n in &names {
         if let Some((name, number)) = frame_number(&stem(n)) {
-            series.entry(name.to_string()).or_default().push((number, n.clone()));
+            series
+                .entry(name.to_string())
+                .or_default()
+                .push((number, n.clone()));
         }
     }
-    let frame = series.iter().max_by_key(|(_, frames)| frames.len()).map(|(name, frames)| {
-        let mut frames = frames.clone();
-        frames.sort();
-        let at = if name.contains("animation") { frames.len() - 1 } else { frames.len() / 2 };
-        frames[at].1.clone()
-    });
+    let frame = series
+        .iter()
+        .max_by_key(|(_, frames)| frames.len())
+        .map(|(name, frames)| {
+            let mut frames = frames.clone();
+            frames.sort();
+            let at = if name.contains("animation") {
+                frames.len() - 1
+            } else {
+                frames.len() / 2
+            };
+            frames[at].1.clone()
+        });
     let background = named(&["background", "bg", "wallpaper"]);
-    let main = named(&["watermark", "logo", "bgrt-fallback"]).or(frame).or_else(|| {
-        names.iter().find(|n| Some(*n) != background.as_ref()).cloned()
-    });
+    let main = named(&["watermark", "logo", "bgrt-fallback"])
+        .or(frame)
+        .or_else(|| {
+            names
+                .iter()
+                .find(|n| Some(*n) != background.as_ref())
+                .cloned()
+        });
     if main.is_none() && background.is_none() {
         return None;
     }
@@ -976,14 +1151,28 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let half = PREVIEW_HEIGHT as f64 / 2.0;
     let path = |n: String| images.join(n).to_string_lossy().into_owned();
     let mut ops = vec![
-        DrawOp::Fill { rect: (0.0, 0.0, full.2, half), color: (start.0, start.1, start.2, 255) },
-        DrawOp::Fill { rect: (0.0, half, full.2, half), color: (end.0, end.1, end.2, 255) },
+        DrawOp::Fill {
+            rect: (0.0, 0.0, full.2, half),
+            color: (start.0, start.1, start.2, 255),
+        },
+        DrawOp::Fill {
+            rect: (0.0, half, full.2, half),
+            color: (end.0, end.1, end.2, 255),
+        },
     ];
     if let Some(n) = background {
-        ops.push(DrawOp::Image { rect: full, path: path(n), cover: true });
+        ops.push(DrawOp::Image {
+            rect: full,
+            path: path(n),
+            cover: true,
+        });
     }
     if let Some(n) = main {
-        ops.push(DrawOp::Image { rect: (75.0, 25.0, 150.0, 120.0), path: path(n), cover: false });
+        ops.push(DrawOp::Image {
+            rect: (75.0, 25.0, 150.0, 120.0),
+            path: path(n),
+            cover: false,
+        });
     }
     Some(ops)
 }
@@ -993,11 +1182,20 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
 fn sddm_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
     let conf = read_text(&dir.join("theme.conf"))?;
-    let name = ini_value(&conf, "General", "background").or_else(|| ini_value(&conf, "General", "Background"))?;
+    let name = ini_value(&conf, "General", "background")
+        .or_else(|| ini_value(&conf, "General", "Background"))?;
     let name = name.trim_matches(['"', '\'']);
-    let path = if name.starts_with('/') { std::path::PathBuf::from(name) } else { dir.join(name) };
+    let path = if name.starts_with('/') {
+        std::path::PathBuf::from(name)
+    } else {
+        dir.join(name)
+    };
     let low = name.to_ascii_lowercase();
-    if !path.is_file() || ![".png", ".jpg", ".jpeg", ".webp", ".svg"].iter().any(|e| low.ends_with(e)) {
+    if !path.is_file()
+        || ![".png", ".jpg", ".jpeg", ".webp", ".svg"]
+            .iter()
+            .any(|e| low.ends_with(e))
+    {
         return None;
     }
     Some(vec![DrawOp::Image {
@@ -1025,9 +1223,12 @@ pub fn image_size(path: &std::path::Path) -> Option<(f64, f64)> {
     let mut head = vec![0u8; 4096];
     let n = std::fs::File::open(path).ok()?.read(&mut head).ok()?;
     head.truncate(n);
-    let ok = |w: f64, h: f64| (w >= 1.0 && h >= 1.0 && w <= 4096.0 && h <= 4096.0).then_some((w, h));
+    let ok =
+        |w: f64, h: f64| (w >= 1.0 && h >= 1.0 && w <= 4096.0 && h <= 4096.0).then_some((w, h));
     if head.starts_with(b"\x89PNG\r\n\x1a\n") && head.len() >= 24 {
-        let be = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]) as f64;
+        let be = |at: usize| {
+            u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]) as f64
+        };
         return ok(be(16), be(20));
     }
     let text = String::from_utf8_lossy(&head);
@@ -1040,16 +1241,28 @@ pub fn image_size(path: &std::path::Path) -> Option<(f64, f64)> {
     let tag = &text[text.find("<svg")?..];
     let tag = &tag[..tag.find('>').unwrap_or(tag.len())];
     let attr = |name: &str| -> Option<&str> {
-        let at = tag.match_indices(name).find(|(i, _)| tag[..*i].ends_with(char::is_whitespace))?.0;
-        let rest = tag[at + name.len()..].trim_start().strip_prefix('=')?.trim_start();
+        let at = tag
+            .match_indices(name)
+            .find(|(i, _)| tag[..*i].ends_with(char::is_whitespace))?
+            .0;
+        let rest = tag[at + name.len()..]
+            .trim_start()
+            .strip_prefix('=')?
+            .trim_start();
         let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'')?;
         rest[1..].split(quote).next()
     };
     let number = |v: &str| v.trim().trim_end_matches("px").parse::<f64>().ok();
-    if let (Some(w), Some(h)) = (attr("width").and_then(number), attr("height").and_then(number)) {
+    if let (Some(w), Some(h)) = (
+        attr("width").and_then(number),
+        attr("height").and_then(number),
+    ) {
         return ok(w, h);
     }
-    let mut view = attr("viewBox")?.split([' ', ',']).filter(|v| !v.is_empty()).map(|v| v.parse::<f64>().ok());
+    let mut view = attr("viewBox")?
+        .split([' ', ','])
+        .filter(|v| !v.is_empty())
+        .map(|v| v.parse::<f64>().ok());
     let (_, _, w, h) = (view.next()??, view.next()??, view.next()??, view.next()??);
     ok(w, h)
 }
@@ -1068,14 +1281,26 @@ fn xfwm4_part(dir: &std::path::Path, name: &str) -> Option<FramePart> {
     let over = ["png", "svg"].iter().find_map(|ext| file(ext));
     // The part's size is set by its bitmap, and without it — by the overlay.
     let (width, height) = base.iter().chain(over.iter()).find_map(|p| image_size(p))?;
-    let layers = base.into_iter().chain(over).map(|p| p.to_string_lossy().into_owned()).collect();
-    Some(FramePart { layers, width, height })
+    let layers = base
+        .into_iter()
+        .chain(over)
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    Some(FramePart {
+        layers,
+        width,
+        height,
+    })
 }
 
 /// A part's image at its own size with the top left corner at `(x, y)`.
 fn part_at(ops: &mut Vec<DrawOp>, part: &FramePart, x: f64, y: f64) {
     for path in &part.layers {
-        ops.push(DrawOp::Image { rect: (x, y, part.width, part.height), path: path.clone(), cover: false });
+        ops.push(DrawOp::Image {
+            rect: (x, y, part.width, part.height),
+            path: path.clone(),
+            cover: false,
+        });
     }
 }
 
@@ -1085,21 +1310,33 @@ fn part_tiled(ops: &mut Vec<DrawOp>, part: &FramePart, rect: Rect) {
         return;
     }
     for path in &part.layers {
-        ops.push(DrawOp::Tiled { rect, path: path.clone() });
+        ops.push(DrawOp::Tiled {
+            rect,
+            path: path.clone(),
+        });
     }
 }
 
 /// A `key=value` value in the xfwm4 theme settings (`themerc`, without groups).
 fn themerc_value<'t>(text: &'t str, key: &str) -> Option<&'t str> {
-    text.lines().map(str::trim).filter(|l| !l.starts_with('#')).find_map(|l| {
-        let (k, v) = l.split_once('=')?;
-        (k.trim() == key).then_some(v.trim())
-    })
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with('#'))
+        .find_map(|l| {
+            let (k, v) = l.split_once('=')?;
+            (k.trim() == key).then_some(v.trim())
+        })
 }
 
 /// xfwm4 title bar buttons by the letters of the layout (`button_layout` in `themerc`).
-const XFWM4_BUTTONS: &[(char, &str)] =
-    &[('O', "menu"), ('T', "stick"), ('S', "shade"), ('H', "hide"), ('M', "maximize"), ('C', "close")];
+const XFWM4_BUTTONS: &[(char, &str)] = &[
+    ('O', "menu"),
+    ('T', "stick"),
+    ('S', "shade"),
+    ('H', "hide"),
+    ('M', "maximize"),
+    ('C', "close"),
+];
 /// The xfwm4 button layout when the theme sets none of its own: the window menu
 /// on the left, "shade", "minimize", "maximize", "close" on the right.
 const XFWM4_DEFAULT_LAYOUT: &str = "O|SHMC";
@@ -1110,12 +1347,20 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path).join("xfwm4");
     let part = |name: &str| xfwm4_part(&dir, name);
     let rc = read_text(&dir.join("themerc")).unwrap_or_default();
-    let number = |key: &str| themerc_value(&rc, key).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    let number = |key: &str| {
+        themerc_value(&rc, key)
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(0.0)
+    };
     let (top_left, top_right) = (part("top-left"), part("top-right"));
     let titles: Vec<Option<FramePart>> = (1..=5).map(|n| part(&format!("title-{n}"))).collect();
     // Without a title bar there is no frame: the theme is empty or not built from
     // images.
-    let title_h = titles.iter().flatten().map(|p| p.height).fold(0.0, f64::max);
+    let title_h = titles
+        .iter()
+        .flatten()
+        .map(|p| p.height)
+        .fold(0.0, f64::max);
     if title_h < 1.0 {
         return None;
     }
@@ -1124,17 +1369,29 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let (left, right, bottom) = (part("left"), part("right"), part("bottom"));
     let (bottom_left, bottom_right) = (part("bottom-left"), part("bottom-right"));
     let width_of = |p: &Option<FramePart>| p.as_ref().map(|p| p.width.min(w / 3.0)).unwrap_or(0.0);
-    let height_of = |p: &Option<FramePart>| p.as_ref().map(|p| p.height.min(h / 3.0)).unwrap_or(0.0);
+    let height_of =
+        |p: &Option<FramePart>| p.as_ref().map(|p| p.height.min(h / 3.0)).unwrap_or(0.0);
     let (left_w, right_w) = (width_of(&left), width_of(&right));
-    let bottom_h = height_of(&bottom).max(height_of(&bottom_left)).max(height_of(&bottom_right));
+    let bottom_h = height_of(&bottom)
+        .max(height_of(&bottom_left))
+        .max(height_of(&bottom_right));
 
     let mut ops = vec![
         // The window's shadow and contents: neutral, a frame theme has none of its own.
-        DrawOp::Fill { rect: (x + 3.0, y + 4.0, w, h), color: (0, 0, 0, 70) },
-        DrawOp::Fill { rect: (x, y + title_h, w, h - title_h), color: (236, 236, 236, 255) },
+        DrawOp::Fill {
+            rect: (x + 3.0, y + 4.0, w, h),
+            color: (0, 0, 0, 70),
+        },
+        DrawOp::Fill {
+            rect: (x, y + title_h, w, h - title_h),
+            color: (236, 236, 236, 255),
+        },
     ];
     for (line_y, line_w) in [(18.0, 120.0), (34.0, 86.0), (50.0, 104.0)] {
-        ops.push(DrawOp::Fill { rect: (x + left_w + 14.0, y + title_h + line_y, line_w, 6.0), color: (120, 120, 120, 200) });
+        ops.push(DrawOp::Fill {
+            rect: (x + left_w + 14.0, y + title_h + line_y, line_w, 6.0),
+            color: (120, 120, 120, 200),
+        });
     }
     // The title bar: the corners, five parts between them. The first and the
     // fifth stretch as tiles to the middle, the third lies under the window
@@ -1145,11 +1402,19 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let text_w = (span_w - t2 - t4).clamp(0.0, 84.0);
     let text_x = span_x + ((span_w - text_w) / 2.0).round();
     if let Some(p) = titles[0].as_ref().or(titles[2].as_ref()) {
-        part_tiled(&mut ops, p, (span_x, y, text_x - t2 - span_x, p.height.min(title_h)));
+        part_tiled(
+            &mut ops,
+            p,
+            (span_x, y, text_x - t2 - span_x, p.height.min(title_h)),
+        );
     }
     if let Some(p) = titles[4].as_ref().or(titles[2].as_ref()) {
         let from = text_x + text_w + t4;
-        part_tiled(&mut ops, p, (from, y, span_x + span_w - from, p.height.min(title_h)));
+        part_tiled(
+            &mut ops,
+            p,
+            (from, y, span_x + span_w - from, p.height.min(title_h)),
+        );
     }
     if let Some(p) = titles[2].as_ref().or(titles[0].as_ref()) {
         part_tiled(&mut ops, p, (text_x, y, text_w, p.height.min(title_h)));
@@ -1168,14 +1433,36 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     }
     // Sides and the bottom.
     if let Some(p) = &left {
-        part_tiled(&mut ops, p, (x, y + title_h, left_w, h - title_h - bottom_h));
+        part_tiled(
+            &mut ops,
+            p,
+            (x, y + title_h, left_w, h - title_h - bottom_h),
+        );
     }
     if let Some(p) = &right {
-        part_tiled(&mut ops, p, (x + w - right_w, y + title_h, right_w, h - title_h - bottom_h));
+        part_tiled(
+            &mut ops,
+            p,
+            (
+                x + w - right_w,
+                y + title_h,
+                right_w,
+                h - title_h - bottom_h,
+            ),
+        );
     }
     let (bl_w, br_w) = (width_of(&bottom_left), width_of(&bottom_right));
     if let Some(p) = &bottom {
-        part_tiled(&mut ops, p, (x + bl_w, y + h - p.height.min(bottom_h), w - bl_w - br_w, p.height.min(bottom_h)));
+        part_tiled(
+            &mut ops,
+            p,
+            (
+                x + bl_w,
+                y + h - p.height.min(bottom_h),
+                w - bl_w - br_w,
+                p.height.min(bottom_h),
+            ),
+        );
     }
     if let Some(p) = &bottom_left {
         part_at(&mut ops, p, x, y + h - p.height.min(bottom_h));
@@ -1188,27 +1475,51 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     if let Some(ink) = themerc_value(&rc, "active_text_color").and_then(css_color) {
         if text_w >= 40.0 {
             ops.push(DrawOp::Fill {
-                rect: (text_x + (text_w - 60.0) / 2.0, y + (title_h / 2.0).round() - 3.0, 60.0, 6.0),
+                rect: (
+                    text_x + (text_w - 60.0) / 2.0,
+                    y + (title_h / 2.0).round() - 3.0,
+                    60.0,
+                    6.0,
+                ),
                 color: (ink.0, ink.1, ink.2, 220),
             });
         }
     }
     // Buttons: before the layout's bar — left to right, after it — right to left.
-    let layout = themerc_value(&rc, "button_layout").filter(|l| !l.is_empty()).unwrap_or(XFWM4_DEFAULT_LAYOUT);
-    let (offset, spacing) = (number("button_offset").clamp(0.0, 20.0), number("button_spacing").clamp(-4.0, 12.0));
+    let layout = themerc_value(&rc, "button_layout")
+        .filter(|l| !l.is_empty())
+        .unwrap_or(XFWM4_DEFAULT_LAYOUT);
+    let (offset, spacing) = (
+        number("button_offset").clamp(0.0, 20.0),
+        number("button_spacing").clamp(-4.0, 12.0),
+    );
     let button = |letter: char| {
-        XFWM4_BUTTONS.iter().find(|(l, _)| *l == letter).and_then(|(_, name)| part(name)).filter(|p| p.height <= h / 2.0)
+        XFWM4_BUTTONS
+            .iter()
+            .find(|(l, _)| *l == letter)
+            .and_then(|(_, name)| part(name))
+            .filter(|p| p.height <= h / 2.0)
     };
     let (before, after) = layout.split_once('|').unwrap_or(("", layout));
     let mut at = x + left_w + offset;
     for p in before.chars().filter_map(button) {
-        part_at(&mut ops, &p, at, y + ((title_h - p.height) / 2.0).round().max(0.0));
+        part_at(
+            &mut ops,
+            &p,
+            at,
+            y + ((title_h - p.height) / 2.0).round().max(0.0),
+        );
         at += p.width + spacing;
     }
     let mut at = x + w - right_w - offset;
     for p in after.chars().rev().filter_map(button) {
         at -= p.width;
-        part_at(&mut ops, &p, at, y + ((title_h - p.height) / 2.0).round().max(0.0));
+        part_at(
+            &mut ops,
+            &p,
+            at,
+            y + ((title_h - p.height) / 2.0).round().max(0.0),
+        );
         at -= spacing;
     }
     Some(ops)
@@ -1252,7 +1563,9 @@ fn ob_value<'t>(text: &'t str, key: &str) -> Option<&'t str> {
         if line.starts_with('!') || line.starts_with('#') {
             continue;
         }
-        let Some((k, v)) = line.split_once(':') else { continue };
+        let Some((k, v)) = line.split_once(':') else {
+            continue;
+        };
         let pattern: Vec<&str> = k.trim().split('.').collect();
         if !ob_key_matches(&pattern, &key) {
             continue;
@@ -1304,7 +1617,9 @@ fn xbm_bits(text: &str) -> Option<(u32, u32, Vec<bool>)> {
     let define = |suffix: &str| {
         text.lines().find_map(|l| {
             let mut w = l.split_whitespace();
-            (w.next()? == "#define" && w.next()?.ends_with(suffix)).then(|| w.next()?.parse::<u32>().ok()).flatten()
+            (w.next()? == "#define" && w.next()?.ends_with(suffix))
+                .then(|| w.next()?.parse::<u32>().ok())
+                .flatten()
         })
     };
     let (width, height) = (define("_width")?, define("_height")?);
@@ -1335,9 +1650,18 @@ fn xbm_bits(text: &str) -> Option<(u32, u32, Vec<bool>)> {
 
 /// An Openbox title bar button: the theme's `.xbm` image in color `color`, twice
 /// as large; no image — a simple glyph made of lines.
-fn ob_button(ops: &mut Vec<DrawOp>, dir: &std::path::Path, name: &str, cx: f64, cy: f64, color: Rgb) {
+fn ob_button(
+    ops: &mut Vec<DrawOp>,
+    dir: &std::path::Path,
+    name: &str,
+    cx: f64,
+    cy: f64,
+    color: Rgb,
+) {
     let ink = (color.0, color.1, color.2, 255);
-    if let Some((w, h, bits)) = read_text(&dir.join(format!("{name}.xbm"))).and_then(|t| xbm_bits(&t)) {
+    if let Some((w, h, bits)) =
+        read_text(&dir.join(format!("{name}.xbm"))).and_then(|t| xbm_bits(&t))
+    {
         const SCALE: u32 = 2;
         let (sw, sh) = (w * SCALE, h * SCALE);
         let mut rgba = vec![0u8; (sw * sh * 4) as usize];
@@ -1349,22 +1673,58 @@ fn ob_button(ops: &mut Vec<DrawOp>, dir: &std::path::Path, name: &str, cx: f64, 
                 }
             }
         }
-        ops.push(DrawOp::Pixels { x: (cx - sw as f64 / 2.0).round(), y: (cy - sh as f64 / 2.0).round(), width: sw, height: sh, rgba });
+        ops.push(DrawOp::Pixels {
+            x: (cx - sw as f64 / 2.0).round(),
+            y: (cy - sh as f64 / 2.0).round(),
+            width: sw,
+            height: sh,
+            rgba,
+        });
         return;
     }
     let r = 4.5;
     match name {
         "close" => {
-            ops.push(DrawOp::Line { from: (cx - r, cy - r), to: (cx + r, cy + r), width: 2.0, color: ink });
-            ops.push(DrawOp::Line { from: (cx - r, cy + r), to: (cx + r, cy - r), width: 2.0, color: ink });
+            ops.push(DrawOp::Line {
+                from: (cx - r, cy - r),
+                to: (cx + r, cy + r),
+                width: 2.0,
+                color: ink,
+            });
+            ops.push(DrawOp::Line {
+                from: (cx - r, cy + r),
+                to: (cx + r, cy - r),
+                width: 2.0,
+                color: ink,
+            });
         }
         "max" => {
-            for (from, to) in [((-r, -r), (r, -r)), ((r, -r), (r, r)), ((r, r), (-r, r)), ((-r, r), (-r, -r))] {
-                ops.push(DrawOp::Line { from: (cx + from.0, cy + from.1), to: (cx + to.0, cy + to.1), width: 1.5, color: ink });
+            for (from, to) in [
+                ((-r, -r), (r, -r)),
+                ((r, -r), (r, r)),
+                ((r, r), (-r, r)),
+                ((-r, r), (-r, -r)),
+            ] {
+                ops.push(DrawOp::Line {
+                    from: (cx + from.0, cy + from.1),
+                    to: (cx + to.0, cy + to.1),
+                    width: 1.5,
+                    color: ink,
+                });
             }
-            ops.push(DrawOp::Line { from: (cx - r, cy - r + 1.5), to: (cx + r, cy - r + 1.5), width: 1.5, color: ink });
+            ops.push(DrawOp::Line {
+                from: (cx - r, cy - r + 1.5),
+                to: (cx + r, cy - r + 1.5),
+                width: 1.5,
+                color: ink,
+            });
         }
-        _ => ops.push(DrawOp::Line { from: (cx - r, cy + r), to: (cx + r, cy + r), width: 2.0, color: ink }),
+        _ => ops.push(DrawOp::Line {
+            from: (cx - r, cy + r),
+            to: (cx + r, cy + r),
+            width: 2.0,
+            color: ink,
+        }),
     }
 }
 
@@ -1373,38 +1733,72 @@ fn ob_window(ops: &mut Vec<DrawOp>, dir: &std::path::Path, rc: &str, state: &str
     let (x, y, w, h) = rect;
     let get = |key: &str| ob_value(rc, &format!("window.{state}.{key}"));
     let color = |key: &str| get(key).and_then(ob_color);
-    let title = color("title.bg.color").unwrap_or(if state == "active" { (70, 110, 160) } else { (200, 200, 200) });
+    let title = color("title.bg.color").unwrap_or(if state == "active" {
+        (70, 110, 160)
+    } else {
+        (200, 200, 200)
+    });
     let title_to = color("title.bg.colorTo").unwrap_or(title);
     let gradient = get("title.bg").is_some_and(|t| t.to_ascii_lowercase().contains("gradient"));
-    let label = color("label.text.color").unwrap_or(if state == "active" { (255, 255, 255) } else { (80, 80, 80) });
-    let button = get("button.unpressed.image.color").and_then(ob_color).unwrap_or(label);
+    let label = color("label.text.color").unwrap_or(if state == "active" {
+        (255, 255, 255)
+    } else {
+        (80, 80, 80)
+    });
+    let button = get("button.unpressed.image.color")
+        .and_then(ob_color)
+        .unwrap_or(label);
     let border = color("border.color")
         .or_else(|| ob_value(rc, "border.color").and_then(ob_color))
         .unwrap_or((0, 0, 0));
     let client = color("client.color").unwrap_or((236, 236, 236));
-    let bw = ob_value(rc, "border.width").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0).clamp(0.0, 4.0);
+    let bw = ob_value(rc, "border.width")
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(1.0)
+        .clamp(0.0, 4.0);
     let th = 22.0;
-    ops.push(DrawOp::Fill { rect: (x + 3.0, y + 4.0, w, h), color: (0, 0, 0, 60) });
-    ops.push(DrawOp::Fill { rect: (x, y, w, h), color: (border.0, border.1, border.2, 255) });
+    ops.push(DrawOp::Fill {
+        rect: (x + 3.0, y + 4.0, w, h),
+        color: (0, 0, 0, 60),
+    });
+    ops.push(DrawOp::Fill {
+        rect: (x, y, w, h),
+        color: (border.0, border.1, border.2, 255),
+    });
     let (ix, iy, iw) = (x + bw, y + bw, w - 2.0 * bw);
     let title_rect = (ix, iy, iw, th);
     if gradient && title != title_to {
         ops.push(DrawOp::Shade {
             rect: title_rect,
             direction: ShadeDirection::Vertical,
-            colors: vec![(title.0, title.1, title.2, 255), (title_to.0, title_to.1, title_to.2, 255)],
+            colors: vec![
+                (title.0, title.1, title.2, 255),
+                (title_to.0, title_to.1, title_to.2, 255),
+            ],
         });
     } else {
-        ops.push(DrawOp::Fill { rect: title_rect, color: (title.0, title.1, title.2, 255) });
+        ops.push(DrawOp::Fill {
+            rect: title_rect,
+            color: (title.0, title.1, title.2, 255),
+        });
     }
-    ops.push(DrawOp::Fill { rect: (ix, iy + th, iw, h - th - 2.0 * bw), color: (client.0, client.1, client.2, 255) });
+    ops.push(DrawOp::Fill {
+        rect: (ix, iy + th, iw, h - th - 2.0 * bw),
+        color: (client.0, client.1, client.2, 255),
+    });
     // The window title — as a strip of the title text color, in the middle.
-    ops.push(DrawOp::Fill { rect: (ix + (iw - 64.0) / 2.0, iy + th / 2.0 - 3.0, 64.0, 6.0), color: (label.0, label.1, label.2, 230) });
+    ops.push(DrawOp::Fill {
+        rect: (ix + (iw - 64.0) / 2.0, iy + th / 2.0 - 3.0, 64.0, 6.0),
+        color: (label.0, label.1, label.2, 230),
+    });
     // Lines of "contents" — in a color distinguishable from the window background.
     let ink = mix(client, (128, 128, 128), 0.7);
     for (dy, lw) in [(14.0, 0.5), (28.0, 0.36), (42.0, 0.44)] {
         if dy + 8.0 < h - th {
-            ops.push(DrawOp::Fill { rect: (ix + 12.0, iy + th + dy, (iw * lw).round(), 6.0), color: (ink.0, ink.1, ink.2, 200) });
+            ops.push(DrawOp::Fill {
+                rect: (ix + 12.0, iy + th + dy, (iw * lw).round(), 6.0),
+                color: (ink.0, ink.1, ink.2, 200),
+            });
         }
     }
     // The default Openbox button layout (`NLIMC`): "minimize", "maximize", "close"
@@ -1449,8 +1843,15 @@ fn css_color_alpha(value: &str) -> Option<Rgba> {
             _ => 255,
         }
     } else {
-        let inner = v.split_once('(').and_then(|(_, rest)| rest.split(')').next()).unwrap_or("");
-        match inner.split(',').nth(3).and_then(|a| a.trim().parse::<f64>().ok()) {
+        let inner = v
+            .split_once('(')
+            .and_then(|(_, rest)| rest.split(')').next())
+            .unwrap_or("");
+        match inner
+            .split(',')
+            .nth(3)
+            .and_then(|a| a.trim().parse::<f64>().ok())
+        {
             Some(a) => (a.clamp(0.0, 1.0) * 255.0).round() as u8,
             None => 255,
         }
@@ -1463,11 +1864,15 @@ fn css_color_alpha(value: &str) -> Option<Rgba> {
 fn css_rules(css: &str) -> Vec<(Vec<String>, Vec<(&str, &str)>)> {
     let mut rules = Vec::new();
     for chunk in css.split('}') {
-        let Some((selectors, body)) = chunk.split_once('{') else { continue };
+        let Some((selectors, body)) = chunk.split_once('{') else {
+            continue;
+        };
         // A comment before a rule stays in its "selector" — we cut it off.
         let selectors = selectors.rsplit("*/").next().unwrap_or(selectors);
-        let selectors: Vec<String> =
-            selectors.split(',').map(|s| s.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+        let selectors: Vec<String> = selectors
+            .split(',')
+            .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect();
         let declarations = body
             .split(';')
             .filter_map(|d| d.split_once(':'))
@@ -1482,16 +1887,31 @@ fn css_rules(css: &str) -> Vec<(Vec<String>, Vec<(&str, &str)>)> {
 /// one of `selectors`: first an exact match, then a descendant rule (`… .name`).
 /// An almost transparent color (less than a third) does not count as the place's
 /// color.
-fn css_rule_color(rules: &[(Vec<String>, Vec<(&str, &str)>)], selectors: &[&str], properties: &[&str]) -> Option<Rgba> {
+fn css_rule_color(
+    rules: &[(Vec<String>, Vec<(&str, &str)>)],
+    selectors: &[&str],
+    properties: &[&str],
+) -> Option<Rgba> {
     selectors.iter().find_map(|want| {
         let nested = format!(" {want}");
         [false, true].iter().find_map(|descendant| {
             rules
                 .iter()
-                .filter(|(names, _)| names.iter().any(|n| if *descendant { n.ends_with(&nested) } else { n == want }))
+                .filter(|(names, _)| {
+                    names.iter().any(|n| {
+                        if *descendant {
+                            n.ends_with(&nested)
+                        } else {
+                            n == want
+                        }
+                    })
+                })
                 .find_map(|(_, declarations)| {
                     properties.iter().find_map(|p| {
-                        declarations.iter().filter(|(k, _)| k == p).find_map(|(_, v)| css_color_alpha(v))
+                        declarations
+                            .iter()
+                            .filter(|(k, _)| k == p)
+                            .find_map(|(_, v)| css_color_alpha(v))
                     })
                 })
                 .filter(|c| c.3 >= 85)
@@ -1518,12 +1938,28 @@ pub struct ShellPalette {
 /// `None` — the stylesheet has a background for neither the panel nor the menu.
 pub fn shell_palette(css: &str) -> Option<ShellPalette> {
     let rules = css_rules(css);
-    const BACKGROUND: &[&str] = &["background-color", "background-gradient-start", "background"];
-    let find = |selectors: &[&str], properties: &[&str]| css_rule_color(&rules, selectors, properties);
+    const BACKGROUND: &[&str] = &[
+        "background-color",
+        "background-gradient-start",
+        "background",
+    ];
+    let find =
+        |selectors: &[&str], properties: &[&str]| css_rule_color(&rules, selectors, properties);
     let panel = find(&["#panel"], BACKGROUND);
     let menu = find(
-        &[".popup-menu-content", ".menu", ".popup-menu", ".popup-combo-menu", ".popup-menu-boxpointer"],
-        &["background-color", "-arrow-background-color", "background-gradient-start", "background"],
+        &[
+            ".popup-menu-content",
+            ".menu",
+            ".popup-menu",
+            ".popup-combo-menu",
+            ".popup-menu-boxpointer",
+        ],
+        &[
+            "background-color",
+            "-arrow-background-color",
+            "background-gradient-start",
+            "background",
+        ],
     );
     if panel.is_none() && menu.is_none() {
         return None;
@@ -1538,56 +1974,127 @@ pub fn shell_palette(css: &str) -> Option<ShellPalette> {
         let luma = 0.299 * on.0 as f64 + 0.587 * on.1 as f64 + 0.114 * on.2 as f64;
         let dark = luma < 128.0;
         let fallback = if dark { (255, 255, 255) } else { (0, 0, 0) };
-        text.map(solid).filter(|t| contrast(*t, solid(on))).unwrap_or(fallback)
+        text.map(solid)
+            .filter(|t| contrast(*t, solid(on)))
+            .unwrap_or(fallback)
     };
-    let panel_text = readable(find(&["#panel", ".panel-button", ".panel-top", "stage"], &["color"]), panel);
-    let menu_text = readable(find(&[".popup-menu-content", ".menu", ".popup-menu", ".popup-menu-item", "stage"], &["color"]), menu);
+    let panel_text = readable(
+        find(
+            &["#panel", ".panel-button", ".panel-top", "stage"],
+            &["color"],
+        ),
+        panel,
+    );
+    let menu_text = readable(
+        find(
+            &[
+                ".popup-menu-content",
+                ".menu",
+                ".popup-menu",
+                ".popup-menu-item",
+                "stage",
+            ],
+            &["color"],
+        ),
+        menu,
+    );
     let selected = find(
-        &[".popup-menu-item:selected", ".popup-menu-item:active", ".popup-menu-item:focus", ".popup-menu-item:hover", ".menu-application-button-selected"],
+        &[
+            ".popup-menu-item:selected",
+            ".popup-menu-item:active",
+            ".popup-menu-item:focus",
+            ".popup-menu-item:hover",
+            ".menu-application-button-selected",
+        ],
         BACKGROUND,
     )
     .unwrap_or_else(|| {
         let m = mix(solid(menu), menu_text, 0.16);
         (m.0, m.1, m.2, 255)
     });
-    Some(ShellPalette { panel, panel_text, menu, menu_text, selected })
+    Some(ShellPalette {
+        panel,
+        panel_text,
+        menu,
+        menu_text,
+        selected,
+    })
 }
 
 /// A shell sample: a panel at the edge of the screen and an open menu next to it.
 pub fn shell_sample(p: &ShellPalette, panel_at_bottom: bool) -> Vec<DrawOp> {
-    let fill = |x: f64, y: f64, w: f64, h: f64, c: Rgba| DrawOp::Fill { rect: (x, y, w, h), color: c };
+    let fill = |x: f64, y: f64, w: f64, h: f64, c: Rgba| DrawOp::Fill {
+        rect: (x, y, w, h),
+        color: c,
+    };
     let ink = |c: (u8, u8, u8), a: u8| (c.0, c.1, c.2, a);
     let (width, height) = (PREVIEW_WIDTH as f64, PREVIEW_HEIGHT as f64);
     let panel_h = 24.0;
-    let panel_y = if panel_at_bottom { height - panel_h } else { 0.0 };
+    let panel_y = if panel_at_bottom {
+        height - panel_h
+    } else {
+        0.0
+    };
     let (menu_w, menu_h) = (132.0, 116.0);
     // The menu opens from the panel: for a top one — on the right under it
     // (the GNOME status menu), for a bottom one — on the left above it (the
     // Cinnamon main menu).
-    let (menu_x, menu_y) = if panel_at_bottom { (10.0, panel_y - menu_h - 6.0) } else { (width - menu_w - 10.0, panel_h + 6.0) };
+    let (menu_x, menu_y) = if panel_at_bottom {
+        (10.0, panel_y - menu_h - 6.0)
+    } else {
+        (width - menu_w - 10.0, panel_h + 6.0)
+    };
     let text_y = panel_y + 9.0;
     let mut ops = vec![
         fill(0.0, panel_y, width, panel_h, p.panel),
         fill(12.0, text_y, 54.0, 6.0, ink(p.panel_text, 230)),
-        fill(width / 2.0 - 22.0, text_y, 44.0, 6.0, ink(p.panel_text, 230)),
+        fill(
+            width / 2.0 - 22.0,
+            text_y,
+            44.0,
+            6.0,
+            ink(p.panel_text, 230),
+        ),
     ];
     for i in 0..3 {
-        ops.push(fill(width - 22.0 - i as f64 * 16.0, text_y - 1.0, 8.0, 8.0, ink(p.panel_text, 200)));
+        ops.push(fill(
+            width - 22.0 - i as f64 * 16.0,
+            text_y - 1.0,
+            8.0,
+            8.0,
+            ink(p.panel_text, 200),
+        ));
     }
-    ops.push(fill(menu_x + 3.0, menu_y + 4.0, menu_w, menu_h, (0, 0, 0, 70)));
+    ops.push(fill(
+        menu_x + 3.0,
+        menu_y + 4.0,
+        menu_w,
+        menu_h,
+        (0, 0, 0, 70),
+    ));
     ops.push(fill(menu_x, menu_y, menu_w, menu_h, p.menu));
     for (row, line_w) in [70.0, 88.0, 56.0, 78.0].into_iter().enumerate() {
         let row_y = menu_y + 10.0 + row as f64 * 25.0;
         if row == 1 {
             ops.push(fill(menu_x, row_y, menu_w, 22.0, p.selected));
         }
-        ops.push(fill(menu_x + 14.0, row_y + 8.0, line_w, 6.0, ink(p.menu_text, 220)));
+        ops.push(fill(
+            menu_x + 14.0,
+            row_y + 8.0,
+            line_w,
+            6.0,
+            ink(p.menu_text, 220),
+        ));
     }
     ops
 }
 
 /// A shell sample from its stylesheet `<theme>/<rel>`.
-fn shell_theme_sample(input: &SampleInput, rel: &str, panel_at_bottom: bool) -> Option<Vec<DrawOp>> {
+fn shell_theme_sample(
+    input: &SampleInput,
+    rel: &str,
+    panel_at_bottom: bool,
+) -> Option<Vec<DrawOp>> {
     let css = read_text(&std::path::Path::new(input.install_path).join(rel))?;
     Some(shell_sample(&shell_palette(&css)?, panel_at_bottom))
 }
@@ -1665,7 +2172,11 @@ const ICON_SAMPLE_NAMES: &[&[&str]] = &[
     &["user-trash", "user-trash-full"],
     &["internet-web-browser", "web-browser", "firefox"],
     &["system-file-manager", "file-manager"],
-    &["preferences-system", "systemsettings", "preferences-desktop"],
+    &[
+        "preferences-system",
+        "systemsettings",
+        "preferences-desktop",
+    ],
     &["utilities-terminal", "terminal"],
     &["text-x-generic", "text-plain"],
     &["image-x-generic"],
@@ -1698,7 +2209,9 @@ fn icons_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         if files.len() >= ICON_SAMPLE_MAX {
             break;
         }
-        let Ok(entries) = std::fs::read_dir(theme.join(d)) else { continue };
+        let Ok(entries) = std::fs::read_dir(theme.join(d)) else {
+            continue;
+        };
         let mut found: Vec<String> = entries
             .flatten()
             .map(|e| e.path())
@@ -1707,8 +2220,13 @@ fn icons_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .collect();
         found.sort();
         for file in found {
-            let stem = |f: &str| std::path::Path::new(f).file_stem().map(|s| s.to_os_string());
-            if files.len() < ICON_SAMPLE_MAX && !files.iter().any(|have| stem(have) == stem(&file)) {
+            let stem = |f: &str| {
+                std::path::Path::new(f)
+                    .file_stem()
+                    .map(|s| s.to_os_string())
+            };
+            if files.len() < ICON_SAMPLE_MAX && !files.iter().any(|have| stem(have) == stem(&file))
+            {
                 files.push(file);
             }
         }
@@ -1729,7 +2247,11 @@ fn icons_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .map(|(i, path)| {
                 let (col, row) = (i % ICON_SAMPLE_COLUMNS, i / ICON_SAMPLE_COLUMNS);
                 // The last incomplete row — centered.
-                let in_row = if row == rows - 1 { total - row * ICON_SAMPLE_COLUMNS } else { ICON_SAMPLE_COLUMNS };
+                let in_row = if row == rows - 1 {
+                    total - row * ICON_SAMPLE_COLUMNS
+                } else {
+                    ICON_SAMPLE_COLUMNS
+                };
                 let shift = (PREVIEW_WIDTH as f64 - in_row as f64 * cell_w) / 2.0;
                 DrawOp::Image {
                     rect: (
@@ -1776,7 +2298,10 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let named = || -> Option<String> {
         let from_json = read_text(&dir.join("metadata.json")).and_then(|t| {
             let data: serde_json::Value = serde_json::from_str(&t).ok()?;
-            data["KPlugin"]["Icon"].as_str().or(data["icon"].as_str()).map(str::to_string)
+            data["KPlugin"]["Icon"]
+                .as_str()
+                .or(data["icon"].as_str())
+                .map(str::to_string)
         });
         let name = from_json
             .or_else(|| {
@@ -1797,14 +2322,29 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             icon_file(theme, &icon_dirs(theme, 96), &name)
         })
     };
-    let path = if own.is_file() { own.to_string_lossy().into_owned() } else { named()? };
+    let path = if own.is_file() {
+        own.to_string_lossy().into_owned()
+    } else {
+        named()?
+    };
     let mut ops = Vec::new();
     // A monochrome icon (`…-symbolic`) is drawn dark on transparent: it cannot be
     // seen on a dark background — a light plate is put under it.
-    if path.rsplit('/').next().is_some_and(|file| file.contains("-symbolic.")) {
-        ops.push(DrawOp::Fill { rect: (94.0, 29.0, 112.0, 112.0), color: (236, 236, 236, 255) });
+    if path
+        .rsplit('/')
+        .next()
+        .is_some_and(|file| file.contains("-symbolic."))
+    {
+        ops.push(DrawOp::Fill {
+            rect: (94.0, 29.0, 112.0, 112.0),
+            color: (236, 236, 236, 255),
+        });
     }
-    ops.push(DrawOp::Image { rect: (102.0, 37.0, 96.0, 96.0), path, cover: false });
+    ops.push(DrawOp::Image {
+        rect: (102.0, 37.0, 96.0, 96.0),
+        path,
+        cover: false,
+    });
     Some(ops)
 }
 
@@ -1827,11 +2367,16 @@ pub const WHOLE_HEIGHT: i64 = 340;
 pub const WHOLE_BIG_SCALE: f64 = 2.0;
 /// The window contents: exactly the size of the widget form of a shot
 /// ([`crate::widget_shot::FORM_WIDTH`]), so the widgets stand at their own size.
-pub const WHOLE_CLIENT: (f64, f64) = (crate::widget_shot::FORM_WIDTH as f64, crate::widget_shot::FORM_HEIGHT as f64);
+pub const WHOLE_CLIENT: (f64, f64) = (
+    crate::widget_shot::FORM_WIDTH as f64,
+    crate::widget_shot::FORM_HEIGHT as f64,
+);
 /// The size of the widget shot for a whole theme in screen pixels: the window
 /// contents of the full-screen picture.
-pub const WHOLE_SHOT_SIZE: (i32, i32) =
-    ((WHOLE_CLIENT.0 * WHOLE_BIG_SCALE) as i32, (WHOLE_CLIENT.1 * WHOLE_BIG_SCALE) as i32);
+pub const WHOLE_SHOT_SIZE: (i32, i32) = (
+    (WHOLE_CLIENT.0 * WHOLE_BIG_SCALE) as i32,
+    (WHOLE_CLIENT.1 * WHOLE_BIG_SCALE) as i32,
+);
 
 /// What a whole-theme picture is drawn from: the directories of its parts on
 /// disk (`None` — the part is not named or not installed).
@@ -1891,10 +2436,22 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
     // controls colors when it can't be drawn.
     let framed = theme.borders_dir.as_deref().and_then(|d| {
         // A title bar too tall for the picture — the plain frame.
-        let probe = metacity::window_frame(std::path::Path::new(d), &gtk, &theme.name, (0.0, 0.0), WHOLE_CLIENT)?;
+        let probe = metacity::window_frame(
+            std::path::Path::new(d),
+            &gtk,
+            &theme.name,
+            (0.0, 0.0),
+            WHOLE_CLIENT,
+        )?;
         let outer_h = probe.1 .1 + WHOLE_CLIENT.1 + 12.0;
         let y = ((h - outer_h) / 2.0).round().max(6.0);
-        metacity::window_frame(std::path::Path::new(d), &gtk, &theme.name, (MARGIN, y), WHOLE_CLIENT)
+        metacity::window_frame(
+            std::path::Path::new(d),
+            &gtk,
+            &theme.name,
+            (MARGIN, y),
+            WHOLE_CLIENT,
+        )
     });
     let drew_frame = framed.is_some();
     let client = match framed {
@@ -1906,9 +2463,18 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
             const TITLE: f64 = 28.0;
             let y = ((h - WHOLE_CLIENT.1 - TITLE) / 2.0).round();
             let outer = (MARGIN, y, WHOLE_CLIENT.0, WHOLE_CLIENT.1 + TITLE);
-            ops.push(DrawOp::Fill { rect: (outer.0 + 3.0, outer.1 + 4.0, outer.2, outer.3), color: (0, 0, 0, 70) });
-            ops.push(DrawOp::Clip { rect: outer, radii: [6.0, 6.0, 0.0, 0.0] });
-            ops.push(DrawOp::Fill { rect: (outer.0, outer.1, outer.2, TITLE), color: solid(p.titlebar) });
+            ops.push(DrawOp::Fill {
+                rect: (outer.0 + 3.0, outer.1 + 4.0, outer.2, outer.3),
+                color: (0, 0, 0, 70),
+            });
+            ops.push(DrawOp::Clip {
+                rect: outer,
+                radii: [6.0, 6.0, 0.0, 0.0],
+            });
+            ops.push(DrawOp::Fill {
+                rect: (outer.0, outer.1, outer.2, TITLE),
+                color: solid(p.titlebar),
+            });
             ops.push(DrawOp::Label {
                 rect: (outer.0 + 12.0, outer.1, outer.2 - 24.0, TITLE),
                 text: theme.name.clone(),
@@ -1921,20 +2487,46 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
         }
     };
     // The window contents: the real widgets, or a form in the theme colors.
-    ops.push(DrawOp::Fill { rect: client, color: solid(p.window) });
+    ops.push(DrawOp::Fill {
+        rect: client,
+        color: solid(p.window),
+    });
     match &theme.widgets_shot {
-        Some(shot) => ops.push(DrawOp::Image { rect: client, path: shot.clone(), cover: false }),
+        Some(shot) => ops.push(DrawOp::Image {
+            rect: client,
+            path: shot.clone(),
+            cover: false,
+        }),
         None => {
             let (x, y, cw, _) = client;
             let ink = mix(p.window, p.text, 0.55);
-            ops.push(DrawOp::Fill { rect: (x + 20.0, y + 20.0, 110.0, 30.0), color: solid(p.button) });
-            ops.push(DrawOp::Fill { rect: (x + 40.0, y + 33.0, 70.0, 5.0), color: solid(p.text) });
-            ops.push(DrawOp::Fill { rect: (x + 20.0, y + 66.0, cw - 40.0, 150.0), color: solid(p.view) });
-            ops.push(DrawOp::Fill { rect: (x + 20.0, y + 96.0, cw - 40.0, 26.0), color: solid(p.selection) });
+            ops.push(DrawOp::Fill {
+                rect: (x + 20.0, y + 20.0, 110.0, 30.0),
+                color: solid(p.button),
+            });
+            ops.push(DrawOp::Fill {
+                rect: (x + 40.0, y + 33.0, 70.0, 5.0),
+                color: solid(p.text),
+            });
+            ops.push(DrawOp::Fill {
+                rect: (x + 20.0, y + 66.0, cw - 40.0, 150.0),
+                color: solid(p.view),
+            });
+            ops.push(DrawOp::Fill {
+                rect: (x + 20.0, y + 96.0, cw - 40.0, 26.0),
+                color: solid(p.selection),
+            });
             for (i, line_w) in [160.0, 120.0, 190.0, 140.0, 100.0].iter().enumerate() {
                 let line_y = y + 76.0 + i as f64 * 28.0;
-                let color = if i == 1 { solid(p.selection_text) } else { (ink.0, ink.1, ink.2, 255) };
-                ops.push(DrawOp::Fill { rect: (x + 34.0, line_y + 6.0, *line_w, 6.0), color });
+                let color = if i == 1 {
+                    solid(p.selection_text)
+                } else {
+                    (ink.0, ink.1, ink.2, 255)
+                };
+                ops.push(DrawOp::Fill {
+                    rect: (x + 34.0, line_y + 6.0, *line_w, 6.0),
+                    color,
+                });
             }
         }
     }
@@ -1948,7 +2540,12 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
     for (i, path) in icons.iter().enumerate() {
         let y = step * i as f64 + (step - WHOLE_ICON_SIZE) / 2.0;
         ops.push(DrawOp::Image {
-            rect: (column_x.round(), y.round(), WHOLE_ICON_SIZE, WHOLE_ICON_SIZE),
+            rect: (
+                column_x.round(),
+                y.round(),
+                WHOLE_ICON_SIZE,
+                WHOLE_ICON_SIZE,
+            ),
             path: path.clone(),
             cover: false,
         });
@@ -1964,17 +2561,34 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
     let drew_pointer = pointer.is_some();
     if let Some((pw, ph, rgba)) = pointer {
         let at = (client.0 + client.2 * 0.62, client.1 + client.3 * 0.58);
-        ops.push(DrawOp::Pixels { x: at.0.round(), y: at.1.round(), width: pw, height: ph, rgba });
+        ops.push(DrawOp::Pixels {
+            x: at.0.round(),
+            y: at.1.round(),
+            width: pw,
+            height: ph,
+            rgba,
+        });
     }
     let has_anything = theme.gtk_dir.is_some() || drew_frame || !icons.is_empty() || drew_pointer;
     if !has_anything {
-        let mut stub = card_picture(&SampleInput { kind: "", install_path: "", icon_themes: &[] }, glyph);
+        let mut stub = card_picture(
+            &SampleInput {
+                kind: "",
+                install_path: "",
+                icon_themes: &[],
+            },
+            glyph,
+        );
         stub.what = "";
         return stub;
     }
     CardPicture {
         source: PreviewSource::Sample,
-        what: if theme.widgets_shot.is_some() { "theme window with real widgets" } else { "theme window in its colors" },
+        what: if theme.widgets_shot.is_some() {
+            "theme window with real widgets"
+        } else {
+            "theme window in its colors"
+        },
         width: WHOLE_WIDTH,
         height: WHOLE_HEIGHT,
         base: BASE_BACKGROUND,
@@ -2016,7 +2630,8 @@ const CURSOR_SHEET_NOMINAL: u32 = 48;
 pub fn xcursor_first_frame(data: &[u8], nominal: u32) -> Option<(u32, u32, Vec<u8>)> {
     const IMAGE: u32 = 0xfffd_0002;
     let u32_at = |at: usize| -> Option<u32> {
-        data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        data.get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     };
     if data.get(..4)? != b"Xcur" {
         return None;
@@ -2041,11 +2656,18 @@ pub fn xcursor_first_frame(data: &[u8], nominal: u32) -> Option<(u32, u32, Vec<u
     if width == 0 || height == 0 || width > 512 || height > 512 {
         return None;
     }
-    let pixels = data.get(pos + chunk_header..pos + chunk_header + (width * height * 4) as usize)?;
+    let pixels =
+        data.get(pos + chunk_header..pos + chunk_header + (width * height * 4) as usize)?;
     let mut rgba = Vec::with_capacity(pixels.len());
     for p in pixels.chunks_exact(4) {
         let (b, g, r, a) = (p[0] as u32, p[1] as u32, p[2] as u32, p[3] as u32);
-        let un = |c: u32| if a == 0 { 0 } else { (c * 255 / a).min(255) as u8 };
+        let un = |c: u32| {
+            if a == 0 {
+                0
+            } else {
+                (c * 255 / a).min(255) as u8
+            }
+        };
         rgba.extend_from_slice(&[un(r), un(g), un(b), a as u8]);
     }
     Some((width, height, rgba))
@@ -2080,9 +2702,16 @@ fn cursor_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .into_iter()
             .enumerate()
             .map(|(i, (fw, fh, rgba))| {
-                let (col, row) = (i as u32 % CURSOR_SHEET_COLUMNS, i as u32 / CURSOR_SHEET_COLUMNS);
+                let (col, row) = (
+                    i as u32 % CURSOR_SHEET_COLUMNS,
+                    i as u32 / CURSOR_SHEET_COLUMNS,
+                );
                 // The last incomplete row — centered.
-                let in_row = if row == rows - 1 { total - row * CURSOR_SHEET_COLUMNS } else { CURSOR_SHEET_COLUMNS };
+                let in_row = if row == rows - 1 {
+                    total - row * CURSOR_SHEET_COLUMNS
+                } else {
+                    CURSOR_SHEET_COLUMNS
+                };
                 let shift = (w - in_row * cell_w) / 2;
                 DrawOp::Pixels {
                     x: ((shift + col * cell_w + cell_w / 2) as i64 - fw as i64 / 2) as f64,
@@ -2127,7 +2756,10 @@ mod cursor_sheet_tests {
         assert_eq!((w, h), (4, 4));
         assert_eq!(&rgba[..4], &[255, 0, 0, 128]);
         assert!(xcursor_first_frame(b"not a cursor", 48).is_none());
-        assert!(xcursor_first_frame(&data[..40], 48).is_none(), "обрезанный файл");
+        assert!(
+            xcursor_first_frame(&data[..40], 48).is_none(),
+            "обрезанный файл"
+        );
     }
 
     #[test]
@@ -2135,13 +2767,31 @@ mod cursor_sheet_tests {
         let root = std::env::temp_dir().join(format!("rexon-cursor-sheet-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("theme/cursors")).unwrap();
-        std::fs::write(root.join("theme/cursors/left_ptr"), xcursor(24, [255, 255, 255, 255])).unwrap();
+        std::fs::write(
+            root.join("theme/cursors/left_ptr"),
+            xcursor(24, [255, 255, 255, 255]),
+        )
+        .unwrap();
         let theme = root.join("theme").to_string_lossy().into_owned();
-        let picture = card_picture(&SampleInput { kind: "cursor", install_path: &theme, icon_themes: &[] }, "🖱️");
+        let picture = card_picture(
+            &SampleInput {
+                kind: "cursor",
+                install_path: &theme,
+                icon_themes: &[],
+            },
+            "🖱️",
+        );
         assert_eq!(picture.source, PreviewSource::Sample);
         // The background and the single pointer — centered, white.
         assert_eq!(picture.ops.len(), 2);
-        let DrawOp::Pixels { x, y, width, height, rgba } = &picture.ops[1] else {
+        let DrawOp::Pixels {
+            x,
+            y,
+            width,
+            height,
+            rgba,
+        } = &picture.ops[1]
+        else {
             panic!("указатель рисуется точками: {:?}", picture.ops[1]);
         };
         assert_eq!((*width, *height), (24, 24));
@@ -2150,7 +2800,14 @@ mod cursor_sheet_tests {
         // A theme without cursors gives no sample — the kind's placeholder remains.
         std::fs::create_dir_all(root.join("empty")).unwrap();
         let empty = root.join("empty").to_string_lossy().into_owned();
-        let stub = card_picture(&SampleInput { kind: "cursor", install_path: &empty, icon_themes: &[] }, "🖱️");
+        let stub = card_picture(
+            &SampleInput {
+                kind: "cursor",
+                install_path: &empty,
+                icon_themes: &[],
+            },
+            "🖱️",
+        );
         assert_eq!(stub.source, PreviewSource::Placeholder);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2163,7 +2820,8 @@ mod card_picture_tests {
 
     /// Our own check directory.
     fn tmp(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("rexon-card-picture-{tag}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("rexon-card-picture-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -2176,7 +2834,14 @@ mod card_picture_tests {
 
     fn picture(kind: &str, dir: &Path) -> CardPicture {
         let path = dir.to_string_lossy().into_owned();
-        card_picture(&SampleInput { kind, install_path: &path, icon_themes: &[] }, "🎨")
+        card_picture(
+            &SampleInput {
+                kind,
+                install_path: &path,
+                icon_themes: &[],
+            },
+            "🎨",
+        )
     }
 
     /// Kinds of local themes for which a sample is deliberately not drawn: there is
@@ -2187,7 +2852,10 @@ mod card_picture_tests {
         ("splash", "снимок несёт сама тема"),
         ("lockscreen", "снимок несёт сама тема"),
         ("sounds", "на плитке ряд «Прослушать», картинки нет"),
-        ("widgetstyle", "стиль — движок Qt, на диске у него ничего нет"),
+        (
+            "widgetstyle",
+            "стиль — движок Qt, на диске у него ничего нет",
+        ),
         ("lxqttheme", "снимок несёт сама тема"),
         ("conky", "картинку виджета несёт только его набор"),
     ];
@@ -2206,10 +2874,17 @@ mod card_picture_tests {
         for kind in kinds {
             let sampled = PREVIEW_RULES.iter().any(|r| r.kind == kind);
             let waived = NO_SAMPLE.iter().any(|(k, _)| *k == kind);
-            assert!(sampled != waived, "вид «{kind}»: строка образца {sampled}, в списке «без образца» {waived}");
+            assert!(
+                sampled != waived,
+                "вид «{kind}»: строка образца {sampled}, в списке «без образца» {waived}"
+            );
         }
         for (i, r) in PREVIEW_RULES.iter().enumerate() {
-            assert!(!PREVIEW_RULES[..i].iter().any(|o| o.kind == r.kind), "вид «{}» назван дважды", r.kind);
+            assert!(
+                !PREVIEW_RULES[..i].iter().any(|o| o.kind == r.kind),
+                "вид «{}» назван дважды",
+                r.kind
+            );
         }
     }
 
@@ -2224,7 +2899,9 @@ mod card_picture_tests {
             assert_eq!(got.source, PreviewSource::Placeholder, "{kind}");
             assert_eq!(got.ops.len(), 2, "{kind}: подложка и знак");
             assert!(matches!(got.ops[0], DrawOp::Gradient { .. }));
-            let DrawOp::Text { text, .. } = &got.ops[1] else { panic!("знак вида") };
+            let DrawOp::Text { text, .. } = &got.ops[1] else {
+                panic!("знак вида")
+            };
             assert_eq!(text.as_str(), "🎨");
         }
         let _ = std::fs::remove_dir_all(&root);
@@ -2233,10 +2910,22 @@ mod card_picture_tests {
     #[test]
     fn file_source_tells_own_from_store() {
         let dir = "/usr/share/sddm/themes/breeze";
-        assert_eq!(file_source("/usr/share/sddm/themes/breeze/preview.png", dir), PreviewSource::Own);
-        assert_eq!(file_source("/usr/share/sddm/themes/breeze/.rexon-preview.png", dir), PreviewSource::Store);
-        assert_eq!(file_source("/home/u/.cache/rexon/ocs_previews/ab.png", dir), PreviewSource::Store);
-        assert_eq!(file_source("/usr/share/sddm/themes/breeze-2/preview.png", dir), PreviewSource::Store);
+        assert_eq!(
+            file_source("/usr/share/sddm/themes/breeze/preview.png", dir),
+            PreviewSource::Own
+        );
+        assert_eq!(
+            file_source("/usr/share/sddm/themes/breeze/.rexon-preview.png", dir),
+            PreviewSource::Store
+        );
+        assert_eq!(
+            file_source("/home/u/.cache/rexon/ocs_previews/ab.png", dir),
+            PreviewSource::Store
+        );
+        assert_eq!(
+            file_source("/usr/share/sddm/themes/breeze-2/preview.png", dir),
+            PreviewSource::Store
+        );
     }
 
     #[test]
@@ -2252,13 +2941,37 @@ mod card_picture_tests {
         assert_eq!(got.source, PreviewSource::Sample);
         // The background, then the window background over the whole frame, the title
         // bar, the selection.
-        assert_eq!(got.ops[1], DrawOp::Fill { rect: (0.0, 0.0, 300.0, 170.0), color: (10, 20, 30, 255) });
-        assert_eq!(got.ops[2], DrawOp::Fill { rect: (0.0, 0.0, 300.0, 26.0), color: (40, 50, 60, 255) });
-        assert!(got.ops.iter().any(|op| matches!(op, DrawOp::Fill { color: (1, 2, 3, 255), .. })));
-        assert!(!got.ops.iter().any(|op| matches!(op, DrawOp::Text { .. })), "названия на картинке нет");
+        assert_eq!(
+            got.ops[1],
+            DrawOp::Fill {
+                rect: (0.0, 0.0, 300.0, 170.0),
+                color: (10, 20, 30, 255)
+            }
+        );
+        assert_eq!(
+            got.ops[2],
+            DrawOp::Fill {
+                rect: (0.0, 0.0, 300.0, 26.0),
+                color: (40, 50, 60, 255)
+            }
+        );
+        assert!(got.ops.iter().any(|op| matches!(
+            op,
+            DrawOp::Fill {
+                color: (1, 2, 3, 255),
+                ..
+            }
+        )));
+        assert!(
+            !got.ops.iter().any(|op| matches!(op, DrawOp::Text { .. })),
+            "названия на картинке нет"
+        );
         // A file without color groups — a placeholder, not a window in Breeze colors.
         put(&root.join("Empty.colors"), "[General]\nName=Empty\n");
-        assert_eq!(picture("colors", &root.join("Empty")).source, PreviewSource::Placeholder);
+        assert_eq!(
+            picture("colors", &root.join("Empty")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2268,12 +2981,23 @@ mod card_picture_tests {
             "[Colors:Selection]\nBackgroundNormal=61,174,233\n[Colors:Window]\nBackgroundNormal=239,240,241\nForegroundNormal=35,38,41\n[WM]\nactiveBackground=71,80,87\n",
         )
         .unwrap();
-        assert_eq!((kde.window, kde.text, kde.selection, kde.titlebar), ((239, 240, 241), (35, 38, 41), (61, 174, 233), (71, 80, 87)));
+        assert_eq!(
+            (kde.window, kde.text, kde.selection, kde.titlebar),
+            ((239, 240, 241), (35, 38, 41), (61, 174, 233), (71, 80, 87))
+        );
         assert_eq!(kde.view, kde.window, "чего в файле нет — берётся от окна");
         assert!(kde_palette("[Colors:View]\nBackgroundNormal=1,2,3\n").is_none());
 
         let kv = kvantum_palette("[GeneralColors]\nwindow.color=#fafafa\nbase.color=#ffffff\nhighlight.color=#4285f420\ntext.color=#444444\n").unwrap();
-        assert_eq!((kv.window, kv.view, kv.selection, kv.text), ((250, 250, 250), (255, 255, 255), (66, 133, 244), (68, 68, 68)));
+        assert_eq!(
+            (kv.window, kv.view, kv.selection, kv.text),
+            (
+                (250, 250, 250),
+                (255, 255, 255),
+                (66, 133, 244),
+                (68, 68, 68)
+            )
+        );
 
         // Names with the theme's suffix, a reference to another color and a function
         // over a reference.
@@ -2283,23 +3007,52 @@ mod card_picture_tests {
              @define-color theme_base_color_breeze shade(@theme_bg_color_breeze, 1.1);\n@define-color theme_selected_fg_color_breeze white;\n",
         )
         .unwrap();
-        assert_eq!((gtk.window, gtk.text, gtk.selection, gtk.selection_text), ((239, 240, 241), (35, 38, 41), (61, 174, 233), (255, 255, 255)));
+        assert_eq!(
+            (gtk.window, gtk.text, gtk.selection, gtk.selection_text),
+            (
+                (239, 240, 241),
+                (35, 38, 41),
+                (61, 174, 233),
+                (255, 255, 255)
+            )
+        );
         assert_eq!(gtk.view, (239, 240, 241));
         assert!(gtk_css_palette("button { color: red; }").is_none());
 
         let gtk2 = gtk2_palette("gtk-color-scheme = \"base_color:#ffffff\\nfg_color:#101010\\nselected_bg_color:#86abd9\\nbg_color:#edeceb\"\n").unwrap();
-        assert_eq!((gtk2.window, gtk2.text, gtk2.selection), ((237, 236, 235), (16, 16, 16), (134, 171, 217)));
+        assert_eq!(
+            (gtk2.window, gtk2.text, gtk2.selection),
+            ((237, 236, 235), (16, 16, 16), (134, 171, 217))
+        );
     }
 
     #[test]
     fn themed_window_samples_come_from_theme_colors() {
         let root = tmp("window");
-        put(&root.join("KvX/KvX.kvconfig"), "[GeneralColors]\nwindow.color=#101010\ntext.color=#f0f0f0\n");
-        put(&root.join("Gtk/gtk-3.0/gtk.css"), "@import url(\"colors.css\");\n");
-        put(&root.join("Gtk/gtk-3.0/colors.css"), "@define-color theme_bg_color #202020;\n@define-color theme_fg_color #e0e0e0;\n");
-        put(&root.join("Old/gtk-2.0/gtkrc"), "gtk-color-scheme = \"bg_color:#ededed\\nfg_color:#1a1a1a\"\n");
-        put(&root.join("Binary/gtk-3.0/gtk.css"), "@import url(\"resource:///org/x/gtk.css\");\n");
-        put(&root.join("Colored/colors"), "[Colors:Window]\nBackgroundNormal=1,2,3\nForegroundNormal=250,250,250\n");
+        put(
+            &root.join("KvX/KvX.kvconfig"),
+            "[GeneralColors]\nwindow.color=#101010\ntext.color=#f0f0f0\n",
+        );
+        put(
+            &root.join("Gtk/gtk-3.0/gtk.css"),
+            "@import url(\"colors.css\");\n",
+        );
+        put(
+            &root.join("Gtk/gtk-3.0/colors.css"),
+            "@define-color theme_bg_color #202020;\n@define-color theme_fg_color #e0e0e0;\n",
+        );
+        put(
+            &root.join("Old/gtk-2.0/gtkrc"),
+            "gtk-color-scheme = \"bg_color:#ededed\\nfg_color:#1a1a1a\"\n",
+        );
+        put(
+            &root.join("Binary/gtk-3.0/gtk.css"),
+            "@import url(\"resource:///org/x/gtk.css\");\n",
+        );
+        put(
+            &root.join("Colored/colors"),
+            "[Colors:Window]\nBackgroundNormal=1,2,3\nForegroundNormal=250,250,250\n",
+        );
         for (kind, dir, window) in [
             ("kvantum", "KvX", (16, 16, 16, 255)),
             ("gtk", "Gtk", (32, 32, 32, 255)),
@@ -2309,12 +3062,17 @@ mod card_picture_tests {
             let got = picture(kind, &root.join(dir));
             assert_eq!(got.source, PreviewSource::Sample, "{dir}");
             assert!(
-                got.ops.iter().any(|op| matches!(op, DrawOp::Fill { color, .. } if *color == window)),
+                got.ops
+                    .iter()
+                    .any(|op| matches!(op, DrawOp::Fill { color, .. } if *color == window)),
                 "{dir}: окно залито цветом темы"
             );
         }
         // A theme compiled into a binary file names no colors — a placeholder.
-        assert_eq!(picture("gtk", &root.join("Binary")).source, PreviewSource::Placeholder);
+        assert_eq!(
+            picture("gtk", &root.join("Binary")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2327,7 +3085,14 @@ mod card_picture_tests {
             "[Icon Theme]\nName=Mine\nDirectories=places/16,places/64,places/64@2x,apps/48\n\n\
              [places/16]\nSize=16\n\n[places/64]\nSize=64\n\n[places/64@2x]\nSize=64\nScale=2\n\n[apps/48]\nSize=48\n",
         );
-        for file in ["places/16/folder.svg", "places/64/folder.svg", "places/64@2x/folder.svg", "places/64/user-home.png", "apps/48/zeta.png", "apps/48/alpha.svg"] {
+        for file in [
+            "places/16/folder.svg",
+            "places/64/folder.svg",
+            "places/64@2x/folder.svg",
+            "places/64/user-home.png",
+            "apps/48/zeta.png",
+            "apps/48/alpha.svg",
+        ] {
             put(&theme.join(file), "");
         }
         let got = picture("icons", &theme);
@@ -2336,16 +3101,36 @@ mod card_picture_tests {
             .ops
             .iter()
             .filter_map(|op| match op {
-                DrawOp::Image { path, cover: false, .. } => Some(path.strip_prefix(&format!("{}/", theme.display())).unwrap().to_string()),
+                DrawOp::Image {
+                    path, cover: false, ..
+                } => Some(
+                    path.strip_prefix(&format!("{}/", theme.display()))
+                        .unwrap()
+                        .to_string(),
+                ),
                 _ => None,
             })
             .collect();
         // The usual names — from the directory of the nearest size, the rest is
         // filled up with the theme's files in order; double scale is not taken.
-        assert_eq!(files, ["places/64/folder.svg", "places/64/user-home.png", "apps/48/alpha.svg", "apps/48/zeta.png"]);
+        assert_eq!(
+            files,
+            [
+                "places/64/folder.svg",
+                "places/64/user-home.png",
+                "apps/48/alpha.svg",
+                "apps/48/zeta.png"
+            ]
+        );
         // A theme without icons (only links to other themes) gives no sample.
-        put(&root.join("Empty/index.theme"), "[Icon Theme]\nName=Empty\nInherits=Mine\n");
-        assert_eq!(picture("icons", &root.join("Empty")).source, PreviewSource::Placeholder);
+        put(
+            &root.join("Empty/index.theme"),
+            "[Icon Theme]\nName=Empty\nInherits=Mine\n",
+        );
+        assert_eq!(
+            picture("icons", &root.join("Empty")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2353,7 +3138,11 @@ mod card_picture_tests {
     fn plasma_and_aurorae_samples_use_theme_drawings() {
         let root = tmp("svg");
         let plasma = root.join("Mine");
-        for file in ["dialogs/background.svgz", "widgets/panel-background.svg", "widgets/button.svgz"] {
+        for file in [
+            "dialogs/background.svgz",
+            "widgets/panel-background.svg",
+            "widgets/button.svgz",
+        ] {
             put(&plasma.join(file), "");
         }
         let got = picture("plasma", &plasma);
@@ -2362,13 +3151,25 @@ mod card_picture_tests {
             .ops
             .iter()
             .filter_map(|op| match op {
-                DrawOp::SvgFrame { path, prefixes, .. } => Some((path.rsplit('/').next().unwrap(), prefixes.join("|"))),
+                DrawOp::SvgFrame { path, prefixes, .. } => {
+                    Some((path.rsplit('/').next().unwrap(), prefixes.join("|")))
+                }
                 _ => None,
             })
             .collect();
         let frames: Vec<(&str, &str)> = frames.iter().map(|(f, p)| (*f, p.as_str())).collect();
-        assert_eq!(frames, [("background.svgz", ""), ("button.svgz", "normal"), ("panel-background.svg", "south|")]);
-        assert_eq!(picture("plasma", &root.join("Nothing")).source, PreviewSource::Placeholder);
+        assert_eq!(
+            frames,
+            [
+                ("background.svgz", ""),
+                ("button.svgz", "normal"),
+                ("panel-background.svg", "south|")
+            ]
+        );
+        assert_eq!(
+            picture("plasma", &root.join("Nothing")).source,
+            PreviewSource::Placeholder
+        );
 
         let aurorae = root.join("Frame");
         put(&aurorae.join("decoration.svg"), "");
@@ -2377,20 +3178,30 @@ mod card_picture_tests {
         put(&aurorae.join("Framerc"), "[Layout]\nButtonWidth=20\nButtonHeight=18\nButtonSpacing=2\nTitleEdgeTop=3\nTitleEdgeRight=6\nPaddingRight=10\nPaddingTop=8\n");
         let got = picture("aurorae", &aurorae);
         assert_eq!(got.source, PreviewSource::Sample);
-        assert!(matches!(&got.ops[1], DrawOp::SvgFrame { prefixes, .. } if prefixes == &["decoration"]));
+        assert!(
+            matches!(&got.ops[1], DrawOp::SvgFrame { prefixes, .. } if prefixes == &["decoration"])
+        );
         // Buttons right to left from the frame's right edge: the margin, the
         // title bar edge, the button width and the gap — from the theme settings.
         let buttons: Vec<(Rect, &str)> = got
             .ops
             .iter()
             .filter_map(|op| match op {
-                DrawOp::SvgElement { rect, path, element } if element == "active-center" => {
-                    Some((*rect, path.rsplit('/').next().unwrap()))
-                }
+                DrawOp::SvgElement {
+                    rect,
+                    path,
+                    element,
+                } if element == "active-center" => Some((*rect, path.rsplit('/').next().unwrap())),
                 _ => None,
             })
             .collect();
-        assert_eq!(buttons, [((234.0, 31.0, 20.0, 18.0), "close.svg"), ((212.0, 31.0, 20.0, 18.0), "minimize.svg")]);
+        assert_eq!(
+            buttons,
+            [
+                ((234.0, 31.0, 20.0, 18.0), "close.svg"),
+                ((212.0, 31.0, 20.0, 18.0), "minimize.svg")
+            ]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2410,16 +3221,33 @@ mod card_picture_tests {
         }
         let got = picture("plymouth", &theme);
         assert_eq!(got.source, PreviewSource::Sample);
-        assert_eq!(got.ops[1], DrawOp::Fill { rect: (0.0, 0.0, 300.0, 85.0), color: (16, 32, 48, 255) });
-        let DrawOp::Image { path, cover, .. } = got.ops.last().unwrap() else { panic!("кадр заставки") };
+        assert_eq!(
+            got.ops[1],
+            DrawOp::Fill {
+                rect: (0.0, 0.0, 300.0, 85.0),
+                color: (16, 32, 48, 255)
+            }
+        );
+        let DrawOp::Image { path, cover, .. } = got.ops.last().unwrap() else {
+            panic!("кадр заставки")
+        };
         assert!(path.ends_with("/animation-11.png") && !cover, "{path}");
         // The theme's emblem is more important than an animation frame.
         put(&theme.join("watermark.png"), "");
-        let DrawOp::Image { path, .. } = picture("plymouth", &theme).ops.last().unwrap().clone() else { panic!() };
+        let DrawOp::Image { path, .. } = picture("plymouth", &theme).ops.last().unwrap().clone()
+        else {
+            panic!()
+        };
         assert!(path.ends_with("/watermark.png"), "{path}");
         // A theme without pictures (a text one) gives no sample.
-        put(&root.join("text/text.plymouth"), "[Plymouth Theme]\nModuleName=text\n");
-        assert_eq!(picture("plymouth", &root.join("text")).source, PreviewSource::Placeholder);
+        put(
+            &root.join("text/text.plymouth"),
+            "[Plymouth Theme]\nModuleName=text\n",
+        );
+        assert_eq!(
+            picture("plymouth", &root.join("text")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2437,12 +3265,19 @@ mod card_picture_tests {
         png.extend_from_slice(&[0, 0, 0, 7, 0, 0, 0, 30, 8, 6, 0, 0, 0]);
         std::fs::write(root.join("b.png"), png).unwrap();
         put(&root.join("c.svg"), "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"32px\" viewBox=\"0 0 2 32\">");
-        put(&root.join("d.svg"), "<svg viewBox='0 0 16 12' stroke-width=\"3\">");
+        put(
+            &root.join("d.svg"),
+            "<svg viewBox='0 0 16 12' stroke-width=\"3\">",
+        );
         put(&root.join("e.txt"), "не картинка");
         assert_eq!(image_size(&root.join("a.xpm")), Some((24.0, 19.0)));
         assert_eq!(image_size(&root.join("b.png")), Some((7.0, 30.0)));
         assert_eq!(image_size(&root.join("c.svg")), Some((2.0, 32.0)));
-        assert_eq!(image_size(&root.join("d.svg")), Some((16.0, 12.0)), "размер из viewBox; stroke-width — не width");
+        assert_eq!(
+            image_size(&root.join("d.svg")),
+            Some((16.0, 12.0)),
+            "размер из viewBox; stroke-width — не width"
+        );
         assert_eq!(image_size(&root.join("e.txt")), None);
         assert_eq!(image_size(&root.join("missing.png")), None);
         let _ = std::fs::remove_dir_all(&root);
@@ -2453,9 +3288,19 @@ mod card_picture_tests {
         let root = tmp("xfwm4");
         let dir = root.join("Frames/xfwm4");
         for (name, w, h) in [
-            ("top-left", 6, 20), ("top-right", 6, 20), ("title-1", 2, 20), ("title-3", 4, 20), ("title-5", 2, 20),
-            ("left", 3, 8), ("right", 3, 8), ("bottom", 8, 4), ("bottom-left", 6, 4), ("bottom-right", 6, 4),
-            ("close", 16, 16), ("hide", 16, 16), ("menu", 16, 16),
+            ("top-left", 6, 20),
+            ("top-right", 6, 20),
+            ("title-1", 2, 20),
+            ("title-3", 4, 20),
+            ("title-5", 2, 20),
+            ("left", 3, 8),
+            ("right", 3, 8),
+            ("bottom", 8, 4),
+            ("bottom-left", 6, 4),
+            ("bottom-right", 6, 4),
+            ("close", 16, 16),
+            ("hide", 16, 16),
+            ("menu", 16, 16),
         ] {
             put(&dir.join(format!("{name}-active.xpm")), &xpm(w, h));
         }
@@ -2470,21 +3315,46 @@ mod card_picture_tests {
             .ops
             .iter()
             .filter_map(|op| match op {
-                DrawOp::Image { path, rect, cover: false } => Some((file(path), *rect)),
+                DrawOp::Image {
+                    path,
+                    rect,
+                    cover: false,
+                } => Some((file(path), *rect)),
                 _ => None,
             })
             .collect();
         // Corners — at their own size at the frame's corners (30, 16, 240×138).
-        assert!(placed.contains(&("top-left-active.xpm".into(), (30.0, 16.0, 6.0, 20.0))), "{placed:?}");
-        assert!(placed.contains(&("top-right-active.xpm".into(), (264.0, 16.0, 6.0, 20.0))), "{placed:?}");
-        assert!(placed.contains(&("bottom-right-active.xpm".into(), (264.0, 150.0, 6.0, 4.0))), "{placed:?}");
+        assert!(
+            placed.contains(&("top-left-active.xpm".into(), (30.0, 16.0, 6.0, 20.0))),
+            "{placed:?}"
+        );
+        assert!(
+            placed.contains(&("top-right-active.xpm".into(), (264.0, 16.0, 6.0, 20.0))),
+            "{placed:?}"
+        );
+        assert!(
+            placed.contains(&("bottom-right-active.xpm".into(), (264.0, 150.0, 6.0, 4.0))),
+            "{placed:?}"
+        );
         // Buttons: the menu on the left after the side and the padding; on the
         // right — "close" at the edge, "minimize" to its left; vertically — in
         // the middle of the title bar.
-        assert!(placed.contains(&("menu-active.xpm".into(), (35.0, 18.0, 16.0, 16.0))), "{placed:?}");
-        assert!(placed.contains(&("close-active.xpm".into(), (249.0, 18.0, 16.0, 16.0))), "{placed:?}");
-        assert!(placed.contains(&("close-active.png".into(), (249.0, 18.0, 16.0, 16.0))), "накладка поверх: {placed:?}");
-        assert!(placed.contains(&("hide-active.xpm".into(), (232.0, 18.0, 16.0, 16.0))), "{placed:?}");
+        assert!(
+            placed.contains(&("menu-active.xpm".into(), (35.0, 18.0, 16.0, 16.0))),
+            "{placed:?}"
+        );
+        assert!(
+            placed.contains(&("close-active.xpm".into(), (249.0, 18.0, 16.0, 16.0))),
+            "{placed:?}"
+        );
+        assert!(
+            placed.contains(&("close-active.png".into(), (249.0, 18.0, 16.0, 16.0))),
+            "накладка поверх: {placed:?}"
+        );
+        assert!(
+            placed.contains(&("hide-active.xpm".into(), (232.0, 18.0, 16.0, 16.0))),
+            "{placed:?}"
+        );
         assert!(!placed.iter().any(|(f, _)| f.contains("inactive")));
         // Sides and the title bar — as tiles over the whole length.
         let tiled: Vec<(String, Rect)> = got
@@ -2495,13 +3365,32 @@ mod card_picture_tests {
                 _ => None,
             })
             .collect();
-        assert!(tiled.contains(&("left-active.xpm".into(), (30.0, 36.0, 3.0, 114.0))), "{tiled:?}");
-        assert!(tiled.contains(&("bottom-active.xpm".into(), (36.0, 150.0, 228.0, 4.0))), "{tiled:?}");
-        assert!(tiled.iter().any(|(f, r)| f == "title-3-active.xpm" && r.1 == 16.0 && r.3 == 20.0), "{tiled:?}");
-        assert!(tiled.iter().any(|(f, r)| f == "title-1-active.xpm" && r.0 == 36.0), "{tiled:?}");
+        assert!(
+            tiled.contains(&("left-active.xpm".into(), (30.0, 36.0, 3.0, 114.0))),
+            "{tiled:?}"
+        );
+        assert!(
+            tiled.contains(&("bottom-active.xpm".into(), (36.0, 150.0, 228.0, 4.0))),
+            "{tiled:?}"
+        );
+        assert!(
+            tiled
+                .iter()
+                .any(|(f, r)| f == "title-3-active.xpm" && r.1 == 16.0 && r.3 == 20.0),
+            "{tiled:?}"
+        );
+        assert!(
+            tiled
+                .iter()
+                .any(|(f, r)| f == "title-1-active.xpm" && r.0 == 36.0),
+            "{tiled:?}"
+        );
         // A directory without title bar images gives no frame.
         put(&root.join("Empty/xfwm4/themerc"), "button_layout=O|HC\n");
-        assert_eq!(picture("xfwm4", &root.join("Empty")).source, PreviewSource::Placeholder);
+        assert_eq!(
+            picture("xfwm4", &root.join("Empty")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2517,19 +3406,29 @@ mod card_picture_tests {
         assert_eq!(p.panel, (26, 27, 35, 242));
         assert_eq!(p.panel_text, (255, 255, 255), "правило потомка панели");
         assert_eq!((p.menu, p.menu_text), ((255, 255, 255, 255), (0, 0, 0)));
-        assert_eq!(p.selected, (61, 174, 233, 255), "прозрачный фон выбранной строки пропущен");
+        assert_eq!(
+            p.selected,
+            (61, 174, 233, 255),
+            "прозрачный фон выбранной строки пропущен"
+        );
         // A stylesheet with only a panel: the menu takes its color, the selected
         // row — a mix of the background with the text, and text indistinguishable
         // on its background is replaced.
         let bare = shell_palette("#panel { background-color: #202020; color: #212121; }").unwrap();
-        assert_eq!((bare.menu, bare.panel_text), ((32, 32, 32, 255), (255, 255, 255)));
+        assert_eq!(
+            (bare.menu, bare.panel_text),
+            ((32, 32, 32, 255), (255, 255, 255))
+        );
         assert_ne!(bare.selected, bare.menu);
         assert!(shell_palette(".button { color: red; }").is_none());
 
         let root = tmp("shell");
         put(&root.join("G/gnome-shell/gnome-shell.css"), css);
         put(&root.join("C/cinnamon/cinnamon.css"), css);
-        put(&root.join("Bare/gnome-shell/gnome-shell.css"), "@import url(\"resource:///org/gnome/shell/theme/gnome-shell.css\");\n");
+        put(
+            &root.join("Bare/gnome-shell/gnome-shell.css"),
+            "@import url(\"resource:///org/gnome/shell/theme/gnome-shell.css\");\n",
+        );
         let panel_rect = |kind: &str, dir: &str| {
             let got = picture(kind, &root.join(dir));
             assert_eq!(got.source, PreviewSource::Sample, "{dir}");
@@ -2540,9 +3439,18 @@ mod card_picture_tests {
         };
         // GNOME — the panel on top, Cinnamon — at the bottom; the color comes from the
         // stylesheet.
-        assert_eq!(panel_rect("gnomeshell", "G"), ((0.0, 0.0, 300.0, 24.0), (26, 27, 35, 242)));
-        assert_eq!(panel_rect("cinnamontheme", "C"), ((0.0, 146.0, 300.0, 24.0), (26, 27, 35, 242)));
-        assert_eq!(picture("gnomeshell", &root.join("Bare")).source, PreviewSource::Placeholder);
+        assert_eq!(
+            panel_rect("gnomeshell", "G"),
+            ((0.0, 0.0, 300.0, 24.0), (26, 27, 35, 242))
+        );
+        assert_eq!(
+            panel_rect("cinnamontheme", "C"),
+            ((0.0, 146.0, 300.0, 24.0), (26, 27, 35, 242))
+        );
+        assert_eq!(
+            picture("gnomeshell", &root.join("Bare")).source,
+            PreviewSource::Placeholder
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2551,25 +3459,58 @@ mod card_picture_tests {
         let root = tmp("nemo");
         let theme = root.join("icons/hicolor");
         put(&theme.join("index.theme"), "[Icon Theme]\nDirectories=scalable/actions,48x48/places\n\n[scalable/actions]\nSize=64\n\n[48x48/places]\nSize=48\n");
-        put(&theme.join("scalable/actions/xsi-list-add-symbolic.svg"), "");
+        put(
+            &theme.join("scalable/actions/xsi-list-add-symbolic.svg"),
+            "",
+        );
         put(&theme.join("48x48/places/folder.png"), "");
-        put(&root.join("add.nemo_action"), "[Nemo Action]\nName=Add\nIcon-Name=xsi-list-add-symbolic\nExec=x\n");
-        put(&root.join("dir.nemo_action"), "[Nemo Action]\nName=Dir\nIcon-Name=folder\n");
-        put(&root.join("bare.nemo_action"), "[Nemo Action]\nName=Bare\nExec=x\n");
+        put(
+            &root.join("add.nemo_action"),
+            "[Nemo Action]\nName=Add\nIcon-Name=xsi-list-add-symbolic\nExec=x\n",
+        );
+        put(
+            &root.join("dir.nemo_action"),
+            "[Nemo Action]\nName=Dir\nIcon-Name=folder\n",
+        );
+        put(
+            &root.join("bare.nemo_action"),
+            "[Nemo Action]\nName=Bare\nExec=x\n",
+        );
         let themes = vec![theme.to_string_lossy().into_owned()];
         let of = |file: &str| {
             let path = root.join(file).to_string_lossy().into_owned();
-            card_picture(&SampleInput { kind: "nemoactions", install_path: &path, icon_themes: &themes }, "⚡")
+            card_picture(
+                &SampleInput {
+                    kind: "nemoactions",
+                    install_path: &path,
+                    icon_themes: &themes,
+                },
+                "⚡",
+            )
         };
         // A monochrome icon — on a light plate, a colored one — without it.
         let symbolic = of("add.nemo_action");
         assert_eq!(symbolic.ops.len(), 3);
-        assert!(matches!(symbolic.ops[1], DrawOp::Fill { color: (236, 236, 236, 255), .. }));
-        assert!(matches!(&symbolic.ops[2], DrawOp::Image { path, .. } if path.ends_with("/xsi-list-add-symbolic.svg")));
+        assert!(matches!(
+            symbolic.ops[1],
+            DrawOp::Fill {
+                color: (236, 236, 236, 255),
+                ..
+            }
+        ));
+        assert!(
+            matches!(&symbolic.ops[2], DrawOp::Image { path, .. } if path.ends_with("/xsi-list-add-symbolic.svg"))
+        );
         let colored = of("dir.nemo_action");
         assert_eq!(colored.ops.len(), 2);
-        assert!(matches!(&colored.ops[1], DrawOp::Image { path, .. } if path.ends_with("/48x48/places/folder.png")));
-        assert_eq!(of("bare.nemo_action").source, PreviewSource::Placeholder, "значок не назван");
+        assert!(
+            matches!(&colored.ops[1], DrawOp::Image { path, .. } if path.ends_with("/48x48/places/folder.png"))
+        );
+        assert_eq!(
+            of("bare.nemo_action").source,
+            PreviewSource::Placeholder,
+            "значок не назван"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2578,26 +3519,60 @@ mod card_picture_tests {
         let root = tmp("package");
         put(&root.join("applet@x/icon.png"), "");
         let got = picture("cinnamonapplets", &root.join("applet@x"));
-        assert!(matches!(got.ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/applet@x/icon.png")));
+        assert!(
+            matches!(got.ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/applet@x/icon.png"))
+        );
 
         // An icon named by the metadata is looked for in icon themes by name.
         let theme = root.join("icons/breeze");
-        put(&theme.join("index.theme"), "[Icon Theme]\nDirectories=applets/64\n\n[applets/64]\nSize=64\n");
+        put(
+            &theme.join("index.theme"),
+            "[Icon Theme]\nDirectories=applets/64\n\n[applets/64]\nSize=64\n",
+        );
         put(&theme.join("applets/64/effect-x.svg"), "");
-        put(&root.join("fx/metadata.json"), r#"{"KPlugin": {"Icon": "effect-x", "Id": "fx"}}"#);
-        put(&root.join("nofx/metadata.json"), r#"{"KPlugin": {"Icon": "effect-missing"}}"#);
+        put(
+            &root.join("fx/metadata.json"),
+            r#"{"KPlugin": {"Icon": "effect-x", "Id": "fx"}}"#,
+        );
+        put(
+            &root.join("nofx/metadata.json"),
+            r#"{"KPlugin": {"Icon": "effect-missing"}}"#,
+        );
         let themes = vec![theme.to_string_lossy().into_owned()];
         let with_themes = |dir: &str| {
             let path = root.join(dir).to_string_lossy().into_owned();
-            card_picture(&SampleInput { kind: "kwineffects", install_path: &path, icon_themes: &themes }, "✨")
+            card_picture(
+                &SampleInput {
+                    kind: "kwineffects",
+                    install_path: &path,
+                    icon_themes: &themes,
+                },
+                "✨",
+            )
         };
-        assert!(matches!(with_themes("fx").ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/applets/64/effect-x.svg")));
-        assert_eq!(with_themes("nofx").source, PreviewSource::Placeholder, "значка нет ни в одной теме");
+        assert!(
+            matches!(with_themes("fx").ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/applets/64/effect-x.svg"))
+        );
+        assert_eq!(
+            with_themes("nofx").source,
+            PreviewSource::Placeholder,
+            "значка нет ни в одной теме"
+        );
 
-        put(&root.join("login/theme.conf"), "[General]\nbackground=bg.jpg\n");
-        assert_eq!(picture("sddm", &root.join("login")).source, PreviewSource::Placeholder, "файла фона нет");
+        put(
+            &root.join("login/theme.conf"),
+            "[General]\nbackground=bg.jpg\n",
+        );
+        assert_eq!(
+            picture("sddm", &root.join("login")).source,
+            PreviewSource::Placeholder,
+            "файла фона нет"
+        );
         put(&root.join("login/bg.jpg"), "");
-        assert!(matches!(picture("sddm", &root.join("login")).ops.last(), Some(DrawOp::Image { cover: true, .. })));
+        assert!(matches!(
+            picture("sddm", &root.join("login")).ops.last(),
+            Some(DrawOp::Image { cover: true, .. })
+        ));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

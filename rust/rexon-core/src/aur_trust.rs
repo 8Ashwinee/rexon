@@ -154,7 +154,10 @@ const GH_USER_AGENT: &str = "Rexon";
 /// person's token).
 pub fn github_api_headers() -> Vec<(String, String)> {
     vec![
-        ("Accept".to_string(), "application/vnd.github+json".to_string()),
+        (
+            "Accept".to_string(),
+            "application/vnd.github+json".to_string(),
+        ),
         ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
     ]
 }
@@ -305,9 +308,13 @@ pub fn parse_cgit_log(html: &str) -> Option<Vec<LogEntry>> {
     let mut out = Vec::new();
     for row in html.split("<tr>").skip(1) {
         let row = row.split("</tr>").next().unwrap_or("");
-        let Some(at) = row.find("<span title='") else { continue };
+        let Some(at) = row.find("<span title='") else {
+            continue;
+        };
         let rest = &row[at + "<span title='".len()..];
-        let Some(date) = rest.split('\'').next().and_then(parse_time) else { continue };
+        let Some(date) = rest.split('\'').next().and_then(parse_time) else {
+            continue;
+        };
         let cells: Vec<&str> = row.split("<td").skip(1).collect();
         let Some(last) = cells.last() else { continue };
         let inner = last.split_once('>').map(|(_, r)| r).unwrap_or("");
@@ -351,7 +358,9 @@ pub fn new_author(log: &[LogEntry], now: i64) -> Option<NewAuthor> {
         .min_by_key(|e| e.date)?;
     let mut counts: BTreeMap<String, (usize, String)> = BTreeMap::new();
     for e in &old {
-        let c = counts.entry(norm(&e.author)).or_insert((0, e.author.clone()));
+        let c = counts
+            .entry(norm(&e.author))
+            .or_insert((0, e.author.clone()));
         c.0 += 1;
     }
     let before = counts
@@ -359,7 +368,11 @@ pub fn new_author(log: &[LogEntry], now: i64) -> Option<NewAuthor> {
         .max_by_key(|(n, _)| *n)
         .map(|(_, name)| name.clone())
         .unwrap_or_default();
-    Some(NewAuthor { name: newcomer.author.clone(), since: newcomer.date, before })
+    Some(NewAuthor {
+        name: newcomer.author.clone(),
+        since: newcomer.date,
+        before,
+    })
 }
 
 // ── The package page and Arch staff ──────────────────────────────────────
@@ -380,7 +393,12 @@ fn page_cell(html: &str, label: &str) -> Option<String> {
     let rest = &html[at..];
     let rest = &rest[rest.find("<td")?..];
     let inner = rest.split_once('>')?.1.split("</td>").next()?;
-    Some(crate::aur::html_to_text(inner).split_whitespace().collect::<Vec<_>>().join(" "))
+    Some(
+        crate::aur::html_to_text(inner)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 /// Parse the package page. `None` — something else arrived (the site's bot
@@ -389,7 +407,13 @@ pub fn parse_package_page(html: &str) -> Option<PackagePage> {
     if !html.contains("id=\"pkgdetails\"") {
         return None;
     }
-    let none = |s: &str| if s == "None" { String::new() } else { s.trim().to_string() };
+    let none = |s: &str| {
+        if s == "None" {
+            String::new()
+        } else {
+            s.trim().to_string()
+        }
+    };
     let packager = page_cell(html, "Last Packager")?;
     let maint = page_cell(html, "Maintainer").unwrap_or_default();
     let (name, co) = match maint.split_once('(') {
@@ -403,7 +427,11 @@ pub fn parse_package_page(html: &str) -> Option<PackagePage> {
         ),
         None => (maint.as_str(), Vec::new()),
     };
-    Some(PackagePage { maintainer: none(name), comaintainers: co, last_packager: none(&packager) })
+    Some(PackagePage {
+        maintainer: none(name),
+        comaintainers: co,
+        last_packager: none(&packager),
+    })
 }
 
 /// Staff names from an archlinux.org list page (in lowercase):
@@ -413,9 +441,15 @@ pub fn parse_staff_page(html: &str) -> Option<Vec<String>> {
         return None;
     }
     let mut out: Vec<String> = Vec::new();
-    for marker in ["itemprop=\"additionalName\">", "class=\"headerlink\" name=\""] {
+    for marker in [
+        "itemprop=\"additionalName\">",
+        "class=\"headerlink\" name=\"",
+    ] {
         for part in html.split(marker).skip(1) {
-            let name: String = part.chars().take_while(|c| !matches!(c, '<' | '"')).collect();
+            let name: String = part
+                .chars()
+                .take_while(|c| !matches!(c, '<' | '"'))
+                .collect();
             let name = name.trim().to_lowercase();
             if !name.is_empty() && !out.contains(&name) {
                 out.push(name);
@@ -488,8 +522,9 @@ pub struct SrcInfo {
     pub sources: Vec<Source>,
 }
 
-const SUM_ALGOS: &[&str] =
-    &["ck", "md5", "sha1", "sha224", "sha256", "sha384", "sha512", "b2"];
+const SUM_ALGOS: &[&str] = &[
+    "ck", "md5", "sha1", "sha224", "sha256", "sha384", "sha512", "b2",
+];
 const VCS: &[&str] = &["git", "hg", "svn", "bzr", "fossil"];
 
 /// Parse `.SRCINFO`. `None` — it is not one (the site's bot protection).
@@ -503,7 +538,9 @@ pub fn parse_srcinfo(text: &str) -> Option<SrcInfo> {
     let mut fields: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in text.lines() {
         let line = line.trim();
-        let Some((k, v)) = line.split_once(" = ") else { continue };
+        let Some((k, v)) = line.split_once(" = ") else {
+            continue;
+        };
         let (k, v) = (k.trim(), v.trim());
         if k == "pkgname" {
             break;
@@ -515,7 +552,9 @@ pub fn parse_srcinfo(text: &str) -> Option<SrcInfo> {
         }
     }
     for (key, values) in &fields {
-        let Some(suffix) = key.strip_prefix("source") else { continue };
+        let Some(suffix) = key.strip_prefix("source") else {
+            continue;
+        };
         if !(suffix.is_empty() || suffix.starts_with('_')) {
             continue;
         }
@@ -549,15 +588,23 @@ fn split_source(raw: &str, verified: bool) -> Source {
             vcs = v.to_string();
         }
     }
-    Source { url, raw: raw.to_string(), vcs, fragment, verified }
+    Source {
+        url,
+        raw: raw.to_string(),
+        vcs,
+        fragment,
+        verified,
+    }
 }
 
 /// The package name says it is built from fresh code (`-git` and the like):
 /// for such packages a "branch" source is the norm, not a risk.
 pub fn is_vcs_package(name: &str) -> bool {
-    ["-git", "-hg", "-svn", "-bzr", "-fossil", "-darcs", "-cvs", "-nightly"]
-        .iter()
-        .any(|s| name.ends_with(s))
+    [
+        "-git", "-hg", "-svn", "-bzr", "-fossil", "-darcs", "-cvs", "-nightly",
+    ]
+    .iter()
+    .any(|s| name.ends_with(s))
 }
 
 /// Files from the network without a checksum (for a package not built from fresh code).
@@ -591,15 +638,21 @@ pub fn github_repo_of(url: &str) -> Option<String> {
         .or_else(|| url.strip_prefix("git://"))
         .or_else(|| url.strip_prefix("ssh://git@"))?;
     let rest = rest.strip_prefix("www.").unwrap_or(rest);
-    let path = ["github.com/", "raw.githubusercontent.com/", "codeload.github.com/"]
-        .iter()
-        .find_map(|h| rest.strip_prefix(h))?;
+    let path = [
+        "github.com/",
+        "raw.githubusercontent.com/",
+        "codeload.github.com/",
+    ]
+    .iter()
+    .find_map(|h| rest.strip_prefix(h))?;
     let mut parts = path.split(['/', '#', '?']);
     let owner = parts.next()?.trim();
     let repo = parts.next()?.trim();
     let repo = repo.strip_suffix(".git").unwrap_or(repo);
     let ok = |s: &str| {
-        !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     (ok(owner) && ok(repo)).then(|| format!("{owner}/{repo}"))
 }
@@ -652,7 +705,10 @@ pub struct WorkflowChange {
 impl WorkflowChange {
     /// Added files that (as far as is known) are still in place.
     pub fn still_present(&self) -> Vec<&String> {
-        self.added.iter().filter(|f| !self.gone.contains(f)).collect()
+        self.added
+            .iter()
+            .filter(|f| !self.gone.contains(f))
+            .collect()
     }
 }
 
@@ -694,7 +750,10 @@ pub fn parse_github_repo(repo: &str, json: &Value) -> GithubFacts {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string(),
-        archived: json.get("archived").and_then(Value::as_bool).unwrap_or(false),
+        archived: json
+            .get("archived")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         default_branch: json
             .get("default_branch")
             .and_then(Value::as_str)
@@ -715,12 +774,20 @@ fn is_bot(login: &str, name: &str) -> bool {
 
 /// Fresh (within [`WORKFLOW_SECS`]) workflow edits not by bots.
 pub fn parse_workflow_commits(json: &Value, now: i64) -> Vec<WorkflowChange> {
-    let Some(list) = json.as_array() else { return Vec::new() };
+    let Some(list) = json.as_array() else {
+        return Vec::new();
+    };
     let border = now - WORKFLOW_SECS;
     list.iter()
         .filter_map(|c| {
-            let login = c.pointer("/author/login").and_then(Value::as_str).unwrap_or("");
-            let name = c.pointer("/commit/author/name").and_then(Value::as_str).unwrap_or("");
+            let login = c
+                .pointer("/author/login")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let name = c
+                .pointer("/commit/author/name")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             if is_bot(login, name) {
                 return None;
             }
@@ -742,9 +809,17 @@ pub fn parse_workflow_commits(json: &Value, now: i64) -> Vec<WorkflowChange> {
                 .trim()
                 .to_string();
             Some(WorkflowChange {
-                sha: c.get("sha").and_then(Value::as_str).unwrap_or("").to_string(),
+                sha: c
+                    .get("sha")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 date,
-                author: if login.is_empty() { name.to_string() } else { login.to_string() },
+                author: if login.is_empty() {
+                    name.to_string()
+                } else {
+                    login.to_string()
+                },
                 message,
                 ..WorkflowChange::default()
             })
@@ -923,9 +998,15 @@ pub fn adoption_info_names(list: &[MaintPkg], now: i64) -> Vec<String> {
         return Vec::new();
     }
     let in_week = |p: &MaintPkg| {
-        old_and_recently_updated(p, now) && p.last_modified >= start && p.last_modified - start <= ADOPT_WINDOW_SECS
+        old_and_recently_updated(p, now)
+            && p.last_modified >= start
+            && p.last_modified - start <= ADOPT_WINDOW_SECS
     };
-    let mut names: Vec<String> = list.iter().filter(|p| in_week(p)).map(|p| p.name.clone()).collect();
+    let mut names: Vec<String> = list
+        .iter()
+        .filter(|p| in_week(p))
+        .map(|p| p.name.clone())
+        .collect();
     let mut rest: Vec<&MaintPkg> = list.iter().filter(|p| !in_week(p)).collect();
     rest.sort_by_key(|p| p.first_submitted);
     for p in rest {
@@ -966,19 +1047,31 @@ pub struct MassAdoption {
 pub fn mass_adoption(maintainer: &str, list: &[MaintPkg], now: i64) -> Option<MassAdoption> {
     let me = maintainer.trim().to_lowercase();
     let adopted = |p: &&MaintPkg| {
-        p.submitter.as_deref().is_some_and(|s| s.trim().to_lowercase() != me) && old_and_recently_updated(p, now)
+        p.submitter
+            .as_deref()
+            .is_some_and(|s| s.trim().to_lowercase() != me)
+            && old_and_recently_updated(p, now)
     };
-    let mut times: Vec<i64> = list.iter().filter(adopted).map(|p| p.last_modified).collect();
+    let mut times: Vec<i64> = list
+        .iter()
+        .filter(adopted)
+        .map(|p| p.last_modified)
+        .collect();
     let (since, count) = densest_week(&mut times);
     if count < MASS_ADOPT {
         return None;
     }
     let veteran = list.iter().any(|p| {
-        p.submitter.as_deref().is_some_and(|s| s.trim().to_lowercase() == me)
+        p.submitter
+            .as_deref()
+            .is_some_and(|s| s.trim().to_lowercase() == me)
             && p.first_submitted > 0
             && p.first_submitted < since - NEW_MAINTAINER_SECS
     });
-    (!veteran).then_some(MassAdoption { count: count as i64, since })
+    (!veteran).then_some(MassAdoption {
+        count: count as i64,
+        since,
+    })
 }
 
 /// Whose profiles to ask for in order to learn the account's age from its OWN packages.
@@ -990,12 +1083,22 @@ pub fn mass_adoption(maintainer: &str, list: &[MaintPkg], now: i64) -> Option<Ma
 /// [`MAX_INFO_NAMES`], alphabetically.
 pub fn account_age_info_names(list: &[MaintPkg], now: i64) -> Vec<String> {
     let border = now - NEW_MAINTAINER_SECS;
-    if list.iter().any(|p| p.last_modified > 0 && p.last_modified < border) {
+    if list
+        .iter()
+        .any(|p| p.last_modified > 0 && p.last_modified < border)
+    {
         return Vec::new();
     }
-    let mut old: Vec<&MaintPkg> = list.iter().filter(|p| p.first_submitted > 0 && p.first_submitted < border).collect();
+    let mut old: Vec<&MaintPkg> = list
+        .iter()
+        .filter(|p| p.first_submitted > 0 && p.first_submitted < border)
+        .collect();
     old.sort_by_key(|p| p.first_submitted);
-    let mut names: Vec<String> = old.iter().take(MAX_INFO_NAMES).map(|p| p.name.clone()).collect();
+    let mut names: Vec<String> = old
+        .iter()
+        .take(MAX_INFO_NAMES)
+        .map(|p| p.name.clone())
+        .collect();
     names.sort();
     names
 }
@@ -1068,7 +1171,11 @@ pub struct TrustFacts {
 impl TrustFacts {
     /// Whether the check is fresh.
     pub fn fresh(&self, now: i64) -> bool {
-        let ttl = if self.partial { PARTIAL_TTL_SECS } else { CACHE_TTL_SECS };
+        let ttl = if self.partial {
+            PARTIAL_TTL_SECS
+        } else {
+            CACHE_TTL_SECS
+        };
         self.checked_at > 0 && now >= self.checked_at && now - self.checked_at < ttl
     }
 }
@@ -1135,7 +1242,11 @@ impl CacheEntry {
         if last.name.is_empty() || now - last.first_seen > RECENT_OWNER_SECS {
             return None;
         }
-        Some(MaintainerChange { from: prev.name.clone(), to: last.name.clone(), at: last.first_seen })
+        Some(MaintainerChange {
+            from: prev.name.clone(),
+            to: last.name.clone(),
+            at: last.first_seen,
+        })
     }
 }
 
@@ -1152,7 +1263,10 @@ impl TrustCache {
 
 /// The cache file path.
 pub fn cache_path(xdg_cache_home: Option<&str>, home: &str) -> String {
-    format!("{}/rexon/{CACHE_FILE}", crate::utils::cache_home(xdg_cache_home, home))
+    format!(
+        "{}/rexon/{CACHE_FILE}",
+        crate::utils::cache_home(xdg_cache_home, home)
+    )
 }
 
 /// The cache file path of this process.
@@ -1167,7 +1281,10 @@ pub fn load_cache(path: &str) -> TrustCache {
         .ok()
         .and_then(|t| serde_json::from_str::<TrustCache>(&t).ok())
         .filter(|c| c.version == CACHE_VERSION)
-        .unwrap_or_else(|| TrustCache { version: CACHE_VERSION, ..TrustCache::default() })
+        .unwrap_or_else(|| TrustCache {
+            version: CACHE_VERSION,
+            ..TrustCache::default()
+        })
 }
 
 /// Write the cache (via a temporary file).
@@ -1194,11 +1311,16 @@ pub fn cached_entry(path: &str, name: &str) -> Option<CacheEntry> {
 
 /// Arch staff from the cache (memory, on first access — the file).
 pub fn cached_staff(path: &str) -> StaffList {
-    let Ok(mut guard) = MEMORY.lock() else { return StaffList::default() };
+    let Ok(mut guard) = MEMORY.lock() else {
+        return StaffList::default();
+    };
     if guard.as_ref().map(|(p, _)| p != path).unwrap_or(true) {
         *guard = Some((path.to_string(), load_cache(path)));
     }
-    guard.as_ref().map(|(_, c)| c.staff.clone()).unwrap_or_default()
+    guard
+        .as_ref()
+        .map(|(_, c)| c.staff.clone())
+        .unwrap_or_default()
 }
 
 /// Amend the whole cache file: in memory and on disk.
@@ -1218,7 +1340,12 @@ fn with_cache<R>(path: &str, now: i64, f: impl FnOnce(&mut TrustCache) -> R) -> 
 }
 
 /// Update a package record in memory and on disk.
-pub fn update_entry(path: &str, name: &str, now: i64, f: impl FnOnce(&mut CacheEntry)) -> CacheEntry {
+pub fn update_entry(
+    path: &str,
+    name: &str,
+    now: i64,
+    f: impl FnOnce(&mut CacheEntry),
+) -> CacheEntry {
     let mut f = Some(f);
     let out = with_cache(path, now, |cache| {
         let entry = cache.packages.entry(name.to_string()).or_default();
@@ -1247,7 +1374,8 @@ pub struct Fetchers<'a> {
 }
 
 fn get_text(net: &mut dyn NetIo, url: &str, ua: &str) -> Result<String, NetError> {
-    net.get(url, ua, TIMEOUT_SECS).map(|b| String::from_utf8_lossy(&b).into_owned())
+    net.get(url, ua, TIMEOUT_SECS)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 /// The same for the AUR: a single dropped connection is retried (the site sometimes does not answer
@@ -1262,7 +1390,13 @@ fn get_aur(net: &mut dyn NetIo, url: &str) -> Result<String, NetError> {
 
 /// The GitHub limit is exhausted (or access is denied) — we do not go there anymore.
 fn github_blocked(e: &NetError) -> bool {
-    matches!(e, NetError::Status { code: 403 | 429, .. })
+    matches!(
+        e,
+        NetError::Status {
+            code: 403 | 429,
+            ..
+        }
+    )
 }
 
 /// The Arch staff list from archlinux.org. `None` — at least one of the pages
@@ -1270,13 +1404,20 @@ fn github_blocked(e: &NetError) -> bool {
 pub fn fetch_staff(net: &mut dyn NetIo, now: i64) -> Option<StaffList> {
     let mut names: Vec<String> = Vec::new();
     for url in STAFF_PAGES {
-        for n in get_aur(net, url).ok().as_deref().and_then(parse_staff_page)? {
+        for n in get_aur(net, url)
+            .ok()
+            .as_deref()
+            .and_then(parse_staff_page)?
+        {
             if !names.contains(&n) {
                 names.push(n);
             }
         }
     }
-    (!names.is_empty()).then_some(StaffList { names, checked_at: now })
+    (!names.is_empty()).then_some(StaffList {
+        names,
+        checked_at: now,
+    })
 }
 
 /// A deep check of a package over the network without the Arch staff list cache.
@@ -1287,8 +1428,17 @@ pub fn collect_facts(f: &mut Fetchers, info: &AurInfo, now: i64) -> TrustFacts {
 /// A deep check of a package over the network. Each part that fails
 /// is simply skipped (and the check is marked incomplete). `staff` — the
 /// Arch staff list: a stale one is refreshed only if it was needed.
-pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mut StaffList) -> TrustFacts {
-    let base = if info.package_base.is_empty() { &info.name } else { &info.package_base };
+pub fn collect_facts_with(
+    f: &mut Fetchers,
+    info: &AurInfo,
+    now: i64,
+    staff: &mut StaffList,
+) -> TrustFacts {
+    let base = if info.package_base.is_empty() {
+        &info.name
+    } else {
+        &info.package_base
+    };
     let mut facts = TrustFacts {
         name: info.name.clone(),
         checked_at: now,
@@ -1334,7 +1484,11 @@ pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mu
 
     // The edit log.
     (f.pause)();
-    match get_aur(f.aur, &cgit_log_url(base)).ok().as_deref().and_then(parse_cgit_log) {
+    match get_aur(f.aur, &cgit_log_url(base))
+        .ok()
+        .as_deref()
+        .and_then(parse_cgit_log)
+    {
         Some(log) => {
             facts.log_checked = true;
             facts.new_author = new_author(&log, now);
@@ -1346,7 +1500,11 @@ pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mu
     // Who uploaded the latest version (the package page). The Arch staff list
     // is needed only if it is neither the maintainer nor their co-maintainer.
     (f.pause)();
-    match get_aur(f.aur, &package_page_url(&info.name)).ok().as_deref().and_then(parse_package_page) {
+    match get_aur(f.aur, &package_page_url(&info.name))
+        .ok()
+        .as_deref()
+        .and_then(parse_package_page)
+    {
         Some(page) => {
             facts.page_checked = true;
             facts.last_packager = page.last_packager.clone();
@@ -1368,7 +1526,10 @@ pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mu
 
     // Sources.
     (f.pause)();
-    let src = get_aur(f.aur, &srcinfo_url(base)).ok().as_deref().and_then(parse_srcinfo);
+    let src = get_aur(f.aur, &srcinfo_url(base))
+        .ok()
+        .as_deref()
+        .and_then(parse_srcinfo);
     match &src {
         Some(s) => {
             facts.srcinfo_checked = true;
@@ -1411,7 +1572,11 @@ pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mu
         };
         // The profile and the list of workflow edits.
         let mut used = 2usize;
-        match get_text(f.github, &github_workflows_url(&gh.repo, now - WORKFLOW_SECS), gh_ua) {
+        match get_text(
+            f.github,
+            &github_workflows_url(&gh.repo, now - WORKFLOW_SECS),
+            gh_ua,
+        ) {
             Ok(t) => {
                 if let Ok(v) = serde_json::from_str::<Value>(&t) {
                     gh.workflows_checked = v.is_array();
@@ -1448,7 +1613,11 @@ pub fn collect_facts_with(f: &mut Fetchers, info: &AurInfo, now: i64, staff: &mu
         // the current version. Not found out — the file counts as in place (red).
         let unknown = resolve_gone_by_commits(&mut gh.workflow_changes);
         if unknown && !blocked && used < MAX_GITHUB_PER_REPO {
-            match get_text(f.github, &github_workflow_dir_url(&gh.repo, &gh.default_branch), gh_ua) {
+            match get_text(
+                f.github,
+                &github_workflow_dir_url(&gh.repo, &gh.default_branch),
+                gh_ua,
+            ) {
                 Ok(t) => {
                     let listing = serde_json::from_str::<Value>(&t)
                         .ok()
@@ -1481,7 +1650,9 @@ pub fn check_cached(path: &str, f: &mut Fetchers, info: &AurInfo, now: i64) -> C
         .and_then(|e| e.facts.as_ref())
         // A new upload — the check from disk is no good.
         .filter(|fa| {
-            fa.fresh(now) && fa.maintainer == info.maintainer && fa.last_modified == info.last_modified
+            fa.fresh(now)
+                && fa.maintainer == info.maintainer
+                && fa.last_modified == info.last_modified
         })
         .cloned();
     let mut staff = cached_staff(path);
@@ -1509,9 +1680,15 @@ pub fn check_cached(path: &str, f: &mut Fetchers, info: &AurInfo, now: i64) -> C
 pub fn fetch_pkgbuild(net: &mut dyn NetIo, pkgbase: &str) -> Result<String, String> {
     let text = get_aur(net, &pkgbuild_url(pkgbase))
         .map_err(|e| trf("Couldn't load PKGBUILD: %1", &[&e]))?;
-    let head = text.trim_start().get(..200).unwrap_or(text.trim_start()).to_ascii_lowercase();
+    let head = text
+        .trim_start()
+        .get(..200)
+        .unwrap_or(text.trim_start())
+        .to_ascii_lowercase();
     if head.starts_with("<!doctype") || head.starts_with("<html") {
-        return Err(tr("AUR didn't let us read the PKGBUILD here (bot protection) — it is on the website."));
+        return Err(tr(
+            "AUR didn't let us read the PKGBUILD here (bot protection) — it is on the website.",
+        ));
     }
     Ok(text)
 }
@@ -1594,7 +1771,9 @@ pub fn rpc_signals(v: &RpcView) -> Vec<Signal> {
             key: "orphaned",
             level: Level::Warn,
             text: tr("Nobody maintains the package (orphaned)"),
-            why: tr("Updates and fixes don't come, and anyone can take the package over and change it."),
+            why: tr(
+                "Updates and fixes don't come, and anyone can take the package over and change it.",
+            ),
         });
     }
     if v.out_of_date > 0 {
@@ -1630,21 +1809,38 @@ pub fn rpc_signals(v: &RpcView) -> Vec<Signal> {
 
 /// The AUR says "updated" noticeably later than the newest edit in the package's git.
 pub fn history_rewritten(facts: &TrustFacts) -> bool {
-    let Some(tip) = facts.tip_date else { return false };
+    let Some(tip) = facts.tip_date else {
+        return false;
+    };
     let lm = facts.last_modified;
     lm > 0 && lm - tip > HISTORY_GAP_SECS && facts.checked_at - lm >= CGIT_LAG_SECS
 }
 
 /// Deep check signs.
-pub fn deep_signals(facts: &TrustFacts, change: Option<&MaintainerChange>, now: i64) -> Vec<Signal> {
+pub fn deep_signals(
+    facts: &TrustFacts,
+    change: Option<&MaintainerChange>,
+    now: i64,
+) -> Vec<Signal> {
     let mut out = Vec::new();
     if let Some(c) = change {
         let text = if c.from.is_empty() {
-            trf("An orphaned package was taken over by %1 (noticed %2)", &[&c.to, &day(c.at)])
+            trf(
+                "An orphaned package was taken over by %1 (noticed %2)",
+                &[&c.to, &day(c.at)],
+            )
         } else {
-            trf("The maintainer changed: was %1, now %2 (noticed %3)", &[&c.from, &c.to, &day(c.at)])
+            trf(
+                "The maintainer changed: was %1, now %2 (noticed %3)",
+                &[&c.from, &c.to, &day(c.at)],
+            )
         };
-        out.push(Signal { key: "maintainer_changed", level: Level::Danger, text, why: why_owner() });
+        out.push(Signal {
+            key: "maintainer_changed",
+            level: Level::Danger,
+            text,
+            why: why_owner(),
+        });
     }
     if let Some(a) = &facts.new_author {
         out.push(Signal {
@@ -1746,9 +1942,15 @@ pub fn deep_signals(facts: &TrustFacts, change: Option<&MaintainerChange>, now: 
         }
         if gh.fork {
             let text = if gh.parent.is_empty() {
-                trf("The source %1 is a fork on GitHub, not the original project", &[&gh.repo])
+                trf(
+                    "The source %1 is a fork on GitHub, not the original project",
+                    &[&gh.repo],
+                )
             } else {
-                trf("The source %1 is a fork of %2 on GitHub, not the original project", &[&gh.repo, &gh.parent])
+                trf(
+                    "The source %1 is a fork of %2 on GitHub, not the original project",
+                    &[&gh.repo, &gh.parent],
+                )
             };
             out.push(Signal {
                 key: "fork",
@@ -1758,7 +1960,10 @@ pub fn deep_signals(facts: &TrustFacts, change: Option<&MaintainerChange>, now: 
             });
         }
         let short = |f: &String| f.rsplit('/').next().unwrap_or(f).to_string();
-        let present = gh.workflow_changes.iter().find(|c| !c.still_present().is_empty());
+        let present = gh
+            .workflow_changes
+            .iter()
+            .find(|c| !c.still_present().is_empty());
         let removed = gh.workflow_changes.iter().find(|c| !c.added.is_empty());
         if let Some(c) = present {
             let files: Vec<String> = c.still_present().into_iter().map(short).collect();
@@ -1832,7 +2037,10 @@ pub fn signals(rpc: &RpcView, entry: Option<&CacheEntry>, now: i64) -> Vec<Signa
     }
     out.extend(rpc_signals(rpc));
     let suspicious_owner = out.iter().any(|s| {
-        matches!(s.key, "fork" | "new_author" | "new_maintainer" | "maintainer_changed" | "mass_adoption")
+        matches!(
+            s.key,
+            "fork" | "new_author" | "new_maintainer" | "maintainer_changed" | "mass_adoption"
+        )
     });
     if suspicious_owner {
         for s in out.iter_mut().filter(|s| s.key == "workflow_changed") {
@@ -1844,7 +2052,11 @@ pub fn signals(rpc: &RpcView, entry: Option<&CacheEntry>, now: i64) -> Vec<Signa
     let tampered = out.iter().any(|s| {
         matches!(
             s.key,
-            "compromised_cleaned" | "history_rewritten" | "staff_packager" | "maintainer_changed" | "new_author"
+            "compromised_cleaned"
+                | "history_rewritten"
+                | "staff_packager"
+                | "maintainer_changed"
+                | "new_author"
         )
     });
     if tampered {
@@ -1879,7 +2091,9 @@ pub fn badge_tooltip(signals: &[Signal]) -> String {
     let mut lines: Vec<String> = signals.iter().map(|s| format!("• {}", s.text)).collect();
     if !lines.is_empty() {
         lines.push(String::new());
-        lines.push(tr("Installation isn't blocked: this is a hint. Details are in “Source check” below."));
+        lines.push(tr(
+            "Installation isn't blocked: this is a hint. Details are in “Source check” below.",
+        ));
     }
     lines.join("\n")
 }
@@ -1927,7 +2141,10 @@ pub fn status_text(facts: Option<&TrustFacts>, signals: &[Signal]) -> String {
         return tr("Couldn't check the source (no connection) — only what AUR reports is shown.");
     };
     let mut line = if signals.is_empty() {
-        trf("✅ No signs of risk found (checked %1).", &[&day(f.checked_at)])
+        trf(
+            "✅ No signs of risk found (checked %1).",
+            &[&day(f.checked_at)],
+        )
     } else {
         trf("Checked %1.", &[&day(f.checked_at)])
     };
@@ -1990,7 +2207,11 @@ static RPC_MEMO: Mutex<BTreeMap<String, (i64, RpcView)>> = Mutex::new(BTreeMap::
 
 /// RPC data for a list of packages: from memory if fresh (15 minutes), otherwise
 /// with one `info` request. Without network (`None`) — whatever is in memory.
-pub fn rpc_views(net: Option<&mut dyn NetIo>, names: &[String], now: i64) -> BTreeMap<String, RpcView> {
+pub fn rpc_views(
+    net: Option<&mut dyn NetIo>,
+    names: &[String],
+    now: i64,
+) -> BTreeMap<String, RpcView> {
     // Without network any answer from memory will do: an outdated one is better than nothing.
     let online = net.is_some();
     let fresh = |at: i64| !online || now - at < crate::aur::DETAIL_CACHE_SECS as i64;
@@ -2010,8 +2231,12 @@ pub fn rpc_views(net: Option<&mut dyn NetIo>, names: &[String], now: i64) -> BTr
     if missing.is_empty() {
         return out;
     }
-    let Ok(text) = get_aur(net, &crate::aur::info_url(&missing)) else { return out };
-    let Ok(data) = serde_json::from_str::<Value>(&text) else { return out };
+    let Ok(text) = get_aur(net, &crate::aur::info_url(&missing)) else {
+        return out;
+    };
+    let Ok(data) = serde_json::from_str::<Value>(&text) else {
+        return out;
+    };
     let mut memo = RPC_MEMO.lock().ok();
     for name in missing {
         if let Some(info) = crate::aur::parse_info(&data, name) {
@@ -2026,7 +2251,12 @@ pub fn rpc_views(net: Option<&mut dyn NetIo>, names: &[String], now: i64) -> BTr
 }
 
 /// The desktop warning about AUR packages (see [`desktop_notice`]).
-pub fn desktop_notice_for(names: &[String], views: &BTreeMap<String, RpcView>, path: &str, now: i64) -> String {
+pub fn desktop_notice_for(
+    names: &[String],
+    views: &BTreeMap<String, RpcView>,
+    path: &str,
+    now: i64,
+) -> String {
     let rows: Vec<(String, Vec<Signal>)> = names
         .iter()
         .filter_map(|n| {

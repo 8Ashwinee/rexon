@@ -47,7 +47,10 @@ const URL: &str = "https://youtu.be/dQw4w9WgXcQ";
 fn constants() {
     let g = fx();
     assert_eq!(yt::MAX_CACHE_MB, g["max_cache_mb"].as_u64().unwrap());
-    assert_eq!(yt::MAX_DURATION_SEC, g["max_duration_sec"].as_i64().unwrap());
+    assert_eq!(
+        yt::MAX_DURATION_SEC,
+        g["max_duration_sec"].as_i64().unwrap()
+    );
     assert_eq!(
         yt::MAX_DOWNLOAD_TIMEOUT,
         g["max_download_timeout"].as_u64().unwrap()
@@ -390,7 +393,10 @@ fn cached_file_is_found_by_hash() {
         .iter()
         .map(|s| s.to_string())
         .collect();
-    assert_eq!(yt::cached_file_name(&names, "abc"), Some("abc.mp4".to_string()));
+    assert_eq!(
+        yt::cached_file_name(&names, "abc"),
+        Some("abc.mp4".to_string())
+    );
     assert_eq!(yt::cached_file_name(&names, "нет"), None);
 }
 
@@ -441,7 +447,10 @@ fn pip_retries_only_on_pep668() {
     assert!(!ok);
     assert_eq!(calls, 1, "обычный отказ не должен повторяться");
 
-    assert!(!yt::pip_run_with(&mut |_| None, "pip", false), "нет pip — не успех");
+    assert!(
+        !yt::pip_run_with(&mut |_| None, "pip", false),
+        "нет pip — не успех"
+    );
 }
 
 /// Results of installing and updating yt-dlp (shown on the «Settings» tab)
@@ -464,7 +473,10 @@ fn english_ytdlp_messages_have_no_russian() {
             "русский в английском: {m}"
         );
     }
-    assert_eq!(yt::msg_installed_via("pacman"), "yt-dlp installed with pacman");
+    assert_eq!(
+        yt::msg_installed_via("pacman"),
+        "yt-dlp installed with pacman"
+    );
     assert_eq!(
         yt::msg_install_failed(),
         "Could not install yt-dlp automatically. Install it manually: pip install yt-dlp"
@@ -478,5 +490,8 @@ fn russian_ytdlp_messages_read_as_before() {
     assert_eq!(yt::msg_not_installed(), "yt-dlp не установлен");
     assert_eq!(yt::msg_updated(), "yt-dlp обновлён");
     assert_eq!(yt::msg_update_failed(), "Не удалось обновить yt-dlp");
-    assert_eq!(yt::msg_installed_via_pip("pip3"), "yt-dlp установлен через pip3 (--user)");
+    assert_eq!(
+        yt::msg_installed_via_pip("pip3"),
+        "yt-dlp установлен через pip3 (--user)"
+    );
 }

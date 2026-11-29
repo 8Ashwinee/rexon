@@ -132,7 +132,10 @@ fn main() {
         std::process::exit(rexon_gui::layer_shell_selftest::run());
     }
     if let Some(arg) = std::env::args().find(|a| a.starts_with(BITE_ARG)) {
-        let kind = arg.split_once('=').map(|(_, v)| v.to_string()).unwrap_or_default();
+        let kind = arg
+            .split_once('=')
+            .map(|(_, v)| v.to_string())
+            .unwrap_or_default();
         std::process::exit(rexon_gui::layer_shell_selftest::run_bite(&kind));
     }
     if has(PROBE_ARG) {
@@ -144,12 +147,20 @@ fn main() {
         use rexon_gui::layer_shell_selftest::overlay as ov;
         let args: Vec<String> = std::env::args().skip(1).collect();
         let value = |prefix: &str| {
-            args.iter().find(|a| a.as_str() == prefix || a.starts_with(&format!("{prefix}="))).map(|a| {
-                a.split_once('=').map(|(_, v)| v.to_string()).unwrap_or_default()
-            })
+            args.iter()
+                .find(|a| a.as_str() == prefix || a.starts_with(&format!("{prefix}=")))
+                .map(|a| {
+                    a.split_once('=')
+                        .map(|(_, v)| v.to_string())
+                        .unwrap_or_default()
+                })
         };
         if let Some(name) = value(ov::STAND_ARG) {
-            let rest: Vec<String> = args.iter().filter(|a| !a.starts_with(ov::STAND_ARG)).cloned().collect();
+            let rest: Vec<String> = args
+                .iter()
+                .filter(|a| !a.starts_with(ov::STAND_ARG))
+                .cloned()
+                .collect();
             std::process::exit(ov::run_stand(&name, &rest));
         }
         if let Some(spec) = value(ov::SELFTEST_ARG) {
@@ -208,7 +219,14 @@ fn prepare_fake_steam() -> Result<(), String> {
             "HOME=«{home}» — не каталог прогона (ждём rexon-selftest-…); в настоящий дом сценарий не пишет"
         ));
     }
-    for name in ["http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+    for name in [
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+    ] {
         std::env::set_var(name, "http://127.0.0.1:9");
     }
     std::env::remove_var("XDG_CACHE_HOME");
@@ -219,19 +237,23 @@ fn prepare_fake_steam() -> Result<(), String> {
     let account_cfg = format!("{root}/userdata/{ACCOUNT}/config");
     std::fs::create_dir_all(format!("{root}/config")).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&account_cfg).map_err(|e| e.to_string())?;
-    std::fs::write(format!("{account_cfg}/localconfig.vdf"), "\"UserLocalConfigStore\"\n{\n}\n")
-        .map_err(|e| e.to_string())?;
+    std::fs::write(
+        format!("{account_cfg}/localconfig.vdf"),
+        "\"UserLocalConfigStore\"\n{\n}\n",
+    )
+    .map_err(|e| e.to_string())?;
     let sid = qs::steamid64_from_accountid(ACCOUNT).ok_or("номер учётной записи не разобран")?;
 
-    let item = |id: &str, name: &str, game: &str, url: &str, animated: bool| ProfileBackgroundItem {
-        id: id.to_string(),
-        name: name.to_string(),
-        game: game.to_string(),
-        url: format!("http://127.0.0.1:9/{url}"),
-        preview: format!("http://127.0.0.1:9/preview-{id}.jpg"),
-        animated,
-        equipped: false,
-    };
+    let item =
+        |id: &str, name: &str, game: &str, url: &str, animated: bool| ProfileBackgroundItem {
+            id: id.to_string(),
+            name: name.to_string(),
+            game: game.to_string(),
+            url: format!("http://127.0.0.1:9/{url}"),
+            preview: format!("http://127.0.0.1:9/preview-{id}.jpg"),
+            animated,
+            equipped: false,
+        };
     let items = [
         item("1", "Night", "Portal 2", "night.jpg", false),
         item("2", "Rain", "Portal 2", "rain.webm", true),
@@ -261,7 +283,10 @@ fn prepare_fake_steam() -> Result<(), String> {
         &set,
         &sc::WizardState {
             kind: sc::ShowcaseKind::Artwork.key().to_string(),
-            parts: vec![part("1-main.png", "main", 506, 900), part("2-side.png", "side", 100, 830)],
+            parts: vec![
+                part("1-main.png", "main", 506, 900),
+                part("2-side.png", "side", 100, 830),
+            ],
             placed: false,
             verified: false,
         },
@@ -297,7 +322,10 @@ fn run_live_models_probe(scenario: &str) -> i32 {
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {
         let mut props = QMap::<QMapPair_QString_QVariant>::default();
-        props.insert(QString::from("scenario"), QVariant::from(&QString::from(scenario)));
+        props.insert(
+            QString::from("scenario"),
+            QVariant::from(&QString::from(scenario)),
+        );
         // Rows of the file choice block are the core's real answer, not a copy in
         // QML: the bench compares the markup with what the core actually returns.
         props.insert(
@@ -309,7 +337,9 @@ fn run_live_models_probe(scenario: &str) -> i32 {
             QVariant::from(&QString::from(&store_files_fixture(false))),
         );
         engine.as_mut().set_initial_properties(&props);
-        engine.load(&QUrl::from("qrc:/qt/qml/org/rexon/gui/qml/LiveModelsProbe.qml"));
+        engine.load(&QUrl::from(
+            "qrc:/qt/qml/org/rexon/gui/qml/LiveModelsProbe.qml",
+        ));
     }
     match app.as_mut() {
         Some(app) => app.exec(),
@@ -329,7 +359,10 @@ fn store_files_fixture(two: bool) -> String {
         "size": 1419,
     })];
     if two {
-        links.insert(0, json!({ "url": "https://f/Extra 1.4.tar.xz", "name": "Extra 1.4.tar.xz", "size": 13 }));
+        links.insert(
+            0,
+            json!({ "url": "https://f/Extra 1.4.tar.xz", "name": "Extra 1.4.tar.xz", "size": 13 }),
+        );
     }
     let item = rexon_core::models::ThemeItem {
         id: "1".into(),
@@ -375,7 +408,9 @@ fn run_overlay_probe() -> i32 {
         );
         props.insert(QString::from("inputWaitMs"), QVariant::from(&wait_ms));
         engine.as_mut().set_initial_properties(&props);
-        engine.load(&QUrl::from("qrc:/qt/qml/org/rexon/gui/qml/OverlayProbe.qml"));
+        engine.load(&QUrl::from(
+            "qrc:/qt/qml/org/rexon/gui/qml/OverlayProbe.qml",
+        ));
     }
     match app.as_mut() {
         Some(app) => app.exec(),

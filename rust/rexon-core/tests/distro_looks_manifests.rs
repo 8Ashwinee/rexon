@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use rexon_core::rxn_manifest::{
     self, check_publishable, choose_all, license_class, unmet_preconditions, verify_dependency,
-    verify_package_change, Accuracy, Choice, DepSource, LicenseClass, Package, PackagePlan, PropValues, Session,
-    SOURCES_DIR,
+    verify_package_change, Accuracy, Choice, DepSource, LicenseClass, Package, PackagePlan,
+    PropValues, Session, SOURCES_DIR,
 };
 use rexon_core::system::PkgFamily;
 use serde_json::Value;
@@ -23,7 +23,9 @@ use serde_json::Value;
 const LOOKS: &[&str] = &["garuda-dr460nized", "steamos", "windows-xp", "windows-7"];
 
 fn look_dir(id: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/distro-looks").join(id)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/distro-looks")
+        .join(id)
 }
 
 fn read_json(path: &Path) -> Value {
@@ -33,7 +35,8 @@ fn read_json(path: &Path) -> Value {
 
 fn load(id: &str) -> Package {
     let meta = read_json(&look_dir(id).join("manifest.json"));
-    rxn_manifest::parse(&meta).unwrap_or_else(|e| panic!("{id}:\n{}", rxn_manifest::errors_text(&e)))
+    rxn_manifest::parse(&meta)
+        .unwrap_or_else(|e| panic!("{id}:\n{}", rxn_manifest::errors_text(&e)))
 }
 
 fn settings(id: &str) -> Value {
@@ -53,7 +56,10 @@ const PLASMA_LOOKS: &[&str] = &["garuda-dr460nized", "steamos"];
 fn session(consumers: &[&str], versions: &[(&str, &str)]) -> Session {
     Session {
         consumers: consumers.iter().map(|s| s.to_string()).collect(),
-        versions: versions.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>(),
+        versions: versions
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect::<BTreeMap<_, _>>(),
     }
 }
 
@@ -61,15 +67,43 @@ fn session(consumers: &[&str], versions: &[(&str, &str)]) -> Session {
 /// `consumer` column yet — here the list is given explicitly).
 fn plasma6() -> Session {
     session(
-        &["kde-lnf", "kde-colors", "plasma", "aurorae", "kvantum", "kde-layout", "kconfig", "kwin", "gtk"],
-        &[("kde-lnf", "6.8.1"), ("kde-layout", "6.8.1"), ("plasma", "6.8.1")],
+        &[
+            "kde-lnf",
+            "kde-colors",
+            "plasma",
+            "aurorae",
+            "kvantum",
+            "kde-layout",
+            "kconfig",
+            "kwin",
+            "gtk",
+        ],
+        &[
+            ("kde-lnf", "6.8.1"),
+            ("kde-layout", "6.8.1"),
+            ("plasma", "6.8.1"),
+        ],
     )
 }
 
 fn plasma5() -> Session {
     session(
-        &["kde-lnf", "kde-colors", "plasma", "aurorae", "kvantum", "kde-layout", "kconfig", "kwin", "gtk"],
-        &[("kde-lnf", "5.27.11"), ("kde-layout", "5.27.11"), ("plasma", "5.27.11")],
+        &[
+            "kde-lnf",
+            "kde-colors",
+            "plasma",
+            "aurorae",
+            "kvantum",
+            "kde-layout",
+            "kconfig",
+            "kwin",
+            "gtk",
+        ],
+        &[
+            ("kde-lnf", "5.27.11"),
+            ("kde-layout", "5.27.11"),
+            ("plasma", "5.27.11"),
+        ],
     )
 }
 
@@ -103,7 +137,11 @@ fn by_kind(pkg: &Package, plan: &PackagePlan) -> BTreeMap<String, Option<String>
 
 fn expect(plan: &BTreeMap<String, Option<String>>, want: &[(&str, Option<&str>)]) {
     for (kind, consumer) in want {
-        assert_eq!(plan.get(*kind).map(Option::as_deref), Some(*consumer), "вид {kind}: {plan:?}");
+        assert_eq!(
+            plan.get(*kind).map(Option::as_deref),
+            Some(*consumer),
+            "вид {kind}: {plan:?}"
+        );
     }
 }
 
@@ -118,7 +156,10 @@ fn source_paths(v: &Value, out: &mut Vec<String>) {
 }
 
 fn source_id(path: &str) -> &str {
-    path.strip_prefix(SOURCES_DIR).and_then(|r| r.strip_prefix('/')).and_then(|r| r.split('/').next()).unwrap()
+    path.strip_prefix(SOURCES_DIR)
+        .and_then(|r| r.strip_prefix('/'))
+        .and_then(|r| r.split('/').next())
+        .unwrap()
 }
 
 // ── common to all images ────────────────────────────────────────────────
@@ -143,9 +184,15 @@ fn text_dictionaries_cover_every_rexon_language() {
     fn walk(v: &Value, at: &str, langs: &[String], missing: &mut Vec<String>) {
         match v {
             Value::Object(m) => {
-                if m.get("en").is_some_and(Value::is_string) && m.get("ru").is_some_and(Value::is_string) {
+                if m.get("en").is_some_and(Value::is_string)
+                    && m.get("ru").is_some_and(Value::is_string)
+                {
                     for lang in langs {
-                        if !m.get(lang).and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
+                        if !m
+                            .get(lang)
+                            .and_then(Value::as_str)
+                            .is_some_and(|s| !s.trim().is_empty())
+                        {
                             missing.push(format!("{at}: нет {lang}"));
                         }
                     }
@@ -163,7 +210,10 @@ fn text_dictionaries_cover_every_rexon_language() {
         }
     }
     let langs = rexon_core::i18n::parse_linguas(rexon_core::i18n::LINGUAS);
-    assert!(langs.iter().any(|l| l == "ru"), "LINGUAS без русского: {langs:?}");
+    assert!(
+        langs.iter().any(|l| l == "ru"),
+        "LINGUAS без русского: {langs:?}"
+    );
     let mut missing = Vec::new();
     let mut seen = 0;
     for id in LOOKS {
@@ -173,11 +223,20 @@ fn text_dictionaries_cover_every_rexon_language() {
                 continue;
             }
             seen += 1;
-            walk(&read_json(&path), &format!("{id}/{rel}"), &langs, &mut missing);
+            walk(
+                &read_json(&path),
+                &format!("{id}/{rel}"),
+                &langs,
+                &mut missing,
+            );
         }
     }
     assert!(seen >= LOOKS.len(), "манифесты образов не найдены");
-    assert!(missing.is_empty(), "словари образов без языков из po/LINGUAS:\n  {}", missing.join("\n  "));
+    assert!(
+        missing.is_empty(),
+        "словари образов без языков из po/LINGUAS:\n  {}",
+        missing.join("\n  ")
+    );
 }
 
 #[test]
@@ -190,12 +249,20 @@ fn texts_in_en_ru_de() {
                 assert!(!text.get(lang).trim().is_empty(), "{id}: нет текста {lang}");
             }
             assert_ne!(text.get("ru"), text.get("en"), "{id}: русский не переведён");
-            assert_ne!(text.get("de"), text.get("en"), "{id}: немецкий не переведён");
+            assert_ne!(
+                text.get("de"),
+                text.get("en"),
+                "{id}: немецкий не переведён"
+            );
         }
         for item in &pkg.items {
             if let Some(note) = &item.note {
                 for lang in ["en", "ru", "de"] {
-                    assert!(!note.get(lang).trim().is_empty(), "{id}/{}: пометка без {lang}", item.kind);
+                    assert!(
+                        !note.get(lang).trim().is_empty(),
+                        "{id}/{}: пометка без {lang}",
+                        item.kind
+                    );
                 }
             }
         }
@@ -223,11 +290,17 @@ fn own_files_exist_and_sources_are_declared_and_used() {
             }
         }
         for path in &refs {
-            assert!(pkg.source(source_id(path)).is_some(), "{id}: {path} — источник не объявлен");
+            assert!(
+                pkg.source(source_id(path)).is_some(),
+                "{id}: {path} — источник не объявлен"
+            );
         }
         for src in pkg.sources.iter().filter(|s| s.id.is_some()) {
             let sid = src.id.as_deref().unwrap();
-            assert!(refs.iter().any(|p| source_id(p) == sid), "{id}: источник {sid} нигде не используется");
+            assert!(
+                refs.iter().any(|p| source_id(p) == sid),
+                "{id}: источник {sid} нигде не используется"
+            );
         }
     }
 }
@@ -236,9 +309,18 @@ fn own_files_exist_and_sources_are_declared_and_used() {
 fn licenses_are_free_and_downloads_are_not_published() {
     for id in LOOKS {
         let pkg = load(id);
-        assert_eq!(license_class(pkg.license.as_deref()), LicenseClass::Free, "{id}");
+        assert_eq!(
+            license_class(pkg.license.as_deref()),
+            LicenseClass::Free,
+            "{id}"
+        );
         for src in &pkg.sources {
-            assert_eq!(license_class(src.license.as_deref()), LicenseClass::Free, "{id}: {}", src.what);
+            assert_eq!(
+                license_class(src.license.as_deref()),
+                LicenseClass::Free,
+                "{id}: {}",
+                src.what
+            );
         }
         // The image is not published to the Workshop: it downloads others' files from
         // the original source. There must be no other reasons (licenses).
@@ -251,7 +333,11 @@ fn licenses_are_free_and_downloads_are_not_published() {
             .map(|(i, _)| format!("sources[{i}]"))
             .collect();
         assert!(!fetched.is_empty(), "{id}");
-        assert_eq!(errs.iter().map(|e| e.field.clone()).collect::<Vec<_>>(), fetched, "{id}");
+        assert_eq!(
+            errs.iter().map(|e| e.field.clone()).collect::<Vec<_>>(),
+            fetched,
+            "{id}"
+        );
     }
 }
 
@@ -263,23 +349,43 @@ fn aur_names_are_bare_and_installed_with_prefix() {
             for (key, names) in &dep.names {
                 for n in names.as_array().into_iter().flatten() {
                     let n = n.as_str().unwrap();
-                    assert!(!n.contains('/'), "{id}/{}: имя {key}={n} — префикс ставит Rexon сам", dep.role);
+                    assert!(
+                        !n.contains('/'),
+                        "{id}/{}: имя {key}={n} — префикс ставит Rexon сам",
+                        dep.role
+                    );
                 }
             }
             if dep.source == DepSource::Aur {
-                assert!(!dep.required, "{id}/{}: AUR не может быть обязательным", dep.role);
+                assert!(
+                    !dep.required,
+                    "{id}/{}: AUR не может быть обязательным",
+                    dep.role
+                );
                 assert!(!dep.source.installs_automatically());
                 let names = dep.install_names(PkgFamily::Arch).expect("имена AUR");
-                assert!(!names.is_empty() && names.iter().all(|n| n.starts_with("aur/")), "{names:?}");
+                assert!(
+                    !names.is_empty() && names.iter().all(|n| n.starts_with("aur/")),
+                    "{names:?}"
+                );
                 assert_eq!(dep.install_names(PkgFamily::Fedora), None);
             }
             if dep.fallback.contains(&DepSource::Aur) {
                 // The AUR fallback: the element is optional too, and it is not installed by itself.
-                assert!(!dep.required, "{id}/{}: запасной AUR не может быть обязательным", dep.role);
-                let r = dep.resolve(PkgFamily::Arch, &|_| false).expect("на чистом Arch — AUR");
+                assert!(
+                    !dep.required,
+                    "{id}/{}: запасной AUR не может быть обязательным",
+                    dep.role
+                );
+                let r = dep
+                    .resolve(PkgFamily::Arch, &|_| false)
+                    .expect("на чистом Arch — AUR");
                 assert_eq!(r.source, DepSource::Aur);
                 assert!(!r.installs_automatically());
-                assert!(r.install_names().iter().all(|n| n.starts_with("aur/")), "{r:?}");
+                assert!(
+                    r.install_names().iter().all(|n| n.starts_with("aur/")),
+                    "{r:?}"
+                );
             }
         }
     }
@@ -288,10 +394,20 @@ fn aur_names_are_bare_and_installed_with_prefix() {
 #[test]
 fn garuda_beautyline_repo_first_then_aur() {
     let pkg = load("garuda-dr460nized");
-    let dep = pkg.requires.packages.iter().find(|d| d.role == "icons-beautyline").unwrap();
+    let dep = pkg
+        .requires
+        .packages
+        .iter()
+        .find(|d| d.role == "icons-beautyline")
+        .unwrap();
     // CachyOS: it is in the repository — installed from there, by itself.
-    let cachy = dep.resolve(PkgFamily::Arch, &|n| n == "beautyline").unwrap();
-    assert_eq!((cachy.source, cachy.install_names()), (DepSource::Repo, vec!["beautyline".to_string()]));
+    let cachy = dep
+        .resolve(PkgFamily::Arch, &|n| n == "beautyline")
+        .unwrap();
+    assert_eq!(
+        (cachy.source, cachy.install_names()),
+        (DepSource::Repo, vec!["beautyline".to_string()])
+    );
     assert!(cachy.installs_automatically());
     // Plain Arch: AUR only — with the prefix, without auto-install.
     let arch = dep.resolve(PkgFamily::Arch, &|_| false).unwrap();
@@ -317,21 +433,43 @@ fn nothing_of_the_distro_system_is_taken() {
         for dep in &pkg.requires.packages {
             for names in dep.names.values() {
                 for n in names.as_array().into_iter().flatten() {
-                    assert!(!banned.contains(&n.as_str().unwrap()), "{id}: {n} ставить нельзя");
+                    assert!(
+                        !banned.contains(&n.as_str().unwrap()),
+                        "{id}: {n} ставить нельзя"
+                    );
                 }
             }
         }
-        let Some(s) = own_json(id, "native/plasma-settings.json") else { continue };
+        let Some(s) = own_json(id, "native/plasma-settings.json") else {
+            continue;
+        };
         let text = s["kconfig"].to_string();
-        for bad in ["RepeatDelay", "Autolock", "SingleClick", "environment.d", "Round-Corners", "Xwayland", "fish"] {
+        for bad in [
+            "RepeatDelay",
+            "Autolock",
+            "SingleClick",
+            "environment.d",
+            "Round-Corners",
+            "Xwayland",
+            "fish",
+        ] {
             assert!(!text.contains(bad), "{id}: в ключах есть {bad}");
         }
         for k in s["kconfig"].as_array().unwrap() {
             let file = k["file"].as_str().unwrap();
             let group = k["group"][0].as_str().unwrap();
-            assert!(!(file == "kcminputrc" && group == "Keyboard"), "{id}: клавиатура — поведение");
-            assert!(!(file == "kscreenlockerrc" && group == "Daemon"), "{id}: автоблокировка — поведение");
-            assert!(!file.contains('/'), "{id}: ключи пишутся только в файлы настроек KDE");
+            assert!(
+                !(file == "kcminputrc" && group == "Keyboard"),
+                "{id}: клавиатура — поведение"
+            );
+            assert!(
+                !(file == "kscreenlockerrc" && group == "Daemon"),
+                "{id}: автоблокировка — поведение"
+            );
+            assert!(
+                !file.contains('/'),
+                "{id}: ключи пишутся только в файлы настроек KDE"
+            );
         }
     }
 }
@@ -376,7 +514,10 @@ fn no_windows_logos_in_rexon_tree() {
             }
         }
     }
-    assert!(found.is_empty(), "логотипы/шрифты/обои Microsoft в дереве Rexon: {found:?}");
+    assert!(
+        found.is_empty(),
+        "логотипы/шрифты/обои Microsoft в дереве Rexon: {found:?}"
+    );
     for id in ["windows-xp", "windows-7"] {
         let mut files = Vec::new();
         let mut stack = vec![look_dir(id)];
@@ -391,7 +532,12 @@ fn no_windows_logos_in_rexon_tree() {
         }
         assert!(!files.is_empty());
         for f in files {
-            assert_eq!(f.extension().and_then(|x| x.to_str()), Some("json"), "{id}: в образе не только описания: {}", f.display());
+            assert_eq!(
+                f.extension().and_then(|x| x.to_str()),
+                Some("json"),
+                "{id}: в образе не только описания: {}",
+                f.display()
+            );
         }
     }
 }
@@ -409,19 +555,34 @@ fn windows_looks_declare_only_theme_parts() {
             assert!(!kinds.contains(&bad), "{id}: {bad}");
         }
         let model = own_json(id, "native/desktop-model.json").expect("модель");
-        let copy: Vec<&str> = model["copy_only"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let copy: Vec<&str> = model["copy_only"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
         assert!(!copy.is_empty(), "{id}");
         for c in &copy {
             let part = c.rsplit('/').next().unwrap();
             assert!(
-                part == "index.theme" || part.starts_with("gtk-") || part == "metacity-1" || part == "xfwm4",
+                part == "index.theme"
+                    || part.starts_with("gtk-")
+                    || part == "metacity-1"
+                    || part == "xfwm4",
                 "{id}: {c}"
             );
         }
         // Every theme path is covered by copy_only (otherwise it is copied whole).
-        for item in pkg.items.iter().filter(|i| matches!(i.kind.as_str(), "gtk-theme" | "window-decoration")) {
+        for item in pkg
+            .items
+            .iter()
+            .filter(|i| matches!(i.kind.as_str(), "gtk-theme" | "window-decoration"))
+        {
             for path in item.native.values() {
-                assert!(copy.iter().any(|c| c.starts_with(&format!("{path}/"))), "{id}: {path} копируется целиком");
+                assert!(
+                    copy.iter().any(|c| c.starts_with(&format!("{path}/"))),
+                    "{id}: {path} копируется целиком"
+                );
             }
         }
     }
@@ -458,7 +619,10 @@ fn garuda_plasma_is_all_native() {
         ],
     );
     // The GNOME Shell theme is not for Plasma: user-theme is not needed here.
-    assert!(!pkg.deps_for_choice("shell-theme", "plasma").iter().any(|d| d.role == "user-theme"));
+    assert!(!pkg
+        .deps_for_choice("shell-theme", "plasma")
+        .iter()
+        .any(|d| d.role == "user-theme"));
 }
 
 #[test]
@@ -468,7 +632,12 @@ fn garuda_plasma5_skips_plasma6_parts() {
     assert!(plan.installable());
     expect(
         &by_kind(&pkg, &plan),
-        &[("global-look", None), ("panel-layout", None), ("shell-theme", None), ("palette", Some("kde-colors"))],
+        &[
+            ("global-look", None),
+            ("panel-layout", None),
+            ("shell-theme", None),
+            ("palette", Some("kde-colors")),
+        ],
     );
 }
 
@@ -507,15 +676,26 @@ fn garuda_on_xfce_and_gnome() {
         ],
     );
     let deps = pkg.deps_for_choice("shell-theme", "gnome-shell");
-    let ut = deps.iter().find(|d| d.role == "user-theme").expect("user-theme для темы оболочки");
+    let ut = deps
+        .iter()
+        .find(|d| d.role == "user-theme")
+        .expect("user-theme для темы оболочки");
     assert_eq!(ut.source, DepSource::GnomeExtensions);
 }
 
 #[test]
 fn garuda_forbids_appearing_system_parts_but_keeps_what_was_there() {
     let pkg = load("garuda-dr460nized");
-    for bad in ["garuda-common-settings", "garuda-fish-config", "garuda-dr460nized", "plasma-login-manager"] {
-        assert!(pkg.requires.forbid.iter().any(|f| f == bad), "{bad} — запрет на весь пакет");
+    for bad in [
+        "garuda-common-settings",
+        "garuda-fish-config",
+        "garuda-dr460nized",
+        "plasma-login-manager",
+    ] {
+        assert!(
+            pkg.requires.forbid.iter().any(|f| f == bad),
+            "{bad} — запрет на весь пакет"
+        );
     }
     let none = |_: &str| None;
     let plm = |n: &str| (n == "plasma-login-manager").then(|| n.to_string());
@@ -532,7 +712,10 @@ fn plasma_looks_refuse_forked_libplasma() {
         let stock = |n: &str| (n == "libplasma").then(|| n.to_string());
         assert!(unmet_preconditions(&pkg, &stock).is_empty(), "{id}");
         let none = |_: &str| None;
-        assert!(unmet_preconditions(&pkg, &none).is_empty(), "{id}: без Plasma условие не мешает");
+        assert!(
+            unmet_preconditions(&pkg, &none).is_empty(),
+            "{id}: без Plasma условие не мешает"
+        );
         let fork = |n: &str| (n == "libplasma").then(|| "aeroshell-libplasma-git".to_string());
         let unmet = unmet_preconditions(&pkg, &fork);
         assert_eq!(unmet.len(), 1, "{id}");
@@ -547,15 +730,25 @@ fn garuda_plasma_settings_edits_layout_scripts() {
     let s = settings("garuda-dr460nized");
     assert_eq!(s["schema"], "kde-settings/1");
     let edits = s["edits"].to_string();
-    assert!(edits.contains("RepeatDelay"), "повтор клавиш вычёркивается из скриптов раскладки");
+    assert!(
+        edits.contains("RepeatDelay"),
+        "повтор клавиш вычёркивается из скриптов раскладки"
+    );
     assert!(edits.contains("${CONFIG}/panel-colorizer/presets/"));
-    for app in ["garuda-toolbox.desktop", "snapper-tools.desktop", "octopi.desktop"] {
+    for app in [
+        "garuda-toolbox.desktop",
+        "snapper-tools.desktop",
+        "octopi.desktop",
+    ] {
         assert!(edits.contains(app), "ярлык {app} убирается из дока");
     }
     // Panel Colorizer presets go into the user's directory, not into a foreign package.
     for f in s["files"].as_array().unwrap() {
         let to = f["to"].as_str().unwrap();
-        assert!(to.starts_with("${CONFIG}/") || to.starts_with("${DATA}/"), "{to}: только домашняя папка");
+        assert!(
+            to.starts_with("${CONFIG}/") || to.starts_with("${DATA}/"),
+            "{to}: только домашняя папка"
+        );
     }
 }
 
@@ -606,20 +799,40 @@ fn steamos_on_xfce_and_gnome_keeps_gtk_icons_and_game_mode() {
 #[test]
 fn steamos_game_mode_forbids_jupiter_hw_support() {
     let pkg = load("steamos");
-    let gs = pkg.items.iter().find(|i| i.kind == "game-session").expect("игровой режим");
+    let gs = pkg
+        .items
+        .iter()
+        .find(|i| i.kind == "game-session")
+        .expect("игровой режим");
     assert!(!gs.required, "игровой режим — по желанию");
-    assert!(gs.note.as_ref().is_some_and(|n| n.get("en").contains("two graphics cards")));
-    assert!(gs.note.as_ref().unwrap().get("ru").contains("двумя видеокартами"));
+    assert!(gs
+        .note
+        .as_ref()
+        .is_some_and(|n| n.get("en").contains("two graphics cards")));
+    assert!(gs
+        .note
+        .as_ref()
+        .unwrap()
+        .get("ru")
+        .contains("двумя видеокартами"));
 
     let deps = pkg.deps_for("game-session");
-    let aur = deps.iter().find(|d| d.source == DepSource::Aur).expect("сеанс из AUR");
+    let aur = deps
+        .iter()
+        .find(|d| d.source == DepSource::Aur)
+        .expect("сеанс из AUR");
     assert!(aur.forbid.iter().any(|f| f == "jupiter-hw-support"));
     assert_eq!(
         aur.install_names(PkgFamily::Arch).unwrap(),
-        ["aur/gamescope-session-git", "aur/gamescope-session-steam-git"]
+        [
+            "aur/gamescope-session-git",
+            "aur/gamescope-session-steam-git"
+        ]
     );
 
-    let r = aur.resolve(PkgFamily::Arch, &|_| true).expect("источник AUR");
+    let r = aur
+        .resolve(PkgFamily::Arch, &|_| true)
+        .expect("источник AUR");
     assert_eq!(r.source, DepSource::Aur);
     // Exactly what was asked for got installed — fine.
     let asked = ["gamescope-session-git", "gamescope-session-steam-git"];
@@ -648,44 +861,76 @@ fn steamos_variants_match_property_and_skip_logos() {
     let prop = pkg.property("variant").expect("свойство variant");
     let s = settings("steamos");
     let variants = s["variants"].as_object().unwrap();
-    assert_eq!(variants.keys().map(String::as_str).collect::<Vec<_>>(), prop.option_values());
+    assert_eq!(
+        variants.keys().map(String::as_str).collect::<Vec<_>>(),
+        prop.option_values()
+    );
     assert!(variants.contains_key(prop.default.as_str().unwrap()));
     // Variant captions — in three languages.
     for o in &prop.options {
         for lang in ["en", "ru", "de"] {
-            assert_ne!(o.label(lang), o.value(), "вариант {} без подписи {lang}", o.value());
+            assert_ne!(
+                o.label(lang),
+                o.value(),
+                "вариант {} без подписи {lang}",
+                o.value()
+            );
         }
     }
     assert_ne!(prop.options[1].label("ru"), prop.options[1].label("en"));
     // VGUI: the KDE_Classic cursor needs its own dependency — and only it.
     let role = variants["vgui"]["needs_role"].as_str().unwrap();
-    let dep = pkg.requires.packages.iter().find(|d| d.role == role).expect("зависимость курсора");
+    let dep = pkg
+        .requires
+        .packages
+        .iter()
+        .find(|d| d.role == role)
+        .expect("зависимость курсора");
     assert_eq!(dep.when.get("variant"), Some(&serde_json::json!("vgui")));
     let roles = |values: &PropValues| {
-        pkg.deps_for_choice_with("behaviour", "kconfig", values).iter().map(|d| d.role.clone()).collect::<Vec<_>>()
+        pkg.deps_for_choice_with("behaviour", "kconfig", values)
+            .iter()
+            .map(|d| d.role.clone())
+            .collect::<Vec<_>>()
     };
     let vgui = PropValues::from([("variant".to_string(), serde_json::json!("vgui"))]);
     let vapor = PropValues::from([("variant".to_string(), serde_json::json!("vapor"))]);
     assert!(roles(&vgui).contains(&role.to_string()));
     assert!(!roles(&vapor).contains(&role.to_string()));
-    assert!(!roles(&PropValues::new()).contains(&role.to_string()), "по умолчанию — Vapor");
-    assert!(!pkg.deps_for_choice("behaviour", "kconfig").iter().any(|d| d.role == role));
+    assert!(
+        !roles(&PropValues::new()).contains(&role.to_string()),
+        "по умолчанию — Vapor"
+    );
+    assert!(!pkg
+        .deps_for_choice("behaviour", "kconfig")
+        .iter()
+        .any(|d| d.role == role));
     // Steam Deck logos and wallpapers are not taken (a Valve trademark).
     let exclude = s["exclude"].to_string();
-    for p in ["wallpapers", "com.valve.vapor.deck.desktop", "contents/splash", "usr/share/icons"] {
+    for p in [
+        "wallpapers",
+        "com.valve.vapor.deck.desktop",
+        "contents/splash",
+        "usr/share/icons",
+    ] {
         assert!(exclude.contains(p), "{p} должен быть исключён");
     }
-    assert!(!pkg.items.iter().any(|i| i.kind == "wallpaper" || i.kind == "session-splash"));
+    assert!(!pkg
+        .items
+        .iter()
+        .any(|i| i.kind == "wallpaper" || i.kind == "session-splash"));
 }
 
 // ── applying and «Вернуть как было» ─────────────────────────────────────
 
 mod apply {
     use super::*;
-    use rexon_core::distro_looks::{self as dl, FetchJob, Machine, Prepared, Probes, Request, Target};
-    use rexon_core::install_plan::{no_sync_env, Ctx};
+    use rexon_core::distro_looks::{
+        self as dl, FetchJob, Machine, Prepared, Probes, Request, Target,
+    };
     use rexon_core::gnome_ext_section as gext;
     use rexon_core::gnome_shell_ext as gse;
+    use rexon_core::install_plan::{no_sync_env, Ctx};
     use rexon_core::utils::RunReport;
     use std::cell::RefCell;
     use std::collections::BTreeSet;
@@ -693,42 +938,86 @@ mod apply {
     /// Fake desktop programs: they write the call to a log and imitate
     /// writing settings into profile files (the restore is checked against them).
     const FAKES: &[(&str, &str)] = &[
-        ("kwriteconfig6", r#"f=""; g=""; k=""; while [ $# -gt 1 ]; do case "$1" in --file) f="$2"; shift 2;; --group) g="$g[$2]"; shift 2;; --key) k="$2"; shift 2;; *) shift;; esac; done
+        (
+            "kwriteconfig6",
+            r#"f=""; g=""; k=""; while [ $# -gt 1 ]; do case "$1" in --file) f="$2"; shift 2;; --group) g="$g[$2]"; shift 2;; --key) k="$2"; shift 2;; *) shift;; esac; done
 case "$f" in /*) ;; *) f="$HOME/.config/$f";; esac
-mkdir -p "$(dirname "$f")"; printf '%s\n%s=%s\n' "$g" "$k" "$1" >> "$f""#),
+mkdir -p "$(dirname "$f")"; printf '%s\n%s=%s\n' "$g" "$k" "$1" >> "$f""#,
+        ),
         // Like the real one: a bare file name is under `~/.config`.
         ("dbus-send", "exit 0"),
-        ("plasma-apply-lookandfeel", r#"mkdir -p "$HOME/.config"; printf '[KDE]\nLookAndFeelPackage=%s\n' "$2" >> "$HOME/.config/kdeglobals"; [ "$3" = "--resetLayout" ] && echo layout >> "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; exit 0"#),
-        ("plasma-apply-colorscheme", r#"printf '[General]\nColorScheme=%s\n' "$1" >> "$HOME/.config/kdeglobals""#),
-        ("plasma-apply-desktoptheme", r#"printf '[Theme]\nname=%s\n' "$1" >> "$HOME/.config/plasmarc""#),
-        ("plasma-apply-cursortheme", r#"printf '[Mouse]\ncursorTheme=%s\n' "$1" >> "$HOME/.config/kcminputrc""#),
+        (
+            "plasma-apply-lookandfeel",
+            r#"mkdir -p "$HOME/.config"; printf '[KDE]\nLookAndFeelPackage=%s\n' "$2" >> "$HOME/.config/kdeglobals"; [ "$3" = "--resetLayout" ] && echo layout >> "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; exit 0"#,
+        ),
+        (
+            "plasma-apply-colorscheme",
+            r#"printf '[General]\nColorScheme=%s\n' "$1" >> "$HOME/.config/kdeglobals""#,
+        ),
+        (
+            "plasma-apply-desktoptheme",
+            r#"printf '[Theme]\nname=%s\n' "$1" >> "$HOME/.config/plasmarc""#,
+        ),
+        (
+            "plasma-apply-cursortheme",
+            r#"printf '[Mouse]\ncursorTheme=%s\n' "$1" >> "$HOME/.config/kcminputrc""#,
+        ),
         ("qdbus", "exit 0"),
         ("fc-cache", "exit 0"),
-        ("xfconf-query", r#"c=""; p=""; v=""; set_=0; reset=0; while [ $# -gt 0 ]; do case "$1" in -c) c="$2"; shift 2;; -p) p="$2"; shift 2;; -s) v="$2"; set_=1; shift 2;; -t) shift 2;; -r) reset=1; shift;; *) shift;; esac; done
-d="$HOME/.xfstore/$c$p"; if [ $reset = 1 ]; then rm -f "$d"; x="$(dirname "$d")"; while [ "$x" != "$HOME" ] && rmdir "$x" 2>/dev/null; do x="$(dirname "$x")"; done; elif [ $set_ = 1 ]; then mkdir -p "$(dirname "$d")"; printf '%s' "$v" > "$d"; else [ -f "$d" ] && cat "$d" && echo; fi"#),
+        (
+            "xfconf-query",
+            r#"c=""; p=""; v=""; set_=0; reset=0; while [ $# -gt 0 ]; do case "$1" in -c) c="$2"; shift 2;; -p) p="$2"; shift 2;; -s) v="$2"; set_=1; shift 2;; -t) shift 2;; -r) reset=1; shift;; *) shift;; esac; done
+d="$HOME/.xfstore/$c$p"; if [ $reset = 1 ]; then rm -f "$d"; x="$(dirname "$d")"; while [ "$x" != "$HOME" ] && rmdir "$x" 2>/dev/null; do x="$(dirname "$x")"; done; elif [ $set_ = 1 ]; then mkdir -p "$(dirname "$d")"; printf '%s' "$v" > "$d"; else [ -f "$d" ] && cat "$d" && echo; fi"#,
+        ),
         // Like the real one: schema default values (`GSETTINGS_BACKEND=memory`)
         // and reset; a quoted string is stored by GVariant without the quotes.
-        ("gsettings", r#"d="$HOME/.gsstore/$2/$3"; case "$1" in set) v="$4"; case "$v" in \'*\') v="${v#\'}"; v="${v%\'}";; esac; mkdir -p "$(dirname "$d")"; printf '%s' "$v" > "$d";; get) if [ "$GSETTINGS_BACKEND" != memory ] && [ -f "$d" ]; then printf "'%s'\n" "$(cat "$d")"; else echo "'(default)'"; fi;; reset) rm -f "$d"; rmdir "$(dirname "$d")" "$HOME/.gsstore" 2>/dev/null; true;; esac"#),
-        ("env", r#"while [ $# -gt 0 ]; do case "$1" in *=*) export "$1"; shift;; *) break;; esac; done; exec "$@""#),
+        (
+            "gsettings",
+            r#"d="$HOME/.gsstore/$2/$3"; case "$1" in set) v="$4"; case "$v" in \'*\') v="${v#\'}"; v="${v%\'}";; esac; mkdir -p "$(dirname "$d")"; printf '%s' "$v" > "$d";; get) if [ "$GSETTINGS_BACKEND" != memory ] && [ -f "$d" ]; then printf "'%s'\n" "$(cat "$d")"; else echo "'(default)'"; fi;; reset) rm -f "$d"; rmdir "$(dirname "$d")" "$HOME/.gsstore" 2>/dev/null; true;; esac"#,
+        ),
+        (
+            "env",
+            r#"while [ $# -gt 0 ]; do case "$1" in *=*) export "$1"; shift;; *) break;; esac; done; exec "$@""#,
+        ),
         ("sh", r#"exec /bin/sh "$@""#),
         // MATE panel: the dconf branch is one file; the layout writes its name into it.
-        ("dconf", r#"f="$HOME/.dconfstore/mate-panel.txt"; case "$1" in dump) [ -f "$f" ] && cat "$f"; true;; load) mkdir -p "$(dirname "$f")"; cat > "$f";; *) true;; esac"#),
-        ("mate-panel", r#"[ "$1" = "--layout" ] && { mkdir -p "$HOME/.dconfstore"; printf 'layout=%s\n' "$2" > "$HOME/.dconfstore/mate-panel.txt"; }; true"#),
+        (
+            "dconf",
+            r#"f="$HOME/.dconfstore/mate-panel.txt"; case "$1" in dump) [ -f "$f" ] && cat "$f"; true;; load) mkdir -p "$(dirname "$f")"; cat > "$f";; *) true;; esac"#,
+        ),
+        (
+            "mate-panel",
+            r#"[ "$1" = "--layout" ] && { mkdir -p "$HOME/.dconfstore"; printf 'layout=%s\n' "$2" > "$HOME/.dconfstore/mate-panel.txt"; }; true"#,
+        ),
         // Compiz: 3D is there, the processes are "alive", a detached launch is only
         // recorded — the stand does not touch the live desktop under any outcome.
-        ("glxinfo", r#"printf 'direct rendering: Yes
+        (
+            "glxinfo",
+            r#"printf 'direct rendering: Yes
 OpenGL renderer string: AMD Radeon 780M
-'"#),
+'"#,
+        ),
         ("setsid", "true"),
         ("pgrep", "true"),
         ("sleep", "true"),
         // The Compiz autostart on XFCE is placed as a copy of the shortcut.
         ("cp", r#"exec /bin/cp "$@""#),
-        ("kvantummanager", r#"[ "$1" = "--set" ] && { mkdir -p "$HOME/.config/Kvantum"; printf '[General]\ntheme=%s\n' "$2" > "$HOME/.config/Kvantum/kvantum.kvconfig"; }; true"#),
+        (
+            "kvantummanager",
+            r#"[ "$1" = "--set" ] && { mkdir -p "$HOME/.config/Kvantum"; printf '[General]\ntheme=%s\n' "$2" > "$HOME/.config/Kvantum/kvantum.kvconfig"; }; true"#,
+        ),
     ];
 
     /// The stand's "system" shortcuts: by path, as in `/usr/share/applications`.
-    const DESKTOPS: &[&str] = &["mate-terminal.desktop", "firefox.desktop", "caja-browser.desktop", "matecc.desktop", "thunar.desktop", "xfce4-terminal.desktop", "nemo.desktop"];
+    const DESKTOPS: &[&str] = &[
+        "mate-terminal.desktop",
+        "firefox.desktop",
+        "caja-browser.desktop",
+        "matecc.desktop",
+        "thunar.desktop",
+        "xfce4-terminal.desktop",
+        "nemo.desktop",
+    ];
 
     struct Bench {
         root: PathBuf,
@@ -739,7 +1028,8 @@ OpenGL renderer string: AMD Radeon 780M
 
     impl Bench {
         fn new(tag: &str) -> Bench {
-            let root = std::env::temp_dir().join(format!("rexon-looks-{tag}-{}", std::process::id()));
+            let root =
+                std::env::temp_dir().join(format!("rexon-looks-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             let home = root.join("home");
             let bin = root.join("bin");
@@ -747,12 +1037,21 @@ OpenGL renderer string: AMD Radeon 780M
             std::fs::create_dir_all(&bin).unwrap();
             for (name, body) in FAKES {
                 let p = bin.join(name);
-                std::fs::write(&p, format!("#!/bin/sh\necho \"{name} $*\" >> \"$LOG\"\n{body}\n")).unwrap();
+                std::fs::write(
+                    &p,
+                    format!("#!/bin/sh\necho \"{name} $*\" >> \"$LOG\"\n{body}\n"),
+                )
+                .unwrap();
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
             }
             let log = root.join("calls.log");
-            Bench { root, home, bin, log }
+            Bench {
+                root,
+                home,
+                bin,
+                log,
+            }
         }
 
         fn target(&self, de: &str) -> Target {
@@ -777,7 +1076,10 @@ OpenGL renderer string: AMD Radeon 780M
             let exe = self.bin.join(&argv[0]);
             if argv[0].contains('/') || !exe.is_file() {
                 missing.borrow_mut().push(argv.join(" "));
-                return RunReport { returncode: Some(127), ..Default::default() };
+                return RunReport {
+                    returncode: Some(127),
+                    ..Default::default()
+                };
             }
             let out = std::process::Command::new(&exe)
                 .args(&argv[1..])
@@ -787,7 +1089,12 @@ OpenGL renderer string: AMD Radeon 780M
                 .env("LOG", &self.log)
                 .output()
                 .unwrap();
-            RunReport { returncode: out.status.code(), stdout: out.stdout, stderr: out.stderr, ..Default::default() }
+            RunReport {
+                returncode: out.status.code(),
+                stdout: out.stdout,
+                stderr: out.stderr,
+                ..Default::default()
+            }
         }
 
         fn calls(&self) -> String {
@@ -797,7 +1104,9 @@ OpenGL renderer string: AMD Radeon 780M
         /// The profile byte for byte, without the Rexon directories (log, cache).
         fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
             fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-                let Ok(rd) = std::fs::read_dir(dir) else { return };
+                let Ok(rd) = std::fs::read_dir(dir) else {
+                    return;
+                };
                 for e in rd.flatten() {
                     let p = e.path();
                     let rel = p.strip_prefix(root).unwrap().to_string_lossy().into_owned();
@@ -809,7 +1118,14 @@ OpenGL renderer string: AMD Radeon 780M
                         out.insert(format!("{rel}/"), Vec::new());
                         walk(&p, root, out);
                     } else if md.file_type().is_symlink() {
-                        out.insert(rel, std::fs::read_link(&p).unwrap().to_string_lossy().as_bytes().to_vec());
+                        out.insert(
+                            rel,
+                            std::fs::read_link(&p)
+                                .unwrap()
+                                .to_string_lossy()
+                                .as_bytes()
+                                .to_vec(),
+                        );
                     } else {
                         out.insert(rel, std::fs::read(&p).unwrap());
                     }
@@ -823,7 +1139,11 @@ OpenGL renderer string: AMD Radeon 780M
         /// Replace one of the stand's fake programs.
         fn fake(&self, name: &str, body: &str) {
             let p = self.bin.join(name);
-            std::fs::write(&p, format!("#!/bin/sh\necho \"{name} $*\" >> \"$LOG\"\n{body}\n")).unwrap();
+            std::fs::write(
+                &p,
+                format!("#!/bin/sh\necho \"{name} $*\" >> \"$LOG\"\n{body}\n"),
+            )
+            .unwrap();
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
@@ -858,42 +1178,86 @@ OpenGL renderer string: AMD Radeon 780M
         let d = &job.dir;
         match job.id.as_str() {
             "valve" => {
-                for lnf in ["com.valve.vapor.desktop", "com.valve.vgui.desktop", "com.valve.vapor.deck.desktop"] {
+                for lnf in [
+                    "com.valve.vapor.desktop",
+                    "com.valve.vgui.desktop",
+                    "com.valve.vapor.deck.desktop",
+                ] {
                     let base = d.join("usr/share/plasma/look-and-feel").join(lnf);
                     write(&base.join("metadata.json"), "{}");
-                    write(&base.join("contents/defaults"), "[kdeglobals][General]\nColorScheme=Vapor\n");
+                    write(
+                        &base.join("contents/defaults"),
+                        "[kdeglobals][General]\nColorScheme=Vapor\n",
+                    );
                     write(&base.join("contents/splash/Splash.qml"), "import QtQuick\n");
                 }
-                write(&d.join("usr/share/color-schemes/Vapor.colors"), "[General]\nName=Vapor\n");
-                write(&d.join("usr/share/color-schemes/VGUI.colors"), "[General]\nName=VGUI\n");
-                write(&d.join("usr/share/plasma/desktoptheme/Vapor/metadata.json"), "{}");
+                write(
+                    &d.join("usr/share/color-schemes/Vapor.colors"),
+                    "[General]\nName=Vapor\n",
+                );
+                write(
+                    &d.join("usr/share/color-schemes/VGUI.colors"),
+                    "[General]\nName=VGUI\n",
+                );
+                write(
+                    &d.join("usr/share/plasma/desktoptheme/Vapor/metadata.json"),
+                    "{}",
+                );
                 write(&d.join("usr/share/themes/Vapor/gtk-3.0/gtk.css"), "* {}\n");
                 write(&d.join("usr/share/wallpapers/deck.png"), "png");
             }
             "sweet-gtk" => {
-                write(&d.join("Sweet-Dark/index.theme"), "[Desktop Entry]\nName=Sweet-Dark\n");
+                write(
+                    &d.join("Sweet-Dark/index.theme"),
+                    "[Desktop Entry]\nName=Sweet-Dark\n",
+                );
                 write(&d.join("Sweet-Dark/gtk-3.0/gtk.css"), "* {}\n");
                 write(&d.join("Sweet-Dark/xfwm4/themerc"), "x=1\n");
             }
             "sweet" => {
-                write(&d.join("kde/cursors/Sweet-cursors/index.theme"), "[Icon Theme]\nName=Sweet-cursors\n");
+                write(
+                    &d.join("kde/cursors/Sweet-cursors/index.theme"),
+                    "[Icon Theme]\nName=Sweet-cursors\n",
+                );
                 write(&d.join("kde/cursors/Sweet-cursors/cursors/left_ptr"), "cur");
-                std::os::unix::fs::symlink("left_ptr", d.join("kde/cursors/Sweet-cursors/cursors/default")).unwrap();
+                std::os::unix::fs::symlink(
+                    "left_ptr",
+                    d.join("kde/cursors/Sweet-cursors/cursors/default"),
+                )
+                .unwrap();
                 write(&d.join("kde/colorschemes/Sweet.colors"), "[General]\n");
-                write(&d.join("kde/aurorae/Sweet-Dark/Sweet-Darkrc"), "[General]\n");
+                write(
+                    &d.join("kde/aurorae/Sweet-Dark/Sweet-Darkrc"),
+                    "[General]\n",
+                );
             }
             "garuda" => {
-                write(&d.join("usr/share/wallpapers/Maldrakor/contents/images/3840x1920.jpg"), "jpg");
-                write(&d.join("usr/share/wallpapers/Maldrakor/metadata.json"), "{}");
+                write(
+                    &d.join("usr/share/wallpapers/Maldrakor/contents/images/3840x1920.jpg"),
+                    "jpg",
+                );
+                write(
+                    &d.join("usr/share/wallpapers/Maldrakor/metadata.json"),
+                    "{}",
+                );
                 let lnf = d.join("usr/share/plasma/look-and-feel/Dr460nized");
                 write(&lnf.join("metadata.json"), "{}");
-                write(&lnf.join("contents/defaults"), "[kdeglobals][General]\nColorScheme=Sweet\n");
+                write(
+                    &lnf.join("contents/defaults"),
+                    "[kdeglobals][General]\nColorScheme=Sweet\n",
+                );
                 write(
                     &lnf.join("contents/layouts/org.kde.plasma.desktop-layout.js"),
                     "loadTemplate(\"org.garuda.desktop.defaultPanel\")\nkbd.writeEntry('RepeatDelay', 250);\n",
                 );
-                write(&d.join("usr/share/plasma/desktoptheme/Dr460nized/metadata.json"), "{}");
-                write(&d.join("usr/share/Kvantum/Dr460nized/Dr460nized.kvconfig"), "[%General]\n");
+                write(
+                    &d.join("usr/share/plasma/desktoptheme/Dr460nized/metadata.json"),
+                    "{}",
+                );
+                write(
+                    &d.join("usr/share/Kvantum/Dr460nized/Dr460nized.kvconfig"),
+                    "[%General]\n",
+                );
                 let lt = d.join("usr/share/plasma/layout-templates");
                 write(
                     &lt.join("org.garuda.desktop.defaultPanel/contents/layout.js"),
@@ -903,9 +1267,18 @@ OpenGL renderer string: AMD Radeon 780M
                     &lt.join("org.garuda.desktop.defaultDock/contents/layout.js"),
                     "tasks.writeConfig(\"launchers\", \"applications:garuda-toolbox.desktop,preferred://browser\")\n",
                 );
-                write(&lt.join("org.garuda.desktop.defaultPanel/metadata.json"), "{}");
-                write(&lt.join("org.garuda.desktop.defaultDock/metadata.json"), "{}");
-                write(&d.join("usr/share/aurorae/themes/Sweet-Dark/Sweet-Darkrc-dr460nized"), "[General]\nGaruda=1\n");
+                write(
+                    &lt.join("org.garuda.desktop.defaultPanel/metadata.json"),
+                    "{}",
+                );
+                write(
+                    &lt.join("org.garuda.desktop.defaultDock/metadata.json"),
+                    "{}",
+                );
+                write(
+                    &d.join("usr/share/aurorae/themes/Sweet-Dark/Sweet-Darkrc-dr460nized"),
+                    "[General]\nGaruda=1\n",
+                );
             }
             // The community themes as their repositories keep them: every file with
             // the executable bit, Cinnamon/GNOME Shell parts with the menu logo
@@ -913,12 +1286,21 @@ OpenGL renderer string: AMD Radeon 780M
             "xp-theme" => {
                 for variant in ["Windows XP Luna", "Windows XP Royale"] {
                     let t = d.join(variant);
-                    write(&t.join("index.theme"), &format!("[Desktop Entry]\nName={variant}\n"));
-                    write_exec(&t.join("gtk-2.0/gtkrc"), "gtk-color-scheme = \"bg:#ece9d8\"\n");
+                    write(
+                        &t.join("index.theme"),
+                        &format!("[Desktop Entry]\nName={variant}\n"),
+                    );
+                    write_exec(
+                        &t.join("gtk-2.0/gtkrc"),
+                        "gtk-color-scheme = \"bg:#ece9d8\"\n",
+                    );
                     write_exec(&t.join("gtk-3.0/gtk.css"), "* {}\n");
                     write(&t.join("gtk-3.20/gtk.css"), "* {}\n");
                     write(&t.join("gtk-4.0/gtk.css"), "* {}\n");
-                    write_exec(&t.join("metacity-1/metacity-theme-3.xml"), "<metacity_theme/>\n");
+                    write_exec(
+                        &t.join("metacity-1/metacity-theme-3.xml"),
+                        "<metacity_theme/>\n",
+                    );
                     write_exec(&t.join("xfwm4/themerc"), "x=1\n");
                     write_exec(&t.join("xfwm4/close-active.png"), "png");
                     write(&t.join("cinnamon/cinnamon.css"), "* {}\n");
@@ -935,7 +1317,10 @@ OpenGL renderer string: AMD Radeon 780M
                 write(&d.join("LICENSE"), "GPL-2\n");
             }
             "modernxp" => {
-                write(&d.join("ModernXP/index.theme"), "[Icon Theme]\nName=ModernXP\n");
+                write(
+                    &d.join("ModernXP/index.theme"),
+                    "[Icon Theme]\nName=ModernXP\n",
+                );
                 write(&d.join("ModernXP/cursors/left_ptr"), "cur");
                 std::os::unix::fs::symlink("left_ptr", d.join("ModernXP/cursors/default")).unwrap();
             }
@@ -944,7 +1329,10 @@ OpenGL renderer string: AMD Radeon 780M
                 write_exec(&d.join("gtk-2.0/gtkrc"), "x\n");
                 write_exec(&d.join("gtk-3.0/gtk.css"), "* {}\n");
                 write(&d.join("gtk-4.0/gtk.css"), "* {}\n");
-                write_exec(&d.join("metacity-1/metacity-theme-3.xml"), "<metacity_theme/>\n");
+                write_exec(
+                    &d.join("metacity-1/metacity-theme-3.xml"),
+                    "<metacity_theme/>\n",
+                );
                 write_exec(&d.join("xfwm4/themerc"), "x=1\n");
                 write(&d.join("cinnamon/orbs/orb.png"), "logo");
                 write(&d.join("cinnamon/cinnamon.css"), "* {}\n");
@@ -971,9 +1359,15 @@ OpenGL renderer string: AMD Radeon 780M
             }
             other => return Err(format!("неожиданный источник {other}")),
         }
-        write(&d.join(dl::PIN_MARK), &format!("{}\n", match &job.pin {
-            dl::Pin::Git(s) | dl::Pin::Sha256(s) => s.clone(),
-        }));
+        write(
+            &d.join(dl::PIN_MARK),
+            &format!(
+                "{}\n",
+                match &job.pin {
+                    dl::Pin::Git(s) | dl::Pin::Sha256(s) => s.clone(),
+                }
+            ),
+        );
         Ok(())
     }
 
@@ -991,7 +1385,11 @@ OpenGL renderer string: AMD Radeon 780M
     impl Pkgs {
         fn new(have: &[(&str, &str)]) -> Pkgs {
             Pkgs {
-                have: RefCell::new(have.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()),
+                have: RefCell::new(
+                    have.iter()
+                        .map(|(a, b)| (a.to_string(), b.to_string()))
+                        .collect(),
+                ),
                 installed: RefCell::new(Vec::new()),
                 removed: RefCell::new(Vec::new()),
                 ext_reply: RefCell::new(None),
@@ -1025,7 +1423,16 @@ OpenGL renderer string: AMD Radeon 780M
         install_fails: bool,
         extra: &[(&str, &str)],
     ) -> (Result<dl::AppliedLook, String>, Vec<String>) {
-        run_apply_with(b, de, id, &Request::default(), pkgs, in_repos, install_fails, extra)
+        run_apply_with(
+            b,
+            de,
+            id,
+            &Request::default(),
+            pkgs,
+            in_repos,
+            install_fails,
+            extra,
+        )
     }
 
     /// [`run_apply`] with the person's choice (the image style, "optional" kinds).
@@ -1044,7 +1451,12 @@ OpenGL renderer string: AMD Radeon 780M
     }
 
     /// Apply a ready (including synthetic) image with defaults.
-    fn run_apply_look(b: &Bench, de: &str, lk: &dl::Look, pkgs: &Pkgs) -> Result<dl::AppliedLook, String> {
+    fn run_apply_look(
+        b: &Bench,
+        de: &str,
+        lk: &dl::Look,
+        pkgs: &Pkgs,
+    ) -> Result<dl::AppliedLook, String> {
         run_apply_lk(b, de, lk, &Request::default(), pkgs, &|_| true, false, &[]).0
     }
 
@@ -1064,10 +1476,23 @@ OpenGL renderer string: AMD Radeon 780M
         let run = |argv: &[String], _: Option<u64>| b.run(argv, &missing);
         let have = |p: &str| b.bin.join(p).is_file();
         let spawn = |argv: &[String]| panic!("запуск без ожидания в тесте: {argv:?}");
-        let ctx = Ctx { install: true, steamos: false, privileged: None, run: &run, have: &have, spawn: &spawn, wayland: false, sync_env: &no_sync_env };
+        let ctx = Ctx {
+            install: true,
+            steamos: false,
+            privileged: None,
+            run: &run,
+            have: &have,
+            spawn: &spawn,
+            wayland: false,
+            sync_env: &no_sync_env,
+        };
         let owner = |n: &str| pkgs.owner(n);
         let no_ext = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos, extension_installed: &no_ext };
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos,
+            extension_installed: &no_ext,
+        };
         let plan = ready(dl::plan(lk, &t, req, &probes));
         let install = |names: &[String]| -> Result<(), String> {
             if install_fails {
@@ -1097,11 +1522,18 @@ OpenGL renderer string: AMD Radeon 780M
         };
         let install_extension = |uuid: &str| {
             pkgs.ext_calls.borrow_mut().push(uuid.to_string());
-            pkgs.ext_reply.borrow().clone().unwrap_or(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Installed)))
+            pkgs.ext_reply
+                .borrow()
+                .clone()
+                .unwrap_or(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Installed)))
         };
         let kpkg = |_: &str, _: &str| false;
         let desktop = |_: &str| false;
-        let desktop_path = |n: &str| DESKTOPS.contains(&n).then(|| format!("/usr/share/applications/{n}"));
+        let desktop_path = |n: &str| {
+            DESKTOPS
+                .contains(&n)
+                .then(|| format!("/usr/share/applications/{n}"))
+        };
         let m = Machine {
             ctx: &ctx,
             fetch: &fake_fetch,
@@ -1125,16 +1557,32 @@ OpenGL renderer string: AMD Radeon 780M
         let run = |argv: &[String], _: Option<u64>| b.run(argv, &missing);
         let have = |p: &str| b.bin.join(p).is_file();
         let spawn = |argv: &[String]| panic!("запуск без ожидания в тесте: {argv:?}");
-        let ctx = Ctx { install: true, steamos: false, privileged: None, run: &run, have: &have, spawn: &spawn, wayland: false, sync_env: &no_sync_env };
+        let ctx = Ctx {
+            install: true,
+            steamos: false,
+            privileged: None,
+            run: &run,
+            have: &have,
+            spawn: &spawn,
+            wayland: false,
+            sync_env: &no_sync_env,
+        };
         let r = dl::revert(id, &t, &ctx).unwrap();
-        assert!(missing.borrow().is_empty(), "возврат звал программы вне стенда: {:?}", missing.borrow());
+        assert!(
+            missing.borrow().is_empty(),
+            "возврат звал программы вне стенда: {:?}",
+            missing.borrow()
+        );
         r
     }
 
     fn plasma_profile(b: &Bench) {
         b.put(".config/kdeglobals", "[General]\nColorScheme=BreezeDark\n");
         b.put(".config/kwinrc", "[Plugins]\nblurEnabled=true\n");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Breeze\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Breeze\n",
+        );
     }
 
     const USER_THEME: &str = "user-theme@gnome-shell-extensions.gcampax.github.com";
@@ -1150,19 +1598,66 @@ OpenGL renderer string: AMD Radeon 780M
         let yes = |_: &str| true;
         let no = |_: &str| false;
         let lk = look("garuda-dr460nized");
-        let plan = ready(dl::plan(&lk, &b.target("gnome"), &Request::default(), &Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no }));
-        let e = plan.extensions.iter().find(|e| e.uuid == USER_THEME).expect("User Themes в плане");
+        let plan = ready(dl::plan(
+            &lk,
+            &b.target("gnome"),
+            &Request::default(),
+            &Probes {
+                owner_of: &owner,
+                in_repos: &yes,
+                extension_installed: &no,
+            },
+        ));
+        let e = plan
+            .extensions
+            .iter()
+            .find(|e| e.uuid == USER_THEME)
+            .expect("User Themes в плане");
         assert_eq!(e.kinds, vec!["shell-theme".to_string()]);
         assert!(plan.roles.contains(&e.role), "роль будет в системе");
-        assert!(!plan.skipped.iter().any(|s| s.reason.contains(USER_THEME)), "{:?}", plan.skipped);
-        assert!(plan.install.iter().all(|d| d.resolved.names.iter().all(|n| !n.contains('@'))), "uuid — не пакет");
+        assert!(
+            !plan.skipped.iter().any(|s| s.reason.contains(USER_THEME)),
+            "{:?}",
+            plan.skipped
+        );
+        assert!(
+            plan.install
+                .iter()
+                .all(|d| d.resolved.names.iter().all(|n| !n.contains('@'))),
+            "uuid — не пакет"
+        );
 
         let have = |u: &str| u == USER_THEME;
-        let plan = ready(dl::plan(&lk, &b.target("gnome"), &Request::default(), &Probes { owner_of: &owner, in_repos: &yes, extension_installed: &have }));
-        assert!(plan.extensions.is_empty(), "уже стоит — пропуск: {:?}", plan.extensions);
+        let plan = ready(dl::plan(
+            &lk,
+            &b.target("gnome"),
+            &Request::default(),
+            &Probes {
+                owner_of: &owner,
+                in_repos: &yes,
+                extension_installed: &have,
+            },
+        ));
+        assert!(
+            plan.extensions.is_empty(),
+            "уже стоит — пропуск: {:?}",
+            plan.extensions
+        );
 
-        let plan = ready(dl::plan(&lk, &b.target("kde"), &Request::default(), &Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no }));
-        assert!(plan.extensions.is_empty(), "на Plasma расширения GNOME не ставятся");
+        let plan = ready(dl::plan(
+            &lk,
+            &b.target("kde"),
+            &Request::default(),
+            &Probes {
+                owner_of: &owner,
+                in_repos: &yes,
+                extension_installed: &no,
+            },
+        ));
+        assert!(
+            plan.extensions.is_empty(),
+            "на Plasma расширения GNOME не ставятся"
+        );
     }
 
     /// A synthetic package: the image requires Dash to Panel (mandatory) and
@@ -1172,9 +1667,10 @@ OpenGL renderer string: AMD Radeon 780M
     fn synthetic_look_with_dash_to_panel_and_arcmenu() {
         rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
         let mut lk = look("garuda-dr460nized");
-        for (role, uuid, required) in
-            [("dash-to-panel", "dash-to-panel@jderose9.github.com", true), ("arcmenu", "arcmenu@arcmenu.com", false)]
-        {
+        for (role, uuid, required) in [
+            ("dash-to-panel", "dash-to-panel@jderose9.github.com", true),
+            ("arcmenu", "arcmenu@arcmenu.com", false),
+        ] {
             let dep: rxn_manifest::PackageDep = serde_json::from_value(serde_json::json!({
                 "role": role, "for": ["shell-theme"], "consumers": ["gnome-shell"], "required": required,
                 "source": "gnome-extensions", "uuid": uuid
@@ -1182,20 +1678,46 @@ OpenGL renderer string: AMD Radeon 780M
             .unwrap();
             lk.pkg.requires.packages.push(dep);
         }
-        assert!(rxn_manifest::validate(&lk.pkg).is_empty(), "{}", rxn_manifest::errors_text(&rxn_manifest::validate(&lk.pkg)));
+        assert!(
+            rxn_manifest::validate(&lk.pkg).is_empty(),
+            "{}",
+            rxn_manifest::errors_text(&rxn_manifest::validate(&lk.pkg))
+        );
         let b = Bench::new("ext-synthetic");
         let owner = |_: &str| None;
         let yes = |_: &str| true;
         let no = |_: &str| false;
-        let plan = ready(dl::plan(&lk, &b.target("gnome"), &Request::default(), &Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no }));
+        let plan = ready(dl::plan(
+            &lk,
+            &b.target("gnome"),
+            &Request::default(),
+            &Probes {
+                owner_of: &owner,
+                in_repos: &yes,
+                extension_installed: &no,
+            },
+        ));
         let uuids: Vec<&str> = plan.extensions.iter().map(|e| e.uuid.as_str()).collect();
-        assert_eq!(uuids, [USER_THEME, "dash-to-panel@jderose9.github.com", "arcmenu@arcmenu.com"]);
+        assert_eq!(
+            uuids,
+            [
+                USER_THEME,
+                "dash-to-panel@jderose9.github.com",
+                "arcmenu@arcmenu.com"
+            ]
+        );
         let pkgs = Pkgs::new(&[]);
         gnome_profile(&b);
-        *pkgs.ext_reply.borrow_mut() = Some(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Cancelled)));
+        *pkgs.ext_reply.borrow_mut() =
+            Some(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Cancelled)));
         let applied = run_apply_look(&b, "gnome", &lk, &pkgs).expect("отказ в окне — не падение");
         assert_eq!(pkgs.ext_calls.borrow().len(), 3);
-        assert_eq!(applied.message.matches("you cancelled it").count(), 3, "{}", applied.message);
+        assert_eq!(
+            applied.message.matches("you cancelled it").count(),
+            3,
+            "{}",
+            applied.message
+        );
     }
 
     /// Applying installs the extension right away; the person's refusal in the shell window
@@ -1204,13 +1726,30 @@ OpenGL renderer string: AMD Radeon 780M
     #[test]
     fn gnome_extension_dependency_installs_and_failures_are_honest() {
         rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
-        let cases: Vec<(&str, Option<Result<gext::DepOutcome, gse::ShellExtError>>, &str)> = vec![
+        let cases: Vec<(
+            &str,
+            Option<Result<gext::DepOutcome, gse::ShellExtError>>,
+            &str,
+        )> = vec![
             ("ok", None, "installed and turned on"),
-            ("next", Some(Ok(gext::DepOutcome::Done(gse::InstallOutcome::InstalledNextLogin))), "next time you log in"),
-            ("cancel", Some(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Cancelled))), "you cancelled it in the GNOME Shell window"),
+            (
+                "next",
+                Some(Ok(gext::DepOutcome::Done(
+                    gse::InstallOutcome::InstalledNextLogin,
+                ))),
+                "next time you log in",
+            ),
+            (
+                "cancel",
+                Some(Ok(gext::DepOutcome::Done(gse::InstallOutcome::Cancelled))),
+                "you cancelled it in the GNOME Shell window",
+            ),
             (
                 "old-gnome",
-                Some(Err(gse::ShellExtError::Offline("extensions.gnome.org has no release of this extension for your GNOME version".into()))),
+                Some(Err(gse::ShellExtError::Offline(
+                    "extensions.gnome.org has no release of this extension for your GNOME version"
+                        .into(),
+                ))),
                 "no release of this extension for your GNOME version",
             ),
         ];
@@ -1219,12 +1758,32 @@ OpenGL renderer string: AMD Radeon 780M
             gnome_profile(&b);
             let pkgs = Pkgs::new(&[]);
             *pkgs.ext_reply.borrow_mut() = reply;
-            let (r, _) = run_apply(&b, "gnome", "garuda-dr460nized", &pkgs, &|_| true, false, &[]);
+            let (r, _) = run_apply(
+                &b,
+                "gnome",
+                "garuda-dr460nized",
+                &pkgs,
+                &|_| true,
+                false,
+                &[],
+            );
             let applied = r.unwrap_or_else(|e| panic!("{tag}: {e}"));
-            assert_eq!(*pkgs.ext_calls.borrow(), vec![USER_THEME.to_string()], "{tag}");
-            assert!(applied.message.contains(USER_THEME) && applied.message.contains(want), "{tag}: {}", applied.message);
+            assert_eq!(
+                *pkgs.ext_calls.borrow(),
+                vec![USER_THEME.to_string()],
+                "{tag}"
+            );
+            assert!(
+                applied.message.contains(USER_THEME) && applied.message.contains(want),
+                "{tag}: {}",
+                applied.message
+            );
             if tag == "cancel" || tag == "old-gnome" {
-                assert!(applied.message.contains("Without it"), "{tag}: {}", applied.message);
+                assert!(
+                    applied.message.contains("Without it"),
+                    "{tag}: {}",
+                    applied.message
+                );
             }
             assert!(pkgs.removed.borrow().is_empty(), "{tag}");
         }
@@ -1233,7 +1792,15 @@ OpenGL renderer string: AMD Radeon 780M
         gnome_profile(&b);
         let pkgs = Pkgs::new(&[]);
         *pkgs.ext_reply.borrow_mut() = Some(Ok(gext::DepOutcome::AlreadyInstalled));
-        let (r, _) = run_apply(&b, "gnome", "garuda-dr460nized", &pkgs, &|_| true, false, &[]);
+        let (r, _) = run_apply(
+            &b,
+            "gnome",
+            "garuda-dr460nized",
+            &pkgs,
+            &|_| true,
+            false,
+            &[],
+        );
         assert!(!r.unwrap().message.contains(USER_THEME));
     }
 
@@ -1242,11 +1809,18 @@ OpenGL renderer string: AMD Radeon 780M
         let b = Bench::new("steam-plasma");
         plasma_profile(&b);
         let before = b.snapshot();
-        let pkgs = Pkgs::new(&[("libplasma", "libplasma"), ("breeze-cursors", "breeze-cursors")]);
+        let pkgs = Pkgs::new(&[
+            ("libplasma", "libplasma"),
+            ("breeze-cursors", "breeze-cursors"),
+        ]);
         let (r, missing) = run_apply(&b, "kde", "steamos", &pkgs, &|_| true, false, &[]);
         let applied = r.unwrap();
         assert!(missing.is_empty(), "команды вне стенда: {missing:?}");
-        assert_eq!(*pkgs.installed.borrow(), vec!["breeze-icons".to_string()], "только репозиторий и только нужное");
+        assert_eq!(
+            *pkgs.installed.borrow(),
+            vec!["breeze-icons".to_string()],
+            "только репозиторий и только нужное"
+        );
         let calls = b.calls();
         for want in [
             "plasma-apply-lookandfeel -a com.valve.vapor.desktop",
@@ -1259,21 +1833,41 @@ OpenGL renderer string: AMD Radeon 780M
             assert!(calls.contains(want), "нет вызова «{want}»:\n{calls}");
         }
         let data = b.home.join(".local/share");
-        assert!(data.join("plasma/look-and-feel/com.valve.vapor.desktop/.rexon-owner").is_file());
-        assert!(!data.join("plasma/look-and-feel/com.valve.vapor.deck.desktop").exists(), "исключённое не кладётся");
-        assert!(!data.join("plasma/look-and-feel/com.valve.vgui.desktop/contents/splash").exists());
+        assert!(data
+            .join("plasma/look-and-feel/com.valve.vapor.desktop/.rexon-owner")
+            .is_file());
+        assert!(
+            !data
+                .join("plasma/look-and-feel/com.valve.vapor.deck.desktop")
+                .exists(),
+            "исключённое не кладётся"
+        );
+        assert!(!data
+            .join("plasma/look-and-feel/com.valve.vgui.desktop/contents/splash")
+            .exists());
         assert!(data.join("color-schemes/Vapor.colors").is_file());
         assert!(data.join("themes/Vapor/gtk-3.0/gtk.css").is_file());
         let gtk = std::fs::read_to_string(b.home.join(".config/gtk-3.0/settings.ini")).unwrap();
         assert!(gtk.contains("gtk-theme-name=Vapor"), "{gtk}");
-        assert!(applied.skipped.iter().any(|s| s.kind == "game-session"), "игровой режим — только по желанию");
+        assert!(
+            applied.skipped.iter().any(|s| s.kind == "game-session"),
+            "игровой режим — только по желанию"
+        );
         assert!(dl::is_applied("steamos", &b.target("kde").rexon_dir()));
 
         let back = run_revert(&b, "kde", "steamos");
         assert!(back.reverted && back.not_restored.is_empty(), "{back:?}");
-        assert_eq!(back.packages, vec!["breeze-icons".to_string()], "пакеты называются, но не снимаются");
+        assert_eq!(
+            back.packages,
+            vec!["breeze-icons".to_string()],
+            "пакеты называются, но не снимаются"
+        );
         assert!(back.restart_shell);
-        assert_eq!(b.snapshot(), before, "профиль после «Вернуть как было» не совпал побайтно");
+        assert_eq!(
+            b.snapshot(),
+            before,
+            "профиль после «Вернуть как было» не совпал побайтно"
+        );
         assert!(!dl::is_applied("steamos", &b.target("kde").rexon_dir()));
         assert!(pkgs.removed.borrow().is_empty());
     }
@@ -1290,33 +1884,68 @@ OpenGL renderer string: AMD Radeon 780M
         ] {
             b.put(&format!(".xfstore/{p}"), v);
         }
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
         let before = b.snapshot();
         let pkgs = Pkgs::new(&[]);
         // BeautyLine is not in the repositories — AUR only: the icons are skipped.
         let in_repos = |n: &str| n != "beautyline";
-        let (r, missing) = run_apply(&b, "xfce", "garuda-dr460nized", &pkgs, &in_repos, false, &[]);
+        let (r, missing) = run_apply(
+            &b,
+            "xfce",
+            "garuda-dr460nized",
+            &pkgs,
+            &in_repos,
+            false,
+            &[],
+        );
         let applied = r.unwrap();
         let calls = b.calls();
-        assert!(missing.iter().all(|m| !m.starts_with("xfconf-query")), "{missing:?}");
-        let store = |p: &str| std::fs::read_to_string(b.home.join(".xfstore").join(p)).unwrap_or_default();
+        assert!(
+            missing.iter().all(|m| !m.starts_with("xfconf-query")),
+            "{missing:?}"
+        );
+        let store =
+            |p: &str| std::fs::read_to_string(b.home.join(".xfstore").join(p)).unwrap_or_default();
         assert_eq!(store("xsettings/Net/ThemeName"), "Sweet-Dark", "{calls}");
         assert_eq!(store("xfwm4/general/theme"), "Sweet-Dark");
         assert_eq!(store("xsettings/Gtk/CursorThemeName"), "Sweet-cursors");
         assert_eq!(store("xsettings/Gtk/FontName"), "Fira Sans 10");
-        assert_eq!(store("xsettings/Net/IconThemeName"), "Papirus", "значки из AUR сами не ставятся");
-        assert!(applied.aur.iter().any(|a| a.packages == vec!["aur/beautyline".to_string()]));
+        assert_eq!(
+            store("xsettings/Net/IconThemeName"),
+            "Papirus",
+            "значки из AUR сами не ставятся"
+        );
+        assert!(applied
+            .aur
+            .iter()
+            .any(|a| a.packages == vec!["aur/beautyline".to_string()]));
         assert!(applied.skipped.iter().any(|s| s.kind == "icons"));
         // A global theme outside Plasma is a set of these same parts: not "skipped".
         assert!(!applied.skipped.iter().any(|s| s.kind == "global-look"));
         let data = b.home.join(".local/share");
         assert!(data.join("themes/Sweet-Dark/.rexon-owner").is_file());
-        assert!(data.join("icons/Sweet-cursors/cursors/default").is_symlink(), "ссылки курсоров сохраняются");
-        assert!(data.join("wallpapers/Maldrakor/contents/images/3840x1920.jpg").is_file());
-        assert!(pkgs.installed.borrow().contains(&"ttf-fira-sans".to_string()));
+        assert!(
+            data.join("icons/Sweet-cursors/cursors/default")
+                .is_symlink(),
+            "ссылки курсоров сохраняются"
+        );
+        assert!(data
+            .join("wallpapers/Maldrakor/contents/images/3840x1920.jpg")
+            .is_file());
+        assert!(pkgs
+            .installed
+            .borrow()
+            .contains(&"ttf-fira-sans".to_string()));
 
         run_revert(&b, "xfce", "garuda-dr460nized");
-        assert_eq!(b.snapshot(), before, "профиль после «Вернуть как было» не совпал побайтно");
+        assert_eq!(
+            b.snapshot(),
+            before,
+            "профиль после «Вернуть как было» не совпал побайтно"
+        );
     }
 
     #[test]
@@ -1326,7 +1955,11 @@ OpenGL renderer string: AMD Radeon 780M
         let owner = |n: &str| (n == "libplasma").then(|| "aeroshell-libplasma".to_string());
         let yes = |_: &str| true;
         let no = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no };
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &yes,
+            extension_installed: &no,
+        };
         match dl::plan(&look("garuda-dr460nized"), &t, &Request::default(), &probes) {
             Prepared::Refused { reason, .. } => assert!(reason.contains("libplasma"), "{reason}"),
             Prepared::Ready(_) => panic!("форк libplasma пропущен"),
@@ -1338,7 +1971,10 @@ OpenGL renderer string: AMD Radeon 780M
         let b = Bench::new("all-or-nothing");
         plasma_profile(&b);
         let before = b.snapshot();
-        let pkgs = Pkgs::new(&[("libplasma", "libplasma"), ("breeze-cursors", "breeze-cursors")]);
+        let pkgs = Pkgs::new(&[
+            ("libplasma", "libplasma"),
+            ("breeze-cursors", "breeze-cursors"),
+        ]);
         let (r, _) = run_apply(&b, "kde", "steamos", &pkgs, &|_| true, true, &[]);
         let why = r.unwrap_err();
         assert!(why.contains("breeze-icons"), "{why}");
@@ -1352,12 +1988,26 @@ OpenGL renderer string: AMD Radeon 780M
         let b = Bench::new("forbid");
         plasma_profile(&b);
         let before = b.snapshot();
-        let pkgs = Pkgs::new(&[("libplasma", "libplasma"), ("breeze-cursors", "breeze-cursors")]);
-        let (r, _) = run_apply(&b, "kde", "steamos", &pkgs, &|_| true, false, &[("steamdeck-kde-presets", "steamdeck-kde-presets")]);
+        let pkgs = Pkgs::new(&[
+            ("libplasma", "libplasma"),
+            ("breeze-cursors", "breeze-cursors"),
+        ]);
+        let (r, _) = run_apply(
+            &b,
+            "kde",
+            "steamos",
+            &pkgs,
+            &|_| true,
+            false,
+            &[("steamdeck-kde-presets", "steamdeck-kde-presets")],
+        );
         let why = r.unwrap_err();
         assert!(why.contains("steamdeck-kde-presets"), "{why}");
         let removed: BTreeSet<String> = pkgs.removed.borrow().iter().cloned().collect();
-        assert!(removed.contains("breeze-icons") && removed.contains("steamdeck-kde-presets"), "{removed:?}");
+        assert!(
+            removed.contains("breeze-icons") && removed.contains("steamdeck-kde-presets"),
+            "{removed:?}"
+        );
         assert_eq!(b.calls(), "");
         assert_eq!(b.snapshot(), before);
     }
@@ -1382,18 +2032,32 @@ OpenGL renderer string: AMD Radeon 780M
         let owner = |n: &str| pkgs.owner(n);
         let yes = |_: &str| true;
         let no = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no };
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &yes,
+            extension_installed: &no,
+        };
         let offer = dl::offer(look(id), &t, &probes, &|_| false);
         let confirm = rexon_core::qt_desktops::look_confirm(&offer, &PropValues::new(), false);
         let plan = ready(dl::plan(&look(id), &t, &Request::default(), &probes));
         let (r, missing) = run_apply(&b, de, id, &pkgs, &yes, false, &[]);
         let applied = r.unwrap();
         let home = b.home.to_string_lossy().into_owned();
-        let uid = String::from_utf8(std::process::Command::new("id").arg("-u").output().unwrap().stdout).unwrap();
+        let uid = String::from_utf8(
+            std::process::Command::new("id")
+                .arg("-u")
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap();
         let uid = format!("-u {}", uid.trim());
         let norm = |s: &str| s.replace(&home, "$HOME").replace(&uid, "-u $UID");
-        let profile: BTreeMap<String, String> =
-            b.snapshot().into_iter().map(|(k, v)| (k, norm(&String::from_utf8_lossy(&v)))).collect();
+        let profile: BTreeMap<String, String> = b
+            .snapshot()
+            .into_iter()
+            .map(|(k, v)| (k, norm(&String::from_utf8_lossy(&v))))
+            .collect();
         let doc = serde_json::json!({
             "confirm": serde_json::to_value(&confirm).unwrap(),
             "plan": serde_json::from_str::<Value>(&norm(&serde_json::to_string(&plan).unwrap())).unwrap(),
@@ -1409,8 +2073,9 @@ OpenGL renderer string: AMD Radeon 780M
             std::fs::create_dir_all(golden_dir()).unwrap();
             std::fs::write(&path, &text).unwrap();
         } else {
-            let want = std::fs::read_to_string(&path)
-                .unwrap_or_else(|e| panic!("{}: {e} (снять: REXON_UPDATE_GOLDEN=1)", path.display()));
+            let want = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+                panic!("{}: {e} (снять: REXON_UPDATE_GOLDEN=1)", path.display())
+            });
             assert!(want == text, "эталон {} разошёлся:\n{text}", path.display());
         }
     }
@@ -1418,31 +2083,58 @@ OpenGL renderer string: AMD Radeon 780M
     /// Plasma: the Garuda image does not change because of what other desktops can do.
     #[test]
     fn golden_garuda_on_kde() {
-        check_golden("kde", "garuda-dr460nized", &plasma_profile, &[("libplasma", "libplasma")]);
+        check_golden(
+            "kde",
+            "garuda-dr460nized",
+            &plasma_profile,
+            &[("libplasma", "libplasma")],
+        );
     }
 
     /// The MATE profile before applying: theme, frames, panel.
     fn mate_profile(b: &Bench) {
         b.put(".gsstore/org.mate.interface/gtk-theme", "Menta");
         b.put(".gsstore/org.mate.Marco.general/theme", "Menta");
-        b.put(".gsstore/org.mate.Marco.general/button-layout", "menu:minimize,maximize,close");
-        b.put(".dconfstore/mate-panel.txt", "[general]\nobject-id-list=['menu-bar', 'clock']\n");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Menta\n");
+        b.put(
+            ".gsstore/org.mate.Marco.general/button-layout",
+            "menu:minimize,maximize,close",
+        );
+        b.put(
+            ".dconfstore/mate-panel.txt",
+            "[general]\nobject-id-list=['menu-bar', 'clock']\n",
+        );
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Menta\n",
+        );
         b.put(".config/qt6ct/qt6ct.conf", "[Appearance]\nstyle=Fusion\n");
     }
 
     fn xfce_profile(b: &Bench) {
-        for (p, v) in [("xsettings/Net/ThemeName", "Adwaita"), ("xfwm4/general/theme", "Default"), ("xfwm4/general/button_layout", "O|HMC")] {
+        for (p, v) in [
+            ("xsettings/Net/ThemeName", "Adwaita"),
+            ("xfwm4/general/theme", "Default"),
+            ("xfwm4/general/button_layout", "O|HMC"),
+        ] {
             b.put(&format!(".xfstore/{p}"), v);
         }
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
     }
 
     fn cinnamon_profile(b: &Bench) {
-        b.put(".gsstore/org.cinnamon/enabled-applets", "['panel1:left:0:menu@cinnamon.org:0']");
+        b.put(
+            ".gsstore/org.cinnamon/enabled-applets",
+            "['panel1:left:0:menu@cinnamon.org:0']",
+        );
         b.put(".gsstore/org.cinnamon/panels-enabled", "['1:0:bottom']");
         b.put(".gsstore/org.cinnamon.theme/name", "Mint-Y");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Mint-Y\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Mint-Y\n",
+        );
     }
 
     const NON_KDE_HAVE: &[(&str, &str)] = &[];
@@ -1459,7 +2151,12 @@ OpenGL renderer string: AMD Radeon 780M
 
     #[test]
     fn golden_garuda_on_cinnamon() {
-        check_golden("cinnamon", "garuda-dr460nized", &cinnamon_profile, NON_KDE_HAVE);
+        check_golden(
+            "cinnamon",
+            "garuda-dr460nized",
+            &cinnamon_profile,
+            NON_KDE_HAVE,
+        );
     }
 
     /// Outside Plasma: everything the image assembled itself (Qt palette and style, panels,
@@ -1467,19 +2164,37 @@ OpenGL renderer string: AMD Radeon 780M
     /// layout from the dconf snapshot too.
     #[test]
     fn garuda_on_mate_and_cinnamon_reverts_byte_for_byte() {
-        for (de, prep) in [("mate", &mate_profile as &dyn Fn(&Bench)), ("cinnamon", &cinnamon_profile), ("xfce", &xfce_profile)] {
+        for (de, prep) in [
+            ("mate", &mate_profile as &dyn Fn(&Bench)),
+            ("cinnamon", &cinnamon_profile),
+            ("xfce", &xfce_profile),
+        ] {
             let b = Bench::new(&format!("garuda-revert-{de}"));
             prep(&b);
             let before = b.snapshot();
             let pkgs = Pkgs::new(&[]);
             let (r, _) = run_apply(&b, de, "garuda-dr460nized", &pkgs, &|_| true, false, &[]);
             let applied = r.unwrap();
-            assert!(applied.skipped.iter().all(|s| s.kind != "palette" && s.kind != "qt-style"), "{de}: {:?}", applied.skipped);
+            assert!(
+                applied
+                    .skipped
+                    .iter()
+                    .all(|s| s.kind != "palette" && s.kind != "qt-style"),
+                "{de}: {:?}",
+                applied.skipped
+            );
             assert_ne!(b.snapshot(), before, "{de}: ничего не применилось");
             run_revert(&b, de, "garuda-dr460nized");
             let after = b.snapshot();
-            let diff: Vec<&String> = before.keys().chain(after.keys()).filter(|k| before.get(*k) != after.get(*k)).collect();
-            assert!(diff.is_empty(), "{de}: после «Вернуть как было» разошлось: {diff:?}");
+            let diff: Vec<&String> = before
+                .keys()
+                .chain(after.keys())
+                .filter(|k| before.get(*k) != after.get(*k))
+                .collect();
+            assert!(
+                diff.is_empty(),
+                "{de}: после «Вернуть как было» разошлось: {diff:?}"
+            );
         }
     }
 
@@ -1517,7 +2232,13 @@ OpenGL renderer string: AMD Radeon 780M
     #[test]
     fn windows_xp_menu_is_mate_menu_or_the_builtin_button() {
         rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
-        let layout_of = |b: &Bench| std::fs::read_to_string(b.home.join(".local/share/mate-panel/layouts/rexon-windows-xp.layout")).unwrap();
+        let layout_of = |b: &Bench| {
+            std::fs::read_to_string(
+                b.home
+                    .join(".local/share/mate-panel/layouts/rexon-windows-xp.layout"),
+            )
+            .unwrap()
+        };
 
         let b = Bench::new("xp-menu-have");
         mate_profile(&b);
@@ -1525,11 +2246,26 @@ OpenGL renderer string: AMD Radeon 780M
         let (r, _) = run_apply(&b, "mate", "windows-xp", &pkgs, &|_| false, false, &[]);
         r.unwrap();
         let layout = layout_of(&b);
-        assert!(layout.contains("applet-iid=MateMenuAppletFactory::MateMenuApplet"), "{layout}");
-        assert!(layout.contains("applet-iid=WnckletFactory::ShowDesktopApplet"), "{layout}");
+        assert!(
+            layout.contains("applet-iid=MateMenuAppletFactory::MateMenuApplet"),
+            "{layout}"
+        );
+        assert!(
+            layout.contains("applet-iid=WnckletFactory::ShowDesktopApplet"),
+            "{layout}"
+        );
         assert!(!layout.contains("object-type=menu\n"), "{layout}");
-        assert!(b.calls().contains("gsettings set org.mate.mate-menu applet-text Start"), "{}", b.calls());
-        assert_eq!(std::fs::read_to_string(b.home.join(".gsstore/org.mate.mate-menu/applet-text")).unwrap(), "Start");
+        assert!(
+            b.calls()
+                .contains("gsettings set org.mate.mate-menu applet-text Start"),
+            "{}",
+            b.calls()
+        );
+        assert_eq!(
+            std::fs::read_to_string(b.home.join(".gsstore/org.mate.mate-menu/applet-text"))
+                .unwrap(),
+            "Start"
+        );
 
         let b = Bench::new("xp-menu-missing");
         mate_profile(&b);
@@ -1538,8 +2274,21 @@ OpenGL renderer string: AMD Radeon 780M
         let t = b.target("mate");
         let owner = |n: &str| pkgs.owner(n);
         let no = |_: &str| false;
-        let plan = ready(dl::plan(&look("windows-xp"), &t, &Request::default(), &Probes { owner_of: &owner, in_repos: &no, extension_installed: &no }));
-        let aur = plan.aur.iter().find(|a| a.role == "mate-menu").expect("mate-menu в списке AUR");
+        let plan = ready(dl::plan(
+            &look("windows-xp"),
+            &t,
+            &Request::default(),
+            &Probes {
+                owner_of: &owner,
+                in_repos: &no,
+                extension_installed: &no,
+            },
+        ));
+        let aur = plan
+            .aur
+            .iter()
+            .find(|a| a.role == "mate-menu")
+            .expect("mate-menu в списке AUR");
         assert_eq!(aur.packages, ["aur/mate-menu"]);
         assert!(!aur.needed, "раскладка ставится и без mate-menu");
         let (r, _) = run_apply(&b, "mate", "windows-xp", &pkgs, &|_| false, false, &[]);
@@ -1578,7 +2327,10 @@ OpenGL renderer string: AMD Radeon 780M
     #[test]
     fn windows_looks_take_only_theme_parts_and_author_icons() {
         rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
-        for (id, theme, icons) in [("windows-xp", "Windows XP Luna", "Windows-XP"), ("windows-7", "Windows-7", "Windows-7")] {
+        for (id, theme, icons) in [
+            ("windows-xp", "Windows XP Luna", "Windows-XP"),
+            ("windows-7", "Windows-7", "Windows-7"),
+        ] {
             let b = Bench::new(&format!("winparts-{id}"));
             mate_profile(&b);
             let before = b.snapshot();
@@ -1587,21 +2339,46 @@ OpenGL renderer string: AMD Radeon 780M
             r.unwrap_or_else(|e| panic!("{id}: {e}"));
             let data = b.home.join(".local/share");
             let t = data.join("themes").join(theme);
-            for part in ["index.theme", "gtk-2.0", "gtk-3.0", "gtk-4.0", "metacity-1", "xfwm4"] {
+            for part in [
+                "index.theme",
+                "gtk-2.0",
+                "gtk-3.0",
+                "gtk-4.0",
+                "metacity-1",
+                "xfwm4",
+            ] {
                 assert!(t.join(part).exists(), "{id}: нет {part}");
             }
             for part in ["cinnamon", "gnome-shell", "unity"] {
                 assert!(!t.join(part).exists(), "{id}: {part} попал в профиль");
             }
             let i = data.join("icons").join(icons);
-            assert!(std::fs::read_dir(&i).unwrap().flatten().all(|e| e.file_name() != dl::PIN_MARK), "{id}: метка загрузки в теме");
-            for junk in ["icon-theme.cache", "install.sh", "PKGBUILD", ".SRCINFO", "llms.txt", "llms.md", ".gitignore", "preview.png"] {
+            assert!(
+                std::fs::read_dir(&i)
+                    .unwrap()
+                    .flatten()
+                    .all(|e| e.file_name() != dl::PIN_MARK),
+                "{id}: метка загрузки в теме"
+            );
+            for junk in [
+                "icon-theme.cache",
+                "install.sh",
+                "PKGBUILD",
+                ".SRCINFO",
+                "llms.txt",
+                "llms.md",
+                ".gitignore",
+                "preview.png",
+            ] {
                 assert!(!i.join(junk).exists(), "{id}: {junk} попал в профиль");
             }
             let index = std::fs::read_to_string(i.join("index.theme")).unwrap();
             assert!(index.contains("Inherits=Adwaita,hicolor"), "{id}: {index}");
             let exec = executables(&data);
-            assert!(exec.is_empty(), "{id}: исполняемые файлы в профиле: {exec:?}");
+            assert!(
+                exec.is_empty(),
+                "{id}: исполняемые файлы в профиле: {exec:?}"
+            );
             let start_here: Vec<PathBuf> = {
                 let mut out = Vec::new();
                 // The profile only: the download cache keeps the author's archive as downloaded.
@@ -1618,18 +2395,42 @@ OpenGL renderer string: AMD Radeon 780M
                 out
             };
             assert_eq!(start_here.len(), 1, "{id}: {start_here:?}");
-            assert!(start_here[0].starts_with(&i), "{id}: значок меню вне набора автора: {start_here:?}");
-            assert_eq!(std::fs::read_to_string(&start_here[0]).unwrap(), "author-logo", "{id}: это не скачанный файл автора");
-            assert_eq!(std::fs::read_to_string(b.home.join(".gsstore/org.mate.interface/gtk-theme")).unwrap(), theme, "{id}");
-            assert_eq!(std::fs::read_to_string(b.home.join(".gsstore/org.mate.Marco.general/theme")).unwrap(), theme, "{id}");
+            assert!(
+                start_here[0].starts_with(&i),
+                "{id}: значок меню вне набора автора: {start_here:?}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(&start_here[0]).unwrap(),
+                "author-logo",
+                "{id}: это не скачанный файл автора"
+            );
+            assert_eq!(
+                std::fs::read_to_string(b.home.join(".gsstore/org.mate.interface/gtk-theme"))
+                    .unwrap(),
+                theme,
+                "{id}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(b.home.join(".gsstore/org.mate.Marco.general/theme"))
+                    .unwrap(),
+                theme,
+                "{id}"
+            );
             run_revert(&b, "mate", id);
-            assert_eq!(b.snapshot(), before, "{id}: «Вернуть как было» не вернуло профиль");
+            assert_eq!(
+                b.snapshot(),
+                before,
+                "{id}: «Вернуть как было» не вернуло профиль"
+            );
         }
     }
 
     fn sway_profile(b: &Bench) {
         b.put(".config/sway/config", "set $mod Mod4\n");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
     }
 
     #[test]
@@ -1645,8 +2446,18 @@ OpenGL renderer string: AMD Radeon 780M
     /// Desktops where Compiz replaces the window manager: the desktop, the profile
     /// before applying, the former manager and where the "session key" lies.
     const COMPIZ_DESKS: &[(&str, fn(&Bench), &str, &str)] = &[
-        ("mate", mate_profile, "Marco", ".gsstore/org.mate.session.required-components/windowmanager"),
-        ("xfce", xfce_profile, "xfwm4", ".config/autostart/rexon-compiz.desktop"),
+        (
+            "mate",
+            mate_profile,
+            "Marco",
+            ".gsstore/org.mate.session.required-components/windowmanager",
+        ),
+        (
+            "xfce",
+            xfce_profile,
+            "xfwm4",
+            ".config/autostart/rexon-compiz.desktop",
+        ),
     ];
 
     /// Compiz crashed after launch: the former manager is back, the session is untouched,
@@ -1662,17 +2473,38 @@ OpenGL renderer string: AMD Radeon 780M
             let pkgs = Pkgs::new(&[]);
             let (r, _) = run_apply(&b, de, "garuda-dr460nized", &pkgs, &|_| true, false, &[]);
             let applied = r.unwrap();
-            assert!(applied.notes.iter().any(|n| n.contains(&format!("switched back to {wm}"))), "{de}: {:?}", applied.notes);
+            assert!(
+                applied
+                    .notes
+                    .iter()
+                    .any(|n| n.contains(&format!("switched back to {wm}"))),
+                "{de}: {:?}",
+                applied.notes
+            );
             let back = format!("setsid -f {} --replace", wm.to_lowercase());
-            assert!(b.calls().lines().any(|l| l.starts_with(&back)), "{de}: {}", b.calls());
-            assert!(!b.home.join(session_key).exists(), "{de}: сеанс не должен звать Compiz");
+            assert!(
+                b.calls().lines().any(|l| l.starts_with(&back)),
+                "{de}: {}",
+                b.calls()
+            );
+            assert!(
+                !b.home.join(session_key).exists(),
+                "{de}: сеанс не должен звать Compiz"
+            );
             let theme_set = match de {
-                "mate" => b.home.join(".gsstore/org.mate.interface/gtk-theme").exists(),
+                "mate" => b
+                    .home
+                    .join(".gsstore/org.mate.interface/gtk-theme")
+                    .exists(),
                 _ => b.home.join(".xfstore/xsettings/Net/ThemeName").exists(),
             };
             assert!(theme_set, "{de}: остальное образа применено");
             run_revert(&b, de, "garuda-dr460nized");
-            assert_eq!(b.snapshot(), before, "{de}: профиль после «Вернуть как было» не совпал побайтно");
+            assert_eq!(
+                b.snapshot(),
+                before,
+                "{de}: профиль после «Вернуть как было» не совпал побайтно"
+            );
         }
     }
 
@@ -1717,34 +2549,85 @@ OpenGL renderer string: AMD Radeon 780M
         b.put(".gsstore/org.gnome.desktop.wm.preferences/theme", "Adwaita");
         let before = b.snapshot();
         let pkgs = Pkgs::new(&[]);
-        let (r, _) = run_apply(&b, "xfce", "garuda-dr460nized", &pkgs, &|_| true, false, &[]);
+        let (r, _) = run_apply(
+            &b,
+            "xfce",
+            "garuda-dr460nized",
+            &pkgs,
+            &|_| true,
+            false,
+            &[],
+        );
         let applied = r.unwrap();
-        assert!(!applied.notes.iter().any(|n| n.contains("switched back")), "{:?}", applied.notes);
-        let autostart = std::fs::read_to_string(b.home.join(".config/autostart/rexon-compiz.desktop")).unwrap();
+        assert!(
+            !applied.notes.iter().any(|n| n.contains("switched back")),
+            "{:?}",
+            applied.notes
+        );
+        let autostart =
+            std::fs::read_to_string(b.home.join(".config/autostart/rexon-compiz.desktop")).unwrap();
         assert!(autostart.contains("Exec=sh -c \"env -u SESSION_MANAGER compiz --replace ccp || exec xfwm4 --replace\""), "{autostart}");
         assert!(autostart.contains("OnlyShowIn=XFCE;"));
-        let gs = |k: &str| std::fs::read_to_string(b.home.join(format!(".gsstore/org.gnome.desktop.wm.preferences/{k}"))).unwrap();
+        let gs = |k: &str| {
+            std::fs::read_to_string(
+                b.home
+                    .join(format!(".gsstore/org.gnome.desktop.wm.preferences/{k}")),
+            )
+            .unwrap()
+        };
         assert_eq!(gs("theme"), "Sweet-Dark");
         assert_eq!(gs("button-layout"), "close,maximize,minimize:");
         let calls = b.calls();
-        let start = calls.find("setsid -f env -u SESSION_MANAGER compiz --replace ccp").expect("Compiz не запускался");
-        assert!(calls.find("\ncp ").is_some_and(|c| c > start), "автозапуск — только после сторожа: {calls}");
-        assert!(!calls.lines().any(|l| l.starts_with("setsid -f xfwm4")), "{calls}");
-        assert!(!b.home.join(".xfstore/xfce4-session").exists(), "сеанс xfce4-session не трогается");
+        let start = calls
+            .find("setsid -f env -u SESSION_MANAGER compiz --replace ccp")
+            .expect("Compiz не запускался");
+        assert!(
+            calls.find("\ncp ").is_some_and(|c| c > start),
+            "автозапуск — только после сторожа: {calls}"
+        );
+        assert!(
+            !calls.lines().any(|l| l.starts_with("setsid -f xfwm4")),
+            "{calls}"
+        );
+        assert!(
+            !b.home.join(".xfstore/xfce4-session").exists(),
+            "сеанс xfce4-session не трогается"
+        );
         run_revert(&b, "xfce", "garuda-dr460nized");
-        assert!(b.calls().lines().any(|l| l.starts_with("setsid -f xfwm4 --replace")), "{}", b.calls());
-        assert_eq!(b.snapshot(), before, "профиль после «Вернуть как было» не совпал побайтно");
+        assert!(
+            b.calls()
+                .lines()
+                .any(|l| l.starts_with("setsid -f xfwm4 --replace")),
+            "{}",
+            b.calls()
+        );
+        assert_eq!(
+            b.snapshot(),
+            before,
+            "профиль после «Вернуть как было» не совпал побайтно"
+        );
     }
 
     #[test]
     fn xfwm4_buttons_from_gtk_layout() {
         assert_eq!(dl::xfwm4_button_layout("close,maximize,minimize:"), "CMH|");
-        assert_eq!(dl::xfwm4_button_layout("menu:minimize,maximize,close"), "O|HMC");
+        assert_eq!(
+            dl::xfwm4_button_layout("menu:minimize,maximize,close"),
+            "O|HMC"
+        );
     }
 
     #[test]
     fn golden_steamos_on_kde() {
-        check_golden("kde", "steamos", &plasma_profile, &[("libplasma", "libplasma"), ("breeze-cursors", "breeze-cursors")]);
+        check_golden(
+            "kde",
+            "steamos",
+            &plasma_profile,
+            &[
+                ("libplasma", "libplasma"),
+                ("breeze-cursors", "breeze-cursors"),
+            ],
+        );
     }
 
     #[test]
@@ -1759,7 +2642,11 @@ OpenGL renderer string: AMD Radeon 780M
         let owner = |n: &str| (n == "libplasma").then(|| n.to_string());
         let no_repo = |_: &str| false;
         let no = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &no_repo, extension_installed: &no };
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &no_repo,
+            extension_installed: &no,
+        };
         match dl::plan(&look("steamos"), &t, &Request::default(), &probes) {
             Prepared::Refused { reason, .. } => assert!(reason.contains("icons"), "{reason}"),
             Prepared::Ready(p) => panic!("обязательные значки без пакета: {:?}", p.skipped),
@@ -1770,22 +2657,34 @@ OpenGL renderer string: AMD Radeon 780M
     fn gnome_profile(b: &Bench) {
         b.put(".gsstore/org.gnome.desktop.interface/gtk-theme", "Adwaita");
         b.put(".gsstore/org.gnome.desktop.wm.preferences/theme", "Adwaita");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
     }
 
     fn budgie_profile(b: &Bench) {
         b.put(".gsstore/org.gnome.desktop.interface/gtk-theme", "Materia");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Materia\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Materia\n",
+        );
     }
 
     fn lxqt_profile(b: &Bench) {
         b.put(".config/lxqt/lxqt.conf", "[General]\ntheme=frost\n");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
     }
 
     fn hyprland_profile(b: &Bench) {
         b.put(".config/hypr/hyprland.conf", "$mod = SUPER\n");
-        b.put(".config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Adwaita\n");
+        b.put(
+            ".config/gtk-3.0/settings.ini",
+            "[Settings]\ngtk-theme-name=Adwaita\n",
+        );
     }
 
     /// All desktops on which the «Как в дистрибутиве» block gives «Применить»
@@ -1809,11 +2708,27 @@ OpenGL renderer string: AMD Radeon 780M
         let mut out = vec![("по умолчанию".to_string(), Request::default())];
         for (key, prop) in dl::choice_properties(&lk) {
             let options = serde_json::to_value(prop).unwrap();
-            for opt in options.get("options").and_then(Value::as_array).into_iter().flatten() {
-                let Some(v) = opt.as_str().or_else(|| opt.get("value").and_then(Value::as_str)) else { continue };
+            for opt in options
+                .get("options")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Some(v) = opt
+                    .as_str()
+                    .or_else(|| opt.get("value").and_then(Value::as_str))
+                else {
+                    continue;
+                };
                 let mut values = PropValues::new();
                 values.insert(key.to_string(), Value::String(v.to_string()));
-                out.push((format!("{key}={v}"), Request { values, ..Default::default() }));
+                out.push((
+                    format!("{key}={v}"),
+                    Request {
+                        values,
+                        ..Default::default()
+                    },
+                ));
             }
         }
         out
@@ -1830,22 +2745,37 @@ OpenGL renderer string: AMD Radeon 780M
             for (choice, req) in look_requests(id) {
                 for &(de, profile) in LOOK_DESKS {
                     let tag = format!("{id}/{de}/{choice}");
-                    let b = Bench::new(&format!("matrix-{id}-{de}-{}", choice.replace(['=', ' '], "-")));
+                    let b = Bench::new(&format!(
+                        "matrix-{id}-{de}-{}",
+                        choice.replace(['=', ' '], "-")
+                    ));
                     profile(&b);
                     let before = b.snapshot();
-                    let pkgs = Pkgs::new(&[("libplasma", "libplasma"), ("breeze-cursors", "breeze-cursors")]);
+                    let pkgs = Pkgs::new(&[
+                        ("libplasma", "libplasma"),
+                        ("breeze-cursors", "breeze-cursors"),
+                    ]);
                     let t = b.target(de);
                     let owner = |n: &str| pkgs.owner(n);
                     let yes = |_: &str| true;
                     let no = |_: &str| false;
-                    let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no };
+                    let probes = Probes {
+                        owner_of: &owner,
+                        in_repos: &yes,
+                        extension_installed: &no,
+                    };
                     let plan = ready(dl::plan(&look(id), &t, &req, &probes));
                     assert!(!plan.items.is_empty(), "{tag}: в плане ни одной части");
                     for s in plan.skipped.iter().chain(&plan.covered).chain(&plan.limits) {
-                        assert!(!s.reason.trim().is_empty(), "{tag}: «{}» без причины", s.kind);
+                        assert!(
+                            !s.reason.trim().is_empty(),
+                            "{tag}: «{}» без причины",
+                            s.kind
+                        );
                     }
                     assert!(
-                        plan.skipped.iter().any(|s| s.kind == "game-session") || !plan.items.iter().any(|i| i.kind == "game-session"),
+                        plan.skipped.iter().any(|s| s.kind == "game-session")
+                            || !plan.items.iter().any(|i| i.kind == "game-session"),
                         "{tag}: игровой режим без согласия"
                     );
                     let (r, missing) = run_apply_with(&b, de, id, &req, &pkgs, &yes, false, &[]);
@@ -1855,28 +2785,50 @@ OpenGL renderer string: AMD Radeon 780M
                         assert!(missing.is_empty(), "{tag}: команды вне стенда: {missing:?}");
                     }
                     assert_ne!(b.snapshot(), before, "{tag}: ничего не применилось");
-                    assert!(dl::is_applied(id, &t.rexon_dir()), "{tag}: нет пометки «применён»");
+                    assert!(
+                        dl::is_applied(id, &t.rexon_dir()),
+                        "{tag}: нет пометки «применён»"
+                    );
 
                     let back = run_revert(&b, de, id);
-                    assert!(back.reverted && back.not_restored.is_empty(), "{tag}: {back:?}");
+                    assert!(
+                        back.reverted && back.not_restored.is_empty(),
+                        "{tag}: {back:?}"
+                    );
                     assert_eq!(back.restart_shell, de == "kde", "{tag}");
                     let after = b.snapshot();
-                    let diff: Vec<&String> =
-                        before.keys().chain(after.keys()).filter(|k| before.get(*k) != after.get(*k)).collect();
+                    let diff: Vec<&String> = before
+                        .keys()
+                        .chain(after.keys())
+                        .filter(|k| before.get(*k) != after.get(*k))
+                        .collect();
                     let shown: Vec<(String, String, String)> = diff
                         .iter()
                         .filter(|k| !k.ends_with('/'))
                         .map(|k| {
-                            let text = |m: &BTreeMap<String, Vec<u8>>| m.get(*k).map(|v| String::from_utf8_lossy(v).into_owned()).unwrap_or_else(|| "<нет>".into());
+                            let text = |m: &BTreeMap<String, Vec<u8>>| {
+                                m.get(*k)
+                                    .map(|v| String::from_utf8_lossy(v).into_owned())
+                                    .unwrap_or_else(|| "<нет>".into())
+                            };
                             (k.to_string(), text(&before), text(&after))
                         })
                         .collect();
                     assert!(diff.is_empty(), "{tag}: после «Вернуть как было» разошлось: {shown:#?}\nвозврат: {back:?}\nвызовы:\n{}", b.calls());
-                    assert!(!dl::is_applied(id, &t.rexon_dir()), "{tag}: пометка «применён» осталась");
-                    assert!(pkgs.removed.borrow().is_empty(), "{tag}: откат не снимает пакеты");
+                    assert!(
+                        !dl::is_applied(id, &t.rexon_dir()),
+                        "{tag}: пометка «применён» осталась"
+                    );
+                    assert!(
+                        pkgs.removed.borrow().is_empty(),
+                        "{tag}: откат не снимает пакеты"
+                    );
 
                     let again = run_revert(&b, de, id);
-                    assert!(!again.reverted, "{tag}: второй возврат что-то нашёл: {again:?}");
+                    assert!(
+                        !again.reverted,
+                        "{tag}: второй возврат что-то нашёл: {again:?}"
+                    );
                     assert_eq!(b.snapshot(), before, "{tag}: второй возврат тронул профиль");
                 }
             }
@@ -1892,17 +2844,47 @@ OpenGL renderer string: AMD Radeon 780M
         for &(de, _) in LOOK_DESKS {
             let b = Bench::new(&format!("game-mode-{de}"));
             let t = b.target(de);
-            let owner = |n: &str| (n == "libplasma" || n == "breeze-cursors").then(|| n.to_string());
+            let owner =
+                |n: &str| (n == "libplasma" || n == "breeze-cursors").then(|| n.to_string());
             let yes = |_: &str| true;
             let no = |_: &str| false;
-            let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no };
-            let req = Request { enable: vec!["game-session".into()], ..Default::default() };
+            let probes = Probes {
+                owner_of: &owner,
+                in_repos: &yes,
+                extension_installed: &no,
+            };
+            let req = Request {
+                enable: vec!["game-session".into()],
+                ..Default::default()
+            };
             let plan = ready(dl::plan(&look("steamos"), &t, &req, &probes));
-            assert!(!plan.skipped.iter().any(|s| s.kind == "game-session" && s.reason == dl::not_chosen_reason()), "{de}: {:?}", plan.skipped);
-            let aur: Vec<&String> = plan.aur.iter().chain(&plan.aur_build).flat_map(|a| &a.packages).collect();
+            assert!(
+                !plan
+                    .skipped
+                    .iter()
+                    .any(|s| s.kind == "game-session" && s.reason == dl::not_chosen_reason()),
+                "{de}: {:?}",
+                plan.skipped
+            );
+            let aur: Vec<&String> = plan
+                .aur
+                .iter()
+                .chain(&plan.aur_build)
+                .flat_map(|a| &a.packages)
+                .collect();
             assert!(aur.iter().all(|n| n.starts_with("aur/")), "{de}: {aur:?}");
-            assert!(!aur.iter().any(|n| n.contains("jupiter-hw-support") || n.contains("gamescope-session-cachyos")), "{de}: {aur:?}");
-            assert!(!plan.install.iter().any(|d| serde_json::to_string(d).unwrap().contains("jupiter-hw-support")), "{de}");
+            assert!(
+                !aur.iter()
+                    .any(|n| n.contains("jupiter-hw-support")
+                        || n.contains("gamescope-session-cachyos")),
+                "{de}: {aur:?}"
+            );
+            assert!(
+                !plan.install.iter().any(|d| serde_json::to_string(d)
+                    .unwrap()
+                    .contains("jupiter-hw-support")),
+                "{de}"
+            );
         }
     }
 }

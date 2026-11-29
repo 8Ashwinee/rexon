@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ruffle_core::backend::audio::{
-    AudioBackend, AudioMixer, AudioMixerProxy, DecodeError, RegisterError, SoundHandle, SoundInstanceHandle,
-    SoundStreamInfo, SoundTransform, swf,
+    AudioBackend, AudioMixer, AudioMixerProxy, DecodeError, RegisterError, SoundHandle,
+    SoundInstanceHandle, SoundStreamInfo, SoundTransform, swf,
 };
 use ruffle_core::impl_audio_mixer_backend;
 
@@ -39,12 +39,23 @@ impl Level {
     /// "the movie is silent" from "the movie plays, but is quiet right now".
     pub fn stats(&self) -> (f64, f64, u64) {
         let a = self.acc.lock().unwrap();
-        (if a.1 > 0 { (a.0 / a.1 as f64).sqrt() } else { 0.0 }, a.2, a.1)
+        (
+            if a.1 > 0 {
+                (a.0 / a.1 as f64).sqrt()
+            } else {
+                0.0
+            },
+            a.2,
+            a.1,
+        )
     }
 }
 
 fn on_stream_error(e: cpal::StreamError) {
-    rexon_core::log_warn!("wallpaper-host", "REXON-SWF-AUDIO звуковой поток сообщил об ошибке: {e}");
+    rexon_core::log_warn!(
+        "wallpaper-host",
+        "REXON-SWF-AUDIO звуковой поток сообщил об ошибке: {e}"
+    );
 }
 
 /// Open a stream on the remembered device. Moved out of `new` because it is also called when
@@ -100,15 +111,32 @@ pub struct CpalBackend {
 impl CpalBackend {
     pub fn new() -> Result<Self, String> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("no default output device")?;
+        let device = host
+            .default_output_device()
+            .ok_or("no default output device")?;
         let supported = device.default_output_config().map_err(|e| e.to_string())?;
         let format = supported.sample_format();
         let config: cpal::StreamConfig = supported.into();
         let mixer = AudioMixer::new(config.channels as u8, config.sample_rate);
         let level = Arc::new(Level::default());
         let stream = open_stream(&device, &config, format, mixer.proxy(), level.clone())?;
-        let desc = format!("host {:?}, {} ch, {} Hz, {:?}", host.id(), config.channels, config.sample_rate, format);
-        Ok(Self { mixer, device, config, format, stream: Some(stream), level, desc, reopen_failed: false })
+        let desc = format!(
+            "host {:?}, {} ch, {} Hz, {:?}",
+            host.id(),
+            config.channels,
+            config.sample_rate,
+            format
+        );
+        Ok(Self {
+            mixer,
+            device,
+            config,
+            format,
+            stream: Some(stream),
+            level,
+            desc,
+            reopen_failed: false,
+        })
     }
 }
 
@@ -123,11 +151,20 @@ impl AudioBackend for CpalBackend {
         if self.reopen_failed {
             return;
         }
-        match open_stream(&self.device, &self.config, self.format, self.mixer.proxy(), self.level.clone()) {
+        match open_stream(
+            &self.device,
+            &self.config,
+            self.format,
+            self.mixer.proxy(),
+            self.level.clone(),
+        ) {
             Ok(stream) => self.stream = Some(stream),
             Err(e) => {
                 self.reopen_failed = true;
-                rexon_core::log_warn!("wallpaper-host", "REXON-SWF-AUDIO звуковой выход не открылся заново ({e}) — дальше без звука");
+                rexon_core::log_warn!(
+                    "wallpaper-host",
+                    "REXON-SWF-AUDIO звуковой выход не открылся заново ({e}) — дальше без звука"
+                );
             }
         }
     }
@@ -146,7 +183,9 @@ pub(crate) struct ProbeBackend {
 
 impl ProbeBackend {
     pub(crate) fn new(channels: u8, rate: u32) -> Self {
-        Self { mixer: AudioMixer::new(channels, rate) }
+        Self {
+            mixer: AudioMixer::new(channels, rate),
+        }
     }
     pub(crate) fn proxy(&self) -> AudioMixerProxy {
         self.mixer.proxy()

@@ -117,7 +117,11 @@ impl Rgb {
 
     /// Mix: `t = 0` — this color, `t = 1` — `other`.
     pub fn mix(self, other: Rgb, t: f64) -> Rgb {
-        let m = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * t).round().clamp(0.0, 255.0) as u8;
+        let m = |a: u8, b: u8| {
+            (a as f64 + (b as f64 - a as f64) * t)
+                .round()
+                .clamp(0.0, 255.0) as u8
+        };
         Rgb(m(self.0, other.0), m(self.1, other.1), m(self.2, other.2))
     }
 
@@ -254,7 +258,11 @@ fn kde_groups(text: &str) -> BTreeMap<String, BTreeMap<String, String>> {
 /// `None` — the text has no window colors (the scheme was never applied).
 pub fn palette_from_kde(text: &str) -> Option<Palette> {
     let g = kde_groups(text);
-    let c = |group: &str, key: &str| g.get(group).and_then(|m| m.get(key)).and_then(|v| Rgb::parse(v));
+    let c = |group: &str, key: &str| {
+        g.get(group)
+            .and_then(|m| m.get(key))
+            .and_then(|v| Rgb::parse(v))
+    };
     let surface = c("Colors:Window", "BackgroundNormal")?;
     let on_surface = c("Colors:Window", "ForegroundNormal")?;
     // Accent: `AccentColor` (Plasma 6, «custom accent color») outranks
@@ -269,7 +277,8 @@ pub fn palette_from_kde(text: &str) -> Option<Palette> {
             "on_surface" => Some(on_surface),
             "primary" => Some(primary),
             "on_primary" => Some(on_primary),
-            "secondary" => c("Colors:View", "DecorationFocus").filter(|x| *x != primary)
+            "secondary" => c("Colors:View", "DecorationFocus")
+                .filter(|x| *x != primary)
                 .or_else(|| c("Colors:Window", "ForegroundLink")),
             "tertiary" => c("Colors:Window", "ForegroundVisited"),
             "error" => c("Colors:Window", "ForegroundNegative"),
@@ -296,9 +305,21 @@ pub fn kde_scheme_text(p: &Palette, id: &str, name: &str) -> String {
     let alt = p.surface_variant;
     let inactive = p.on_surface_variant;
     let accent = p.primary;
-    let view_bg = if p.dark { bg.mix(BLACK, 0.12) } else { bg.mix(Rgb(255, 255, 255), 0.5) };
-    let positive = if p.dark { Rgb(0x27, 0xae, 0x60) } else { Rgb(0x1e, 0x8f, 0x4e) };
-    let neutral = if p.dark { Rgb(0xf6, 0x74, 0x00) } else { Rgb(0xc8, 0x5c, 0x00) };
+    let view_bg = if p.dark {
+        bg.mix(BLACK, 0.12)
+    } else {
+        bg.mix(Rgb(255, 255, 255), 0.5)
+    };
+    let positive = if p.dark {
+        Rgb(0x27, 0xae, 0x60)
+    } else {
+        Rgb(0x1e, 0x8f, 0x4e)
+    };
+    let neutral = if p.dark {
+        Rgb(0xf6, 0x74, 0x00)
+    } else {
+        Rgb(0xc8, 0x5c, 0x00)
+    };
     let group = |name: &str, back: Rgb, back_alt: Rgb, front: Rgb| {
         format!(
             "[{name}]\nBackgroundAlternate={}\nBackgroundNormal={}\nDecorationFocus={}\n\
@@ -402,7 +423,10 @@ pub fn palette_from_noctalia(json: &str, dark: bool) -> Option<Palette> {
                 key.push_str(ch.as_str());
             }
         }
-        variant.get(&key).and_then(Value::as_str).and_then(Rgb::parse)
+        variant
+            .get(&key)
+            .and_then(Value::as_str)
+            .and_then(Rgb::parse)
     };
     Palette::from_roles(Some(dark), get)
 }
@@ -413,7 +437,9 @@ pub fn palette_from_dms_theme(json: &str, dark: bool) -> Option<Palette> {
     let v: Value = serde_json::from_str(json).ok()?;
     let mode = if dark { "dark" } else { "light" };
     let colors = if v.get("dark").is_some() || v.get("light").is_some() {
-        v.get(mode).or_else(|| v.get("dark")).or_else(|| v.get("light"))?
+        v.get(mode)
+            .or_else(|| v.get("dark"))
+            .or_else(|| v.get("light"))?
     } else {
         &v
     };
@@ -607,7 +633,9 @@ impl PaletteHome {
     }
 
     pub fn noctalia_palette_file(&self, name: &str) -> PathBuf {
-        self.noctalia_config_dir().join("palettes").join(format!("{name}.json"))
+        self.noctalia_config_dir()
+            .join("palettes")
+            .join(format!("{name}.json"))
     }
 
     pub fn dms_settings_file(&self) -> PathBuf {
@@ -628,10 +656,12 @@ impl PaletteHome {
         self.state().join("rexon/shell-palette.json")
     }
     pub fn bridge_template_file(&self) -> PathBuf {
-        self.state().join("rexon/shell-palette/noctalia-bridge.json.in")
+        self.state()
+            .join("rexon/shell-palette/noctalia-bridge.json.in")
     }
     pub fn bridge_output_file(&self) -> PathBuf {
-        self.state().join("rexon/shell-palette/noctalia-colors.json")
+        self.state()
+            .join("rexon/shell-palette/noctalia-colors.json")
     }
 
     pub fn kdeglobals(&self) -> PathBuf {
@@ -642,7 +672,9 @@ impl PaletteHome {
         self.state()
     }
     pub fn color_scheme_file(&self, id: &str) -> PathBuf {
-        self.data().join("color-schemes").join(format!("{id}.colors"))
+        self.data()
+            .join("color-schemes")
+            .join(format!("{id}.colors"))
     }
 }
 
@@ -650,7 +682,10 @@ impl PaletteHome {
 /// wallpapers (`*.rexon-backup`): copies of two edits of one file must not
 /// overwrite each other.
 pub fn backup_path(file: &Path) -> PathBuf {
-    let mut name = file.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    let mut name = file
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
     name.push(".rexon-palette-backup");
     file.with_file_name(name)
 }
@@ -721,10 +756,15 @@ fn toml_line_key(line: &str) -> Option<&str> {
 /// An empty name is the root (before the first header).
 fn toml_table_span(lines: &[&str], table: &str) -> Option<(Option<usize>, usize)> {
     if table.is_empty() {
-        let end = lines.iter().position(|l| toml_header(l).is_some()).unwrap_or(lines.len());
+        let end = lines
+            .iter()
+            .position(|l| toml_header(l).is_some())
+            .unwrap_or(lines.len());
         return Some((None, end));
     }
-    let start = lines.iter().position(|l| toml_header(l).as_deref() == Some(table))?;
+    let start = lines
+        .iter()
+        .position(|l| toml_header(l).as_deref() == Some(table))?;
     let end = lines[start + 1..]
         .iter()
         .position(|l| toml_header(l).is_some() || l.trim_start().starts_with("[["))
@@ -750,7 +790,9 @@ pub fn toml_key_line(text: &str, table: &str, key: &str) -> Option<String> {
 pub fn toml_set_line(text: &str, table: &str, key: &str, line: Option<&str>) -> String {
     let lines = lines_keep_ends(text);
     let Some((head, end)) = toml_table_span(&lines, table) else {
-        let Some(line) = line else { return text.to_string() };
+        let Some(line) = line else {
+            return text.to_string();
+        };
         let mut out = text.to_string();
         if !out.is_empty() && !out.ends_with('\n') {
             out.push('\n');
@@ -816,7 +858,8 @@ fn toml_drop_empty_table(text: &str, table: &str) -> String {
 }
 
 fn toml_parse(text: &str) -> Result<toml::Table, EditError> {
-    text.parse::<toml::Table>().map_err(|e| EditError::Unparsable(e.to_string()))
+    text.parse::<toml::Table>()
+        .map_err(|e| EditError::Unparsable(e.to_string()))
 }
 
 /// Value at path `a.b.c` in a parsed table.
@@ -835,8 +878,12 @@ fn toml_put(root: &mut toml::Table, table: &str, key: &str, value: Option<toml::
     let mut cur = root;
     if !table.is_empty() {
         for part in table.split('.') {
-            let entry = cur.entry(part.to_string()).or_insert_with(|| toml::Value::Table(toml::Table::new()));
-            let Some(t) = entry.as_table_mut() else { return };
+            let entry = cur
+                .entry(part.to_string())
+                .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+            let Some(t) = entry.as_table_mut() else {
+                return;
+            };
             cur = t;
         }
     }
@@ -891,7 +938,11 @@ pub struct TomlEdit {
 /// Apply edits to the text and verify by parsing: the new file must
 /// differ from the old one in EXACTLY these keys. `drop_tables` — tables
 /// to remove if they became empty (Rexon created them).
-pub fn toml_apply(text: &str, edits: &[TomlEdit], drop_tables: &[String]) -> Result<String, EditError> {
+pub fn toml_apply(
+    text: &str,
+    edits: &[TomlEdit],
+    drop_tables: &[String],
+) -> Result<String, EditError> {
     let before = toml_parse(text)?;
     let mut out = text.to_string();
     let mut expected = before.clone();
@@ -900,7 +951,11 @@ pub fn toml_apply(text: &str, edits: &[TomlEdit], drop_tables: &[String]) -> Res
         let value = match &e.line {
             Some(line) => {
                 let one = toml_parse(line)?;
-                Some(one.get(&e.key).cloned().ok_or_else(|| EditError::Unexpected(line.clone()))?)
+                Some(
+                    one.get(&e.key)
+                        .cloned()
+                        .ok_or_else(|| EditError::Unexpected(line.clone()))?,
+                )
             }
             None => None,
         };
@@ -969,7 +1024,8 @@ fn value_end(b: &[u8], i: usize) -> Option<usize> {
         }
         _ => {
             let mut j = i;
-            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r')
+            {
                 j += 1;
             }
             Some(j)
@@ -1009,7 +1065,12 @@ fn json_members(text: &str) -> Option<(usize, Vec<Member>, usize)> {
         }
         let vs = skip_ws(b, colon + 1);
         let ve = value_end(b, vs)?;
-        out.push(Member { key, key_start: i, value_start: vs, value_end: ve });
+        out.push(Member {
+            key,
+            key_start: i,
+            value_start: vs,
+            value_end: ve,
+        });
         let next = skip_ws(b, ve);
         match b.get(next) {
             Some(b',') => i = skip_ws(b, next + 1),
@@ -1033,7 +1094,8 @@ pub fn json_member_raw(text: &str, key: &str) -> Option<String> {
 /// without touching the rest of the text. A new member goes at the end of the object, indented
 /// like the first one.
 pub fn json_set_member(text: &str, key: &str, raw: Option<&str>) -> Result<String, EditError> {
-    let before: Value = serde_json::from_str(text).map_err(|e| EditError::Unparsable(e.to_string()))?;
+    let before: Value =
+        serde_json::from_str(text).map_err(|e| EditError::Unparsable(e.to_string()))?;
     let Value::Object(mut expected) = before else {
         return Err(EditError::Unparsable("not a JSON object".to_string()));
     };
@@ -1051,38 +1113,65 @@ pub fn json_set_member(text: &str, key: &str, raw: Option<&str>) -> Result<Strin
                 format!("{}{}", &text[..open + 1], &text[close..])
             } else if i + 1 < members.len() {
                 // Eat «key … value, » up to the start of the next key.
-                format!("{}{}", &text[..m.key_start], &text[members[i + 1].key_start..])
+                format!(
+                    "{}{}",
+                    &text[..m.key_start],
+                    &text[members[i + 1].key_start..]
+                )
             } else {
                 // The last one: eat from the end of the previous value.
-                format!("{}{}", &text[..members[i - 1].value_end], &text[m.value_end..])
+                format!(
+                    "{}{}",
+                    &text[..members[i - 1].value_end],
+                    &text[m.value_end..]
+                )
             }
         }
         (None, Some(v)) => {
             let key_json = serde_json::to_string(key).unwrap_or_default();
             if let Some(last) = members.last() {
                 let first = &members[0];
-                let indent_start = text[..first.key_start].rfind('\n').map(|p| p + 1).unwrap_or(first.key_start);
+                let indent_start = text[..first.key_start]
+                    .rfind('\n')
+                    .map(|p| p + 1)
+                    .unwrap_or(first.key_start);
                 let indent = &text[indent_start..first.key_start];
-                let sep = if text[..first.key_start].contains('\n') { format!("\n{indent}") } else { " ".to_string() };
-                format!("{},{sep}{key_json}: {v}{}", &text[..last.value_end], &text[last.value_end..])
+                let sep = if text[..first.key_start].contains('\n') {
+                    format!("\n{indent}")
+                } else {
+                    " ".to_string()
+                };
+                format!(
+                    "{},{sep}{key_json}: {v}{}",
+                    &text[..last.value_end],
+                    &text[last.value_end..]
+                )
             } else {
-                format!("{}\n  {key_json}: {v}\n{}", &text[..open + 1], &text[close..])
+                format!(
+                    "{}\n  {key_json}: {v}\n{}",
+                    &text[..open + 1],
+                    &text[close..]
+                )
             }
         }
         (None, None) => text.to_string(),
     };
     match raw {
         Some(v) => {
-            let value: Value = serde_json::from_str(v).map_err(|e| EditError::Unexpected(e.to_string()))?;
+            let value: Value =
+                serde_json::from_str(v).map_err(|e| EditError::Unexpected(e.to_string()))?;
             expected.insert(key.to_string(), value);
         }
         None => {
             expected.remove(key);
         }
     }
-    let after: Value = serde_json::from_str(&out).map_err(|e| EditError::Unexpected(e.to_string()))?;
+    let after: Value =
+        serde_json::from_str(&out).map_err(|e| EditError::Unexpected(e.to_string()))?;
     if after != Value::Object(expected) {
-        return Err(EditError::Unexpected("the member did not change as intended".to_string()));
+        return Err(EditError::Unexpected(
+            "the member did not change as intended".to_string(),
+        ));
     }
     Ok(out)
 }
@@ -1275,14 +1364,17 @@ fn apply_changes(
             FileChange::Json(members) => {
                 let mut text = current.clone().unwrap_or_else(|| "{}\n".to_string());
                 for (k, v) in members {
-                    text = json_set_member(&text, k, Some(v)).map_err(|e| edit_refused(shell, path, e.reason()))?;
+                    text = json_set_member(&text, k, Some(v))
+                        .map_err(|e| edit_refused(shell, path, e.reason()))?;
                 }
                 text
             }
         };
         planned.push((path.clone(), current, new_text, change.clone()));
     }
-    let any = planned.iter().any(|(_, cur, new, _)| cur.as_deref() != Some(new.as_str()));
+    let any = planned
+        .iter()
+        .any(|(_, cur, new, _)| cur.as_deref() != Some(new.as_str()));
     if !any {
         return Ok(false);
     }
@@ -1325,7 +1417,9 @@ fn apply_changes(
                         });
                     }
                     let lines = lines_keep_ends(&base);
-                    if toml_table_span(&lines, &e.table).is_none() && !fm.created_tables.contains(&e.table) {
+                    if toml_table_span(&lines, &e.table).is_none()
+                        && !fm.created_tables.contains(&e.table)
+                    {
                         fm.created_tables.push(e.table.clone());
                     }
                 }
@@ -1437,7 +1531,11 @@ pub fn current_scheme_name(home: &PaletteHome) -> Option<String> {
         .cloned()
 }
 
-fn push_changes(shell: DesktopShell, p: &Palette, home: &PaletteHome) -> Vec<(PathBuf, FileChange)> {
+fn push_changes(
+    shell: DesktopShell,
+    p: &Palette,
+    home: &PaletteHome,
+) -> Vec<(PathBuf, FileChange)> {
     let mode = if p.dark { "dark" } else { "light" };
     match shell {
         DesktopShell::Noctalia => {
@@ -1481,7 +1579,11 @@ fn push_changes(shell: DesktopShell, p: &Palette, home: &PaletteHome) -> Vec<(Pa
                 ("currentThemeCategory", "custom".to_string()),
                 ("customThemeFile", theme.to_string_lossy().to_string()),
             ] {
-                if json_file_value(&settings, k).as_ref().and_then(Value::as_str) != Some(v.as_str()) {
+                if json_file_value(&settings, k)
+                    .as_ref()
+                    .and_then(Value::as_str)
+                    != Some(v.as_str())
+                {
                     members.push((k.to_string(), s(&v)));
                 }
             }
@@ -1502,7 +1604,11 @@ fn push_changes(shell: DesktopShell, p: &Palette, home: &PaletteHome) -> Vec<(Pa
 
 /// Pass the palette to the shell. `Ok(text)` — the result for the person (including
 /// «nothing to change»), `Err(text)` — a refusal.
-pub fn push_palette(shell: DesktopShell, p: &Palette, home: &PaletteHome) -> Result<String, String> {
+pub fn push_palette(
+    shell: DesktopShell,
+    p: &Palette,
+    home: &PaletteHome,
+) -> Result<String, String> {
     let changed = apply_changes(home, shell, &push_changes(shell, p, home))?;
     if !changed {
         return Ok(trf(
@@ -1511,7 +1617,11 @@ pub fn push_palette(shell: DesktopShell, p: &Palette, home: &PaletteHome) -> Res
             &[&shell.label()],
         ));
     }
-    let mode = if p.dark { crate::i18n::trc("theme mode", "dark") } else { crate::i18n::trc("theme mode", "light") };
+    let mode = if p.dark {
+        crate::i18n::trc("theme mode", "dark")
+    } else {
+        crate::i18n::trc("theme mode", "light")
+    };
     Ok(trf(
         // TRANSLATORS: %1 is the shell name, %2 is “dark” or “light”.
         "Palette passed to %1. The shell's mode is set to %2, the same as the color scheme, so the two no longer fight over the dark/light setting of applications.",
@@ -1578,7 +1688,10 @@ pub fn shell_palette(shell: DesktopShell, home: &PaletteHome) -> Result<Palette,
                 let file = json_file_value(&settings, "customThemeFile")
                     .and_then(|v| v.as_str().map(str::to_string))
                     .unwrap_or_default();
-                let file = file.strip_prefix("~/").map(|r| format!("{}/{r}", home.home)).unwrap_or(file);
+                let file = file
+                    .strip_prefix("~/")
+                    .map(|r| format!("{}/{r}", home.home))
+                    .unwrap_or(file);
                 if let Some(p) = std::fs::read_to_string(&file)
                     .ok()
                     .and_then(|t| palette_from_dms_theme(&t, dark))
@@ -1625,10 +1738,17 @@ pub fn connect_bridge(home: &PaletteHome) -> Result<(), String> {
     ] {
         let line = toml_string_line(key, &path.to_string_lossy());
         if toml_key_line(&current, &table, key).as_deref() != Some(line.as_str()) {
-            edits.push(TomlEdit { table: table.clone(), key: key.into(), line: Some(line) });
+            edits.push(TomlEdit {
+                table: table.clone(),
+                key: key.into(),
+                line: Some(line),
+            });
         }
     }
-    let mut changes = vec![(home.bridge_template_file(), FileChange::Own(noctalia_bridge_template()))];
+    let mut changes = vec![(
+        home.bridge_template_file(),
+        FileChange::Own(noctalia_bridge_template()),
+    )];
     if !edits.is_empty() {
         changes.push((state, FileChange::Toml(edits)));
     }
@@ -1657,13 +1777,21 @@ pub fn shell_scheme_file(home: &PaletteHome, p: &Palette) -> Option<(String, Pat
             if std::fs::read_to_string(&path).ok().as_deref() == Some(text.as_str()) {
                 return None;
             }
-            let other = SHELL_SCHEME_IDS.iter().find(|s| **s != cur).copied().unwrap_or(SHELL_SCHEME_IDS[0]);
+            let other = SHELL_SCHEME_IDS
+                .iter()
+                .find(|s| **s != cur)
+                .copied()
+                .unwrap_or(SHELL_SCHEME_IDS[0]);
             let path = home.color_scheme_file(other);
             return Some((other.to_string(), path, kde_scheme_text(p, other, &name)));
         }
     }
     let id = SHELL_SCHEME_IDS[0];
-    Some((id.to_string(), home.color_scheme_file(id), kde_scheme_text(p, id, &name)))
+    Some((
+        id.to_string(),
+        home.color_scheme_file(id),
+        kde_scheme_text(p, id, &name),
+    ))
 }
 
 /// Write the scheme with the shell's colors and remember which one was set before us
@@ -1742,7 +1870,11 @@ fn revert_file(fm: &FileMemo) -> Result<Option<String>, String> {
             let edits: Vec<TomlEdit> = fm
                 .keys
                 .iter()
-                .map(|k| TomlEdit { table: k.table.clone(), key: k.key.clone(), line: k.prev.clone() })
+                .map(|k| TomlEdit {
+                    table: k.table.clone(),
+                    key: k.key.clone(),
+                    line: k.prev.clone(),
+                })
                 .collect();
             match toml_apply(&current, &edits, &fm.created_tables) {
                 Ok(text) => {
@@ -1900,7 +2032,10 @@ pub fn palette_banner(detected: Option<DesktopShell>, home: &PaletteHome) -> Pal
         visible: true,
         shell: shell.as_str().to_string(),
         text,
-        lead: memo.lead.map(|l| l.as_str().to_string()).unwrap_or_default(),
+        lead: memo
+            .lead
+            .map(|l| l.as_str().to_string())
+            .unwrap_or_default(),
         lead_caption: tr("Palette led by:"),
         // TRANSLATORS: choice chip after “Palette led by:”.
         lead_rexon_label: crate::i18n::trc("palette lead", "Rexon"),
@@ -1952,7 +2087,9 @@ pub fn after_scheme_applied(detected: Option<DesktopShell>, home: &PaletteHome) 
 /// (`desktop_shell::LiveFacts`): the session directory, `/proc` of our own
 /// user and our own environment, without external processes.
 pub fn live_detect() -> Option<DesktopShell> {
-    crate::desktop_shell::LiveFacts::collect().detect().map(|d| d.shell)
+    crate::desktop_shell::LiveFacts::collect()
+        .detect()
+        .map(|d| d.shell)
 }
 
 /// The bar from the live session.
@@ -1967,8 +2104,12 @@ fn no_shell_msg() -> String {
 
 /// «Pass Palette to Shell».
 pub fn push_flow(shell: Option<DesktopShell>, home: &PaletteHome) -> (bool, String) {
-    let Some(shell) = shell else { return (false, no_shell_msg()) };
-    let Some(p) = current_rexon_palette(home) else { return (false, no_rexon_palette_msg()) };
+    let Some(shell) = shell else {
+        return (false, no_shell_msg());
+    };
+    let Some(p) = current_rexon_palette(home) else {
+        return (false, no_rexon_palette_msg());
+    };
     match push_palette(shell, &p, home) {
         Ok(m) => (true, m),
         Err(m) => (false, m),
@@ -1986,9 +2127,14 @@ pub fn pull_flow(
     wait_ms: u64,
     apply: &mut dyn FnMut(&str) -> (bool, String),
 ) -> (bool, String) {
-    let Some(shell) = shell else { return (false, no_shell_msg()) };
+    let Some(shell) = shell else {
+        return (false, no_shell_msg());
+    };
     let mut got = shell_palette(shell, home);
-    if matches!(got, Err(PullError::NeedsBridge) | Err(PullError::BridgePending)) {
+    if matches!(
+        got,
+        Err(PullError::NeedsBridge) | Err(PullError::BridgePending)
+    ) {
         if got == Err(PullError::NeedsBridge) {
             if let Err(m) = connect_bridge(home) {
                 return (false, m);
@@ -2026,7 +2172,10 @@ pub fn pull_flow(
 }
 
 /// «Return as It Was»: the shell's files, then the environment's previous scheme.
-pub fn revert_flow(home: &PaletteHome, apply: &mut dyn FnMut(&str) -> (bool, String)) -> (bool, String) {
+pub fn revert_flow(
+    home: &PaletteHome,
+    apply: &mut dyn FnMut(&str) -> (bool, String),
+) -> (bool, String) {
     let out = match revert(home) {
         Ok(o) => o,
         Err(e) => return (false, e),
@@ -2204,10 +2353,18 @@ pub struct IniEdit {
 
 impl IniEdit {
     fn set(group: &str, key: &str, value: impl Into<String>) -> IniEdit {
-        IniEdit { group: group.to_string(), key: key.to_string(), value: Some(value.into()) }
+        IniEdit {
+            group: group.to_string(),
+            key: key.to_string(),
+            value: Some(value.into()),
+        }
     }
     fn unset(group: &str, key: &str) -> IniEdit {
-        IniEdit { group: group.to_string(), key: key.to_string(), value: None }
+        IniEdit {
+            group: group.to_string(),
+            key: key.to_string(),
+            value: None,
+        }
     }
 }
 
@@ -2233,12 +2390,23 @@ fn ini_line_key(line: &str) -> Option<&str> {
 }
 
 fn ini_sections(text: &str) -> Vec<IniSection> {
-    let mut out = vec![IniSection { name: None, header: String::new(), lines: Vec::new() }];
+    let mut out = vec![IniSection {
+        name: None,
+        header: String::new(),
+        lines: Vec::new(),
+    }];
     for line in text.lines() {
         if let Some(name) = ini_header_name(line) {
-            out.push(IniSection { name: Some(name), header: line.to_string(), lines: Vec::new() });
+            out.push(IniSection {
+                name: Some(name),
+                header: line.to_string(),
+                lines: Vec::new(),
+            });
         } else {
-            out.last_mut().expect("есть хотя бы преамбула").lines.push(line.to_string());
+            out.last_mut()
+                .expect("есть хотя бы преамбула")
+                .lines
+                .push(line.to_string());
         }
     }
     out
@@ -2299,7 +2467,9 @@ fn ini_keys(text: &str, group: &str) -> Vec<String> {
 pub fn ini_apply(text: Option<&str>, edits: &[IniEdit]) -> String {
     let mut sections = ini_sections(text.unwrap_or_default());
     for e in edits {
-        let pos = sections.iter().position(|s| s.name.as_deref() == Some(e.group.as_str()));
+        let pos = sections
+            .iter()
+            .position(|s| s.name.as_deref() == Some(e.group.as_str()));
         match (&e.value, pos) {
             (Some(v), Some(i)) => {
                 let line = format!("{}={v}", e.key);
@@ -2317,14 +2487,20 @@ pub fn ini_apply(text: Option<&str>, edits: &[IniEdit]) -> String {
                     true
                 });
                 if !replaced {
-                    let at = s.lines.iter().rposition(|l| !l.trim().is_empty()).map(|p| p + 1).unwrap_or(0);
+                    let at = s
+                        .lines
+                        .iter()
+                        .rposition(|l| !l.trim().is_empty())
+                        .map(|p| p + 1)
+                        .unwrap_or(0);
                     s.lines.insert(at, line);
                 }
             }
             (Some(v), None) => {
                 // Separate the new group from the previous one with an empty line.
                 if let Some(last) = sections.last_mut() {
-                    let has_text = last.name.is_some() || last.lines.iter().any(|l| !l.trim().is_empty());
+                    let has_text =
+                        last.name.is_some() || last.lines.iter().any(|l| !l.trim().is_empty());
                     if has_text && last.lines.last().is_none_or(|l| !l.trim().is_empty()) {
                         last.lines.push(String::new());
                     }
@@ -2386,7 +2562,9 @@ struct SchemeColors {
 
 impl SchemeColors {
     fn new(text: &str) -> SchemeColors {
-        SchemeColors { groups: kde_groups(text) }
+        SchemeColors {
+            groups: kde_groups(text),
+        }
     }
     fn raw(&self, group: &str, key: &str) -> Option<&String> {
         self.groups.get(group).and_then(|m| m.get(key))
@@ -2405,7 +2583,10 @@ impl SchemeColors {
     /// a scheme without its own header).
     fn header(&self, key: &str, inactive: bool) -> Rgb {
         if inactive {
-            if let Some(c) = self.raw("Colors:Header][Inactive", key).and_then(|v| Rgb::parse(v)) {
+            if let Some(c) = self
+                .raw("Colors:Header][Inactive", key)
+                .and_then(|v| Rgb::parse(v))
+            {
                 return c;
             }
         }
@@ -2419,7 +2600,10 @@ impl SchemeColors {
     /// the «toward background» contrast effect; KDE's default is 0.65).
     fn disabled_fade(&self) -> f64 {
         let g = "ColorEffects:Disabled";
-        let effect = self.raw(g, "ContrastEffect").and_then(|v| v.parse::<i32>().ok()).unwrap_or(1);
+        let effect = self
+            .raw(g, "ContrastEffect")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(1);
         if effect == 0 {
             return 0.0;
         }
@@ -2443,7 +2627,13 @@ fn kcolor(c: Rgb) -> String {
 /// in meaning it is the same («default»), but without empty values.
 /// The accent color (`[General] AccentColor`) is not mixed in here — it is
 /// added by [`crate::accent::scheme_accent_edits`] in [`plan_scheme_layer`].
-pub fn scheme_kdeglobals_edits(kdeglobals: &str, scheme_text: &str, id: &str, hash: &str, pin: bool) -> Vec<IniEdit> {
+pub fn scheme_kdeglobals_edits(
+    kdeglobals: &str,
+    scheme_text: &str,
+    id: &str,
+    hash: &str,
+    pin: bool,
+) -> Vec<IniEdit> {
     let s = SchemeColors::new(scheme_text);
     let mut edits = Vec::new();
     for set in SCHEME_COLOR_SETS {
@@ -2464,7 +2654,11 @@ pub fn scheme_kdeglobals_edits(kdeglobals: &str, scheme_text: &str, id: &str, ha
         if s.has_group(&inactive) {
             for key in SCHEME_COLOR_KEYS {
                 // Plasma takes the inactive title from the window background.
-                let src = if *set == "Colors:Header" { s.raw("Colors:Window", key) } else { s.raw(&inactive, key) };
+                let src = if *set == "Colors:Header" {
+                    s.raw("Colors:Window", key)
+                } else {
+                    s.raw(&inactive, key)
+                };
                 if let Some(v) = src {
                     edits.push(IniEdit::set(&inactive, key, v.clone()));
                 }
@@ -2485,9 +2679,17 @@ pub fn scheme_kdeglobals_edits(kdeglobals: &str, scheme_text: &str, id: &str, ha
     edits.push(IniEdit::set(
         "KDE",
         "frameContrast",
-        s.raw("KDE", "frameContrast").cloned().unwrap_or_else(|| "0.2".to_string()),
+        s.raw("KDE", "frameContrast")
+            .cloned()
+            .unwrap_or_else(|| "0.2".to_string()),
     ));
-    edits.push(IniEdit::set("KDE", "contrast", s.raw("KDE", "contrast").cloned().unwrap_or_else(|| "7".to_string())));
+    edits.push(IniEdit::set(
+        "KDE",
+        "contrast",
+        s.raw("KDE", "contrast")
+            .cloned()
+            .unwrap_or_else(|| "7".to_string()),
+    ));
     for group in SCHEME_EFFECT_GROUPS {
         for key in SCHEME_EFFECT_KEYS {
             edits.push(match s.raw(group, key) {
@@ -2514,7 +2716,13 @@ fn qt_palette_roles(s: &SchemeColors, disabled: bool) -> Vec<Rgb> {
     let view = s.color("View", "BackgroundNormal");
     let button = s.color("Button", "BackgroundNormal");
     let selection = s.color("Selection", "BackgroundNormal");
-    let tooltip = |k: &str| if s.has_group("Colors:Tooltip") { s.color("Tooltip", k) } else { s.color("Window", k) };
+    let tooltip = |k: &str| {
+        if s.has_group("Colors:Tooltip") {
+            s.color("Tooltip", k)
+        } else {
+            s.color("Window", k)
+        }
+    };
     let fade = if disabled { s.disabled_fade() } else { 0.0 };
     let fg = |c: Rgb, bg: Rgb| if fade > 0.0 { c.mix(bg, fade) } else { c };
     let white = Rgb(255, 255, 255);
@@ -2549,7 +2757,13 @@ fn qt_palette_roles(s: &SchemeColors, disabled: bool) -> Vec<Rgb> {
 /// the standard KDE schemes look too: their inactive effect is turned off).
 pub fn qtct_palette_text(scheme_text: &str) -> String {
     let s = SchemeColors::new(scheme_text);
-    let list = |roles: Vec<Rgb>| roles.iter().map(|c| format!("#ff{}", &c.hex()[1..])).collect::<Vec<_>>().join(", ");
+    let list = |roles: Vec<Rgb>| {
+        roles
+            .iter()
+            .map(|c| format!("#ff{}", &c.hex()[1..]))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let active = list(qt_palette_roles(&s, false));
     let disabled = list(qt_palette_roles(&s, true));
     format!(
@@ -2560,14 +2774,23 @@ pub fn qtct_palette_text(scheme_text: &str) -> String {
 /// Edits of `lxqt.conf [Palette]` — LXQt's native palette.
 pub fn lxqt_palette_edits(scheme_text: &str) -> Vec<IniEdit> {
     let s = SchemeColors::new(scheme_text);
-    let tooltip = |k: &str| if s.has_group("Colors:Tooltip") { s.color("Tooltip", k) } else { s.color("Window", k) };
+    let tooltip = |k: &str| {
+        if s.has_group("Colors:Tooltip") {
+            s.color("Tooltip", k)
+        } else {
+            s.color("Window", k)
+        }
+    };
     [
         ("window_color", s.color("Window", "BackgroundNormal")),
         ("base_color", s.color("View", "BackgroundNormal")),
         ("highlight_color", s.color("Selection", "BackgroundNormal")),
         ("window_text_color", s.color("Window", "ForegroundNormal")),
         ("text_color", s.color("View", "ForegroundNormal")),
-        ("highlighted_text_color", s.color("Selection", "ForegroundNormal")),
+        (
+            "highlighted_text_color",
+            s.color("Selection", "ForegroundNormal"),
+        ),
         ("link_color", s.color("View", "ForegroundLink")),
         ("link_visited_color", s.color("View", "ForegroundVisited")),
         ("tooltip_base_color", tooltip("BackgroundNormal")),
@@ -2581,7 +2804,10 @@ pub fn lxqt_palette_edits(scheme_text: &str) -> Vec<IniEdit> {
 /// SHA-1 of the scheme file as a hex string — `[General] ColorSchemeHash`.
 pub fn scheme_hash(bytes: &[u8]) -> String {
     use sha1::{Digest, Sha1};
-    Sha1::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha1::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 // ── Environment and plan ───────────────────────────────────────────────────
@@ -2634,11 +2860,17 @@ impl SchemeCtx {
         SchemeCtx {
             de_id: de_id.to_string(),
             home: PaletteHome::live(),
-            data_dirs: dirs.split(':').filter(|d| !d.is_empty()).map(str::to_string).collect(),
+            data_dirs: dirs
+                .split(':')
+                .filter(|d| !d.is_empty())
+                .map(str::to_string)
+                .collect(),
             session_platform_theme: std::env::var("QT_QPA_PLATFORMTHEME").unwrap_or_default(),
             qt_desktop_installed: {
                 let path = std::env::var("PATH").ok();
-                crate::themes::own_qt_desktop_installed(&|b| crate::utils::which(b, path.as_deref()).is_some())
+                crate::themes::own_qt_desktop_installed(&|b| {
+                    crate::utils::which(b, path.as_deref()).is_some()
+                })
             },
         }
     }
@@ -2652,7 +2884,11 @@ impl SchemeCtx {
             self.data_dirs.clone()
         };
         for d in dirs {
-            out.push(Path::new(&d).join("color-schemes").join(format!("{id}.colors")));
+            out.push(
+                Path::new(&d)
+                    .join("color-schemes")
+                    .join(format!("{id}.colors")),
+            );
         }
         out
     }
@@ -2661,8 +2897,13 @@ impl SchemeCtx {
     /// Qt integration is installed — the desktop-bound one
     /// ([`crate::themes::qt_style_env_paths`]).
     fn qt_env_file(&self) -> PathBuf {
-        let [shared, bound] = crate::themes::qt_style_env_paths(&self.home.config().to_string_lossy());
-        PathBuf::from(if self.qt_desktop_installed { bound } else { shared })
+        let [shared, bound] =
+            crate::themes::qt_style_env_paths(&self.home.config().to_string_lossy());
+        PathBuf::from(if self.qt_desktop_installed {
+            bound
+        } else {
+            shared
+        })
     }
 
     /// The layer memo.
@@ -2721,7 +2962,12 @@ fn edit_keys(edits: &[IniEdit]) -> Vec<(String, String)> {
 
 /// Name of our palette file in `<tool>/colors`: the scheme name, and if a foreign file
 /// with that name lies there — with a mark.
-fn qtct_palette_path(dir: &Path, id: &str, ours: &dyn Fn(&Path) -> bool, exists: &dyn Fn(&Path) -> bool) -> PathBuf {
+fn qtct_palette_path(
+    dir: &Path,
+    id: &str,
+    ours: &dyn Fn(&Path) -> bool,
+    exists: &dyn Fn(&Path) -> bool,
+) -> PathBuf {
     let plain = dir.join(format!("{id}.conf"));
     if !exists(&plain) || ours(&plain) {
         return plain;
@@ -2744,7 +2990,12 @@ pub fn plan_scheme_layer(
     let mut plan = LayerPlan::default();
     let ini = |path: PathBuf, edits: Vec<IniEdit>| {
         let current = read(&path);
-        LayerWrite { text: ini_apply(current.as_deref(), &edits), keys: edit_keys(&edits), path, kind: "ini" }
+        LayerWrite {
+            text: ini_apply(current.as_deref(), &edits),
+            keys: edit_keys(&edits),
+            path,
+            kind: "ini",
+        }
     };
 
     // 1. kdeglobals — colors for KDE programs and `[UiSettings]` for their
@@ -2767,7 +3018,10 @@ pub fn plan_scheme_layer(
 
     // 2. The Qt palette.
     if lxqt {
-        plan.writes.push(ini(ctx.home.config().join("lxqt/lxqt.conf"), lxqt_palette_edits(scheme_text)));
+        plan.writes.push(ini(
+            ctx.home.config().join("lxqt/lxqt.conf"),
+            lxqt_palette_edits(scheme_text),
+        ));
         plan.qt_layer = true;
         return plan;
     }
@@ -2783,19 +3037,34 @@ pub fn plan_scheme_layer(
         // qt6ct has no icons yet — the environment's current icons (otherwise
         // Qt programs under it would be left with `hicolor`).
         let conf_text = read(&conf).unwrap_or_default();
-        if !facts.icon_theme.is_empty() && ini_get(&conf_text, "Appearance", "icon_theme").is_none_or(|v| v.is_empty()) {
-            edits.push(IniEdit::set("Appearance", "icon_theme", facts.icon_theme.clone()));
+        if !facts.icon_theme.is_empty()
+            && ini_get(&conf_text, "Appearance", "icon_theme").is_none_or(|v| v.is_empty())
+        {
+            edits.push(IniEdit::set(
+                "Appearance",
+                "icon_theme",
+                facts.icon_theme.clone(),
+            ));
         }
-        plan.writes.push(LayerWrite { path: file, kind: "own", text: palette.clone(), keys: Vec::new() });
+        plan.writes.push(LayerWrite {
+            path: file,
+            kind: "own",
+            text: palette.clone(),
+            keys: Vec::new(),
+        });
         plan.writes.push(ini(conf, edits));
         plan.qt_layer = true;
     }
 
     // 3. Session variable: Qt programs must use the qt6ct platform theme.
-    if facts.qt_tools.iter().any(|t| t == "qt6ct") && !matches!(ctx.session_platform_theme.as_str(), "qt6ct" | "qt5ct") {
+    if facts.qt_tools.iter().any(|t| t == "qt6ct")
+        && !matches!(ctx.session_platform_theme.as_str(), "qt6ct" | "qt5ct")
+    {
         let path = ctx.qt_env_file();
         let current = read(&path).unwrap_or_default();
-        let has = current.lines().any(|l| l.trim_start().starts_with("QT_QPA_PLATFORMTHEME="));
+        let has = current
+            .lines()
+            .any(|l| l.trim_start().starts_with("QT_QPA_PLATFORMTHEME="));
         if !has {
             let mut text = current.clone();
             if !text.is_empty() && !text.ends_with('\n') {
@@ -2864,7 +3133,9 @@ pub struct LayerOutcome {
 
 /// The scheme file and its text.
 fn find_scheme(ctx: &SchemeCtx, id: &str) -> Option<(PathBuf, Vec<u8>)> {
-    ctx.scheme_candidates(id).into_iter().find_map(|p| std::fs::read(&p).ok().map(|b| (p, b)))
+    ctx.scheme_candidates(id)
+        .into_iter()
+        .find_map(|p| std::fs::read(&p).ok().map(|b| (p, b)))
 }
 
 fn scheme_not_found_msg(id: &str) -> String {
@@ -2921,9 +3192,23 @@ pub fn scheme_layer_press(
         }
     }
     let read = |p: &Path| read_optional(p).ok().flatten();
-    let own_paths: Vec<String> = memo.files.iter().filter(|f| f.kind == "own").map(|f| f.path.clone()).collect();
+    let own_paths: Vec<String> = memo
+        .files
+        .iter()
+        .filter(|f| f.kind == "own")
+        .map(|f| f.path.clone())
+        .collect();
     let ours = |p: &Path| own_paths.iter().any(|o| Path::new(o) == p);
-    let plan = plan_scheme_layer(ctx, lxqt, id, &scheme_text, &scheme_hash(&bytes), &facts, &read, &ours);
+    let plan = plan_scheme_layer(
+        ctx,
+        lxqt,
+        id,
+        &scheme_text,
+        &scheme_hash(&bytes),
+        &facts,
+        &read,
+        &ours,
+    );
 
     // Memo: what existed before Rexon's first edit.
     for w in &plan.writes {
@@ -2947,26 +3232,46 @@ pub fn scheme_layer_press(
         let base = current.unwrap_or_default();
         for (g, k) in &w.keys {
             if !fm.keys.iter().any(|m| m.table == *g && m.key == *k) {
-                let prev = if w.kind == "env" { None } else { ini_get(&base, g, k) };
-                fm.keys.push(KeyMemo { table: g.clone(), key: k.clone(), prev });
+                let prev = if w.kind == "env" {
+                    None
+                } else {
+                    ini_get(&base, g, k)
+                };
+                fm.keys.push(KeyMemo {
+                    table: g.clone(),
+                    key: k.clone(),
+                    prev,
+                });
             }
         }
         fm.written = w.text.clone();
     }
     // Our palette files of previous schemes — no longer needed.
-    let new_paths: Vec<String> = plan.writes.iter().map(|w| w.path.to_string_lossy().to_string()).collect();
+    let new_paths: Vec<String> = plan
+        .writes
+        .iter()
+        .map(|w| w.path.to_string_lossy().to_string())
+        .collect();
     let stale: Vec<FileMemo> = memo
         .files
         .iter()
         .filter(|f| f.kind == "own" && !new_paths.contains(&f.path))
         .cloned()
         .collect();
-    memo.files.retain(|f| !(f.kind == "own" && !new_paths.contains(&f.path)));
+    memo.files
+        .retain(|f| !(f.kind == "own" && !new_paths.contains(&f.path)));
     memo.scheme = Some(id.to_string());
 
     let write = |path: &Path, content: String| {
-        let dir = path.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-        ApplyStep::WriteSetsOk { dir, path: path.to_string_lossy().into_owned(), content }
+        let dir = path
+            .parent()
+            .map(|d| d.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        ApplyStep::WriteSetsOk {
+            dir,
+            path: path.to_string_lossy().into_owned(),
+            content,
+        }
     };
     // There may be nothing to write (everything is already so) — the press still succeeded.
     let mut steps = vec![ApplyStep::ForceOk];
@@ -2977,7 +3282,9 @@ pub fn scheme_layer_press(
             steps.push(write(&memo_path, text));
         }
     } else if memo_path.exists() {
-        steps.push(ApplyStep::RemoveIfOk { path: memo_path.to_string_lossy().into_owned() });
+        steps.push(ApplyStep::RemoveIfOk {
+            path: memo_path.to_string_lossy().into_owned(),
+        });
     }
     for w in &plan.writes {
         if read(&w.path).as_deref() != Some(w.text.as_str()) {
@@ -2987,14 +3294,34 @@ pub fn scheme_layer_press(
     for f in stale {
         let path = Path::new(&f.path);
         if read(path).as_deref() == Some(f.written.as_str()) {
-            steps.push(ApplyStep::RemoveIfOk { path: f.path.clone() });
+            steps.push(ApplyStep::RemoveIfOk {
+                path: f.path.clone(),
+            });
         }
     }
     // To programs with the KDE platform theme — «palette changed» (as
     // Plasma sends). No bus — no problem.
-    let notify = ["dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"];
-    steps.push(ApplyStep::BestEffort(Cmd { argv: notify.iter().map(|a| a.to_string()).collect(), timeout: None }));
-    Ok(SchemePress { steps, outcome: LayerOutcome { env_added: plan.env_added, qt_layer: plan.qt_layer }, lxqt })
+    let notify = [
+        "dbus-send",
+        "--session",
+        "--type=signal",
+        "/KGlobalSettings",
+        "org.kde.KGlobalSettings.notifyChange",
+        "int32:0",
+        "int32:0",
+    ];
+    steps.push(ApplyStep::BestEffort(Cmd {
+        argv: notify.iter().map(|a| a.to_string()).collect(),
+        timeout: None,
+    }));
+    Ok(SchemePress {
+        steps,
+        outcome: LayerOutcome {
+            env_added: plan.env_added,
+            qt_layer: plan.qt_layer,
+        },
+        lxqt,
+    })
 }
 
 /// Apply a scheme with Rexon's layers (outside Plasma): the [`scheme_layer_press`] plan
@@ -3011,13 +3338,26 @@ pub fn apply_scheme_layer(
     let steps: Vec<Step> = press.steps.into_iter().map(Step::from).collect();
     let run = |argv: &[String], _: Option<u64>| {
         let (ok, out) = io.run(argv);
-        crate::utils::RunReport { returncode: Some(if ok { 0 } else { 1 }), stdout: out.into_bytes(), ..Default::default() }
+        crate::utils::RunReport {
+            returncode: Some(if ok { 0 } else { 1 }),
+            stdout: out.into_bytes(),
+            ..Default::default()
+        }
     };
     let have = |tool: &str| io.have(tool);
     let spawn = |argv: &[String]| {
         let _ = io.spawn(argv);
     };
-    let ectx = Ctx { install: true, steamos: false, privileged: None, run: &run, have: &have, spawn: &spawn, wayland: false, sync_env: &crate::install_plan::no_sync_env };
+    let ectx = Ctx {
+        install: true,
+        steamos: false,
+        privileged: None,
+        run: &run,
+        have: &have,
+        spawn: &spawn,
+        wayland: false,
+        sync_env: &crate::install_plan::no_sync_env,
+    };
     match exec(&steps, &mut Vec::new(), &ectx) {
         Ok(_) => Ok(press.outcome),
         Err(Failure::Write { path, err }) => Err(apply_failed_msg(Path::new(&path), &err)),
@@ -3026,8 +3366,11 @@ pub fn apply_scheme_layer(
 }
 
 fn apply_failed_msg(path: &Path, err: &str) -> String {
-    // TRANSLATORS: %1 is a file path, %2 the technical reason.
-    trf("Couldn't apply the scheme: %1 could not be written (%2).", &[&path.to_string_lossy(), &err])
+    trf(
+        // TRANSLATORS: %1 is a file path, %2 the technical reason.
+        "Couldn't apply the scheme: %1 could not be written (%2).",
+        &[&path.to_string_lossy(), &err],
+    )
 }
 
 /// The environment's current icon theme — the same keys Rexon writes it into.
@@ -3060,12 +3403,25 @@ fn live_icon_theme(io: &dyn crate::animations::LookIo, ctx: &SchemeCtx) -> Strin
 pub fn release_kdeglobals_to_plasma(home: &PaletteHome) -> Result<(), String> {
     let mut memo = read_layer_memo(home);
     let path = home.kdeglobals();
-    let Some(fm) = memo.file(&path).cloned() else { return Ok(()) };
+    let Some(fm) = memo.file(&path).cloned() else {
+        return Ok(());
+    };
     let ours = ini_get(&fm.written, "UiSettings", "ColorScheme");
     if let Some(current) = read_optional(&path)? {
         if ours.is_some() && ini_get(&current, "UiSettings", "ColorScheme") == ours {
-            let prev = fm.keys.iter().find(|k| k.table == "UiSettings" && k.key == "ColorScheme").and_then(|k| k.prev.clone());
-            let text = ini_apply(Some(&current), &[IniEdit { group: "UiSettings".into(), key: "ColorScheme".into(), value: prev }]);
+            let prev = fm
+                .keys
+                .iter()
+                .find(|k| k.table == "UiSettings" && k.key == "ColorScheme")
+                .and_then(|k| k.prev.clone());
+            let text = ini_apply(
+                Some(&current),
+                &[IniEdit {
+                    group: "UiSettings".into(),
+                    key: "ColorScheme".into(),
+                    value: prev,
+                }],
+            );
             write_text(&path, &text)?;
         }
     }
@@ -3092,17 +3448,29 @@ pub fn layer_applied_msg(out: &LayerOutcome, lxqt: bool) -> String {
 
 /// Apply a scheme in this environment: Plasma — with its own tool, outside Plasma
 /// — with Rexon's layers. `(succeeded, text)`.
-pub fn apply_scheme(io: &dyn crate::animations::LookIo, ctx: &SchemeCtx, id: &str) -> (bool, String, LayerOutcome) {
+pub fn apply_scheme(
+    io: &dyn crate::animations::LookIo,
+    ctx: &SchemeCtx,
+    id: &str,
+) -> (bool, String, LayerOutcome) {
     match scheme_way(&ctx.de_id) {
         SchemeWay::Plasma => {
             let (ok, _) = io.run(&["plasma-apply-colorscheme".to_string(), id.to_string()]);
             if !ok {
-                return (false, tr("Couldn't apply the scheme"), LayerOutcome::default());
+                return (
+                    false,
+                    tr("Couldn't apply the scheme"),
+                    LayerOutcome::default(),
+                );
             }
             let _ = release_kdeglobals_to_plasma(&ctx.home);
             (true, tr("Color scheme applied"), LayerOutcome::default())
         }
-        SchemeWay::Unavailable => (false, tr("Couldn't apply the scheme"), LayerOutcome::default()),
+        SchemeWay::Unavailable => (
+            false,
+            tr("Couldn't apply the scheme"),
+            LayerOutcome::default(),
+        ),
         SchemeWay::Layer { lxqt } => match apply_scheme_layer(io, ctx, lxqt, id) {
             Ok(out) => (true, layer_applied_msg(&out, lxqt), out),
             Err(e) => (false, e, LayerOutcome::default()),
@@ -3125,12 +3493,16 @@ pub fn apply_scheme_live(de_id: &str, id: &str) -> (bool, String) {
 pub fn revert_scheme_layer(home: &PaletteHome) -> Result<String, String> {
     let memo = read_layer_memo(home);
     if !memo.has_changes() {
-        return Ok(tr("Nothing to return: Rexon has not changed the colors outside Plasma."));
+        return Ok(tr(
+            "Nothing to return: Rexon has not changed the colors outside Plasma.",
+        ));
     }
     let mut skipped = Vec::new();
     for fm in memo.files.iter().rev() {
         let path = Path::new(&fm.path);
-        let Some(current) = read_optional(path)? else { continue };
+        let Some(current) = read_optional(path)? else {
+            continue;
+        };
         if current == fm.written {
             match &fm.original {
                 Some(orig) => write_text(path, orig)?,
@@ -3143,7 +3515,11 @@ pub fn revert_scheme_layer(home: &PaletteHome) -> Result<String, String> {
                 let edits: Vec<IniEdit> = fm
                     .keys
                     .iter()
-                    .map(|k| IniEdit { group: k.table.clone(), key: k.key.clone(), value: k.prev.clone() })
+                    .map(|k| IniEdit {
+                        group: k.table.clone(),
+                        key: k.key.clone(),
+                        value: k.prev.clone(),
+                    })
                     .collect();
                 let text = ini_apply(Some(&current), &edits);
                 if text != current {

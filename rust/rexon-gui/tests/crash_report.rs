@@ -64,11 +64,17 @@ fn hook_writes_one_report_like_python() {
         .collect();
     assert_eq!(names.len(), 1, "ровно один отчёт, без временных: {names:?}");
     let name = &names[0];
-    assert!(name.starts_with("crash_") && name.ends_with(".log"), "{name}");
+    assert!(
+        name.starts_with("crash_") && name.ends_with(".log"),
+        "{name}"
+    );
     // Since 504c97e a crash is reported by a log line (rexon-core::applog),
     // and its copy goes to the original error stream: "… ERROR crash: panic …;
     // report: <path>".
-    assert!(stderr.contains(&format!("; отчёт: {}/{name}", dir.display())), "{stderr}");
+    assert!(
+        stderr.contains(&format!("; отчёт: {}/{name}", dir.display())),
+        "{stderr}"
+    );
 
     let text = std::fs::read_to_string(dir.join(name)).unwrap();
     let lines: Vec<&str> = text.lines().collect();
@@ -83,16 +89,28 @@ fn hook_writes_one_report_like_python() {
     assert_eq!(lines[8], "");
     assert_eq!(lines[9], "Rust panic: проверочная паника: рабочий поток");
     assert_eq!(lines[10], "Thread:   worker");
-    assert!(lines[11].starts_with("Location: ") && lines[11].contains("crash_report.rs:"), "{}", lines[11]);
+    assert!(
+        lines[11].starts_with("Location: ") && lines[11].contains("crash_report.rs:"),
+        "{}",
+        lines[11]
+    );
     assert!(text.contains("\nBacktrace:\n"), "{text}");
-    assert!(!text.contains("вторая паника"), "вторая паника в отчёт не идёт");
+    assert!(
+        !text.contains("вторая паника"),
+        "вторая паника в отчёт не идёт"
+    );
     // The file name comes from the same moment as the Time line (core fix
     // no. 1).
     let stamp = &name["crash_".len()..name.len() - 4];
     let time = lines[1].trim_start_matches("Time:     ");
     let expect = format!(
         "{}{}{}_{}{}{}",
-        &time[0..4], &time[5..7], &time[8..10], &time[11..13], &time[14..16], &time[17..19]
+        &time[0..4],
+        &time[5..7],
+        &time[8..10],
+        &time[11..13],
+        &time[14..16],
+        &time[17..19]
     );
     assert_eq!(stamp, expect);
 

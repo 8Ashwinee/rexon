@@ -188,7 +188,11 @@ impl LookIo for SystemIo {
 
     fn list_dir(&self, path: &str) -> Vec<String> {
         let mut out: Vec<String> = std::fs::read_dir(path)
-            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default();
         out.sort();
         out
@@ -267,12 +271,20 @@ impl LookCtx {
         )
         .unwrap_or_default();
         let xdg = env("XDG_CONFIG_HOME");
-        let mut ctx = LookCtx::new(&de, &env("HOME"), if xdg.is_empty() { None } else { Some(&xdg) });
+        let mut ctx = LookCtx::new(
+            &de,
+            &env("HOME"),
+            if xdg.is_empty() { None } else { Some(&xdg) },
+        );
         let data = env("XDG_DATA_HOME");
-        ctx.data_home = crate::utils::data_home(if data.is_empty() { None } else { Some(&data) }, &ctx.home);
+        ctx.data_home =
+            crate::utils::data_home(if data.is_empty() { None } else { Some(&data) }, &ctx.home);
         ctx.data_dirs = crate::plugin_journal::data_dirs(&env("XDG_DATA_DIRS"));
         ctx.plugin_dirs = crate::plugin_journal::qt_plugin_dirs(&env("QT_PLUGIN_PATH"));
-        ctx.wayland = crate::wallpaper_mmap::is_wayland_session(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"));
+        ctx.wayland = crate::wallpaper_mmap::is_wayland_session(
+            &env("XDG_SESSION_TYPE"),
+            &env("WAYLAND_DISPLAY"),
+        );
         ctx
     }
 
@@ -290,7 +302,10 @@ impl LookCtx {
             return self;
         }
         let mut ctx = self;
-        if let Some((_, wayland)) = crate::screen_effects::KNOWN_DESKTOPS.iter().find(|(de, _)| *de == chosen) {
+        if let Some((_, wayland)) = crate::screen_effects::KNOWN_DESKTOPS
+            .iter()
+            .find(|(de, _)| *de == chosen)
+        {
             ctx.wayland = *wayland;
         }
         ctx.de = chosen.to_string();
@@ -382,7 +397,9 @@ pub enum LookStep {
 
 /// Short program name from argv — for the message to the person.
 fn tool_name(argv: &[String]) -> String {
-    argv.first().map(|a| a.rsplit('/').next().unwrap_or(a).to_string()).unwrap_or_default()
+    argv.first()
+        .map(|a| a.rsplit('/').next().unwrap_or(a).to_string())
+        .unwrap_or_default()
 }
 
 /// Execute the plan. An error is a ready sentence for the person.
@@ -397,7 +414,10 @@ pub fn run_steps(io: &dyn LookIo, ctx: &LookCtx, steps: &[LookStep]) -> Result<(
                 // once (1 of 4 runs) returned an error on a fresh profile,
                 // while a repeat of the same command succeeds.
                 if !io.run(argv).0 && !io.run(argv).0 {
-                    return Err(trf("Could not change the setting: %1 failed.", &[&tool_name(argv)]));
+                    return Err(trf(
+                        "Could not change the setting: %1 failed.",
+                        &[&tool_name(argv)],
+                    ));
                 }
             }
             LookStep::Notify(variants) => {
@@ -411,7 +431,12 @@ pub fn run_steps(io: &dyn LookIo, ctx: &LookCtx, steps: &[LookStep]) -> Result<(
                 for version in ["3.0", "4.0"] {
                     let path = crate::gtk_sanitizer::gtk_ini_path(&ctx.config_home, version);
                     let before = io.read(&path);
-                    let after = crate::gtk_sanitizer::write_ini_setting_in(before.as_deref(), "Settings", key, value);
+                    let after = crate::gtk_sanitizer::write_ini_setting_in(
+                        before.as_deref(),
+                        "Settings",
+                        key,
+                        value,
+                    );
                     if before.as_deref() != Some(after.as_str()) && !io.write(&path, &after) {
                         return Err(trf("Could not write %1.", &[&path]));
                     }
@@ -441,16 +466,20 @@ fn run_wm_include(io: &dyn LookIo, inc: &WmInclude) -> Result<(), String> {
             let (_, out) = io.run(argv);
             if let Some(v) = crate::themes::parse_wm_version(&out) {
                 if v < *min {
-                    return Err(trf("%1 is too old for this (version %2.%3 or newer is needed).", &[
-                        &inc.wm,
-                        &min.0,
-                        &format!("{:02}", min.1),
-                    ]));
+                    return Err(trf(
+                        "%1 is too old for this (version %2.%3 or newer is needed).",
+                        &[&inc.wm, &min.0, &format!("{:02}", min.1)],
+                    ));
                 }
             }
         }
     }
-    let not_found = || trf("The %1 config was not found. Start %1 once so that it creates its config.", &[&inc.wm]);
+    let not_found = || {
+        trf(
+            "The %1 config was not found. Start %1 once so that it creates its config.",
+            &[&inc.wm],
+        )
+    };
     let target = match inc.targets.iter().find(|t| io.read(&t.config).is_some()) {
         Some(t) => t,
         None => {
@@ -479,7 +508,12 @@ fn run_wm_include(io: &dyn LookIo, inc: &WmInclude) -> Result<(), String> {
         return Err(trf("Could not write %1.", &[&target.own_path]));
     }
     let before = io.read(&target.config).unwrap_or_default();
-    let after = upsert_managed_block(&before, target.syntax.comment(), &inc.tag, &target.include_line);
+    let after = upsert_managed_block(
+        &before,
+        target.syntax.comment(),
+        &inc.tag,
+        &target.include_line,
+    );
     let validate = |path: &str| -> bool {
         let mut argv = inc.validate.clone();
         argv.push(path.to_string());
@@ -491,7 +525,10 @@ fn run_wm_include(io: &dyn LookIo, inc: &WmInclude) -> Result<(), String> {
         // did not accept it, there is nothing to restore our previous file from (we do not keep it),
         // so we check first, then speak.
         if validator && !validate(&target.config) {
-            return Err(trf("%1 rejected the change. Check the config: %2", &[&inc.wm, &target.own_path]));
+            return Err(trf(
+                "%1 rejected the change. Check the config: %2",
+                &[&inc.wm, &target.own_path],
+            ));
         }
         return Ok(());
     }
@@ -505,7 +542,10 @@ fn run_wm_include(io: &dyn LookIo, inc: &WmInclude) -> Result<(), String> {
     }
     if was_valid && !validate(&target.config) {
         let _ = io.write(&target.config, &before);
-        return Err(trf("%1 rejected the change; the config is restored as it was.", &[&inc.wm]));
+        return Err(trf(
+            "%1 rejected the change; the config is restored as it was.",
+            &[&inc.wm],
+        ));
     }
     Ok(())
 }
@@ -532,26 +572,62 @@ pub fn wm_targets(
             WmSyntax::Kdl => format!("include \"{stem}.kdl\""),
             WmSyntax::Sway => format!("include {}", crate::themes::sway_path(&own)),
         };
-        WmTarget { config, syntax, own_content: content(syntax), own_path: own, include_line }
+        WmTarget {
+            config,
+            syntax,
+            own_content: content(syntax),
+            own_path: own,
+            include_line,
+        }
     };
     match wm {
         "hyprland" => vec![
-            t(WmSyntax::HyprLua, ctx.cfg("hypr/hyprland.lua"), ctx.cfg(&format!("hypr/{stem}.lua"))),
-            t(WmSyntax::HyprConf, ctx.cfg("hypr/hyprland.conf"), ctx.cfg(&format!("hypr/{stem}.conf"))),
+            t(
+                WmSyntax::HyprLua,
+                ctx.cfg("hypr/hyprland.lua"),
+                ctx.cfg(&format!("hypr/{stem}.lua")),
+            ),
+            t(
+                WmSyntax::HyprConf,
+                ctx.cfg("hypr/hyprland.conf"),
+                ctx.cfg(&format!("hypr/{stem}.conf")),
+            ),
         ],
-        "niri" => vec![t(WmSyntax::Kdl, ctx.cfg("niri/config.kdl"), ctx.cfg(&format!("niri/{stem}.kdl")))],
+        "niri" => vec![t(
+            WmSyntax::Kdl,
+            ctx.cfg("niri/config.kdl"),
+            ctx.cfg(&format!("niri/{stem}.kdl")),
+        )],
         "sway" => vec![
-            t(WmSyntax::Sway, format!("{}/.sway/config", ctx.home), format!("{}/.sway/{stem}.conf", ctx.home)),
-            t(WmSyntax::Sway, ctx.cfg("sway/config"), ctx.cfg(&format!("sway/{stem}.conf"))),
+            t(
+                WmSyntax::Sway,
+                format!("{}/.sway/config", ctx.home),
+                format!("{}/.sway/{stem}.conf", ctx.home),
+            ),
+            t(
+                WmSyntax::Sway,
+                ctx.cfg("sway/config"),
+                ctx.cfg(&format!("sway/{stem}.conf")),
+            ),
         ],
         _ => Vec::new(),
     }
 }
 
 /// Config check by the compositor itself and the version threshold.
-pub fn wm_include(ctx: &LookCtx, wm: &str, tag: &str, stem: &str, content: &dyn Fn(WmSyntax) -> String) -> WmInclude {
+pub fn wm_include(
+    ctx: &LookCtx,
+    wm: &str,
+    tag: &str,
+    stem: &str,
+    content: &dyn Fn(WmSyntax) -> String,
+) -> WmInclude {
     let (name, validate, min_version) = match wm {
-        "hyprland" => ("Hyprland", vec!["Hyprland", "--verify-config", "--config"], None),
+        "hyprland" => (
+            "Hyprland",
+            vec!["Hyprland", "--verify-config", "--config"],
+            None,
+        ),
         "niri" => (
             "niri",
             vec!["niri", "validate", "--config"],
@@ -582,7 +658,12 @@ pub fn wm_include(ctx: &LookCtx, wm: &str, tag: &str, stem: &str, content: &dyn 
 
 /// Our compositor file that is currently included (the first existing
 /// config among the candidates) — its text, if it exists.
-pub fn read_own_wm_file(io: &dyn LookIo, ctx: &LookCtx, wm: &str, stem: &str) -> Option<(WmSyntax, String)> {
+pub fn read_own_wm_file(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    wm: &str,
+    stem: &str,
+) -> Option<(WmSyntax, String)> {
     let targets = wm_targets(ctx, wm, stem, &|_| String::new());
     let target = targets.iter().find(|t| io.read(&t.config).is_some())?;
     Some((target.syntax, io.read(&target.own_path)?))
@@ -610,7 +691,11 @@ pub fn state_line(comment: &str, values: &BTreeMap<String, String>) -> String {
 /// A gsettings value without quotes and the type prefix (`uint32 1` → `1`).
 pub fn clean_gvariant(raw: &str) -> String {
     let s = raw.trim();
-    let s = s.rsplit(' ').next().filter(|_| s.starts_with("uint") || s.starts_with("int")).unwrap_or(s);
+    let s = s
+        .rsplit(' ')
+        .next()
+        .filter(|_| s.starts_with("uint") || s.starts_with("int"))
+        .unwrap_or(s);
     s.trim_matches('\'').to_string()
 }
 
@@ -636,12 +721,38 @@ pub fn xfconf_get(io: &dyn LookIo, channel: &str, prop: &str) -> Option<String> 
 
 /// `-n -t`: create the property if it does not exist yet (a clean profile does not have it).
 pub fn xfconf_set(channel: &str, prop: &str, kind: &str, value: &str) -> LookStep {
-    LookStep::Cmd(argv(&["xfconf-query", "-c", channel, "-p", prop, "-n", "-t", kind, "-s", value]))
+    LookStep::Cmd(argv(&[
+        "xfconf-query",
+        "-c",
+        channel,
+        "-p",
+        prop,
+        "-n",
+        "-t",
+        kind,
+        "-s",
+        value,
+    ]))
 }
 
 /// `kwriteconfig6`: a value or deleting the key (back to the default).
-pub fn kwrite(file: &str, group: &str, key: &str, value: Option<&str>, bool_type: bool) -> LookStep {
-    let mut a = argv(&["kwriteconfig6", "--file", file, "--group", group, "--key", key, "--notify"]);
+pub fn kwrite(
+    file: &str,
+    group: &str,
+    key: &str,
+    value: Option<&str>,
+    bool_type: bool,
+) -> LookStep {
+    let mut a = argv(&[
+        "kwriteconfig6",
+        "--file",
+        file,
+        "--group",
+        group,
+        "--key",
+        key,
+        "--notify",
+    ]);
     match value {
         None => {
             a.push("--delete".into());
@@ -659,7 +770,13 @@ pub fn kwrite(file: &str, group: &str, key: &str, value: Option<&str>, bool_type
 }
 
 /// A KConfig value from the file `$XDG_CONFIG_HOME/<file>`; empty — no key.
-pub fn kconfig_value(io: &dyn LookIo, ctx: &LookCtx, file: &str, group: &str, key: &str) -> Option<String> {
+pub fn kconfig_value(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    file: &str,
+    group: &str,
+    key: &str,
+) -> Option<String> {
     let text = io.read(&ctx.cfg(file));
     let cfg = crate::gtk_sanitizer::read_kde_ini(text.as_deref());
     let v = crate::gtk_sanitizer::kde_value(&cfg, group, key);
@@ -695,7 +812,10 @@ pub fn argv(parts: &[&str]) -> Vec<String> {
 /// Is the GTK `settings.ini` key written for this desktop? Only where
 /// GTK does not get the setting from an xsettings service / the GNOME-family portal.
 pub fn uses_gtk_ini(de: &str) -> bool {
-    !matches!(de, "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "mate" | "xfce")
+    !matches!(
+        de,
+        "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "mate" | "xfce"
+    )
 }
 
 /// Desktop name for the person.
@@ -773,7 +893,10 @@ pub enum AnimChange {
     Enabled(bool),
     /// Duration multiplier (a step of [`SPEED_STEPS`]).
     Speed(f64),
-    Row { id: String, value: String },
+    Row {
+        id: String,
+        value: String,
+    },
     /// Everything to defaults.
     Defaults,
 }
@@ -854,15 +977,33 @@ const O_GNOMED: &str = n_("GNOME style");
 const O_SLIDE_VERT: &str = n_("Slide vertically");
 
 fn opt(id: &str, label: &str) -> AnimOption {
-    AnimOption { id: id.into(), label: tr(label), configurable: false }
+    AnimOption {
+        id: id.into(),
+        label: tr(label),
+        configurable: false,
+    }
 }
 
 fn choice(id: &str, label: &str, options: Vec<AnimOption>) -> EffectRow {
-    EffectRow { id: id.into(), label: tr(label), kind: "choice".into(), options, value: String::new(), configurable: false }
+    EffectRow {
+        id: id.into(),
+        label: tr(label),
+        kind: "choice".into(),
+        options,
+        value: String::new(),
+        configurable: false,
+    }
 }
 
 fn toggle(id: &str, label: &str) -> EffectRow {
-    EffectRow { id: id.into(), label: tr(label), kind: "toggle".into(), options: Vec::new(), value: String::new(), configurable: false }
+    EffectRow {
+        id: id.into(),
+        label: tr(label),
+        kind: "toggle".into(),
+        options: Vec::new(),
+        value: String::new(),
+        configurable: false,
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -881,22 +1022,52 @@ pub struct KwinEffect {
 /// Order and contents — as in kcm_animations (`animationsdata.cpp`); names and
 /// defaults — from the effects' `metadata.json` of the same release.
 const KWIN_GROUPS: &[(&str, &str, &str, &[(&str, &str, bool)])] = &[
-    ("openClose", L_OPEN_CLOSE, "toplevel-open-close-animation", &[
-        ("fade", O_FADE, false),
-        ("glide", O_GLIDE, false),
-        ("scale", O_SCALE, true),
-    ]),
-    ("maximize", L_MAXIMIZE, "maximize", &[("maximize", O_STRETCH, true)]),
-    ("minimize", L_MINIMIZE, "minimize", &[("squash", O_SQUASH, true), ("magiclamp", O_MAGIC_LAMP, false)]),
-    ("fullscreen", L_FULLSCREEN, "fullscreen", &[("fullscreen", O_STRETCH, true)]),
-    ("peekDesktop", L_PEEK, "show-desktop", &[
-        ("windowaperture", O_APERTURE, true),
-        ("eyeonscreen", O_EYE, false),
-    ]),
-    ("desktopSwitch", L_DESKTOP_SWITCH, "desktop-animations", &[
-        ("slide", O_SLIDE, true),
-        ("fadedesktop", O_FADE, false),
-    ]),
+    (
+        "openClose",
+        L_OPEN_CLOSE,
+        "toplevel-open-close-animation",
+        &[
+            ("fade", O_FADE, false),
+            ("glide", O_GLIDE, false),
+            ("scale", O_SCALE, true),
+        ],
+    ),
+    (
+        "maximize",
+        L_MAXIMIZE,
+        "maximize",
+        &[("maximize", O_STRETCH, true)],
+    ),
+    (
+        "minimize",
+        L_MINIMIZE,
+        "minimize",
+        &[
+            ("squash", O_SQUASH, true),
+            ("magiclamp", O_MAGIC_LAMP, false),
+        ],
+    ),
+    (
+        "fullscreen",
+        L_FULLSCREEN,
+        "fullscreen",
+        &[("fullscreen", O_STRETCH, true)],
+    ),
+    (
+        "peekDesktop",
+        L_PEEK,
+        "show-desktop",
+        &[
+            ("windowaperture", O_APERTURE, true),
+            ("eyeonscreen", O_EYE, false),
+        ],
+    ),
+    (
+        "desktopSwitch",
+        L_DESKTOP_SWITCH,
+        "desktop-animations",
+        &[("slide", O_SLIDE, true), ("fadedesktop", O_FADE, false)],
+    ),
 ];
 
 /// Individual KWin checkbox effects (like the "other" ones in kcm_animations).
@@ -916,18 +1087,39 @@ fn third_party_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<(String, KwinEffec
         .into_iter()
         .filter(|m| !m.internal && !m.group.is_empty())
         .filter(|m| !KWIN_GROUPS.iter().any(|g| g.3.iter().any(|e| e.0 == m.id)))
-        .map(|m| (m.group, KwinEffect { id: m.id, label: m.name, default_on: m.default_on }))
+        .map(|m| {
+            (
+                m.group,
+                KwinEffect {
+                    id: m.id,
+                    label: m.name,
+                    default_on: m.default_on,
+                },
+            )
+        })
         .collect()
 }
 
 /// Effects of a group: built-in + third-party ones of the same exclusive group.
-fn kwin_group_effects(group: &(&str, &str, &str, &[(&str, &str, bool)]), extra: &[(String, KwinEffect)]) -> Vec<KwinEffect> {
+fn kwin_group_effects(
+    group: &(&str, &str, &str, &[(&str, &str, bool)]),
+    extra: &[(String, KwinEffect)],
+) -> Vec<KwinEffect> {
     let mut v: Vec<KwinEffect> = group
         .3
         .iter()
-        .map(|(id, label, def)| KwinEffect { id: id.to_string(), label: tr(label), default_on: *def })
+        .map(|(id, label, def)| KwinEffect {
+            id: id.to_string(),
+            label: tr(label),
+            default_on: *def,
+        })
         .collect();
-    v.extend(extra.iter().filter(|(g, _)| g == group.2).map(|(_, e)| e.clone()));
+    v.extend(
+        extra
+            .iter()
+            .filter(|(g, _)| g == group.2)
+            .map(|(_, e)| e.clone()),
+    );
     v
 }
 
@@ -940,7 +1132,13 @@ fn kwin_enabled(io: &dyn LookIo, ctx: &LookCtx, id: &str, default_on: bool) -> b
 
 /// Writing `<effect>Enabled` by the KDE module's rule: equal to the default —
 /// the key is deleted, otherwise it is written.
-fn kwin_write(steps: &mut Vec<LookStep>, io: &dyn LookIo, ctx: &LookCtx, e: &KwinEffect, want: bool) {
+fn kwin_write(
+    steps: &mut Vec<LookStep>,
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    e: &KwinEffect,
+    want: bool,
+) {
     let key = format!("{}Enabled", e.id);
     let now = kconfig_value(io, ctx, "kwinrc", "Plugins", &key);
     if want == e.default_on {
@@ -948,7 +1146,13 @@ fn kwin_write(steps: &mut Vec<LookStep>, io: &dyn LookIo, ctx: &LookCtx, e: &Kwi
             steps.push(kwrite("kwinrc", "Plugins", &key, None, true));
         }
     } else if now.as_deref() != Some(if want { "true" } else { "false" }) {
-        steps.push(kwrite("kwinrc", "Plugins", &key, Some(if want { "true" } else { "false" }), true));
+        steps.push(kwrite(
+            "kwinrc",
+            "Plugins",
+            &key,
+            Some(if want { "true" } else { "false" }),
+            true,
+        ));
     }
 }
 
@@ -1014,7 +1218,13 @@ fn meta_keys(base: &str, lang: &str) -> Vec<String> {
 fn localized(kplugin: &serde_json::Value, base: &str, lang: &str) -> String {
     meta_keys(base, lang)
         .iter()
-        .find_map(|k| kplugin.get(k).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()))
+        .find_map(|k| {
+            kplugin
+                .get(k)
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        })
         .unwrap_or("")
         .to_string()
 }
@@ -1024,7 +1234,12 @@ fn localized(kplugin: &serde_json::Value, base: &str, lang: &str) -> String {
 /// `lang` — the interface language (`ru`, `pt-BR`).
 fn kwin_meta(top: &serde_json::Value, fallback_id: &str, scripted: bool, lang: &str) -> KwinMeta {
     let kplugin = top.get("KPlugin").cloned().unwrap_or_default();
-    let id = kplugin.get("Id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).unwrap_or(fallback_id).to_string();
+    let id = kplugin
+        .get("Id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback_id)
+        .to_string();
     let effect = top.get("org.kde.kwin.effect").cloned().unwrap_or_default();
     let flag = |v: Option<&serde_json::Value>| match v {
         Some(serde_json::Value::Bool(b)) => *b,
@@ -1033,17 +1248,31 @@ fn kwin_meta(top: &serde_json::Value, fallback_id: &str, scripted: bool, lang: &
     };
     let (group, internal) = if scripted {
         (
-            top.get("X-KWin-Exclusive-Category").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            top.get("X-KWin-Exclusive-Category")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             flag(top.get("X-KWin-Internal")),
         )
     } else {
-        (effect.get("exclusiveGroup").and_then(|v| v.as_str()).unwrap_or("").to_string(), flag(effect.get("internal")))
+        (
+            effect
+                .get("exclusiveGroup")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            flag(effect.get("internal")),
+        )
     };
     let name = localized(&kplugin, "Name", lang);
     KwinMeta {
         name: if name.is_empty() { id.clone() } else { name },
         description: localized(&kplugin, "Description", lang),
-        category: kplugin.get("Category").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        category: kplugin
+            .get("Category")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         group,
         default_on: flag(kplugin.get("EnabledByDefault")),
         internal,
@@ -1069,13 +1298,19 @@ fn data_roots(ctx: &LookCtx) -> Vec<String> {
 
 /// The first data directory containing the file `rel` (`QStandardPaths::locate`).
 fn locate_data(io: &dyn LookIo, ctx: &LookCtx, rel: &str) -> Option<String> {
-    data_roots(ctx).into_iter().map(|d| format!("{d}/{rel}")).find(|p| io.read(p).is_some())
+    data_roots(ctx)
+        .into_iter()
+        .map(|d| format!("{d}/{rel}"))
+        .find(|p| io.read(p).is_some())
 }
 
 /// The settings module is installed (`kwin/effects/configs/<module>.so`).
 fn config_module_installed(io: &dyn LookIo, ctx: &LookCtx, module: &str) -> bool {
     let file = format!("{module}.so");
-    ctx.plugin_dirs.iter().any(|d| io.list_dir(&format!("{d}/kwin/effects/configs")).contains(&file))
+    ctx.plugin_dirs.iter().any(|d| {
+        io.list_dir(&format!("{d}/kwin/effects/configs"))
+            .contains(&file)
+    })
 }
 
 /// All KWin effects on the machine (without the "supported" check).
@@ -1091,14 +1326,25 @@ fn scan_kwin_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<KwinMeta> {
     // Built-in: only the first directory where `builtin-effects` exists.
     for root in &roots {
         let dir = format!("{root}/kwin/builtin-effects");
-        let files: Vec<String> = io.list_dir(&dir).into_iter().filter(|f| f.ends_with(".json")).collect();
+        let files: Vec<String> = io
+            .list_dir(&dir)
+            .into_iter()
+            .filter(|f| f.ends_with(".json"))
+            .collect();
         if files.is_empty() {
             continue;
         }
         for f in files {
-            let Some(text) = io.read(&format!("{dir}/{f}")) else { continue };
-            let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
-            push(kwin_meta(&json, f.trim_end_matches(".json"), false, &lang), &mut out);
+            let Some(text) = io.read(&format!("{dir}/{f}")) else {
+                continue;
+            };
+            let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            push(
+                kwin_meta(&json, f.trim_end_matches(".json"), false, &lang),
+                &mut out,
+            );
         }
         break;
     }
@@ -1106,14 +1352,26 @@ fn scan_kwin_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<KwinMeta> {
     for root in &roots {
         let dir = format!("{root}/kwin/effects");
         for name in io.list_dir(&dir) {
-            let Some(text) = io.read(&format!("{dir}/{name}/metadata.json")) else { continue };
-            let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+            let Some(text) = io.read(&format!("{dir}/{name}/metadata.json")) else {
+                continue;
+            };
+            let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
             let mut m = kwin_meta(&json, &name, true, &lang);
-            if m.config.as_ref().is_some_and(|(module, _)| module == GENERIC_SCRIPTED_KCM) {
+            if m.config
+                .as_ref()
+                .is_some_and(|(module, _)| module == GENERIC_SCRIPTED_KCM)
+            {
                 let base = format!("kwin/effects/{}/contents", m.id);
                 let has = locate_data(io, ctx, &format!("{base}/config/main.xml")).is_some()
                     && locate_data(io, ctx, &format!("{base}/ui/config.ui")).is_some();
-                m.config = has.then(|| (GENERIC_SCRIPTED_KCM.to_string(), vec![m.id.clone(), "KWin/Effect".to_string()]));
+                m.config = has.then(|| {
+                    (
+                        GENERIC_SCRIPTED_KCM.to_string(),
+                        vec![m.id.clone(), "KWin/Effect".to_string()],
+                    )
+                });
             }
             push(m, &mut out);
         }
@@ -1122,8 +1380,12 @@ fn scan_kwin_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<KwinMeta> {
     for root in &ctx.plugin_dirs {
         let dir = format!("{root}/kwin/effects/plugins");
         for file in io.list_dir(&dir) {
-            let Some(stem) = file.strip_suffix(".so") else { continue };
-            let Some(data) = io.read_bytes(&format!("{dir}/{file}")) else { continue };
+            let Some(stem) = file.strip_suffix(".so") else {
+                continue;
+            };
+            let Some(data) = io.read_bytes(&format!("{dir}/{file}")) else {
+                continue;
+            };
             use crate::plugin_journal::embedded_value;
             let mut top = serde_json::Map::new();
             if let Some(k) = embedded_value(&data, "KPlugin", |v| v.is_object()) {
@@ -1135,12 +1397,17 @@ fn scan_kwin_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<KwinMeta> {
             if let Some(c) = embedded_value(&data, "X-KDE-ConfigModule", |v| v.is_string()) {
                 top.insert("X-KDE-ConfigModule".into(), c);
             }
-            push(kwin_meta(&serde_json::Value::Object(top), stem, false, &lang), &mut out);
+            push(
+                kwin_meta(&serde_json::Value::Object(top), stem, false, &lang),
+                &mut out,
+            );
         }
     }
     // The settings module (not the shared one for scripts) must be installed on the machine.
     for m in &mut out {
-        if m.config.as_ref().is_some_and(|(module, args)| args.is_empty() && !config_module_installed(io, ctx, module)) {
+        if m.config.as_ref().is_some_and(|(module, args)| {
+            args.is_empty() && !config_module_installed(io, ctx, module)
+        }) {
             m.config = None;
         }
     }
@@ -1181,9 +1448,15 @@ fn effect_category(raw: &str) -> String {
         ("Focus", n_("Focus")),
         ("Show Desktop Animation", n_("Peek at Desktop Animation")),
         ("Tools", n_("Tools")),
-        ("Virtual Desktop Switching Animation", n_("Virtual Desktop Switching Animation")),
+        (
+            "Virtual Desktop Switching Animation",
+            n_("Virtual Desktop Switching Animation"),
+        ),
         ("Window Management", n_("Window Management")),
-        ("Window Open/Close Animation", n_("Window Open/Close Animation")),
+        (
+            "Window Open/Close Animation",
+            n_("Window Open/Close Animation"),
+        ),
     ];
     match KNOWN.iter().find(|(k, _)| *k == raw) {
         Some((_, label)) => tr(label),
@@ -1236,7 +1509,10 @@ fn listed_effects(io: &dyn LookIo, ctx: &LookCtx) -> Vec<KwinMeta> {
 /// Snapshot of the "Desktop Effects" list.
 pub fn desktop_effects_state(io: &dyn LookIo, ctx: &LookCtx) -> DesktopEffectsState {
     if ctx.de != "kde" {
-        return DesktopEffectsState { available: false, effects: Vec::new() };
+        return DesktopEffectsState {
+            available: false,
+            effects: Vec::new(),
+        };
     }
     let can_configure = io.have("kcmshell6");
     let mut effects: Vec<DesktopEffect> = listed_effects(io, ctx)
@@ -1257,7 +1533,10 @@ pub fn desktop_effects_state(io: &dyn LookIo, ctx: &LookCtx) -> DesktopEffectsSt
         .collect();
     // KDE order: category, exclusive group, name.
     effects.sort_by(|a, b| (&a.category, &a.group, &a.name).cmp(&(&b.category, &b.group, &b.name)));
-    DesktopEffectsState { available: true, effects }
+    DesktopEffectsState {
+        available: true,
+        effects,
+    }
 }
 
 /// Plan: enable or disable an effect of the list.
@@ -1266,9 +1545,15 @@ pub fn plan_desktop_effect(io: &dyn LookIo, ctx: &LookCtx, id: &str, on: bool) -
         return Vec::new();
     }
     let all = listed_effects(io, ctx);
-    let Some(me) = all.iter().find(|m| m.id == id) else { return Vec::new() };
+    let Some(me) = all.iter().find(|m| m.id == id) else {
+        return Vec::new();
+    };
     let mut steps = Vec::new();
-    let as_effect = |m: &KwinMeta| KwinEffect { id: m.id.clone(), label: m.name.clone(), default_on: m.default_on };
+    let as_effect = |m: &KwinMeta| KwinEffect {
+        id: m.id.clone(),
+        label: m.name.clone(),
+        default_on: m.default_on,
+    };
     if on && !me.group.is_empty() {
         for other in all.iter().filter(|m| m.group == me.group && m.id != me.id) {
             if kwin_enabled(io, ctx, &other.id, other.default_on) {
@@ -1290,7 +1575,11 @@ pub fn plan_desktop_effects_defaults(io: &dyn LookIo, ctx: &LookCtx) -> Vec<Look
     }
     let mut steps = Vec::new();
     for m in listed_effects(io, ctx) {
-        let e = KwinEffect { id: m.id.clone(), label: m.name.clone(), default_on: m.default_on };
+        let e = KwinEffect {
+            id: m.id.clone(),
+            label: m.name.clone(),
+            default_on: m.default_on,
+        };
         kwin_write(&mut steps, io, ctx, &e, m.default_on);
     }
     if !steps.is_empty() {
@@ -1326,13 +1615,22 @@ pub fn effect_config_argv(io: &dyn LookIo, ctx: &LookCtx, id: &str) -> Option<Ve
     if ctx.de != "kde" {
         return None;
     }
-    let (module, args) = scan_kwin_effects(io, ctx).into_iter().find(|m| m.id == id)?.config?;
+    let (module, args) = scan_kwin_effects(io, ctx)
+        .into_iter()
+        .find(|m| m.id == id)?
+        .config?;
     let mut a = vec!["kcmshell6".to_string()];
     if !args.is_empty() {
         // `kcmshell6` splits `--args` by spaces with shell quoting.
         let quoted: Vec<String> = args
             .iter()
-            .map(|x| if x.contains(|c: char| c.is_whitespace() || c == '\'' || c == '"') { format!("'{}'", x.replace('\'', "'\\''")) } else { x.clone() })
+            .map(|x| {
+                if x.contains(|c: char| c.is_whitespace() || c == '\'' || c == '"') {
+                    format!("'{}'", x.replace('\'', "'\\''"))
+                } else {
+                    x.clone()
+                }
+            })
             .collect();
         a.push("--args".into());
         a.push(quoted.join(" "));
@@ -1346,7 +1644,11 @@ fn configurable_ids(io: &dyn LookIo, ctx: &LookCtx) -> Vec<String> {
     if ctx.de != "kde" || !io.have("kcmshell6") {
         return Vec::new();
     }
-    scan_kwin_effects(io, ctx).into_iter().filter(|m| m.config.is_some()).map(|m| m.id).collect()
+    scan_kwin_effects(io, ctx)
+        .into_iter()
+        .filter(|m| m.config.is_some())
+        .map(|m| m.id)
+        .collect()
 }
 
 /// "Configure…": open the effect's settings page. Empty — opened.
@@ -1402,17 +1704,26 @@ const HYPR_BEZIERS: &[(&str, [f64; 4])] = &[
 
 /// Default Hyprland row values (as in the standard config).
 fn hypr_defaults() -> BTreeMap<String, String> {
-    [("openClose", "popin"), ("desktopSwitch", "fade"), ("layers", "true"), ("fade", "true")]
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect()
+    [
+        ("openClose", "popin"),
+        ("desktopSwitch", "fade"),
+        ("layers", "true"),
+        ("fade", "true"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
 }
 
 fn niri_defaults() -> BTreeMap<String, String> {
-    [("openClose", "true"), ("maximize", "true"), ("desktopSwitch", "true")]
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect()
+    [
+        ("openClose", "true"),
+        ("maximize", "true"),
+        ("desktopSwitch", "true"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
 }
 
 fn n(v: f64) -> String {
@@ -1430,7 +1741,10 @@ pub fn hypr_content(s: &AnimSettings, syntax: WmSyntax) -> String {
     let mut out = state_line(c, &state);
     out.push_str(&format!("{c} Rexon: animations. This file is rewritten by Rexon; change animations in Rexon instead.\n"));
     out.push_str(&if lua {
-        format!("hl.config({{ animations = {{ enabled = {} }} }})\n", s.enabled)
+        format!(
+            "hl.config({{ animations = {{ enabled = {} }} }})\n",
+            s.enabled
+        )
     } else {
         format!("animations {{\n    enabled = {}\n}}\n", s.enabled)
     });
@@ -1458,7 +1772,9 @@ pub fn hypr_content(s: &AnimSettings, syntax: WmSyntax) -> String {
         let on = match *leaf {
             "windows" | "windowsIn" | "windowsOut" => windows != "none",
             "workspaces" | "workspacesIn" | "workspacesOut" => workspaces != "none",
-            "layers" | "layersIn" | "layersOut" | "fadeLayersIn" | "fadeLayersOut" => s.on("layers"),
+            "layers" | "layersIn" | "layersOut" | "fadeLayersIn" | "fadeLayersOut" => {
+                s.on("layers")
+            }
             "fadeIn" | "fadeOut" | "fade" => s.on("fade"),
             _ => true,
         };
@@ -1478,7 +1794,11 @@ pub fn hypr_content(s: &AnimSettings, syntax: WmSyntax) -> String {
         };
         let speed = n((speed * s.factor).max(0.01));
         // hyprland.conf has no springs — windows there follow the same curve as the border.
-        let curve = if !lua && *curve == "rexonEasy" { "rexonQuint" } else { curve };
+        let curve = if !lua && *curve == "rexonEasy" {
+            "rexonQuint"
+        } else {
+            curve
+        };
         out.push_str(&if lua {
             if !on {
                 format!("hl.animation({{ leaf = \"{leaf}\", enabled = false }})\n")
@@ -1525,7 +1845,10 @@ pub fn niri_content(s: &AnimSettings) -> String {
     out
 }
 
-fn settings_from_state(map: &BTreeMap<String, String>, defaults: BTreeMap<String, String>) -> AnimSettings {
+fn settings_from_state(
+    map: &BTreeMap<String, String>,
+    defaults: BTreeMap<String, String>,
+) -> AnimSettings {
     let mut values = defaults;
     for (k, v) in map {
         if values.contains_key(k) {
@@ -1534,7 +1857,11 @@ fn settings_from_state(map: &BTreeMap<String, String>, defaults: BTreeMap<String
     }
     AnimSettings {
         enabled: map.get("enabled").map(|v| v != "false").unwrap_or(true),
-        factor: map.get("factor").and_then(|v| v.parse().ok()).filter(|f: &f64| *f > 0.0).unwrap_or(1.0),
+        factor: map
+            .get("factor")
+            .and_then(|v| v.parse().ok())
+            .filter(|f: &f64| *f > 0.0)
+            .unwrap_or(1.0),
         values,
     }
 }
@@ -1548,35 +1875,88 @@ fn row_defs(io: &dyn LookIo, ctx: &LookCtx) -> Vec<EffectRow> {
     match ctx.de.as_str() {
         "kde" => {
             let extra = third_party_effects(io, ctx);
-            let mut rows: Vec<EffectRow> = KWIN_GROUPS
-                .iter()
-                .map(|g| {
-                    let mut options = vec![opt("none", O_NONE)];
-                    options.extend(
-                        kwin_group_effects(g, &extra).into_iter().map(|e| AnimOption { id: e.id, label: e.label, configurable: false }),
-                    );
-                    choice(g.0, g.1, options)
-                })
-                .collect();
+            let mut rows: Vec<EffectRow> =
+                KWIN_GROUPS
+                    .iter()
+                    .map(|g| {
+                        let mut options = vec![opt("none", O_NONE)];
+                        options.extend(kwin_group_effects(g, &extra).into_iter().map(|e| {
+                            AnimOption {
+                                id: e.id,
+                                label: e.label,
+                                configurable: false,
+                            }
+                        }));
+                        choice(g.0, g.1, options)
+                    })
+                    .collect();
             rows.extend(KWIN_TOGGLES.iter().map(|(id, label, _)| toggle(id, label)));
             rows
         }
         "cinnamon-mint" => vec![
-            choice("open", L_OPEN, vec![opt("none", O_NONE), opt("traditional", O_TRADITIONAL), opt("fly", O_FLY), opt("move", O_MOVE)]),
-            choice("close", L_CLOSE, vec![opt("none", O_NONE), opt("traditional", O_TRADITIONAL), opt("fly", O_FLY)]),
-            choice("minimize", L_MINIMIZE, vec![opt("none", O_NONE), opt("traditional", O_TRADITIONAL), opt("fly", O_FLY), opt("fade", O_FADE)]),
+            choice(
+                "open",
+                L_OPEN,
+                vec![
+                    opt("none", O_NONE),
+                    opt("traditional", O_TRADITIONAL),
+                    opt("fly", O_FLY),
+                    opt("move", O_MOVE),
+                ],
+            ),
+            choice(
+                "close",
+                L_CLOSE,
+                vec![
+                    opt("none", O_NONE),
+                    opt("traditional", O_TRADITIONAL),
+                    opt("fly", O_FLY),
+                ],
+            ),
+            choice(
+                "minimize",
+                L_MINIMIZE,
+                vec![
+                    opt("none", O_NONE),
+                    opt("traditional", O_TRADITIONAL),
+                    opt("fly", O_FLY),
+                    opt("fade", O_FADE),
+                ],
+            ),
             toggle("resize", L_RESIZE),
             toggle("menus", L_MENUS),
             toggle("dialogs", L_DIALOGS),
             toggle("login", L_LOGIN),
         ],
         "hyprland" => vec![
-            choice("openClose", L_OPEN_CLOSE, vec![opt("none", O_NONE), opt("popin", O_POPIN), opt("slide", O_SLIDE), opt("gnomed", O_GNOMED)]),
-            choice("desktopSwitch", L_DESKTOP_SWITCH, vec![opt("none", O_NONE), opt("fade", O_FADE), opt("slide", O_SLIDE), opt("slidevert", O_SLIDE_VERT)]),
+            choice(
+                "openClose",
+                L_OPEN_CLOSE,
+                vec![
+                    opt("none", O_NONE),
+                    opt("popin", O_POPIN),
+                    opt("slide", O_SLIDE),
+                    opt("gnomed", O_GNOMED),
+                ],
+            ),
+            choice(
+                "desktopSwitch",
+                L_DESKTOP_SWITCH,
+                vec![
+                    opt("none", O_NONE),
+                    opt("fade", O_FADE),
+                    opt("slide", O_SLIDE),
+                    opt("slidevert", O_SLIDE_VERT),
+                ],
+            ),
             toggle("layers", L_LAYERS),
             toggle("fade", L_FADE_WINDOWS),
         ],
-        "niri" => vec![toggle("openClose", L_OPEN_CLOSE), toggle("maximize", L_RESIZE), toggle("desktopSwitch", L_DESKTOP_SWITCH)],
+        "niri" => vec![
+            toggle("openClose", L_OPEN_CLOSE),
+            toggle("maximize", L_RESIZE),
+            toggle("desktopSwitch", L_DESKTOP_SWITCH),
+        ],
         _ => Vec::new(),
     }
 }
@@ -1614,7 +1994,9 @@ fn factor_to_cinnamon_speed(f: f64) -> &'static str {
 fn gtk_ini_enabled(io: &dyn LookIo, ctx: &LookCtx) -> bool {
     let path = crate::gtk_sanitizer::gtk_ini_path(&ctx.config_home, "3.0");
     let map = crate::gtk_sanitizer::read_ini_settings(io.read(&path).as_deref());
-    map.get("gtk-enable-animations").map(|v| v != "false" && v != "0").unwrap_or(true)
+    map.get("gtk-enable-animations")
+        .map(|v| v != "false" && v != "0")
+        .unwrap_or(true)
 }
 
 fn gnome_schema(de: &str) -> &'static str {
@@ -1627,7 +2009,11 @@ fn gnome_schema(de: &str) -> &'static str {
 
 /// The settings as they are now.
 pub fn read_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
-    let mut s = AnimSettings { enabled: true, factor: 1.0, values: BTreeMap::new() };
+    let mut s = AnimSettings {
+        enabled: true,
+        factor: 1.0,
+        values: BTreeMap::new(),
+    };
     match ctx.de.as_str() {
         "kde" => {
             let f = kconfig_value(io, ctx, "kdeglobals", "KDE", "AnimationDurationFactor")
@@ -1645,28 +2031,44 @@ pub fn read_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
                 s.values.insert(g.0.into(), value);
             }
             for (id, _, def) in KWIN_TOGGLES {
-                s.values.insert(id.to_string(), kwin_enabled(io, ctx, id, *def).to_string());
+                s.values
+                    .insert(id.to_string(), kwin_enabled(io, ctx, id, *def).to_string());
             }
         }
         "gnome" | "budgie" | "pantheon" | "mate" => {
-            s.enabled = gsettings_get(io, gnome_schema(&ctx.de), "enable-animations").as_deref() != Some("false");
+            s.enabled = gsettings_get(io, gnome_schema(&ctx.de), "enable-animations").as_deref()
+                != Some("false");
         }
         "cinnamon-mint" => {
-            s.enabled = gsettings_get(io, "org.cinnamon", "desktop-effects-workspace").as_deref() != Some("false");
-            s.factor = cinnamon_speed_to_factor(&gsettings_get(io, "org.cinnamon", "window-effect-speed").unwrap_or_default());
+            s.enabled = gsettings_get(io, "org.cinnamon", "desktop-effects-workspace").as_deref()
+                != Some("false");
+            s.factor = cinnamon_speed_to_factor(
+                &gsettings_get(io, "org.cinnamon", "window-effect-speed").unwrap_or_default(),
+            );
             for (id, key) in CINNAMON_KEYS {
                 let v = gsettings_get(io, "org.cinnamon", key).unwrap_or_else(|| {
-                    if matches!(*id, "open" | "close" | "minimize") { "traditional".into() } else { "true".into() }
+                    if matches!(*id, "open" | "close" | "minimize") {
+                        "traditional".into()
+                    } else {
+                        "true".into()
+                    }
                 });
                 s.values.insert(id.to_string(), v);
             }
         }
         "xfce" => {
-            s.enabled = xfconf_get(io, "xsettings", "/Gtk/EnableAnimations").as_deref() != Some("false");
+            s.enabled =
+                xfconf_get(io, "xsettings", "/Gtk/EnableAnimations").as_deref() != Some("false");
         }
         "hyprland" | "niri" => {
-            let own = read_own_wm_file(io, ctx, &ctx.de, ANIM_STEM).map(|(_, t)| parse_state_line(&t)).unwrap_or_default();
-            let defaults = if ctx.de == "hyprland" { hypr_defaults() } else { niri_defaults() };
+            let own = read_own_wm_file(io, ctx, &ctx.de, ANIM_STEM)
+                .map(|(_, t)| parse_state_line(&t))
+                .unwrap_or_default();
+            let defaults = if ctx.de == "hyprland" {
+                hypr_defaults()
+            } else {
+                niri_defaults()
+            };
             s = settings_from_state(&own, defaults);
         }
         _ => {
@@ -1683,7 +2085,17 @@ pub fn read_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
 /// and the checkbox is the "⚙️ Settings" view of the "GTK themes" section
 /// (`categories::SECTION_SETTINGS`, Wehrwolfmann's decision of 08.11.2026).
 pub fn has_window_animations(de: &str) -> bool {
-    matches!(de, "kde" | "gnome" | "budgie" | "pantheon" | "cinnamon-mint" | "cinnamon" | "hyprland" | "niri")
+    matches!(
+        de,
+        "kde"
+            | "gnome"
+            | "budgie"
+            | "pantheon"
+            | "cinnamon-mint"
+            | "cinnamon"
+            | "hyprland"
+            | "niri"
+    )
 }
 
 /// Whether there is a speed slider.
@@ -1737,7 +2149,10 @@ pub fn default_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
         "kde" => {
             let extra = third_party_effects(io, ctx);
             for g in KWIN_GROUPS {
-                let def = kwin_group_effects(g, &extra).into_iter().find(|e| e.default_on).map(|e| e.id);
+                let def = kwin_group_effects(g, &extra)
+                    .into_iter()
+                    .find(|e| e.default_on)
+                    .map(|e| e.id);
                 values.insert(g.0.to_string(), def.unwrap_or_else(|| "none".into()));
             }
             for (id, _, def) in KWIN_TOGGLES {
@@ -1746,7 +2161,11 @@ pub fn default_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
         }
         "cinnamon-mint" => {
             for (id, _) in CINNAMON_KEYS {
-                let v = if matches!(*id, "open" | "close" | "minimize") { "traditional" } else { "true" };
+                let v = if matches!(*id, "open" | "close" | "minimize") {
+                    "traditional"
+                } else {
+                    "true"
+                };
                 values.insert(id.to_string(), v.to_string());
             }
         }
@@ -1754,7 +2173,11 @@ pub fn default_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
         "niri" => values = niri_defaults(),
         _ => {}
     }
-    AnimSettings { enabled: true, factor: 1.0, values }
+    AnimSettings {
+        enabled: true,
+        factor: 1.0,
+        values,
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1762,7 +2185,12 @@ pub fn default_settings(io: &dyn LookIo, ctx: &LookCtx) -> AnimSettings {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /// The new state after a change.
-pub fn changed(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, change: &AnimChange) -> AnimSettings {
+pub fn changed(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    old: &AnimSettings,
+    change: &AnimChange,
+) -> AnimSettings {
     let mut s = old.clone();
     match change {
         AnimChange::Enabled(on) => s.enabled = *on,
@@ -1780,7 +2208,12 @@ pub fn changed(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, change: &Anim
 
 /// The plan for going from `old` to `new`. Only what changes is written:
 /// reapplying the same value gives an empty plan.
-pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, new: &AnimSettings) -> Vec<LookStep> {
+pub fn plan_settings(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    old: &AnimSettings,
+    new: &AnimSettings,
+) -> Vec<LookStep> {
     let mut steps = Vec::new();
     let bool_s = |b: bool| if b { "true" } else { "false" };
     match ctx.de.as_str() {
@@ -1788,8 +2221,18 @@ pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, new: &A
             let factor_of = |s: &AnimSettings| if s.enabled { s.factor } else { 0.0 };
             if (factor_of(old) - factor_of(new)).abs() > 1e-9 {
                 let f = factor_of(new);
-                let value = if (f - 1.0).abs() < 1e-9 { None } else { Some(fmt_factor(f)) };
-                steps.push(kwrite("kdeglobals", "KDE", "AnimationDurationFactor", value.as_deref(), false));
+                let value = if (f - 1.0).abs() < 1e-9 {
+                    None
+                } else {
+                    Some(fmt_factor(f))
+                };
+                steps.push(kwrite(
+                    "kdeglobals",
+                    "KDE",
+                    "AnimationDurationFactor",
+                    value.as_deref(),
+                    false,
+                ));
                 steps.push(kglobals_notify());
             }
             let extra = third_party_effects(io, ctx);
@@ -1804,7 +2247,11 @@ pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, new: &A
             }
             for (id, label, def) in KWIN_TOGGLES {
                 if old.get(id) != new.get(id) {
-                    let e = KwinEffect { id: id.to_string(), label: label.to_string(), default_on: *def };
+                    let e = KwinEffect {
+                        id: id.to_string(),
+                        label: label.to_string(),
+                        default_on: *def,
+                    };
                     kwin_write(&mut kwin, io, ctx, &e, new.on(id));
                 }
             }
@@ -1813,36 +2260,68 @@ pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, new: &A
                 steps.push(kwin_reconfigure());
             }
             if old.enabled != new.enabled {
-                steps.push(LookStep::GtkIni { key: "gtk-enable-animations".into(), value: bool_s(new.enabled).into() });
+                steps.push(LookStep::GtkIni {
+                    key: "gtk-enable-animations".into(),
+                    value: bool_s(new.enabled).into(),
+                });
             }
         }
         "gnome" | "budgie" | "pantheon" | "mate" => {
             if old.enabled != new.enabled {
-                steps.push(gsettings_set(gnome_schema(&ctx.de), "enable-animations", bool_s(new.enabled)));
+                steps.push(gsettings_set(
+                    gnome_schema(&ctx.de),
+                    "enable-animations",
+                    bool_s(new.enabled),
+                ));
                 if ctx.de == "mate" {
-                    steps.push(gsettings_set("org.mate.interface", "gtk-enable-animations", bool_s(new.enabled)));
+                    steps.push(gsettings_set(
+                        "org.mate.interface",
+                        "gtk-enable-animations",
+                        bool_s(new.enabled),
+                    ));
                 }
             }
         }
         "cinnamon-mint" => {
             if old.enabled != new.enabled {
-                steps.push(gsettings_set("org.cinnamon", "desktop-effects-workspace", bool_s(new.enabled)));
-                steps.push(gsettings_set("org.cinnamon.desktop.interface", "enable-animations", bool_s(new.enabled)));
+                steps.push(gsettings_set(
+                    "org.cinnamon",
+                    "desktop-effects-workspace",
+                    bool_s(new.enabled),
+                ));
+                steps.push(gsettings_set(
+                    "org.cinnamon.desktop.interface",
+                    "enable-animations",
+                    bool_s(new.enabled),
+                ));
             }
             if factor_to_cinnamon_speed(old.factor) != factor_to_cinnamon_speed(new.factor) {
-                steps.push(gsettings_set("org.cinnamon", "window-effect-speed", factor_to_cinnamon_speed(new.factor)));
+                steps.push(gsettings_set(
+                    "org.cinnamon",
+                    "window-effect-speed",
+                    factor_to_cinnamon_speed(new.factor),
+                ));
             }
             for (id, key) in CINNAMON_KEYS {
                 if old.get(id) != new.get(id) {
                     let v = new.get(id);
-                    let gv = if v == "true" || v == "false" { v.to_string() } else { format!("'{v}'") };
+                    let gv = if v == "true" || v == "false" {
+                        v.to_string()
+                    } else {
+                        format!("'{v}'")
+                    };
                     steps.push(gsettings_set("org.cinnamon", key, &gv));
                 }
             }
         }
         "xfce" => {
             if old.enabled != new.enabled {
-                steps.push(xfconf_set("xsettings", "/Gtk/EnableAnimations", "bool", bool_s(new.enabled)));
+                steps.push(xfconf_set(
+                    "xsettings",
+                    "/Gtk/EnableAnimations",
+                    "bool",
+                    bool_s(new.enabled),
+                ));
             }
         }
         "hyprland" | "niri" => {
@@ -1850,24 +2329,36 @@ pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, old: &AnimSettings, new: &A
             let de = ctx.de.clone();
             let new2 = new.clone();
             let content = move |syntax: WmSyntax| {
-                if de == "hyprland" { hypr_content(&new2, syntax) } else { niri_content(&new2) }
+                if de == "hyprland" {
+                    hypr_content(&new2, syntax)
+                } else {
+                    niri_content(&new2)
+                }
             };
             let inc = wm_include(ctx, &ctx.de, ANIM_TAG, ANIM_STEM, &content);
             let current = inc.targets.iter().find(|t| io.read(&t.config).is_some());
             let unchanged = current.is_some_and(|t| {
                 io.read(&t.own_path).as_deref() == Some(t.own_content.as_str())
-                    && io.read(&t.config).is_some_and(|c| c.contains(&t.include_line))
+                    && io
+                        .read(&t.config)
+                        .is_some_and(|c| c.contains(&t.include_line))
             });
             if !unchanged {
                 steps.push(LookStep::Wm(inc));
             }
             if old.enabled != new.enabled {
-                steps.push(LookStep::GtkIni { key: "gtk-enable-animations".into(), value: bool_s(new.enabled).into() });
+                steps.push(LookStep::GtkIni {
+                    key: "gtk-enable-animations".into(),
+                    value: bool_s(new.enabled).into(),
+                });
             }
         }
         _ => {
             if old.enabled != new.enabled {
-                steps.push(LookStep::GtkIni { key: "gtk-enable-animations".into(), value: bool_s(new.enabled).into() });
+                steps.push(LookStep::GtkIni {
+                    key: "gtk-enable-animations".into(),
+                    value: bool_s(new.enabled).into(),
+                });
             }
         }
     }
@@ -1903,7 +2394,10 @@ mod tests {
         let mut kde = LookCtx::new("kde", "/h", None);
         kde.wayland = true;
         let mate = kde.clone().for_chosen("mate");
-        assert_eq!((mate.de.as_str(), mate.wayland, mate.home.as_str()), ("mate", false, "/h"));
+        assert_eq!(
+            (mate.de.as_str(), mate.wayland, mate.home.as_str()),
+            ("mate", false, "/h")
+        );
         for same in ["", "auto", "kde"] {
             assert_eq!(kde.clone().for_chosen(same), kde, "{same:?}");
         }
@@ -1964,7 +2458,12 @@ mod tests {
                             .map(|l| format!("{l}\n"))
                             .collect()
                     } else {
-                        crate::gtk_sanitizer::write_ini_setting_in(text.as_deref(), group, key, a.last().unwrap())
+                        crate::gtk_sanitizer::write_ini_setting_in(
+                            text.as_deref(),
+                            group,
+                            key,
+                            a.last().unwrap(),
+                        )
                     };
                     self.files.borrow_mut().insert(path, new);
                     (true, String::new())
@@ -1983,7 +2482,11 @@ mod tests {
             true
         }
         fn read_bytes(&self, p: &str) -> Option<Vec<u8>> {
-            self.bins.borrow().get(p).cloned().or_else(|| self.read(p).map(String::into_bytes))
+            self.bins
+                .borrow()
+                .get(p)
+                .cloned()
+                .or_else(|| self.read(p).map(String::into_bytes))
         }
         /// Names directly in the directory — from the keys of in-memory files.
         fn list_dir(&self, dir: &str) -> Vec<String> {
@@ -2011,7 +2514,10 @@ mod tests {
     }
 
     fn fake() -> FakeIo {
-        FakeIo { cfg: "/h/.config".into(), ..Default::default() }
+        FakeIo {
+            cfg: "/h/.config".into(),
+            ..Default::default()
+        }
     }
 
     fn apply(io: &FakeIo, c: &LookCtx, ch: AnimChange) {
@@ -2024,23 +2530,42 @@ mod tests {
         crate::i18n::set_language(Some("en"));
         let io = fake();
         let c = ctx("kde");
-        io.files.borrow_mut().insert("/h/.config/kwinrc".into(), "[Plugins]\nscaleEnabled=false\n".into());
+        io.files.borrow_mut().insert(
+            "/h/.config/kwinrc".into(),
+            "[Plugins]\nscaleEnabled=false\n".into(),
+        );
         let before = read_settings(&io, &c);
         assert_eq!(before.get("openClose"), "none");
         assert_eq!(before.get("minimize"), "squash");
         apply(&io, &c, AnimChange::Speed(0.5));
         assert!(io.files.borrow()["/h/.config/kdeglobals"].contains("AnimationDurationFactor=0.5"));
-        apply(&io, &c, AnimChange::Row { id: "openClose".into(), value: "glide".into() });
+        apply(
+            &io,
+            &c,
+            AnimChange::Row {
+                id: "openClose".into(),
+                value: "glide".into(),
+            },
+        );
         let kwinrc = io.files.borrow()["/h/.config/kwinrc"].clone();
         assert!(kwinrc.contains("glideEnabled=true"), "{kwinrc}");
         assert!(kwinrc.contains("scaleEnabled=false"), "{kwinrc}");
         // A repeat — an empty plan.
-        assert!(plan_change(&io, &c, &AnimChange::Row { id: "openClose".into(), value: "glide".into() }).is_empty());
+        assert!(plan_change(
+            &io,
+            &c,
+            &AnimChange::Row {
+                id: "openClose".into(),
+                value: "glide".into()
+            }
+        )
+        .is_empty());
         assert!(plan_change(&io, &c, &AnimChange::Speed(0.5)).is_empty());
         // "No animations" → 0, back → the previous multiplier.
         apply(&io, &c, AnimChange::Enabled(false));
         assert!(io.files.borrow()["/h/.config/kdeglobals"].contains("AnimationDurationFactor=0"));
-        assert!(io.files.borrow()["/h/.config/gtk-3.0/settings.ini"].contains("gtk-enable-animations=false"));
+        assert!(io.files.borrow()["/h/.config/gtk-3.0/settings.ini"]
+            .contains("gtk-enable-animations=false"));
         // Rollback: return to the original snapshot.
         let back = plan_settings(&io, &c, &read_settings(&io, &c), &before);
         run_steps(&io, &c, &back).unwrap();
@@ -2055,13 +2580,26 @@ mod tests {
     fn gnome_cinnamon_xfce_keys() {
         let io = fake();
         apply(&io, &ctx("gnome"), AnimChange::Enabled(false));
-        assert_eq!(io.gs.borrow()["org.gnome.desktop.interface enable-animations"], "false");
+        assert_eq!(
+            io.gs.borrow()["org.gnome.desktop.interface enable-animations"],
+            "false"
+        );
         let io = fake();
         let c = ctx("cinnamon-mint");
         apply(&io, &c, AnimChange::Speed(2.0));
-        apply(&io, &c, AnimChange::Row { id: "minimize".into(), value: "fade".into() });
+        apply(
+            &io,
+            &c,
+            AnimChange::Row {
+                id: "minimize".into(),
+                value: "fade".into(),
+            },
+        );
         assert_eq!(io.gs.borrow()["org.cinnamon window-effect-speed"], "0");
-        assert_eq!(io.gs.borrow()["org.cinnamon desktop-effects-minimize"], "'fade'");
+        assert_eq!(
+            io.gs.borrow()["org.cinnamon desktop-effects-minimize"],
+            "'fade'"
+        );
         assert!(plan_change(&io, &c, &AnimChange::Speed(2.0)).is_empty());
         let io = fake();
         apply(&io, &ctx("xfce"), AnimChange::Enabled(false));
@@ -2072,21 +2610,41 @@ mod tests {
     fn sway_include_survives_space_in_home() {
         let c = LookCtx::new("sway", "/home/Иван Петров", None);
         let t = wm_targets(&c, "sway", "rexon-borders", &|_| String::new());
-        assert_eq!(t[1].include_line, r#"include "\'/home/Иван Петров/.config/sway/rexon-borders.conf\'""#);
+        assert_eq!(
+            t[1].include_line,
+            r#"include "\'/home/Иван Петров/.config/sway/rexon-borders.conf\'""#
+        );
         let c = LookCtx::new("sway", "/h", None);
-        assert_eq!(wm_targets(&c, "sway", "rexon-borders", &|_| String::new())[1].include_line, "include /h/.config/sway/rexon-borders.conf");
+        assert_eq!(
+            wm_targets(&c, "sway", "rexon-borders", &|_| String::new())[1].include_line,
+            "include /h/.config/sway/rexon-borders.conf"
+        );
     }
 
     #[test]
     fn compositor_files() {
         let io = fake();
         let c = ctx("niri");
-        io.files.borrow_mut().insert("/h/.config/niri/config.kdl".into(), "layout { gaps 16; }\n".into());
+        io.files.borrow_mut().insert(
+            "/h/.config/niri/config.kdl".into(),
+            "layout { gaps 16; }\n".into(),
+        );
         apply(&io, &c, AnimChange::Speed(2.0));
-        apply(&io, &c, AnimChange::Row { id: "desktopSwitch".into(), value: "false".into() });
+        apply(
+            &io,
+            &c,
+            AnimChange::Row {
+                id: "desktopSwitch".into(),
+                value: "false".into(),
+            },
+        );
         let own = io.files.borrow()["/h/.config/niri/rexon-animations.kdl"].clone();
-        assert!(own.contains("slowdown 2") && own.contains("workspace-switch { off; }"), "{own}");
-        assert!(io.files.borrow()["/h/.config/niri/config.kdl"].contains("include \"rexon-animations.kdl\""));
+        assert!(
+            own.contains("slowdown 2") && own.contains("workspace-switch { off; }"),
+            "{own}"
+        );
+        assert!(io.files.borrow()["/h/.config/niri/config.kdl"]
+            .contains("include \"rexon-animations.kdl\""));
         assert!(plan_change(&io, &c, &AnimChange::Speed(2.0)).is_empty());
         let s = read_settings(&io, &c);
         assert_eq!(s.factor, 2.0);
@@ -2094,11 +2652,23 @@ mod tests {
 
         let io = fake();
         let c = ctx("hyprland");
-        io.files.borrow_mut().insert("/h/.config/hypr/hyprland.lua".into(), "-- mine\n".into());
+        io.files
+            .borrow_mut()
+            .insert("/h/.config/hypr/hyprland.lua".into(), "-- mine\n".into());
         apply(&io, &c, AnimChange::Enabled(true));
         let own = io.files.borrow()["/h/.config/hypr/rexon-animations.lua"].clone();
-        assert!(own.contains("enabled = true") && !own.contains("hl.animation"), "{own}");
-        apply(&io, &c, AnimChange::Row { id: "openClose".into(), value: "slide".into() });
+        assert!(
+            own.contains("enabled = true") && !own.contains("hl.animation"),
+            "{own}"
+        );
+        apply(
+            &io,
+            &c,
+            AnimChange::Row {
+                id: "openClose".into(),
+                value: "slide".into(),
+            },
+        );
         let own = io.files.borrow()["/h/.config/hypr/rexon-animations.lua"].clone();
         assert!(own.contains("leaf = \"windowsIn\", enabled = true, speed = 4.1, spring = \"rexonEasy\", style = \"slide\""), "{own}");
     }
@@ -2115,16 +2685,42 @@ mod tests {
             stderr: err.as_bytes().to_vec(),
             ..Default::default()
         };
-        let r = failed("", "No such schema \u{201c}org.gnome.shell.extensions.user-theme\u{201d}\n");
-        assert_eq!(run_failure_text("gsettings", &r), "No such schema \u{201c}org.gnome.shell.extensions.user-theme\u{201d}");
-        let r = failed("", "bash: line 1: warning\n\nbash: line 2: gsettings: command not found\n");
-        assert_eq!(run_failure_text("bash", &r), "bash: line 2: gsettings: command not found");
-        assert_eq!(run_failure_text("x", &failed("only stdout\n", "  \n")), "only stdout");
+        let r = failed(
+            "",
+            "No such schema \u{201c}org.gnome.shell.extensions.user-theme\u{201d}\n",
+        );
+        assert_eq!(
+            run_failure_text("gsettings", &r),
+            "No such schema \u{201c}org.gnome.shell.extensions.user-theme\u{201d}"
+        );
+        let r = failed(
+            "",
+            "bash: line 1: warning\n\nbash: line 2: gsettings: command not found\n",
+        );
+        assert_eq!(
+            run_failure_text("bash", &r),
+            "bash: line 2: gsettings: command not found"
+        );
+        assert_eq!(
+            run_failure_text("x", &failed("only stdout\n", "  \n")),
+            "only stdout"
+        );
         assert_eq!(run_failure_text("x", &failed("", "")), "");
-        let t = RunReport { outcome: RunOutcome::Timeout, timeout_secs: 30, ..Default::default() };
+        let t = RunReport {
+            outcome: RunOutcome::Timeout,
+            timeout_secs: 30,
+            ..Default::default()
+        };
         assert!(run_failure_text("gsettings", &t).contains("30"));
-        let e = RunReport { outcome: RunOutcome::Error, error: "No such file or directory".into(), ..Default::default() };
-        assert_eq!(run_failure_text("gsettings", &e), "No such file or directory");
+        let e = RunReport {
+            outcome: RunOutcome::Error,
+            error: "No such file or directory".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            run_failure_text("gsettings", &e),
+            "No such file or directory"
+        );
     }
 
     /// A machine with KWin effects: built-in, scripts (personal and system),
@@ -2140,24 +2736,39 @@ mod tests {
         f.insert(format!("{b}/slidingpopups.json"), r#"{"KPlugin":{"Category":"Appearance","Name":"Sliding popups","EnabledByDefault":true}}"#.into());
         let u = "/h/.local/share/kwin/effects";
         f.insert(format!("{u}/myfx/metadata.json"), r#"{"KPackageStructure":"KWin/Effect","KPlugin":{"Id":"myfx","Category":"Tools","Name":"My FX","EnabledByDefault":true},"X-KDE-ConfigModule":"kcm_kwin4_genericscripted","X-KWin-Exclusive-Category":"mine"}"#.into());
-        f.insert(format!("{u}/myfx/contents/config/main.xml"), "<kcfg/>".into());
+        f.insert(
+            format!("{u}/myfx/contents/config/main.xml"),
+            "<kcfg/>".into(),
+        );
         f.insert(format!("{u}/myfx/contents/ui/config.ui"), "<ui/>".into());
         f.insert(format!("{u}/otherfx/metadata.json"), r#"{"KPlugin":{"Id":"otherfx","Category":"Tools","Name":"Other FX","EnabledByDefault":false},"X-KWin-Exclusive-Category":"mine"}"#.into());
         let s = "/usr/share/kwin/effects";
         f.insert(format!("{s}/translucency/metadata.json"), r#"{"KPlugin":{"Id":"translucency","Category":"Appearance","Name":"Translucency"},"X-KDE-ConfigModule":"kcm_kwin4_genericscripted"}"#.into());
-        f.insert(format!("{s}/translucency/contents/config/main.xml"), "<kcfg/>".into());
+        f.insert(
+            format!("{s}/translucency/contents/config/main.xml"),
+            "<kcfg/>".into(),
+        );
         f.insert(format!("{s}/login/metadata.json"), r#"{"KPlugin":{"Id":"login","Category":"Appearance","Name":"Login","EnabledByDefault":true},"X-KDE-ConfigModule":"kcm_kwin4_genericscripted"}"#.into());
-        f.insert(format!("{s}/login/contents/config/main.xml"), "<kcfg/>".into());
+        f.insert(
+            format!("{s}/login/contents/config/main.xml"),
+            "<kcfg/>".into(),
+        );
         f.insert(format!("{s}/login/contents/ui/config.ui"), "<ui/>".into());
         drop(f);
         let q = "/usr/lib/qt6/plugins/kwin/effects";
         let mut bins = io.bins.borrow_mut();
-        for m in ["kwin_blur_config", "kwin_glide_config", "kcm_kwin4_genericscripted"] {
+        for m in [
+            "kwin_blur_config",
+            "kwin_glide_config",
+            "kcm_kwin4_genericscripted",
+        ] {
             bins.insert(format!("{q}/configs/{m}.so"), vec![0]);
         }
         // A `.so` module with embedded metadata (CBOR), as in Qt 6.
         let mut so = b"\x7fELF junk ".to_vec();
-        so.extend_from_slice(b"\xa3\x67KPlugin\xa3\x62Id\x68smodglow\x64Name\x69SMOD Glow\x68Category\x6aAppearance");
+        so.extend_from_slice(
+            b"\xa3\x67KPlugin\xa3\x62Id\x68smodglow\x64Name\x69SMOD Glow\x68Category\x6aAppearance",
+        );
         so.extend_from_slice(b"\x73org.kde.kwin.effect\xa1\x6eexclusiveGroup\x64mine");
         so.extend_from_slice(b"\x72X-KDE-ConfigModule\x6ekwin_smod_conf");
         bins.insert(format!("{q}/plugins/libsmod.so"), so);
@@ -2176,7 +2787,18 @@ mod tests {
         // No internal zoom, no glide and slidingpopups — they are in "Animation".
         let mut sorted = ids.clone();
         sorted.sort();
-        assert_eq!(sorted, ["blur", "myfx", "otherfx", "smodglow", "translucency", "wobblywindows"], "{ids:?}");
+        assert_eq!(
+            sorted,
+            [
+                "blur",
+                "myfx",
+                "otherfx",
+                "smodglow",
+                "translucency",
+                "wobblywindows"
+            ],
+            "{ids:?}"
+        );
         let get = |id: &str| st.effects.iter().find(|e| e.id == id).unwrap().clone();
         assert!(get("blur").enabled && get("blur").configurable);
         assert_eq!(get("blur").category, "Appearance");
@@ -2189,15 +2811,26 @@ mod tests {
         // A `.so` module: name, group and settings module — from the embedded metadata;
         // the settings module itself is not on the machine.
         let glow = get("smodglow");
-        assert_eq!((glow.name.as_str(), glow.group.as_str(), glow.configurable), ("SMOD Glow", "mine", false));
+        assert_eq!(
+            (glow.name.as_str(), glow.group.as_str(), glow.configurable),
+            ("SMOD Glow", "mine", false)
+        );
         // KDE order: category, group, name.
         assert_eq!(ids.first(), Some(&"blur"));
         assert_eq!(ids.last(), Some(&"otherfx"));
         assert_eq!(
             effect_config_argv(&io, &c, "myfx").unwrap(),
-            argv(&["kcmshell6", "--args", "myfx KWin/Effect", "kwin/effects/configs/kcm_kwin4_genericscripted"])
+            argv(&[
+                "kcmshell6",
+                "--args",
+                "myfx KWin/Effect",
+                "kwin/effects/configs/kcm_kwin4_genericscripted"
+            ])
         );
-        assert_eq!(effect_config_argv(&io, &c, "blur").unwrap(), argv(&["kcmshell6", "kwin/effects/configs/kwin_blur_config"]));
+        assert_eq!(
+            effect_config_argv(&io, &c, "blur").unwrap(),
+            argv(&["kcmshell6", "kwin/effects/configs/kwin_blur_config"])
+        );
         assert_eq!(configure_effect(&io, &c, "blur"), "");
         assert_eq!(io.spawned.borrow().len(), 1);
         assert!(!configure_effect(&io, &c, "wobblywindows").is_empty());
@@ -2211,7 +2844,10 @@ mod tests {
         )
         .unwrap();
         let m = kwin_meta(&json, "blur", false, "ru");
-        assert_eq!((m.id.as_str(), m.name.as_str(), m.description.as_str()), ("blur", "Размытие", "Размывает"));
+        assert_eq!(
+            (m.id.as_str(), m.name.as_str(), m.description.as_str()),
+            ("blur", "Размытие", "Размывает")
+        );
         assert_eq!(kwin_meta(&json, "blur", false, "pt-BR").name, "Borrar");
         assert_eq!(kwin_meta(&json, "blur", false, "en").description, "Blurs");
     }
@@ -2221,9 +2857,22 @@ mod tests {
         crate::i18n::set_language(Some("en"));
         let io = kwin_machine();
         let c = ctx("kde");
-        let kwinrc = || io.files.borrow().get("/h/.config/kwinrc").cloned().unwrap_or_default();
-        assert_eq!(set_desktop_effect(&io, &c, "wobblywindows", true), "Desktop effect settings applied.");
-        assert!(kwinrc().contains("wobblywindowsEnabled=true"), "{}", kwinrc());
+        let kwinrc = || {
+            io.files
+                .borrow()
+                .get("/h/.config/kwinrc")
+                .cloned()
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            set_desktop_effect(&io, &c, "wobblywindows", true),
+            "Desktop effect settings applied."
+        );
+        assert!(
+            kwinrc().contains("wobblywindowsEnabled=true"),
+            "{}",
+            kwinrc()
+        );
         // A repeat — nothing is written.
         assert!(plan_desktop_effect(&io, &c, "wobblywindows", true).is_empty());
         set_desktop_effect(&io, &c, "blur", false);
@@ -2231,7 +2880,10 @@ mod tests {
         // Exclusive group: otherfx was enabled — myfx (and the .so module) are disabled.
         set_desktop_effect(&io, &c, "otherfx", true);
         let k = kwinrc();
-        assert!(k.contains("otherfxEnabled=true") && k.contains("myfxEnabled=false"), "{k}");
+        assert!(
+            k.contains("otherfxEnabled=true") && k.contains("myfxEnabled=false"),
+            "{k}"
+        );
         assert!(!k.contains("smodglowEnabled"), "{k}");
         let st = desktop_effects_state(&io, &c);
         assert!(!st.effects.iter().find(|e| e.id == "myfx").unwrap().enabled);
@@ -2251,12 +2903,21 @@ mod tests {
         let st = read_state(&io, &ctx("kde"));
         let row = |id: &str| st.rows.iter().find(|r| r.id == id).unwrap().clone();
         let open = row("openClose");
-        let opt = |id: &str| open.options.iter().find(|o| o.id == id).unwrap().configurable;
+        let opt = |id: &str| {
+            open.options
+                .iter()
+                .find(|o| o.id == id)
+                .unwrap()
+                .configurable
+        };
         assert!(opt("glide") && !opt("fade") && !opt("none"));
         assert!(row("login").configurable && !row("logout").configurable);
         // Outside KDE — no buttons anywhere.
         let st = read_state(&io, &ctx("cinnamon-mint"));
-        assert!(st.rows.iter().all(|r| !r.configurable && r.options.iter().all(|o| !o.configurable)));
+        assert!(st
+            .rows
+            .iter()
+            .all(|r| !r.configurable && r.options.iter().all(|o| !o.configurable)));
     }
 
     #[test]
@@ -2280,10 +2941,19 @@ mod tests {
         impl LookIo for Answering {
             fn run(&self, a: &[String]) -> (bool, String) {
                 if a[0] == "dbus-send" {
-                    let ids = a.last().unwrap().trim_start_matches("array:string:").split(',').count();
+                    let ids = a
+                        .last()
+                        .unwrap()
+                        .trim_start_matches("array:string:")
+                        .split(',')
+                        .count();
                     let mut out = String::from("method return\n   array [\n");
                     for i in 0..ids {
-                        out += if i == 0 { "      boolean false\n" } else { "      boolean true\n" };
+                        out += if i == 0 {
+                            "      boolean false\n"
+                        } else {
+                            "      boolean true\n"
+                        };
                     }
                     return (true, out + "   ]\n");
                 }

@@ -73,7 +73,10 @@ fn decrypt_v10_byte_parity() {
         let enc = b64_decode(vec["enc_b64"].as_str().unwrap());
         let expect = expect_str(&vec["expect"]);
         let got = decrypt_v10(&enc);
-        assert_eq!(got, expect, "decrypt_v10 разошёлся с Python на векторе '{name}'");
+        assert_eq!(
+            got, expect,
+            "decrypt_v10 разошёлся с Python на векторе '{name}'"
+        );
     }
 }
 
@@ -81,7 +84,9 @@ fn decrypt_v10_byte_parity() {
 #[test]
 fn read_login_cookie_selection_parity() {
     let data = cases();
-    let scenarios = data["sqlite_scenarios"].as_array().expect("массив сценариев");
+    let scenarios = data["sqlite_scenarios"]
+        .as_array()
+        .expect("массив сценариев");
     assert!(!scenarios.is_empty(), "сценарии не пусты");
     for scen in scenarios {
         let name = scen["name"].as_str().unwrap();
@@ -98,7 +103,10 @@ fn read_login_cookie_selection_parity() {
 
         let expect = expect_str(&scen["expect"]);
         let got = read_login_cookie(root).ok();
-        assert_eq!(got, expect, "read_login_cookie разошёлся с Python в сценарии '{name}'");
+        assert_eq!(
+            got, expect,
+            "read_login_cookie разошёлся с Python в сценарии '{name}'"
+        );
     }
 }
 

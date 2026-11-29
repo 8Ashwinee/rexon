@@ -196,7 +196,12 @@ pub fn parse_pacman(argv: &[String], replace: bool) -> Result<PacmanCall, String
             }
             if f == name {
                 i += 1;
-                return Some(flags.get(i).cloned().ok_or_else(|| format!("{name} without a value")));
+                return Some(
+                    flags
+                        .get(i)
+                        .cloned()
+                        .ok_or_else(|| format!("{name} without a value")),
+                );
             }
             None
         };
@@ -226,7 +231,9 @@ pub fn parse_pacman(argv: &[String], replace: bool) -> Result<PacmanCall, String
                 "--noconfirm" | "--needed" | "-q" | "--quiet" => {}
                 "--asdeps" | "--asdep" => asdeps = true,
                 "--asexplicit" | "--asexp" => asexplicit = true,
-                "-s" | "--recursive" | "-u" | "--unneeded" | "-n" | "--nosave" => remove_mods = true,
+                "-s" | "--recursive" | "-u" | "--unneeded" | "-n" | "--nosave" => {
+                    remove_mods = true
+                }
                 _ => return Err(format!("flag not in the list: {f}")),
             }
         }
@@ -241,7 +248,10 @@ pub fn parse_pacman(argv: &[String], replace: bool) -> Result<PacmanCall, String
     if targets.is_empty() {
         return Err("no targets".into());
     }
-    if targets.iter().any(|t| t.is_empty() || t.starts_with('-') || t.chars().any(char::is_control)) {
+    if targets
+        .iter()
+        .any(|t| t.is_empty() || t.starts_with('-') || t.chars().any(char::is_control))
+    {
         return Err("a target looks like a flag".into());
     }
     let names = |strip_repo: bool| -> Result<Vec<String>, String> {
@@ -271,7 +281,10 @@ pub fn parse_pacman(argv: &[String], replace: bool) -> Result<PacmanCall, String
             if asdeps || asexplicit {
                 return Err("-U with an install reason".into());
             }
-            if let Some(t) = targets.iter().find(|t| super::validate::check_aur_package(t).is_err()) {
+            if let Some(t) = targets
+                .iter()
+                .find(|t| super::validate::check_aur_package(t).is_err())
+            {
                 return Err(format!("not a makepkg file: {t}"));
             }
             Ok(PacmanCall::Upgrade(targets.to_vec()))
@@ -280,7 +293,10 @@ pub fn parse_pacman(argv: &[String], replace: bool) -> Result<PacmanCall, String
             if asdeps == asexplicit {
                 return Err("-D without exactly one install reason".into());
             }
-            Ok(PacmanCall::Database { explicit: asexplicit, names: names(false)? })
+            Ok(PacmanCall::Database {
+                explicit: asexplicit,
+                names: names(false)?,
+            })
         }
         PacOp::Remove => {
             if asdeps || asexplicit {
@@ -315,10 +331,15 @@ pub fn parse_srcinfo_pkgs(text: &str) -> Vec<SrcPkg> {
     let mut base_needs: Vec<String> = Vec::new();
     let mut out: Vec<SrcPkg> = Vec::new();
     for line in text.lines() {
-        let Some((k, v)) = line.trim().split_once(" = ") else { continue };
+        let Some((k, v)) = line.trim().split_once(" = ") else {
+            continue;
+        };
         let (k, v) = (k.trim(), v.trim());
         if k == "pkgname" {
-            out.push(SrcPkg { name: v.to_string(), ..SrcPkg::default() });
+            out.push(SrcPkg {
+                name: v.to_string(),
+                ..SrcPkg::default()
+            });
             continue;
         }
         let key = k.split('_').next().unwrap_or(k);
@@ -342,13 +363,17 @@ pub fn parse_srcinfo_pkgs(text: &str) -> Vec<SrcPkg> {
 /// new names.
 pub fn aur_dep_closure(allowed: &[String], pkgs: &[SrcPkg]) -> Vec<String> {
     let find = |dep: &str| -> Option<&SrcPkg> {
-        pkgs.iter().find(|p| p.name == dep).or_else(|| pkgs.iter().find(|p| p.provides.iter().any(|x| x == dep)))
+        pkgs.iter()
+            .find(|p| p.name == dep)
+            .or_else(|| pkgs.iter().find(|p| p.provides.iter().any(|x| x == dep)))
     };
     let mut seen: BTreeSet<String> = allowed.iter().cloned().collect();
     let mut queue: Vec<String> = allowed.to_vec();
     let mut extra = Vec::new();
     while let Some(n) = queue.pop() {
-        let Some(p) = pkgs.iter().find(|p| p.name == n) else { continue };
+        let Some(p) = pkgs.iter().find(|p| p.name == n) else {
+            continue;
+        };
         for d in &p.needs {
             if let Some(dp) = find(d) {
                 if seen.insert(dp.name.clone()) {
@@ -366,10 +391,15 @@ pub fn aur_dep_closure(allowed: &[String], pkgs: &[SrcPkg]) -> Vec<String> {
 /// `$XDG_CACHE_HOME/yay`; paru — `--clonedir`, otherwise
 /// `$XDG_CACHE_HOME/paru/clone`.
 fn builder_clone_dirs(cmd: &[String]) -> Vec<PathBuf> {
-    let helper = cmd.first().map(|a| a.rsplit('/').next().unwrap_or(a).to_string()).unwrap_or_default();
+    let helper = cmd
+        .first()
+        .map(|a| a.rsplit('/').next().unwrap_or(a).to_string())
+        .unwrap_or_default();
     let flag = |name: &str| -> Option<String> {
         cmd.iter().enumerate().find_map(|(i, a)| {
-            a.strip_prefix(&format!("{name}=")).map(str::to_string).or_else(|| (a == name).then(|| cmd.get(i + 1).cloned()).flatten())
+            a.strip_prefix(&format!("{name}="))
+                .map(str::to_string)
+                .or_else(|| (a == name).then(|| cmd.get(i + 1).cloned()).flatten())
         })
     };
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -390,7 +420,11 @@ fn builder_clone_dirs(cmd: &[String]) -> Vec<PathBuf> {
             if let Some(d) = config
                 .and_then(|c| std::fs::read_to_string(c.join("yay/config.json")).ok())
                 .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-                .and_then(|v| v.get("buildDir").and_then(|b| b.as_str()).map(PathBuf::from))
+                .and_then(|v| {
+                    v.get("buildDir")
+                        .and_then(|b| b.as_str())
+                        .map(PathBuf::from)
+                })
             {
                 dirs.push(d);
             }
@@ -413,10 +447,13 @@ fn read_srcinfos(dirs: &[PathBuf]) -> Vec<SrcPkg> {
     const MAX_ENTRIES: usize = 4096;
     let mut out = Vec::new();
     for dir in dirs {
-        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
         for e in rd.flatten().take(MAX_ENTRIES) {
             let path = e.path().join(".SRCINFO");
-            let small = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 1 << 20);
+            let small =
+                std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 1 << 20);
             if let (true, Ok(text)) = (small, std::fs::read_to_string(&path)) {
                 out.extend(parse_srcinfo_pkgs(&text));
             }
@@ -427,7 +464,10 @@ fn read_srcinfos(dirs: &[PathBuf]) -> Vec<SrcPkg> {
 
 /// Repository name in a `repo/name` target (`core`, `extra`, `cachyos-v3`…).
 fn is_repo_name(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    !s.is_empty()
+        && s.len() <= 64
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
 // ============================================================================
@@ -463,7 +503,9 @@ fn alive(p: Proc) -> bool {
 fn is_descendant(pid: i32, ancestor: i32) -> bool {
     let mut cur = pid;
     for _ in 0..256 {
-        let Some((ppid, _)) = proc_stat(cur) else { return false };
+        let Some((ppid, _)) = proc_stat(cur) else {
+            return false;
+        };
         if ppid == ancestor {
             return true;
         }
@@ -555,7 +597,9 @@ fn random_token() -> String {
 }
 
 fn is_token(s: &str) -> bool {
-    s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    s.len() == 32
+        && s.bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 /// Prepare the socket directory: create it 0700 or accept an existing one only
@@ -595,12 +639,16 @@ impl Broker {
             exec,
         });
         let b = Arc::clone(&broker);
-        std::thread::Builder::new().name("rexon-sudo-shim".into()).spawn(move || {
-            for conn in listener.incoming().flatten() {
-                let b = Arc::clone(&b);
-                let _ = std::thread::Builder::new().name("rexon-sudo-shim-req".into()).spawn(move || b.serve(conn));
-            }
-        })?;
+        std::thread::Builder::new()
+            .name("rexon-sudo-shim".into())
+            .spawn(move || {
+                for conn in listener.incoming().flatten() {
+                    let b = Arc::clone(&b);
+                    let _ = std::thread::Builder::new()
+                        .name("rexon-sudo-shim-req".into())
+                        .spawn(move || b.serve(conn));
+                }
+            })?;
         Ok(broker)
     }
 
@@ -629,9 +677,18 @@ impl Broker {
         }
         ops.insert(
             token.clone(),
-            AurOp { allowed: allowed.to_vec(), replace, deps: BTreeSet::new(), created: Instant::now(), bound: None },
+            AurOp {
+                allowed: allowed.to_vec(),
+                replace,
+                deps: BTreeSet::new(),
+                created: Instant::now(),
+                bound: None,
+            },
         );
-        Registration { flag: format!("{OP_FLAG}{}.{token}", self.window_pid), token }
+        Registration {
+            flag: format!("{OP_FLAG}{}.{token}", self.window_pid),
+            token,
+        }
     }
 
     fn lock_ops(&self) -> std::sync::MutexGuard<'_, HashMap<String, AurOp>> {
@@ -644,7 +701,11 @@ impl Broker {
 
     /// Close everything that has ended: the builder exited, the time ran out.
     fn sweep(&self, ops: &mut HashMap<String, AurOp>) {
-        let over: Vec<String> = ops.iter().filter(|(_, o)| op_over(o)).map(|(t, _)| t.clone()).collect();
+        let over: Vec<String> = ops
+            .iter()
+            .filter(|(_, o)| op_over(o))
+            .map(|(t, _)| t.clone())
+            .collect();
         let mut used = self.lock_used();
         for t in over {
             ops.remove(&t);
@@ -679,7 +740,9 @@ impl Broker {
                     return refuse("no shim process");
                 };
                 let flag = format!("{OP_FLAG}{}.{token}", self.window_pid);
-                if !is_descendant(parent, self.window_pid) || !cmdline(parent).iter().any(|a| *a == flag) {
+                if !is_descendant(parent, self.window_pid)
+                    || !cmdline(parent).iter().any(|a| *a == flag)
+                {
                     return refuse("the shim parent is not the builder of this operation");
                 }
                 let Some(p) = proc_of(parent) else {
@@ -692,15 +755,21 @@ impl Broker {
             Ok(c) => c,
             Err(why) => return Decision::Refuse(why),
         };
-        let in_op = |names: &[String], set: &dyn Fn(&str) -> bool| names.iter().find(|n| !set(n)).cloned();
+        let in_op =
+            |names: &[String], set: &dyn Fn(&str) -> bool| names.iter().find(|n| !set(n)).cloned();
         match call {
-            PacmanCall::Sync(names) => Decision::Run { op: PrivOp::AurDeps { names }, files: Vec::new() },
+            PacmanCall::Sync(names) => Decision::Run {
+                op: PrivOp::AurDeps { names },
+                files: Vec::new(),
+            },
             PacmanCall::Upgrade(files) => {
                 // A foreign name — refusal right away, without raising the session.
                 // An AUR dependency (yay/paru built it for a package from the list) — into
                 // the operation's list per the builder's `.SRCINFO`.
-                let names: Vec<String> =
-                    files.iter().map(|f| super::helper::pkgname_from_file(f).unwrap_or_default()).collect();
+                let names: Vec<String> = files
+                    .iter()
+                    .map(|f| super::helper::pkgname_from_file(f).unwrap_or_default())
+                    .collect();
                 if names.iter().any(|n| !op.allowed.contains(n)) {
                     if let Some((p, _)) = op.bound {
                         let dirs = builder_clone_dirs(&cmdline(p.pid));
@@ -711,16 +780,26 @@ impl Broker {
                 for name in &names {
                     let name = name.clone();
                     if !op.allowed.contains(&name) {
-                        return Decision::Refuse(format!("{name}: the window did not ask to build this package"));
+                        return Decision::Refuse(format!(
+                            "{name}: the window did not ask to build this package"
+                        ));
                     }
                 }
-                let packages =
-                    (0..files.len()).map(|i| LocalFile { slot: i as u8, label: files[i].clone() }).collect();
+                let packages = (0..files.len())
+                    .map(|i| LocalFile {
+                        slot: i as u8,
+                        label: files[i].clone(),
+                    })
+                    .collect();
                 if files.len() > u8::MAX as usize {
                     return refuse("too many files");
                 }
                 Decision::Run {
-                    op: PrivOp::AurInstallBuilt { packages, allowed: op.allowed.clone(), replace: op.replace },
+                    op: PrivOp::AurInstallBuilt {
+                        packages,
+                        allowed: op.allowed.clone(),
+                        replace: op.replace,
+                    },
                     files,
                 }
             }
@@ -728,7 +807,9 @@ impl Broker {
                 let miss = if explicit {
                     in_op(&names, &|n| op.allowed.iter().any(|a| a == n))
                 } else {
-                    in_op(&names, &|n| op.deps.contains(n) || op.allowed.iter().any(|a| a == n))
+                    in_op(&names, &|n| {
+                        op.deps.contains(n) || op.allowed.iter().any(|a| a == n)
+                    })
                 };
                 match miss {
                     Some(n) => Decision::Refuse(format!("{n}: not from this operation")),
@@ -737,7 +818,10 @@ impl Broker {
             }
             PacmanCall::Remove(names) => match in_op(&names, &|n| op.deps.contains(n)) {
                 Some(n) => Decision::Refuse(format!("{n}: this operation did not install it")),
-                None => Decision::Run { op: PrivOp::AurDropMake { names }, files: Vec::new() },
+                None => Decision::Run {
+                    op: PrivOp::AurDropMake { names },
+                    files: Vec::new(),
+                },
             },
         }
     }
@@ -770,7 +854,10 @@ impl Broker {
         };
         let _ = conn.set_read_timeout(Some(REQUEST_TIMEOUT));
         let mut line = String::new();
-        if BufReader::new((&conn).take(REQUEST_MAX)).read_line(&mut line).is_err() {
+        if BufReader::new((&conn).take(REQUEST_MAX))
+            .read_line(&mut line)
+            .is_err()
+        {
             return;
         }
         let Ok(req) = serde_json::from_str::<ShimRequest>(line.trim_end()) else {
@@ -779,22 +866,35 @@ impl Broker {
         };
         match self.decide(&req.token, peer_pid, &req.argv) {
             Decision::Refuse(why) => {
-                crate::log_warn!("privilege", "AUR shim: refused ({why}): {}", req.argv.join(" "));
+                crate::log_warn!(
+                    "privilege",
+                    "AUR shim: refused ({why}): {}",
+                    req.argv.join(" ")
+                );
                 send(&ShimReply::Refused(format!("{} ({why})", refused_text())));
             }
             Decision::NoOp => send(&ShimReply::Exit(0)),
             Decision::Run { op, files } => {
                 let mut fds = Vec::with_capacity(files.len());
                 for f in &files {
-                    match std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(f) {
+                    match std::fs::OpenOptions::new()
+                        .read(true)
+                        .custom_flags(libc::O_NOFOLLOW)
+                        .open(f)
+                    {
                         Ok(h) => fds.push(OwnedFd::from(h)),
                         Err(e) => {
-                            send(&ShimReply::Refused(format!("{} ({f}: {e})", refused_text())));
+                            send(&ShimReply::Refused(format!(
+                                "{} ({f}: {e})",
+                                refused_text()
+                            )));
                             return;
                         }
                     }
                 }
-                let outcome = (self.exec)(&op, fds, &mut |l: &str| send(&ShimReply::Line(l.to_string())));
+                let outcome = (self.exec)(&op, fds, &mut |l: &str| {
+                    send(&ShimReply::Line(l.to_string()))
+                });
                 match outcome {
                     RunOutcome::Done(o) => {
                         if o.ok {
@@ -861,7 +961,9 @@ pub fn shim_path() -> Option<String> {
         .copied()
         .chain([super::client::STEAMOS_HELPER_DIR])
         .map(|d| crate::system_plan::helper_path_in(d, SHIM_NAME))
-        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+        .find(|p| {
+            std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
 }
 
 fn live_broker() -> Option<&'static Arc<Broker>> {
@@ -896,11 +998,17 @@ pub fn sudo_for(packages: &[String], replace: bool) -> Option<SudoArgs> {
     }
     let shim = shim_path()?;
     use super::client::{helper_candidates, locate_helper, Located, RealFs};
-    if !matches!(locate_helper(&RealFs, &helper_candidates()), Located::Ready(_)) {
+    if !matches!(
+        locate_helper(&RealFs, &helper_candidates()),
+        Located::Ready(_)
+    ) {
         return None;
     }
     let reg = live_broker()?.register(packages, replace);
-    Some(SudoArgs { program: shim, flags: reg.flag })
+    Some(SudoArgs {
+        program: shim,
+        flags: reg.flag,
+    })
 }
 
 // ============================================================================
@@ -932,7 +1040,9 @@ pub fn shim_main(args: &[String]) -> i32 {
         say("XDG_RUNTIME_DIR");
         return 1;
     };
-    let path = Path::new(&runtime).join(SOCKET_DIR).join(format!("{pid}.sock"));
+    let path = Path::new(&runtime)
+        .join(SOCKET_DIR)
+        .join(format!("{pid}.sock"));
     let mut conn = match UnixStream::connect(&path) {
         Ok(c) => c,
         Err(e) => {
@@ -940,8 +1050,13 @@ pub fn shim_main(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let req = ShimRequest { token, argv: argv.clone() };
-    let Ok(mut line) = serde_json::to_string(&req) else { return 1 };
+    let req = ShimRequest {
+        token,
+        argv: argv.clone(),
+    };
+    let Ok(mut line) = serde_json::to_string(&req) else {
+        return 1;
+    };
     line.push('\n');
     if conn.write_all(line.as_bytes()).is_err() {
         return 1;
@@ -963,14 +1078,18 @@ pub fn shim_main(args: &[String]) -> i32 {
             Ok(ShimReply::Fallback) => {
                 // There is no session helper — as before B10: a password dialog per call.
                 use std::os::unix::process::CommandExt;
-                let err = std::process::Command::new(super::client::PKEXEC).args(&argv).exec();
+                let err = std::process::Command::new(super::client::PKEXEC)
+                    .args(&argv)
+                    .exec();
                 say(&err.to_string());
                 return 127;
             }
             Err(_) => break,
         }
     }
-    say(&tr("Rexon closed the connection before the change finished"));
+    say(&tr(
+        "Rexon closed the connection before the change finished",
+    ));
     1
 }
 
@@ -986,31 +1105,100 @@ mod tests {
     fn paru_and_yay_parsed() {
         // paru: repo_install, do_install, set_install_reason, removemake.
         assert_eq!(
-            parse_pacman(&s(&["pacman", "--sync", "--needed", "--noconfirm", "--", "extra/cmake", "core/gcc"]), false),
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "--sync",
+                    "--needed",
+                    "--noconfirm",
+                    "--",
+                    "extra/cmake",
+                    "core/gcc"
+                ]),
+                false
+            ),
             Ok(PacmanCall::Sync(s(&["cmake", "gcc"])))
         );
         assert_eq!(
-            parse_pacman(&s(&["pacman", "--upgrade", "--ask=4", "--", "/h/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"]), true),
-            Ok(PacmanCall::Upgrade(s(&["/h/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"])))
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "--upgrade",
+                    "--ask=4",
+                    "--",
+                    "/h/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"
+                ]),
+                true
+            ),
+            Ok(PacmanCall::Upgrade(s(&[
+                "/h/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"
+            ])))
         );
         assert_eq!(
-            parse_pacman(&s(&["pacman", "--database", "--noconfirm", "--asdeps", "--", "cmake"]), false),
-            Ok(PacmanCall::Database { explicit: false, names: s(&["cmake"]) })
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "--database",
+                    "--noconfirm",
+                    "--asdeps",
+                    "--",
+                    "cmake"
+                ]),
+                false
+            ),
+            Ok(PacmanCall::Database {
+                explicit: false,
+                names: s(&["cmake"])
+            })
         );
         assert_eq!(
-            parse_pacman(&s(&["pacman", "--remove", "--noconfirm", "--noconfirm", "--", "cmake"]), false),
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "--remove",
+                    "--noconfirm",
+                    "--noconfirm",
+                    "--",
+                    "cmake"
+                ]),
+                false
+            ),
             Ok(PacmanCall::Remove(s(&["cmake"])))
         );
         // yay: flags in any order, `--ask 4` as a separate word, its own --config.
         assert_eq!(
             parse_pacman(
-                &s(&["pacman", "-U", "--ask", "4", "--needed", "--noconfirm", "--config", "/etc/pacman.conf", "--", "/a/t-1-1-x86_64.pkg.tar.zst"]),
+                &s(&[
+                    "pacman",
+                    "-U",
+                    "--ask",
+                    "4",
+                    "--needed",
+                    "--noconfirm",
+                    "--config",
+                    "/etc/pacman.conf",
+                    "--",
+                    "/a/t-1-1-x86_64.pkg.tar.zst"
+                ]),
                 true
             ),
             Ok(PacmanCall::Upgrade(s(&["/a/t-1-1-x86_64.pkg.tar.zst"])))
         );
         assert_eq!(
-            parse_pacman(&s(&["pacman", "-R", "-s", "-u", "--noconfirm", "--config", "/etc/pacman.conf", "--", "cmake"]), false),
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "-R",
+                    "-s",
+                    "-u",
+                    "--noconfirm",
+                    "--config",
+                    "/etc/pacman.conf",
+                    "--",
+                    "cmake"
+                ]),
+                false
+            ),
             Ok(PacmanCall::Remove(s(&["cmake"])))
         );
     }
@@ -1018,22 +1206,78 @@ mod tests {
     #[test]
     fn other_refused() {
         for (argv, replace) in [
-            (s(&["bash", "-c", "id"]), false), // guard: names, not a launch
-            (s(&["pacman", "-S", "x"]), false),                      // targets without `--`
-            (s(&["pacman", "-Syu", "--"]), false),                   // glued flags, no targets
-            (s(&["pacman", "-S", "--", "x", "-y"]), false),          // a flag among the targets
-            (s(&["pacman", "-S", "-U", "--", "x"]), false),          // two operations
-            (s(&["pacman", "-U", "--overwrite", "*", "--", "/a/t-1-1-any.pkg.tar.zst"]), false),
-            (s(&["pacman", "-U", "--dbpath", "/tmp", "--", "/a/t-1-1-any.pkg.tar.zst"]), false),
-            (s(&["pacman", "-U", "--root=/tmp", "--", "/a/t-1-1-any.pkg.tar.zst"]), false),
-            (s(&["pacman", "-U", "-d", "--", "/a/t-1-1-any.pkg.tar.zst"]), false),
-            (s(&["pacman", "-U", "--ask=4", "--", "/a/t-1-1-any.pkg.tar.zst"]), false), // replacement without consent
-            (s(&["pacman", "-U", "--ask=255", "--", "/a/t-1-1-any.pkg.tar.zst"]), true),
-            (s(&["pacman", "-U", "--config=/tmp/p.conf", "--", "/a/t-1-1-any.pkg.tar.zst"]), false),
+            (s(&["bash", "-c", "id"]), false),     // guard: names, not a launch
+            (s(&["pacman", "-S", "x"]), false),    // targets without `--`
+            (s(&["pacman", "-Syu", "--"]), false), // glued flags, no targets
+            (s(&["pacman", "-S", "--", "x", "-y"]), false), // a flag among the targets
+            (s(&["pacman", "-S", "-U", "--", "x"]), false), // two operations
+            (
+                s(&[
+                    "pacman",
+                    "-U",
+                    "--overwrite",
+                    "*",
+                    "--",
+                    "/a/t-1-1-any.pkg.tar.zst",
+                ]),
+                false,
+            ),
+            (
+                s(&[
+                    "pacman",
+                    "-U",
+                    "--dbpath",
+                    "/tmp",
+                    "--",
+                    "/a/t-1-1-any.pkg.tar.zst",
+                ]),
+                false,
+            ),
+            (
+                s(&[
+                    "pacman",
+                    "-U",
+                    "--root=/tmp",
+                    "--",
+                    "/a/t-1-1-any.pkg.tar.zst",
+                ]),
+                false,
+            ),
+            (
+                s(&["pacman", "-U", "-d", "--", "/a/t-1-1-any.pkg.tar.zst"]),
+                false,
+            ),
+            (
+                s(&["pacman", "-U", "--ask=4", "--", "/a/t-1-1-any.pkg.tar.zst"]),
+                false,
+            ), // replacement without consent
+            (
+                s(&[
+                    "pacman",
+                    "-U",
+                    "--ask=255",
+                    "--",
+                    "/a/t-1-1-any.pkg.tar.zst",
+                ]),
+                true,
+            ),
+            (
+                s(&[
+                    "pacman",
+                    "-U",
+                    "--config=/tmp/p.conf",
+                    "--",
+                    "/a/t-1-1-any.pkg.tar.zst",
+                ]),
+                false,
+            ),
             (s(&["pacman", "-U", "--", "/tmp/x.deb"]), false),
             (s(&["pacman", "-U", "--", "t-1-1-any.pkg.tar.zst"]), false), // not absolute
-            (s(&["pacman", "-U", "--", "/a/../etc/t-1-1-any.pkg.tar.zst"]), false),
-            (s(&["pacman", "-D", "--", "x"]), false),                 // no reason
+            (
+                s(&["pacman", "-U", "--", "/a/../etc/t-1-1-any.pkg.tar.zst"]),
+                false,
+            ),
+            (s(&["pacman", "-D", "--", "x"]), false), // no reason
             (s(&["pacman", "-S", "--asexplicit", "--", "x"]), false),
             (s(&["pacman", "-S", "-s", "--", "x"]), false),
             (s(&["pacman", "-S", "--", "../x"]), false),
@@ -1048,8 +1292,24 @@ mod tests {
     fn yay_marks_reason_with_q() {
         // Live on 08.11.2026 (yay 13.1.0): refusing `-q` broke the build of MATE themes.
         assert_eq!(
-            parse_pacman(&s(&["pacman", "-D", "-q", "--asdeps", "--noconfirm", "--config", "/etc/pacman.conf", "--", "gtk2"]), false),
-            Ok(PacmanCall::Database { explicit: false, names: s(&["gtk2"]) })
+            parse_pacman(
+                &s(&[
+                    "pacman",
+                    "-D",
+                    "-q",
+                    "--asdeps",
+                    "--noconfirm",
+                    "--config",
+                    "/etc/pacman.conf",
+                    "--",
+                    "gtk2"
+                ]),
+                false
+            ),
+            Ok(PacmanCall::Database {
+                explicit: false,
+                names: s(&["gtk2"])
+            })
         );
     }
 
@@ -1060,16 +1320,30 @@ mod tests {
         // shim refused with "the window did not ask to build this package".
         let session = "pkgbase = ayatana-indicator-session\n\tmakedepends = cmake-extras\n\tdepends = glib2\n\tdepends = libayatana-common\n\tdepends = librda>=0.0.5\n\npkgname = ayatana-indicator-session\n";
         let datetime = "pkgbase = ayatana-indicator-datetime\n\tmakedepends = properties-cpp\n\tdepends = ayatana-indicator-messages\n\npkgname = ayatana-indicator-datetime\n";
-        let common = "pkgbase = libayatana-common\n\tdepends = glib2\n\npkgname = libayatana-common\n";
+        let common =
+            "pkgbase = libayatana-common\n\tdepends = glib2\n\npkgname = libayatana-common\n";
         let rda = "pkgbase = librda\n\npkgname = librda\n\tprovides = librda.so=0-64\n";
         let props = "pkgbase = properties-cpp\n\npkgname = properties-cpp\n";
         let msgs = "pkgbase = ayatana-indicator-messages\n\tdepends = libayatana-common\n\npkgname = ayatana-indicator-messages\n";
         let other = "pkgbase = chuzhoy\n\npkgname = chuzhoy\n";
-        let pkgs: Vec<SrcPkg> =
-            [session, datetime, common, rda, props, msgs, other].iter().flat_map(|t| parse_srcinfo_pkgs(t)).collect();
-        let mut got = aur_dep_closure(&s(&["ayatana-indicator-session", "ayatana-indicator-datetime"]), &pkgs);
+        let pkgs: Vec<SrcPkg> = [session, datetime, common, rda, props, msgs, other]
+            .iter()
+            .flat_map(|t| parse_srcinfo_pkgs(t))
+            .collect();
+        let mut got = aur_dep_closure(
+            &s(&["ayatana-indicator-session", "ayatana-indicator-datetime"]),
+            &pkgs,
+        );
         got.sort();
-        assert_eq!(got, s(&["ayatana-indicator-messages", "libayatana-common", "librda", "properties-cpp"]));
+        assert_eq!(
+            got,
+            s(&[
+                "ayatana-indicator-messages",
+                "libayatana-common",
+                "librda",
+                "properties-cpp"
+            ])
+        );
         // A package from the cache that is nobody's dependency is not added.
         assert!(aur_dep_closure(&s(&["librda"]), &pkgs).is_empty());
     }
@@ -1088,7 +1362,10 @@ mod tests {
     #[test]
     fn operation_label() {
         let t = "0123456789abcdef0123456789abcdef";
-        assert_eq!(parse_op_flag(&format!("--rexon-op=42.{t}")), Some((42, t.to_string())));
+        assert_eq!(
+            parse_op_flag(&format!("--rexon-op=42.{t}")),
+            Some((42, t.to_string()))
+        );
         assert_eq!(parse_op_flag(&format!("--rexon-op=1.{t}")), None);
         assert_eq!(parse_op_flag("--rexon-op=42.ABC"), None);
         assert_eq!(parse_op_flag(&format!("--rexon-op=x.{t}")), None);

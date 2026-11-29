@@ -46,7 +46,9 @@ pub struct Literal {
 /// Files with the given extensions under `dir`, recursively and sorted, skipping
 /// directories whose name is in `skip_dirs` or starts with `target`.
 pub fn collect_files(dir: &Path, exts: &[&str], skip_dirs: &[&str], out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
@@ -73,7 +75,10 @@ pub fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// String literals of a Rust source: `(line number, content)`.
 pub fn string_literals(text: &str) -> Vec<(usize, String)> {
-    literals(text, Lang::Rust).into_iter().map(|l| (l.line, l.text)).collect()
+    literals(text, Lang::Rust)
+        .into_iter()
+        .map(|l| (l.line, l.text))
+        .collect()
 }
 
 /// String literals of a source in the given language.
@@ -157,7 +162,11 @@ pub fn literals(text: &str, lang: Lang) -> Vec<Literal> {
                         }
                     }
                 }
-                out.push(Literal { line: start_line, end_line: line, text: buf });
+                out.push(Literal {
+                    line: start_line,
+                    end_line: line,
+                    text: buf,
+                });
                 i = j;
                 prev_sig = Some('"');
                 continue;
@@ -197,7 +206,11 @@ pub fn literals(text: &str, lang: Lang) -> Vec<Literal> {
                 i += 1;
             }
             i += 1;
-            out.push(Literal { line: start_line, end_line: line, text: buf });
+            out.push(Literal {
+                line: start_line,
+                end_line: line,
+                text: buf,
+            });
             prev_sig = Some('"');
             continue;
         }
@@ -254,7 +267,10 @@ fn regex_may_start(prev: Option<char>, prev_word: &str) -> bool {
     match prev {
         None => true,
         Some(c) if c.is_alphanumeric() || c == '_' || c == '$' => {
-            matches!(prev_word, "return" | "typeof" | "case" | "in" | "of" | "delete" | "void")
+            matches!(
+                prev_word,
+                "return" | "typeof" | "case" | "in" | "of" | "delete" | "void"
+            )
         }
         Some(c) => !matches!(c, ')' | ']' | '}' | '"' | '\''),
     }

@@ -23,8 +23,7 @@ pub const PREFERRED_FALLBACK: &str = "1080p";
 /// a file with another extension is still packed, but the executor warns that
 /// playback is worth checking by hand.
 pub const AUDIO_EXTS: &[&str] = &[
-    ".aac", ".flac", ".m4a", ".mp3", ".mp4a", ".oga", ".ogg", ".opus", ".wav",
-    ".wma",
+    ".aac", ".flac", ".m4a", ".mp3", ".mp4a", ".oga", ".ogg", ".opus", ".wav", ".wma",
 ];
 
 /// Path of a video inside the archive.
@@ -193,8 +192,14 @@ pub fn manifest(input: &ManifestInput) -> Value {
     if let Some(path) = fallback_audio(&input.audio_tracks, &input.default_locale) {
         m.insert("fallback_audio".into(), Value::from(path));
     }
-    m.insert("default_locale".into(), Value::from(input.default_locale.clone()));
-    m.insert("audio_volume_default".into(), volume_value(input.audio_volume_default));
+    m.insert(
+        "default_locale".into(),
+        Value::from(input.default_locale.clone()),
+    );
+    m.insert(
+        "audio_volume_default".into(),
+        volume_value(input.audio_volume_default),
+    );
     m.insert("loop".into(), Value::from(true));
     m.insert(
         "tags".into(),
@@ -300,11 +305,7 @@ pub fn plan_build<I: RxnBuildIo + ?Sized>(args: &BuildArgs, io: &mut I) -> Build
     let mut videos: Vec<(String, String)> = Vec::new();
     let mut video_entries = Vec::new();
     for res in RESOLUTIONS {
-        let Some((_, source)) = args
-            .videos
-            .iter()
-            .find(|(r, s)| r == res && !s.is_empty())
-        else {
+        let Some((_, source)) = args.videos.iter().find(|(r, s)| r == res && !s.is_empty()) else {
             continue;
         };
         if !io.is_file(source) {

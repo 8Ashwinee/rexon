@@ -77,7 +77,9 @@ const COMMAND_DIRECTIVES: &[(&str, bool)] = &[
 const NETWORK_DIRECTIVES: &[&str] = &["curl", "rss", "weather", "weather_forecast"];
 
 /// Code file extensions: editing them changes the widget's behavior.
-const CODE_EXTS: &[&str] = &["lua", "sh", "bash", "zsh", "py", "pl", "rb", "js", "php", "tcl", "awk", "sed"];
+const CODE_EXTS: &[&str] = &[
+    "lua", "sh", "bash", "zsh", "py", "pl", "rb", "js", "php", "tcl", "awk", "sed",
+];
 
 /// The traversal depth of the widget directory.
 const MAX_DEPTH: usize = 6;
@@ -102,8 +104,16 @@ struct Widget {
 fn widget(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Widget {
     let path = crate::conky_scan::widget_path(ctx, id);
     let is_dir = !io.list_dir(&path).is_empty();
-    let base = if is_dir { path.clone() } else { crate::de_apply::conky_work_dir(&path).to_string() };
-    let primary = if crate::conky_scan::is_found_name(id) { None } else { crate::de_apply::conky_conf(io, ctx, id) };
+    let base = if is_dir {
+        path.clone()
+    } else {
+        crate::de_apply::conky_work_dir(&path).to_string()
+    };
+    let primary = if crate::conky_scan::is_found_name(id) {
+        None
+    } else {
+        crate::de_apply::conky_conf(io, ctx, id)
+    };
     let confs = crate::conky_scan::widget_confs(io, ctx, id, primary);
     Widget { path, base, confs }
 }
@@ -116,7 +126,9 @@ fn rel(base: &str, path: &str) -> String {
 
 fn ext_of(path: &str) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
-    name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+    name.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 /// All text files of the widget directory (without `.git`).
@@ -144,7 +156,10 @@ fn resolve(ctx: &Ctx, work_dir: &str, token: &str) -> Option<String> {
     if let Some(rest) = t.strip_prefix("~/") {
         return Some(format!("{}/{rest}", ctx.home.trim_end_matches('/')));
     }
-    if let Some(rest) = t.strip_prefix("$HOME/").or_else(|| t.strip_prefix("${HOME}/")) {
+    if let Some(rest) = t
+        .strip_prefix("$HOME/")
+        .or_else(|| t.strip_prefix("${HOME}/"))
+    {
         return Some(format!("{}/{rest}", ctx.home.trim_end_matches('/')));
     }
     if t.starts_with('/') {
@@ -175,7 +190,10 @@ fn long_bracket(b: &[u8], i: usize) -> Option<usize> {
 
 /// The end of a long bracket of level `level` started at `i`: the position after `]=*]`.
 fn long_end(b: &[u8], i: usize, level: usize) -> usize {
-    let close: Vec<u8> = std::iter::once(b']').chain(std::iter::repeat_n(b'=', level)).chain(std::iter::once(b']')).collect();
+    let close: Vec<u8> = std::iter::once(b']')
+        .chain(std::iter::repeat_n(b'=', level))
+        .chain(std::iter::once(b']'))
+        .collect();
     let start = i + level + 2;
     b[start.min(b.len())..]
         .windows(close.len())
@@ -198,7 +216,11 @@ fn strip_lua_comments(text: &str) -> String {
         if c == b'-' && b.get(i + 1) == Some(&b'-') {
             let end = match long_bracket(b, i + 2) {
                 Some(level) => long_end(b, i + 2, level),
-                None => b[i..].iter().position(|&c| c == b'\n').map(|p| i + p).unwrap_or(b.len()),
+                None => b[i..]
+                    .iter()
+                    .position(|&c| c == b'\n')
+                    .map(|p| i + p)
+                    .unwrap_or(b.len()),
             };
             blank(&mut out, &b[i..end]);
             i = end;
@@ -243,7 +265,10 @@ fn lua_string_at(s: &str, i: usize) -> Option<(String, usize)> {
                 j += 1;
             }
         }
-        return Some((String::from_utf8_lossy(&val).into_owned(), (j + 1).min(b.len())));
+        return Some((
+            String::from_utf8_lossy(&val).into_owned(),
+            (j + 1).min(b.len()),
+        ));
     }
     let level = long_bracket(b, i)?;
     let end = long_end(b, i, level);
@@ -260,7 +285,8 @@ fn is_ident(c: u8) -> bool {
 fn word_positions<'a>(s: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
     let b = s.as_bytes();
     s.match_indices(word).map(|(p, _)| p).filter(move |&p| {
-        (p == 0 || !is_ident(b[p - 1]) && b[p - 1] != b'.') && b.get(p + word.len()).is_none_or(|&c| !is_ident(c))
+        (p == 0 || !is_ident(b[p - 1]) && b[p - 1] != b'.')
+            && b.get(p + word.len()).is_none_or(|&c| !is_ident(c))
     })
 }
 
@@ -295,7 +321,9 @@ fn directives(text: &str) -> Vec<(RiskKind, String)> {
         let args = text[j..k.min(b.len())].trim();
         if let Some((_, interval)) = COMMAND_DIRECTIVES.iter().find(|(n, _)| *n == name) {
             let cmd = if *interval {
-                args.split_once(char::is_whitespace).map(|(_, rest)| rest.trim()).unwrap_or("")
+                args.split_once(char::is_whitespace)
+                    .map(|(_, rest)| rest.trim())
+                    .unwrap_or("")
             } else {
                 args
             };
@@ -328,9 +356,12 @@ fn lua_directives(code: &str) -> Vec<(RiskKind, String)> {
             if kind != RiskKind::Command {
                 return (kind, what);
             }
-            let Some(q) = lua_split_quote(&what) else { return (kind, what) };
+            let Some(q) = lua_split_quote(&what) else {
+                return (kind, what);
+            };
             let expr = format!("{q}{what}{q}");
-            let text = lua_command_text(code, &expr, code.len(), 0).unwrap_or_else(|| UNKNOWN_PART.to_string());
+            let text = lua_command_text(code, &expr, code.len(), 0)
+                .unwrap_or_else(|| UNKNOWN_PART.to_string());
             (kind, text)
         })
         .collect()
@@ -350,7 +381,9 @@ fn lua_split_quote(cmd: &str) -> Option<char> {
 
 /// The old syntax (1.9): settings up to the `TEXT` line, after it — the text.
 fn is_old_syntax(text: &str) -> bool {
-    !text.contains("conky.config") && !text.contains("conky.text") && text.lines().any(|l| l.trim() == "TEXT")
+    !text.contains("conky.config")
+        && !text.contains("conky.text")
+        && text.lines().any(|l| l.trim() == "TEXT")
 }
 
 /// A 1.9 line without the `#` comment (`\#` is the character, not a comment).
@@ -381,8 +414,14 @@ fn scan_conf(text: &str) -> Vec<(RiskKind, String)> {
                 continue;
             }
             let line = strip_hash_comment(line).trim();
-            if let Some(rest) = line.strip_prefix("lua_load").filter(|r| r.starts_with(char::is_whitespace)) {
-                out.extend(rest.split_whitespace().map(|s| (RiskKind::LuaScript, s.to_string())));
+            if let Some(rest) = line
+                .strip_prefix("lua_load")
+                .filter(|r| r.starts_with(char::is_whitespace))
+            {
+                out.extend(
+                    rest.split_whitespace()
+                        .map(|s| (RiskKind::LuaScript, s.to_string())),
+                );
             }
         }
         out.extend(directives(&body));
@@ -391,12 +430,19 @@ fn scan_conf(text: &str) -> Vec<(RiskKind, String)> {
     let code = strip_lua_comments(text);
     for p in word_positions(&code, "lua_load").collect::<Vec<_>>() {
         let after = &code[p + "lua_load".len()..];
-        let Some(eq) = after.find(|c: char| !c.is_whitespace()).filter(|&e| after[e..].starts_with('=')) else {
+        let Some(eq) = after
+            .find(|c: char| !c.is_whitespace())
+            .filter(|&e| after[e..].starts_with('='))
+        else {
             continue;
         };
         let at = p + "lua_load".len() + eq + 1;
         if let Some((value, _)) = lua_string_at(&code, at) {
-            out.extend(value.split_whitespace().map(|s| (RiskKind::LuaScript, s.to_string())));
+            out.extend(
+                value
+                    .split_whitespace()
+                    .map(|s| (RiskKind::LuaScript, s.to_string())),
+            );
         }
     }
     out.extend(lua_directives(&code));
@@ -414,7 +460,10 @@ fn top_level_split<'a>(expr: &'a str, sep: &[u8]) -> Vec<&'a str> {
     while i < b.len() {
         let c = b[i];
         if c == b'"' || c == b'\'' || long_bracket(b, i).is_some() {
-            i = lua_string_at(expr, i).map(|(_, end)| end).unwrap_or(b.len()).max(i + 1);
+            i = lua_string_at(expr, i)
+                .map(|(_, end)| end)
+                .unwrap_or(b.len())
+                .max(i + 1);
             continue;
         }
         match c {
@@ -469,20 +518,29 @@ fn lua_command_text(code: &str, expr: &str, at: usize, depth: usize) -> Option<S
     let mut known = false;
     for part in top_level_split(expr, b"..") {
         let part = part.trim();
-        let piece = if let Some((s, _)) = lua_string_at(part, 0).filter(|(_, end)| *end == part.len()) {
-            Some(s)
-        } else if is_getenv_home(part) {
-            // The home directory — like `~` for shell commands ([`resolve`]).
-            Some("~".to_string())
-        } else if let Some(args) = part.strip_prefix("string.format").map(str::trim_start).and_then(|a| a.strip_prefix('(')) {
-            lua_string_at(args, 0).map(|(f, _)| format_template(&f))
-        } else if !part.is_empty() && part.bytes().all(|c| is_ident(c) || c == b'.') && !part.as_bytes()[0].is_ascii_digit() {
-            // `cmd = cmd .. ' -x'` takes the previous value — it is searched for above
-            // the assignment itself.
-            lua_assignment(code, part, at).and_then(|(e, p)| lua_command_text(code, e, p, depth + 1))
-        } else {
-            None
-        };
+        let piece =
+            if let Some((s, _)) = lua_string_at(part, 0).filter(|(_, end)| *end == part.len()) {
+                Some(s)
+            } else if is_getenv_home(part) {
+                // The home directory — like `~` for shell commands ([`resolve`]).
+                Some("~".to_string())
+            } else if let Some(args) = part
+                .strip_prefix("string.format")
+                .map(str::trim_start)
+                .and_then(|a| a.strip_prefix('('))
+            {
+                lua_string_at(args, 0).map(|(f, _)| format_template(&f))
+            } else if !part.is_empty()
+                && part.bytes().all(|c| is_ident(c) || c == b'.')
+                && !part.as_bytes()[0].is_ascii_digit()
+            {
+                // `cmd = cmd .. ' -x'` takes the previous value — it is searched for above
+                // the assignment itself.
+                lua_assignment(code, part, at)
+                    .and_then(|(e, p)| lua_command_text(code, e, p, depth + 1))
+            } else {
+                None
+            };
         match piece {
             Some(s) => {
                 known = true;
@@ -565,7 +623,12 @@ fn scan_lua(text: &str) -> Vec<(RiskKind, String)> {
                     // CONFIG .. ' 2>/dev/null'` → `io.popen(cmd, 'r')`) —
                     // as text, the unknown parts are "…": this way it is visible both to the person
                     // and to the missing programs check ([`health`]).
-                    match lua_command_text(&code, top_level_split(args, b",").first().copied().unwrap_or(""), p, 0) {
+                    match lua_command_text(
+                        &code,
+                        top_level_split(args, b",").first().copied().unwrap_or(""),
+                        p,
+                        0,
+                    ) {
                         Some(text) => text,
                         None => {
                             let expr = args.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -592,8 +655,8 @@ fn scan_lua(text: &str) -> Vec<(RiskKind, String)> {
 /// folder, waiting, output, conky itself): lines consisting only of them are not shown
 /// in the question — otherwise the real commands would be lost behind them.
 const QUIET_PROGRAMS: &[&str] = &[
-    "cd", "dirname", "basename", "pwd", "mkdir", "sleep", "echo", "printf", "test", "true", "false",
-    "readlink", "realpath", "wait", "trap", "exit", "date", "chmod", "setsid", "conky",
+    "cd", "dirname", "basename", "pwd", "mkdir", "sleep", "echo", "printf", "test", "true",
+    "false", "readlink", "realpath", "wait", "trap", "exit", "date", "chmod", "setsid", "conky",
 ];
 
 /// Programs that go online.
@@ -632,7 +695,9 @@ fn scan_shell(text: &str) -> Vec<(RiskKind, String)> {
             continue;
         }
         let head = s.trim_end_matches(['{', ' ']);
-        let function = head.strip_suffix("()").is_some_and(|n| !n.trim().is_empty() && n.trim().bytes().all(is_ident))
+        let function = head
+            .strip_suffix("()")
+            .is_some_and(|n| !n.trim().is_empty() && n.trim().bytes().all(is_ident))
             || s.starts_with("function ");
         if function {
             continue;
@@ -642,7 +707,9 @@ fn scan_shell(text: &str) -> Vec<(RiskKind, String)> {
             .split_whitespace()
             .map(|w| w.trim_matches(|c| c == '"' || c == '\'' || c == '&' || c == ';'))
             .any(|w| w.contains('/') && CODE_EXTS.contains(&ext_of(w).as_str()));
-        let loud = programs.iter().any(|p| !QUIET_PROGRAMS.contains(&p.as_str()));
+        let loud = programs
+            .iter()
+            .any(|p| !QUIET_PROGRAMS.contains(&p.as_str()));
         if !loud && !calls_script {
             continue;
         }
@@ -651,7 +718,10 @@ fn scan_shell(text: &str) -> Vec<(RiskKind, String)> {
         } else {
             s.to_string()
         };
-        if programs.iter().any(|p| NETWORK_PROGRAMS.contains(&p.as_str())) {
+        if programs
+            .iter()
+            .any(|p| NETWORK_PROGRAMS.contains(&p.as_str()))
+        {
             out.push((RiskKind::Network, shown.clone()));
         }
         out.push((RiskKind::Command, shown));
@@ -678,7 +748,11 @@ fn scan(io: &dyn LookIo, ctx: &Ctx, w: &Widget) -> Scan {
     let mut risks: Vec<Risk> = Vec::new();
     let mut refs: Vec<String> = Vec::new();
     let push = |risks: &mut Vec<Risk>, kind: RiskKind, what: String, file: &str| {
-        let r = Risk { kind, what, file: rel(&w.base, file) };
+        let r = Risk {
+            kind,
+            what,
+            file: rel(&w.base, file),
+        };
         if !risks.contains(&r) {
             risks.push(r);
         }
@@ -696,7 +770,9 @@ fn scan(io: &dyn LookIo, ctx: &Ctx, w: &Widget) -> Scan {
         for (kind, what) in scan_conf(&text) {
             match kind {
                 RiskKind::LuaScript => {
-                    if let Some(p) = resolve(ctx, &work_dir, &what).or_else(|| Some(format!("{work_dir}/{what}"))) {
+                    if let Some(p) = resolve(ctx, &work_dir, &what)
+                        .or_else(|| Some(format!("{work_dir}/{what}")))
+                    {
                         if !lua_files.contains(&p) {
                             lua_files.push(p.clone());
                         }
@@ -704,7 +780,10 @@ fn scan(io: &dyn LookIo, ctx: &Ctx, w: &Widget) -> Scan {
                     }
                 }
                 RiskKind::Command => {
-                    refs.extend(what.split_whitespace().filter_map(|t| resolve(ctx, &work_dir, t)));
+                    refs.extend(
+                        what.split_whitespace()
+                            .filter_map(|t| resolve(ctx, &work_dir, t)),
+                    );
                 }
                 RiskKind::Network => {}
             }
@@ -713,11 +792,17 @@ fn scan(io: &dyn LookIo, ctx: &Ctx, w: &Widget) -> Scan {
     }
     for lua in &lua_files {
         let Some(text) = io.read(lua) else { continue };
-        let work_dir = w.confs.first().map(|c| crate::de_apply::conky_work_dir(c).to_string()).unwrap_or_else(|| w.base.clone());
+        let work_dir = w
+            .confs
+            .first()
+            .map(|c| crate::de_apply::conky_work_dir(c).to_string())
+            .unwrap_or_else(|| w.base.clone());
         for (kind, what) in scan_lua(&text) {
             if kind == RiskKind::Command {
                 refs.extend(
-                    what.split_whitespace().filter(|t| !t.contains(UNKNOWN_PART)).filter_map(|t| resolve(ctx, &work_dir, t)),
+                    what.split_whitespace()
+                        .filter(|t| !t.contains(UNKNOWN_PART))
+                        .filter_map(|t| resolve(ctx, &work_dir, t)),
                 );
             }
             push(&mut risks, kind, what, lua);
@@ -729,8 +814,15 @@ fn scan(io: &dyn LookIo, ctx: &Ctx, w: &Widget) -> Scan {
     // until they change.
     if w.path == w.base {
         for script in crate::conky_theme::shell_scripts(io, &w.base) {
-            let Some(text) = io.read(&script) else { continue };
-            push(&mut risks, RiskKind::Command, rel(&w.base, &script), &script);
+            let Some(text) = io.read(&script) else {
+                continue;
+            };
+            push(
+                &mut risks,
+                RiskKind::Command,
+                rel(&w.base, &script),
+                &script,
+            );
             for (kind, what) in scan_shell(&text) {
                 push(&mut risks, kind, what, &script);
             }
@@ -829,7 +921,9 @@ pub fn look_files(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<String> {
         let work_dir = crate::de_apply::conky_work_dir(conf).to_string();
         for (kind, what) in scan_conf(&text) {
             if kind == RiskKind::LuaScript {
-                if let Some(p) = resolve(ctx, &work_dir, &what).or_else(|| Some(format!("{work_dir}/{what}"))) {
+                if let Some(p) =
+                    resolve(ctx, &work_dir, &what).or_else(|| Some(format!("{work_dir}/{what}")))
+                {
                     if io.read(&p).is_some() {
                         add(p, &mut out);
                     }
@@ -847,7 +941,8 @@ pub fn look_files(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<String> {
 pub fn trusted_as_is(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
     let w = widget(io, ctx, id);
     let Scan { risks, refs } = scan(io, ctx, &w);
-    !risks.is_empty() && trusted_hash(io, ctx, &w.path).is_some_and(|h| h == fingerprint(io, &w, &refs))
+    !risks.is_empty()
+        && trusted_hash(io, ctx, &w.path).is_some_and(|h| h == fingerprint(io, &w, &refs))
 }
 
 /// The permissions file: `~/.config/rexon/conky-trust.json`.
@@ -858,7 +953,11 @@ pub fn trust_path(ctx: &Ctx) -> String {
 fn trusted_hash(io: &dyn LookIo, ctx: &Ctx, key: &str) -> Option<String> {
     let text = io.read(&trust_path(ctx))?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    v.get("widgets")?.get(key)?.get("sha256")?.as_str().map(str::to_string)
+    v.get("widgets")?
+        .get(key)?
+        .get("sha256")?
+        .as_str()
+        .map(str::to_string)
 }
 
 /// The widget's state before a launch.
@@ -878,8 +977,14 @@ fn verdict(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Verdict {
     risks.sort_by(|a, b| a.kind.cmp(&b.kind));
     match trusted_hash(io, ctx, &w.path) {
         Some(h) if h == fingerprint(io, &w, &refs) => Verdict::Free,
-        Some(_) => Verdict::Ask { risks, changed: true },
-        None => Verdict::Ask { risks, changed: false },
+        Some(_) => Verdict::Ask {
+            risks,
+            changed: true,
+        },
+        None => Verdict::Ask {
+            risks,
+            changed: false,
+        },
     }
 }
 
@@ -939,7 +1044,9 @@ fn list_block(out: &mut String, header: String, items: &[&Risk], main_file: &str
 /// The question before a launch: `(title, text)`. `None` — nothing to ask
 /// about: the widget only draws or is already allowed in its current form.
 pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, String)> {
-    let Verdict::Ask { risks, changed } = verdict(io, ctx, id) else { return None };
+    let Verdict::Ask { risks, changed } = verdict(io, ctx, id) else {
+        return None;
+    };
     let title = crate::conky_scan::widget_title(id);
     let w = widget(io, ctx, id);
     let main_file = w.confs.first().map(|c| rel(&w.base, c)).unwrap_or_default();
@@ -955,9 +1062,24 @@ pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, S
         &[&title],
     ));
     let of = |k: RiskKind| risks.iter().filter(|r| r.kind == k).collect::<Vec<_>>();
-    list_block(&mut text, tr("Runs commands:"), &of(RiskKind::Command), &main_file);
-    list_block(&mut text, tr("Loads Lua scripts:"), &of(RiskKind::LuaScript), &main_file);
-    list_block(&mut text, tr("Downloads from the internet:"), &of(RiskKind::Network), &main_file);
+    list_block(
+        &mut text,
+        tr("Runs commands:"),
+        &of(RiskKind::Command),
+        &main_file,
+    );
+    list_block(
+        &mut text,
+        tr("Loads Lua scripts:"),
+        &of(RiskKind::LuaScript),
+        &main_file,
+    );
+    list_block(
+        &mut text,
+        tr("Downloads from the internet:"),
+        &of(RiskKind::Network),
+        &main_file,
+    );
     text.push_str("\n\n");
     text.push_str(&tr(
         "Allow it only if you trust where the widget came from. Rexon will remember the answer \
@@ -970,7 +1092,9 @@ pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, S
 /// the question before the launch; launches that bypass the question come here — "Install
 /// and apply" from the store). `None` — it may be started.
 pub fn start_refusal(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<String> {
-    let Verdict::Ask { .. } = verdict(io, ctx, id) else { return None };
+    let Verdict::Ask { .. } = verdict(io, ctx, id) else {
+        return None;
+    };
     Some(trf(
         // TRANSLATORS: %1 is the widget name; “▶️ Start” is the button on its tile.
         "The widget “%1” wasn't started: it runs commands or scripts, and you haven't allowed that yet. \
@@ -1001,14 +1125,16 @@ pub fn declined_text(id: &str) -> String {
 /// Shell words that are not programs: built-in commands and keywords.
 /// Their absence from PATH is no problem.
 const SHELL_WORDS: &[&str] = &[
-    "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "in",
-    "function", "echo", "printf", "cd", "test", "[", "[[", "]", "]]", "export", "local", "read",
-    "set", "unset", "eval", "source", ".", "true", "false", "exit", "return", "shift", "let",
-    "declare", "type", "wait", "trap", "!", "{", "}", "(", ")",
+    "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac",
+    "in", "function", "echo", "printf", "cd", "test", "[", "[[", "]", "]]", "export", "local",
+    "read", "set", "unset", "eval", "source", ".", "true", "false", "exit", "return", "shift",
+    "let", "declare", "type", "wait", "trap", "!", "{", "}", "(", ")",
 ];
 
 /// Wrappers followed by the real program.
-const WRAPPERS: &[&str] = &["env", "sudo", "nice", "nohup", "exec", "command", "stdbuf", "ionice"];
+const WRAPPERS: &[&str] = &[
+    "env", "sudo", "nice", "nohup", "exec", "command", "stdbuf", "ionice",
+];
 
 /// A program the widget is missing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1039,7 +1165,11 @@ impl Health {
     /// Packages that can be installed (without repeats).
     pub fn packages(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
-        for p in self.missing_programs.iter().filter_map(|m| m.package.clone()) {
+        for p in self
+            .missing_programs
+            .iter()
+            .filter_map(|m| m.package.clone())
+        {
             if !out.contains(&p) {
                 out.push(p);
             }
@@ -1090,7 +1220,9 @@ fn command_programs(cmd: &str) -> Vec<String> {
     for seg in text.lines() {
         let mut words = seg.split_whitespace().peekable();
         while let Some(w) = words.peek() {
-            let assignment = w.split_once('=').is_some_and(|(k, _)| !k.is_empty() && k.bytes().all(is_ident));
+            let assignment = w
+                .split_once('=')
+                .is_some_and(|(k, _)| !k.is_empty() && k.bytes().all(is_ident));
             if assignment || WRAPPERS.contains(w) || w.starts_with('-') {
                 words.next();
             } else {
@@ -1144,29 +1276,43 @@ pub fn widget_programs(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<String> {
 pub fn health(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Health {
     let w = widget(io, ctx, id);
     let risks = scan(io, ctx, &w).risks;
-    let work_dir = w.confs.first().map(|c| crate::de_apply::conky_work_dir(c).to_string()).unwrap_or_else(|| w.base.clone());
+    let work_dir = w
+        .confs
+        .first()
+        .map(|c| crate::de_apply::conky_work_dir(c).to_string())
+        .unwrap_or_else(|| w.base.clone());
     let mut h = Health::default();
     let missing_file = |h: &mut Health, what: &str, path: String| {
-        if io.read(&path).is_none() && io.list_dir(&path).is_empty() && !h.missing_files.iter().any(|f| f == what) {
+        if io.read(&path).is_none()
+            && io.list_dir(&path).is_empty()
+            && !h.missing_files.iter().any(|f| f == what)
+        {
             h.missing_files.push(what.to_string());
         }
     };
     for r in &risks {
         match r.kind {
             RiskKind::LuaScript => {
-                let path = resolve(ctx, &work_dir, &r.what).unwrap_or_else(|| format!("{work_dir}/{}", r.what));
+                let path = resolve(ctx, &work_dir, &r.what)
+                    .unwrap_or_else(|| format!("{work_dir}/{}", r.what));
                 missing_file(&mut h, &r.what, path);
             }
             RiskKind::Command => {
                 // A Lua call with an expression — the command is known only at
                 // launch. Lines of the theme's shell script are only for
                 // the question ([`from_shell_script`]).
-                if r.what.starts_with("os.execute(") || r.what.starts_with("io.popen(") || from_shell_script(r) {
+                if r.what.starts_with("os.execute(")
+                    || r.what.starts_with("io.popen(")
+                    || from_shell_script(r)
+                {
                     continue;
                 }
                 for t in r.what.split_whitespace() {
                     let t = t.trim_matches(|c| c == '"' || c == '\'');
-                    if !CODE_EXTS.contains(&ext_of(t).as_str()) || t.contains('$') || t.contains(UNKNOWN_PART) {
+                    if !CODE_EXTS.contains(&ext_of(t).as_str())
+                        || t.contains('$')
+                        || t.contains(UNKNOWN_PART)
+                    {
                         continue;
                     }
                     if let Some(path) = resolve(ctx, &work_dir, t) {
@@ -1179,7 +1325,11 @@ pub fn health(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Health {
                     }
                     let package = program_package(&prog, family);
                     let aur = program_aur_package(&prog, family);
-                    h.missing_programs.push(MissingProgram { program: prog, package, aur });
+                    h.missing_programs.push(MissingProgram {
+                        program: prog,
+                        package,
+                        aur,
+                    });
                 }
             }
             RiskKind::Network => {}
@@ -1192,7 +1342,11 @@ pub fn health(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Health {
         }
         let package = program_package(&prog, family);
         let aur = program_aur_package(&prog, family);
-        h.missing_programs.push(MissingProgram { program: prog, package, aur });
+        h.missing_programs.push(MissingProgram {
+            program: prog,
+            package,
+            aur,
+        });
     }
     h
 }
@@ -1203,7 +1357,9 @@ fn theme_programs(io: &dyn LookIo, w: &Widget) -> Vec<String> {
     if w.path != w.base {
         return Vec::new();
     }
-    crate::conky_theme::meta(io, &w.base).map(|m| crate::conky_theme::required_programs(&m)).unwrap_or_default()
+    crate::conky_theme::meta(io, &w.base)
+        .map(|m| crate::conky_theme::required_programs(&m))
+        .unwrap_or_default()
 }
 
 /// What to do with launching a widget that is missing something. The owner's rule
@@ -1240,9 +1396,21 @@ pub enum Retry {
 /// to do with each. `installable` — Rexon can install packages here;
 /// `failed` — the reason what was being installed did not install.
 fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry: Retry) -> String {
-    let all: Vec<&str> = h.missing_programs.iter().map(|m| m.program.as_str()).collect();
-    let repo: Vec<&MissingProgram> = h.missing_programs.iter().filter(|m| installable && m.package.is_some()).collect();
-    let aur: Vec<&MissingProgram> = h.missing_programs.iter().filter(|m| m.package.is_none() && m.aur.is_some()).collect();
+    let all: Vec<&str> = h
+        .missing_programs
+        .iter()
+        .map(|m| m.program.as_str())
+        .collect();
+    let repo: Vec<&MissingProgram> = h
+        .missing_programs
+        .iter()
+        .filter(|m| installable && m.package.is_some())
+        .collect();
+    let aur: Vec<&MissingProgram> = h
+        .missing_programs
+        .iter()
+        .filter(|m| m.package.is_none() && m.aur.is_some())
+        .collect();
     let none: Vec<&str> = h
         .missing_programs
         .iter()
@@ -1261,7 +1429,9 @@ fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry:
     )];
     // The password window was closed — that is "changed my mind", not a breakage: we do not
     // repeat the reason, the advice below is about the password anyway.
-    if let Some(why) = failed.filter(|w| *w != crate::appearance_installer::password_not_confirmed()) {
+    if let Some(why) =
+        failed.filter(|w| *w != crate::appearance_installer::password_not_confirmed())
+    {
         parts.push(trf("Installation failed: %1.", &[&why]));
     }
     if !aur.is_empty() {
@@ -1279,8 +1449,11 @@ fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry:
         ));
     }
     if !none.is_empty() {
-        // TRANSLATORS: %1 is a list of programs.
-        parts.push(trf("Install %1 yourself and start the widget again.", &[&none.join(", ")]));
+        parts.push(trf(
+            // TRANSLATORS: %1 is a list of programs.
+            "Install %1 yourself and start the widget again.",
+            &[&none.join(", ")],
+        ));
     }
     // Nothing to install by hand — a repeated "Start" will install everything itself.
     if !repo.is_empty() && aur.is_empty() && none.is_empty() {
@@ -1348,11 +1521,22 @@ fn plan_for(id: &str, h: &Health, installable: bool, retry: Retry) -> StartPlan 
 /// The plan after installing the [`StartPlan::Install`] packages: `fresh` — the widget
 /// check done ANEW (what got installed is decided by the disk, not the return code), `result` —
 /// the install outcome. If it did not install, the widget does not start.
-pub fn after_install(id: &str, before: &Health, fresh: &Health, result: &Result<(), String>) -> StartPlan {
+pub fn after_install(
+    id: &str,
+    before: &Health,
+    fresh: &Health,
+    result: &Result<(), String>,
+) -> StartPlan {
     after_install_for(id, before, fresh, result, Retry::Tile)
 }
 
-fn after_install_for(id: &str, before: &Health, fresh: &Health, result: &Result<(), String>, retry: Retry) -> StartPlan {
+fn after_install_for(
+    id: &str,
+    before: &Health,
+    fresh: &Health,
+    result: &Result<(), String>,
+    retry: Retry,
+) -> StartPlan {
     match result {
         Err(why) => StartPlan::Refuse(refusal(id, before, true, Some(why), retry)),
         Ok(()) if fresh.missing_programs.is_empty() => StartPlan::Go,
@@ -1400,12 +1584,18 @@ pub fn prepare_start(
             }
         }
     }
-    let result = if packages.is_empty() { Ok(()) } else { install(&packages) };
+    let result = if packages.is_empty() {
+        Ok(())
+    } else {
+        install(&packages)
+    };
     ids.iter()
         .zip(checks)
         .map(|(id, (h, plan))| {
             let plan = match plan {
-                StartPlan::Install(_) => after_install_for(id, &h, &health(io, ctx, id, family), &result, retry),
+                StartPlan::Install(_) => {
+                    after_install_for(id, &h, &health(io, ctx, id, family), &result, retry)
+                }
                 other => other,
             };
             match plan {
@@ -1423,11 +1613,23 @@ pub fn live_prepare_start(ids: &[String], retry: Retry) -> Vec<Readiness> {
     let install = |packages: &[String]| {
         let result = install_packages_live(packages);
         if let Err(why) = &result {
-            crate::log_warn!("conky", "пакеты виджетов Conky не встали ({}): {why}", packages.join(", "));
+            crate::log_warn!(
+                "conky",
+                "пакеты виджетов Conky не встали ({}): {why}",
+                packages.join(", ")
+            );
         }
         result
     };
-    prepare_start(&crate::animations::SystemIo, &Ctx::live(), ids, &family, installable, retry, &install)
+    prepare_start(
+        &crate::animations::SystemIo,
+        &Ctx::live(),
+        ids,
+        &family,
+        installable,
+        retry,
+        &install,
+    )
 }
 
 /// A refusal for the widget part's button: it runs in the interface thread and
@@ -1439,7 +1641,12 @@ pub fn part_refusal(id: &str, h: &Health, installable: bool) -> Option<String> {
 /// Missing widget files — appended to the launch result (a package cannot
 /// install them). `None` — everything is in place.
 pub fn files_note(h: &Health) -> Option<String> {
-    (!h.missing_files.is_empty()).then(|| trf("⚠️ The widget's files are missing: %1.", &[&h.missing_files.join(", ")]))
+    (!h.missing_files.is_empty()).then(|| {
+        trf(
+            "⚠️ The widget's files are missing: %1.",
+            &[&h.missing_files.join(", ")],
+        )
+    })
 }
 
 /// THIS machine's package family and whether Rexon can install packages on it
@@ -1459,7 +1666,10 @@ pub fn install_packages_live(packages: &[String]) -> Result<(), String> {
     if !live_family().1 {
         return Err(tr("Rexon can't install programs on this system by itself."));
     }
-    crate::appearance_installer::live_install_repo_packages(packages, crate::privilege::op::PkgSource::Tools)
+    crate::appearance_installer::live_install_repo_packages(
+        packages,
+        crate::privilege::op::PkgSource::Tools,
+    )
 }
 
 // ============================================================================
@@ -1467,7 +1677,8 @@ pub fn install_packages_live(packages: &[String]) -> Result<(), String> {
 // ============================================================================
 
 /// The mark of the lines Rexon appends to a widget's Lua script.
-pub const LUA_COMPAT_MARK: &str = "-- Rexon: newer Conky keeps the X11 drawing functions in a separate module.";
+pub const LUA_COMPAT_MARK: &str =
+    "-- Rexon: newer Conky keeps the X11 drawing functions in a separate module.";
 
 /// A widget's Lua script that draws through `cairo_xlib_*` without
 /// `require 'cairo_xlib'` — with this line (and `require 'cairo'` if that
@@ -1495,7 +1706,11 @@ pub fn lua_xlib_compat(text: &str) -> Option<String> {
     }
     add.push_str("pcall(require, 'cairo_xlib')\n");
     // The `#!` line stays first.
-    let at = if text.starts_with("#!") { text.find('\n').map_or(text.len(), |p| p + 1) } else { 0 };
+    let at = if text.starts_with("#!") {
+        text.find('\n').map_or(text.len(), |p| p + 1)
+    } else {
+        0
+    };
     let mut out = String::with_capacity(text.len() + add.len() + 1);
     out.push_str(&text[..at]);
     if at == text.len() && at > 0 && !text.ends_with('\n') {
@@ -1516,31 +1731,53 @@ mod tests {
         let jhalak = "require 'cairo'\nfunction conky_main()\n  local cs = cairo_xlib_surface_create(conky_window.display)\nend\n";
         let fixed = lua_xlib_compat(jhalak).expect("нужна строка");
         assert!(fixed.starts_with(LUA_COMPAT_MARK), "{fixed}");
-        assert!(fixed.contains("pcall(require, 'cairo_xlib')\nrequire 'cairo'\n"), "{fixed}");
-        assert!(!fixed.contains("pcall(require, 'cairo')"), "cairo уже подключён: {fixed}");
+        assert!(
+            fixed.contains("pcall(require, 'cairo_xlib')\nrequire 'cairo'\n"),
+            "{fixed}"
+        );
+        assert!(
+            !fixed.contains("pcall(require, 'cairo')"),
+            "cairo уже подключён: {fixed}"
+        );
         assert_eq!(lua_xlib_compat(&fixed), None, "повтор");
         // Not a single require — both; `#!` stays first.
         let bare = "#!/usr/bin/lua\ncs = cairo_xlib_surface_create(a)";
         let fixed = lua_xlib_compat(bare).unwrap();
         assert!(fixed.starts_with("#!/usr/bin/lua\n-- Rexon:"), "{fixed}");
-        assert!(fixed.contains("pcall(require, 'cairo')\npcall(require, 'cairo_xlib')\ncs ="), "{fixed}");
+        assert!(
+            fixed.contains("pcall(require, 'cairo')\npcall(require, 'cairo_xlib')\ncs ="),
+            "{fixed}"
+        );
         // Already included in any notation; mentioned only in a comment;
         // a script without X11 drawing — not touched.
-        assert_eq!(lua_xlib_compat("require(\"cairo_xlib\")\ncairo_xlib_surface_create(a)"), None);
-        assert_eq!(lua_xlib_compat("-- cairo_xlib_surface_create\nprint(1)"), None);
-        assert_eq!(lua_xlib_compat("require 'cairo'\ncairo_create(conky_surface())"), None);
+        assert_eq!(
+            lua_xlib_compat("require(\"cairo_xlib\")\ncairo_xlib_surface_create(a)"),
+            None
+        );
+        assert_eq!(
+            lua_xlib_compat("-- cairo_xlib_surface_create\nprint(1)"),
+            None
+        );
+        assert_eq!(
+            lua_xlib_compat("require 'cairo'\ncairo_create(conky_surface())"),
+            None
+        );
     }
 
     #[test]
     fn lua_comments_are_cut_but_strings_kept() {
         let s = strip_lua_comments("a = '--x' -- y\n--[[ z\n]] b = [[--w]]\n");
-        assert!(s.contains("'--x'") && !s.contains('y') && !s.contains('z') && s.contains("[[--w]]"), "{s}");
+        assert!(
+            s.contains("'--x'") && !s.contains('y') && !s.contains('z') && s.contains("[[--w]]"),
+            "{s}"
+        );
         assert_eq!(s.lines().count(), 3);
     }
 
     #[test]
     fn directives_with_interval_and_nesting() {
-        let d = directives("${execi 10 echo ${time}} ${exec  ls -l } ${curl http://a/b 5} ${time %H}");
+        let d =
+            directives("${execi 10 echo ${time}} ${exec  ls -l } ${curl http://a/b 5} ${time %H}");
         assert_eq!(
             d,
             vec![
@@ -1577,14 +1814,18 @@ mod tests {
 
     #[test]
     fn lua_calls_with_expression() {
-        let d = scan_lua("os.execute('a b')\nlocal h = io.popen(\"x \" .. y)\nmyos.execute('no')\n");
+        let d =
+            scan_lua("os.execute('a b')\nlocal h = io.popen(\"x \" .. y)\nmyos.execute('no')\n");
         assert_eq!(d[0], (RiskKind::Command, "a b".to_string()));
         // A string with an unknown part — as text, the unknown part is "…".
         assert_eq!(d[1], (RiskKind::Command, "x …".to_string()));
         assert_eq!(d.len(), 2);
         // No strings at all — as a call with an expression.
         let d = scan_lua("io.popen(make_cmd(a), 'r')\n");
-        assert_eq!(d, vec![(RiskKind::Command, "io.popen(make_cmd(a), 'r')".to_string())]);
+        assert_eq!(
+            d,
+            vec![(RiskKind::Command, "io.popen(make_cmd(a), 'r')".to_string())]
+        );
     }
 
     #[test]
@@ -1598,7 +1839,15 @@ mod tests {
                    s = s .. ' -l ' .. dir\n\
                    os.execute(s)\n";
         let d: Vec<String> = scan_lua(lua).into_iter().map(|(_, w)| w).collect();
-        assert_eq!(d, vec!["notify-send … '…%'", "ls -l …", "cava -p ./cava.conf 2>/dev/null"], "{d:?}");
+        assert_eq!(
+            d,
+            vec![
+                "notify-send … '…%'",
+                "ls -l …",
+                "cava -p ./cava.conf 2>/dev/null"
+            ],
+            "{d:?}"
+        );
         assert_eq!(command_programs("… -x | grep y"), vec!["grep".to_string()]);
     }
 }

@@ -47,7 +47,11 @@ pub struct DConfigKey {
 }
 
 const fn appearance_key(key: &'static str) -> DConfigKey {
-    DConfigKey { appid: "org.deepin.dde.appearance", resource: "org.deepin.dde.appearance", key }
+    DConfigKey {
+        appid: "org.deepin.dde.appearance",
+        resource: "org.deepin.dde.appearance",
+        key,
+    }
 }
 
 /// The `org.deepin.dde.appearance` schema (package deepin-appearance): the
@@ -61,8 +65,11 @@ pub const FONT_MONOSPACE: DConfigKey = appearance_key("Font_Monospace");
 pub const SOUND_THEME: DConfigKey = appearance_key("Sound_Theme");
 /// The `org.deepin.XSettings` schema (package deepin-services): the XSettings
 /// service hands it out to GTK programs.
-pub const XS_SOUND_THEME: DConfigKey =
-    DConfigKey { appid: "org.deepin.dde.daemon", resource: "org.deepin.XSettings", key: "sound-theme-name" };
+pub const XS_SOUND_THEME: DConfigKey = DConfigKey {
+    appid: "org.deepin.dde.daemon",
+    resource: "org.deepin.XSettings",
+    key: "sound-theme-name",
+};
 /// Event sounds, the master switch (dde-daemon `soundeffect1`).
 pub const EVENT_SOUNDS: DConfigKey = DConfigKey {
     appid: "org.deepin.dde.daemon",
@@ -78,21 +85,48 @@ fn s(v: &[&str]) -> Vec<String> {
 /// service (its write handler also passes the value on to the theme player).
 pub fn event_sounds_argv(enabled: bool) -> Vec<String> {
     s(&[
-        "busctl", "--user", "--auto-start=no", "set-property", SOUND_EFFECT_DEST,
-        SOUND_EFFECT_PATH, SOUND_EFFECT_DEST, "Enabled", "b",
+        "busctl",
+        "--user",
+        "--auto-start=no",
+        "set-property",
+        SOUND_EFFECT_DEST,
+        SOUND_EFFECT_PATH,
+        SOUND_EFFECT_DEST,
+        "Enabled",
+        "b",
         if enabled { "true" } else { "false" },
     ])
 }
 
 /// `dde-dconfig set`: writes a DConfig key on behalf of the caller.
 pub fn dconfig_set_argv(k: DConfigKey, value: &str) -> Vec<String> {
-    s(&["dde-dconfig", "set", "-a", k.appid, "-r", k.resource, "-k", k.key, "-v", value])
+    s(&[
+        "dde-dconfig",
+        "set",
+        "-a",
+        k.appid,
+        "-r",
+        k.resource,
+        "-k",
+        k.key,
+        "-v",
+        value,
+    ])
 }
 
 /// `dde-dconfig get`: the current value. The utility prints strings in double
 /// quotes (`"deepin"`), numbers and booleans as they are.
 pub fn dconfig_get_argv(k: DConfigKey) -> Vec<String> {
-    s(&["dde-dconfig", "get", "-a", k.appid, "-r", k.resource, "-k", k.key])
+    s(&[
+        "dde-dconfig",
+        "get",
+        "-a",
+        k.appid,
+        "-r",
+        k.resource,
+        "-k",
+        k.key,
+    ])
 }
 
 // ── DConfig by keys known only at runtime (dock copy) ────────────────
@@ -104,7 +138,11 @@ pub fn dconfig_schema_path(appid: &str, resource: &str) -> String {
 
 /// Whether a DConfig key name is fit for a command (names come from someone else's schema file).
 pub fn dconfig_key_ok(key: &str) -> bool {
-    !key.is_empty() && !key.starts_with('-') && key.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    !key.is_empty()
+        && !key.starts_with('-')
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
 /// Schema keys that can be written (`permissions: readwrite`), in schema
@@ -119,7 +157,8 @@ pub fn dconfig_schema_writable_keys(schema: &str) -> Vec<String> {
     contents
         .iter()
         .filter(|(k, meta)| {
-            dconfig_key_ok(k) && meta.get("permissions").and_then(serde_json::Value::as_str) == Some("readwrite")
+            dconfig_key_ok(k)
+                && meta.get("permissions").and_then(serde_json::Value::as_str) == Some("readwrite")
         })
         .map(|(k, _)| k.clone())
         .collect()
@@ -131,16 +170,47 @@ pub fn dconfig_get_key_argv(appid: &str, resource: &str, key: &str) -> Vec<Strin
 
 /// Whether the key holds its default value (answer `true` / `false`).
 pub fn dconfig_is_default_argv(appid: &str, resource: &str, key: &str) -> Vec<String> {
-    s(&["dde-dconfig", "get", "-a", appid, "-r", resource, "-k", key, "-m", "isDefaultValue"])
+    s(&[
+        "dde-dconfig",
+        "get",
+        "-a",
+        appid,
+        "-r",
+        resource,
+        "-k",
+        key,
+        "-m",
+        "isDefaultValue",
+    ])
 }
 
 pub fn dconfig_set_key_argv(appid: &str, resource: &str, key: &str, value: &str) -> Vec<String> {
-    s(&["dde-dconfig", "set", "-a", appid, "-r", resource, "-k", key, "-v", value])
+    s(&[
+        "dde-dconfig",
+        "set",
+        "-a",
+        appid,
+        "-r",
+        resource,
+        "-k",
+        key,
+        "-v",
+        value,
+    ])
 }
 
 /// Resets the key to its default value.
 pub fn dconfig_reset_key_argv(appid: &str, resource: &str, key: &str) -> Vec<String> {
-    s(&["dde-dconfig", "reset", "-a", appid, "-r", resource, "-k", key])
+    s(&[
+        "dde-dconfig",
+        "reset",
+        "-a",
+        appid,
+        "-r",
+        resource,
+        "-k",
+        key,
+    ])
 }
 
 /// Converts a `dde-dconfig get` answer into what `dde-dconfig set -v`
@@ -168,9 +238,10 @@ pub fn dconfig_cli_value(raw: &str) -> String {
 /// Whether a DConfig subpath is fit for a command: a leading `/` (dtkcore
 /// refuses one without it), then names fit for keys.
 pub fn dconfig_subpath_ok(subpath: &str) -> bool {
-    subpath
-        .strip_prefix('/')
-        .is_some_and(|rest| rest.split('/').all(|c| dconfig_key_ok(c) && c != "." && c != ".."))
+    subpath.strip_prefix('/').is_some_and(|rest| {
+        rest.split('/')
+            .all(|c| dconfig_key_ok(c) && c != "." && c != "..")
+    })
 }
 
 /// The schema of resource `resource` under subpath `subpath`:
@@ -189,15 +260,31 @@ pub fn dconfig_get_sub_argv(appid: &str, resource: &str, subpath: &str, key: &st
     with_subpath(dconfig_get_key_argv(appid, resource, key), subpath)
 }
 
-pub fn dconfig_is_default_sub_argv(appid: &str, resource: &str, subpath: &str, key: &str) -> Vec<String> {
+pub fn dconfig_is_default_sub_argv(
+    appid: &str,
+    resource: &str,
+    subpath: &str,
+    key: &str,
+) -> Vec<String> {
     with_subpath(dconfig_is_default_argv(appid, resource, key), subpath)
 }
 
-pub fn dconfig_set_sub_argv(appid: &str, resource: &str, subpath: &str, key: &str, value: &str) -> Vec<String> {
+pub fn dconfig_set_sub_argv(
+    appid: &str,
+    resource: &str,
+    subpath: &str,
+    key: &str,
+    value: &str,
+) -> Vec<String> {
     with_subpath(dconfig_set_key_argv(appid, resource, key, value), subpath)
 }
 
-pub fn dconfig_reset_sub_argv(appid: &str, resource: &str, subpath: &str, key: &str) -> Vec<String> {
+pub fn dconfig_reset_sub_argv(
+    appid: &str,
+    resource: &str,
+    subpath: &str,
+    key: &str,
+) -> Vec<String> {
     with_subpath(dconfig_reset_key_argv(appid, resource, key), subpath)
 }
 
@@ -213,7 +300,8 @@ pub const KEYBINDING_INI_DIR: &str = "/usr/share/deepin/org.deepin.dde.keybindin
 /// The schemas of the entries, one folder per subpath.
 pub const KEYBINDING_SCHEMA_DIR: &str = "/usr/share/dsg/configs/org.deepin.dde.keybinding";
 /// Present when the shortcuts are dde-services' (the module this copy knows).
-pub const SHORTCUT_SERVICE_MARK: &str = "/usr/share/deepin-service-manager/user/plugin-dde-shortcut.json";
+pub const SHORTCUT_SERVICE_MARK: &str =
+    "/usr/share/deepin-service-manager/user/plugin-dde-shortcut.json";
 /// The person's own shortcuts, in order, relative to the config home.
 pub const CUSTOM_SHORTCUTS_INI: &str = "deepin/dde-services/shortcut/custom-shortcuts.ini";
 /// The user service group that runs dde-services (shortcuts, power, theme,
@@ -236,7 +324,9 @@ pub fn keybinding_ini_subpaths(text: &str) -> Vec<String> {
         if !in_config {
             continue;
         }
-        let Some((key, rest)) = t.split_once('=') else { continue };
+        let Some((key, rest)) = t.split_once('=') else {
+            continue;
+        };
         if key.trim() != "SubPaths" {
             continue;
         }
@@ -256,7 +346,13 @@ pub fn keybinding_ini_subpaths(text: &str) -> Vec<String> {
         .split(',')
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| if s.starts_with('/') { s.to_string() } else { format!("/{s}") })
+        .map(|s| {
+            if s.starts_with('/') {
+                s.to_string()
+            } else {
+                format!("/{s}")
+            }
+        })
         .filter(|s| dconfig_subpath_ok(s))
         .collect()
 }
@@ -281,7 +377,14 @@ pub fn keybinding_reload_argv() -> Vec<String> {
 pub fn parse_value(raw: &str) -> String {
     let v = raw.trim();
     let v = match v.split_once(' ') {
-        Some((sig, rest)) if matches!(sig, "s" | "i" | "u" | "d" | "b" | "y" | "n" | "q" | "x" | "t") => rest,
+        Some((sig, rest))
+            if matches!(
+                sig,
+                "s" | "i" | "u" | "d" | "b" | "y" | "n" | "q" | "x" | "t"
+            ) =>
+        {
+            rest
+        }
         _ => v,
     };
     v.trim().trim_matches('"').trim().to_string()
@@ -341,7 +444,11 @@ pub fn wayland_compositor_live() -> Option<String> {
     let env = |n: &str| std::env::var(n).unwrap_or_default();
     let path = wayland_socket_path(&env("WAYLAND_DISPLAY"), &env("XDG_RUNTIME_DIR"))?;
     let stream = std::os::unix::net::UnixStream::connect(path).ok()?;
-    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut cred = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
     // SAFETY: the buffer is a live `ucred` of the right size, and the length is passed correctly.
     let rc = unsafe {
@@ -356,7 +463,9 @@ pub fn wayland_compositor_live() -> Option<String> {
     if rc != 0 || cred.pid <= 0 {
         return None;
     }
-    std::fs::read_to_string(format!("/proc/{}/comm", cred.pid)).ok().map(|c| c.trim().to_string())
+    std::fs::read_to_string(format!("/proc/{}/comm", cred.pid))
+        .ok()
+        .map(|c| c.trim().to_string())
 }
 
 /// Whether a Treeland session is running right now, judged by the compositor, not by the session type.
@@ -408,8 +517,16 @@ pub fn control_center_wallpaper_argv(path: &str, lock: bool) -> Vec<String> {
     let kind = if lock { "lock" } else { "desktop" };
     let page = format!("personalization/wallpaper?url={url}&type={kind}");
     s(&[
-        "busctl", "--user", "--timeout=60", "call", CONTROL_CENTER_DEST, CONTROL_CENTER_PATH,
-        CONTROL_CENTER_DEST, "ShowPage", "s", &page,
+        "busctl",
+        "--user",
+        "--timeout=60",
+        "call",
+        CONTROL_CENTER_DEST,
+        CONTROL_CENTER_PATH,
+        CONTROL_CENTER_DEST,
+        "ShowPage",
+        "s",
+        &page,
     ])
 }
 
@@ -443,7 +560,10 @@ pub struct LookState {
 /// A snapshot of the section. `de` is the environment as the core names it;
 /// `treeland` is whether a Treeland session is running ([`treeland_session_live`]).
 pub fn read_state(de: &str, treeland: bool) -> LookState {
-    LookState { available: de == "deepin", note: refusal(treeland) }
+    LookState {
+        available: de == "deepin",
+        note: refusal(treeland),
+    }
 }
 
 #[cfg(test)]
@@ -473,7 +593,10 @@ mod tests {
         assert_eq!(dconfig_cli_value("\"bottom\"\n"), "bottom");
         assert_eq!(dconfig_cli_value("\"48\"\n"), "48");
         assert_eq!(dconfig_cli_value("true\n"), "true");
-        assert_eq!(dconfig_cli_value("\"[\n    \"a\",\n    \"b c\"\n]\n\"\n"), "[\"a\",\"b c\"]");
+        assert_eq!(
+            dconfig_cli_value("\"[\n    \"a\",\n    \"b c\"\n]\n\"\n"),
+            "[\"a\",\"b c\"]"
+        );
         assert_eq!(dconfig_cli_value("\"{\n}\n\""), "{}");
         assert_eq!(dconfig_cli_value("\"\""), "");
         let schema = r#"{"contents": {"b": {"permissions": "readwrite"}, "a": {"permissions": "readonly"}, "-x": {"permissions": "readwrite"}, "c": {"permissions": "readwrite"}}}"#;
@@ -485,12 +608,20 @@ mod tests {
     /// end of the Wayland socket, not by the session type.
     #[test]
     fn treeland_is_recognised_by_its_compositor() {
-        assert_eq!(wayland_socket_path("wayland-0", "/run/user/1000/").as_deref(), Some("/run/user/1000/wayland-0"));
+        assert_eq!(
+            wayland_socket_path("wayland-0", "/run/user/1000/").as_deref(),
+            Some("/run/user/1000/wayland-0")
+        );
         assert_eq!(wayland_socket_path("/tmp/w", "").as_deref(), Some("/tmp/w"));
         assert_eq!(wayland_socket_path("", "/run/user/1000"), None, "сеанс X11");
         assert_eq!(wayland_socket_path("wayland-0", ""), None);
         assert!(is_treeland_process(Some("treeland\n")));
-        for other in [Some("kwin_wayland"), Some("deepin-kwin_wayland"), Some("treeland-sd"), None] {
+        for other in [
+            Some("kwin_wayland"),
+            Some("deepin-kwin_wayland"),
+            Some("treeland-sd"),
+            None,
+        ] {
             assert!(!is_treeland_process(other), "{other:?}");
         }
     }
@@ -502,7 +633,10 @@ mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         assert_eq!(refusal(true), treeland_message());
         let other = refusal(false);
-        assert!(other.starts_with("Rexon supports Deepin only on Treeland"), "{other}");
+        assert!(
+            other.starts_with("Rexon supports Deepin only on Treeland"),
+            "{other}"
+        );
         assert!(other.contains("Switch to Deepin on Treeland"), "{other}");
     }
 
@@ -516,11 +650,14 @@ mod tests {
         assert_eq!(gtk.steps, vec![ApplyStep::DdeTreelandGate]);
         let icons = themes::apply_icon_plan_xdg("Papirus", "deepin", "/h", None, true).unwrap();
         assert_eq!(icons.steps, vec![ApplyStep::DdeTreelandGate]);
-        let cur = themes::apply_cursor_plan_sized("Bibata", Some(32), "deepin", "/h", None, true).unwrap();
+        let cur = themes::apply_cursor_plan_sized("Bibata", Some(32), "deepin", "/h", None, true)
+            .unwrap();
         assert_eq!(cur.steps[0], ApplyStep::DdeTreelandGate);
         assert!(!format!("{:?}", cur.steps).contains("org.gnome.desktop.interface"));
         let q = themes::cursor_queries("deepin", "/h", None, false);
-        assert!(matches!(&q[0], themes::CursorQuery::Cmd(c) if c.argv == dconfig_get_argv(CURSOR_THEME)));
+        assert!(
+            matches!(&q[0], themes::CursorQuery::Cmd(c) if c.argv == dconfig_get_argv(CURSOR_THEME))
+        );
     }
 
     /// Deepin sounds go into its DConfig keys (Deepin itself reads them in any
@@ -528,19 +665,45 @@ mod tests {
     #[test]
     fn deepin_sounds_use_native_keys_and_fonts_are_read_only() {
         use crate::qt_settings as qs;
-        let plan = qs::sound_plan("deepin", qs::SoundSetting::Theme, "freedesktop", "", "", true);
+        let plan = qs::sound_plan(
+            "deepin",
+            qs::SoundSetting::Theme,
+            "freedesktop",
+            "",
+            "",
+            true,
+        );
         assert_eq!(plan.write[0], dconfig_set_argv(SOUND_THEME, "freedesktop"));
-        assert!(plan.write.contains(&dconfig_set_argv(XS_SOUND_THEME, "freedesktop")));
-        assert!(plan.write.iter().any(|a| a.contains(&"org.gnome.desktop.sound".to_string())));
+        assert!(plan
+            .write
+            .contains(&dconfig_set_argv(XS_SOUND_THEME, "freedesktop")));
+        assert!(plan
+            .write
+            .iter()
+            .any(|a| a.contains(&"org.gnome.desktop.sound".to_string())));
         assert_eq!(plan.verify, Some(dconfig_get_argv(SOUND_THEME)));
-        let ev = qs::sound_plan("deepin", qs::SoundSetting::EventSounds, "false", "", "", false);
+        let ev = qs::sound_plan(
+            "deepin",
+            qs::SoundSetting::EventSounds,
+            "false",
+            "",
+            "",
+            false,
+        );
         assert_eq!(ev.write[0], event_sounds_argv(false));
         assert_eq!(ev.verify, Some(dconfig_get_argv(EVENT_SOUNDS)));
         for target in ["system", "mono"] {
             let fp = qs::font_plan("deepin", target);
-            assert_eq!(qs::font_store_write_argv(&fp.primary, "Noto Sans", 11, ""), None, "{target}");
+            assert_eq!(
+                qs::font_store_write_argv(&fp.primary, "Noto Sans", 11, ""),
+                None,
+                "{target}"
+            );
         }
-        assert!(!qs::font_target_available("deepin", "title"), "шрифта заголовков у Deepin нет");
+        assert!(
+            !qs::font_target_available("deepin", "title"),
+            "шрифта заголовков у Deepin нет"
+        );
     }
 
     /// Wallpaper: in Treeland it is accepted by the Control Center via its page
@@ -550,21 +713,47 @@ mod tests {
     fn deepin_wallpaper_goes_to_control_center_only_in_treeland() {
         use crate::wallpaper_engine::{static_plan, TREELAND_SESSION};
         let steps = static_plan("deepin", TREELAND_SESSION, "/h/a&b=c.png", &[], "");
-        assert_eq!(steps[0].argv, control_center_wallpaper_argv("/h/a&b=c.png", false));
+        assert_eq!(
+            steps[0].argv,
+            control_center_wallpaper_argv("/h/a&b=c.png", false)
+        );
         let page = steps[0].argv.last().unwrap();
-        assert_eq!(page, "personalization/wallpaper?url=file:///h/a%26b%3Dc.png&type=desktop");
-        assert!(!steps[0].argv.contains(&"--auto-start=no".to_string()), "Центр управления заводится по вызову");
-        assert!(!steps.iter().any(|s| s.argv.first().map(String::as_str) == Some("swaybg")));
+        assert_eq!(
+            page,
+            "personalization/wallpaper?url=file:///h/a%26b%3Dc.png&type=desktop"
+        );
+        assert!(
+            !steps[0].argv.contains(&"--auto-start=no".to_string()),
+            "Центр управления заводится по вызову"
+        );
+        assert!(!steps
+            .iter()
+            .any(|s| s.argv.first().map(String::as_str) == Some("swaybg")));
         for session in ["x11", "wayland", ""] {
-            let other = static_plan("deepin", session, "/h/a.png", &["feh".into(), "swaybg".into()], "");
-            assert!(other.iter().all(|s| s.argv.is_empty()), "{session}: {other:?}");
+            let other = static_plan(
+                "deepin",
+                session,
+                "/h/a.png",
+                &["feh".into(), "swaybg".into()],
+                "",
+            );
+            assert!(
+                other.iter().all(|s| s.argv.is_empty()),
+                "{session}: {other:?}"
+            );
         }
     }
 
     /// The "Deepin windows" section: only an explanation; hidden outside Deepin.
     #[test]
     fn look_section_explains_instead_of_writing() {
-        assert_eq!(read_state("deepin", true), LookState { available: true, note: treeland_message() });
+        assert_eq!(
+            read_state("deepin", true),
+            LookState {
+                available: true,
+                note: treeland_message()
+            }
+        );
         assert_eq!(read_state("deepin", false).note, not_treeland_message());
         assert!(!read_state("kde", true).available);
     }
@@ -575,14 +764,35 @@ mod tests {
     #[test]
     fn deepin_is_recognised_everywhere() {
         use crate::system::detect_current_de;
-        for (xdg, session) in [("DDE", "deepin"), ("Deepin", ""), ("Treeland", "treeland"), ("", "deepin"), ("", "treeland-user")] {
-            assert_eq!(detect_current_de(xdg, session, false).as_deref(), Some("deepin"), "{xdg:?} {session:?}");
+        for (xdg, session) in [
+            ("DDE", "deepin"),
+            ("Deepin", ""),
+            ("Treeland", "treeland"),
+            ("", "deepin"),
+            ("", "treeland-user"),
+        ] {
+            assert_eq!(
+                detect_current_de(xdg, session, false).as_deref(),
+                Some("deepin"),
+                "{xdg:?} {session:?}"
+            );
         }
-        assert_eq!(crate::de_customization::de_from_id("deepin"), Some(crate::de_customization::De::Deepin));
+        assert_eq!(
+            crate::de_customization::de_from_id("deepin"),
+            Some(crate::de_customization::De::Deepin)
+        );
         assert!(crate::system::DE_META.iter().any(|m| m.id == "deepin"));
-        assert!(crate::system::DE_DATABASE.iter().any(|(id, _)| *id == "deepin"));
-        assert_eq!(crate::system::de_installed_binaries("deepin"), &["dde-session"]);
-        assert_eq!(crate::appdefaults::resolve_mimeapps_filename("deepin"), "dde-mimeapps.list");
+        assert!(crate::system::DE_DATABASE
+            .iter()
+            .any(|(id, _)| *id == "deepin"));
+        assert_eq!(
+            crate::system::de_installed_binaries("deepin"),
+            &["dde-session"]
+        );
+        assert_eq!(
+            crate::appdefaults::resolve_mimeapps_filename("deepin"),
+            "dde-mimeapps.list"
+        );
         assert!(!crate::themes::is_generic_wm("deepin"));
     }
 
@@ -591,8 +801,15 @@ mod tests {
     fn deepin_terminal_goes_to_its_schema() {
         use crate::defaults as d;
         assert_eq!(d::terminal_home("DDE"), d::TerminalHome::Deepin);
-        assert_eq!(d::terminal_exec_schema("DDE"), Some(d::DEEPIN_TERMINAL_SCHEMA));
-        let steps = d::terminal_home_steps(d::TerminalHome::Deepin, "deepin-terminal.desktop", "/h/.config");
+        assert_eq!(
+            d::terminal_exec_schema("DDE"),
+            Some(d::DEEPIN_TERMINAL_SCHEMA)
+        );
+        let steps = d::terminal_home_steps(
+            d::TerminalHome::Deepin,
+            "deepin-terminal.desktop",
+            "/h/.config",
+        );
         let argvs: Vec<Vec<String>> = steps
             .into_iter()
             .filter_map(|s| match s {
@@ -600,8 +817,23 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(argvs[0], s(&["gsettings", "set", d::DEEPIN_TERMINAL_SCHEMA, "app-id", "deepin-terminal"]));
-        assert!(argvs.contains(&s(&["gsettings", "set", d::DEEPIN_TERMINAL_SCHEMA, "exec", "deepin-terminal"])));
+        assert_eq!(
+            argvs[0],
+            s(&[
+                "gsettings",
+                "set",
+                d::DEEPIN_TERMINAL_SCHEMA,
+                "app-id",
+                "deepin-terminal"
+            ])
+        );
+        assert!(argvs.contains(&s(&[
+            "gsettings",
+            "set",
+            d::DEEPIN_TERMINAL_SCHEMA,
+            "exec",
+            "deepin-terminal"
+        ])));
         assert_eq!(
             d::get_current_terminal(None, "DDE", None, Some("'deepin-terminal'\n")).as_deref(),
             Some("deepin-terminal.desktop")

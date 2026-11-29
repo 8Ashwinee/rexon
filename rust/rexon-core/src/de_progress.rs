@@ -26,8 +26,14 @@ use crate::i18n::{n_, tr, trf};
 pub const STAGE_TITLES: &[(&str, &str)] = &[
     ("snapshot", n_("Remembering your default apps…")),
     ("panel_backup", n_("Saving copies of desktop panels…")),
-    ("config_backup", n_("Saving a copy of your desktop settings…")),
-    ("wait_lock", n_("Waiting for another package installation to finish…")),
+    (
+        "config_backup",
+        n_("Saving a copy of your desktop settings…"),
+    ),
+    (
+        "wait_lock",
+        n_("Waiting for another package installation to finish…"),
+    ),
     ("install", n_("Installing packages…")),
     ("done_main", n_("Main packages installed")),
     ("aur", n_("Installing packages from the AUR…")),
@@ -272,9 +278,11 @@ pub fn confirm_blocked_button() -> String {
 /// forbid the installation (otherwise Rexon would be useless on an unknown
 /// distribution), but we honestly warn that there will be no warnings.
 pub fn confirm_unknown_note() -> String {
-    tr("Couldn't check whether your distribution is compatible: the Rexon core \
+    tr(
+        "Couldn't check whether your distribution is compatible: the Rexon core \
         isn't available. You can still install, but you won't be warned about \
-        your distribution's quirks.")
+        your distribution's quirks.",
+    )
 }
 
 /// The check outcome, as returned by `distro_compat.explain_de_install`.
@@ -359,8 +367,10 @@ pub fn aeroshell_title() -> String {
 }
 /// The main text of the offer (simple HTML).
 pub fn aeroshell_text() -> String {
-    tr("<b>After a system update, your desktop appearance no longer fits the \
-        new version of the desktop.</b>")
+    tr(
+        "<b>After a system update, your desktop appearance no longer fits the \
+        new version of the desktop.</b>",
+    )
 }
 /// The title of the same dialog when the appearance still works but was built
 /// for the previous system version (`aeroshell::Report::at_risk_only`).
@@ -369,17 +379,21 @@ pub fn aeroshell_risk_title() -> String {
 }
 /// The main text of the dialog when there is only a risk (simple HTML).
 pub fn aeroshell_risk_text() -> String {
-    tr("<b>After a system update, your desktop appearance is still built for \
+    tr(
+        "<b>After a system update, your desktop appearance is still built for \
         the previous version of the system. It works for now, but it can fail \
-        at any moment.</b>")
+        at any moment.</b>",
+    )
 }
 /// The detailed explanation: what the danger is and what Rexon will do.
 pub fn aeroshell_informative() -> String {
-    tr("Because of this, the taskbar, the Start menu, button highlights and \
+    tr(
+        "Because of this, the taskbar, the Start menu, button highlights and \
         window transparency may disappear, and the lock screen may stop \
         opening.<br><br>Rexon will rebuild the appearance for the new version. \
         This takes a few minutes; you'll see the progress in a window, and at \
-        the end you'll need to log out and log back in.")
+        the end you'll need to log out and log back in.",
+    )
 }
 /// The label of the consent button.
 pub fn aeroshell_fix_button() -> String {
@@ -406,9 +420,11 @@ pub fn aeroshell_ok_title() -> String {
 }
 /// The text of the success dialog.
 pub fn aeroshell_ok_text() -> String {
-    tr("The appearance has been rebuilt for the current system version.\
+    tr(
+        "The appearance has been rebuilt for the current system version.\
         <br><br><b>Log out and log back in</b> to get the panel, menu and \
-        effects back.")
+        effects back.",
+    )
 }
 /// The title of the failure dialog.
 pub fn aeroshell_fail_title() -> String {
@@ -441,7 +457,11 @@ pub fn aeroshell_details(packages: &[AeroshellPackage]) -> String {
         .iter()
         .map(|item| {
             if !item.built_for.is_empty() && !item.installed.is_empty() {
-                let state = if item.stale { tr("outdated") } else { tr("fine") };
+                let state = if item.stale {
+                    tr("outdated")
+                } else {
+                    tr("fine")
+                };
                 trf(
                     // TRANSLATORS: %1 is a package name, %2 and %3 are desktop
                     // versions, %4 is “outdated” or “fine”.

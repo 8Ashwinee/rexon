@@ -34,8 +34,8 @@ use crate::discover_queries::golden::{bool_at, i64_at, str_at, strings_at};
 use crate::qvalue::{json_to_variant, variant_to_json};
 use crate::remote_list_model::qobject::{rexon_delete_object, rexon_process_events};
 use crate::wallpaper_actions::qobject::{
-    WallpaperApplyQuery, WallpaperApplyViaPortalQuery, WallpaperGetQuery, WallpaperLayoutSetQuery,
-    WallpaperHideQuery, WallpaperPropertySetQuery, WallpaperRemoveQuery, WallpaperScanQuery,
+    WallpaperApplyQuery, WallpaperApplyViaPortalQuery, WallpaperGetQuery, WallpaperHideQuery,
+    WallpaperLayoutSetQuery, WallpaperPropertySetQuery, WallpaperRemoveQuery, WallpaperScanQuery,
 };
 use crate::wallpaper_list_model::qobject::WallpaperListModel;
 use crate::wallpaper_list_model::{ENTRY_KEYS, FIRST_ENTRY_ROLE, SELECTED_ROLE};
@@ -43,10 +43,9 @@ use crate::wallpaper_page_golden::{self as golden, Record, Sig};
 use crate::wallpaper_queries::qobject::{
     rexon_new_wallpaper_apply_query, rexon_new_wallpaper_apply_via_portal_query,
     rexon_new_wallpaper_get_query, rexon_new_wallpaper_hide_query,
-    rexon_new_wallpaper_layout_set_query,
-    rexon_new_wallpaper_list_query, rexon_new_wallpaper_property_set_query,
-    rexon_new_wallpaper_remove_query, rexon_new_wallpaper_scan_query, QObject,
-    WallpaperListQuery,
+    rexon_new_wallpaper_layout_set_query, rexon_new_wallpaper_list_query,
+    rexon_new_wallpaper_property_set_query, rexon_new_wallpaper_remove_query,
+    rexon_new_wallpaper_scan_query, QObject, WallpaperListQuery,
 };
 
 pub const ARG: &str = "--wallpaper-selftest";
@@ -236,8 +235,9 @@ impl Report {
     /// several divergences here at once.
     fn eq<T: PartialEq + std::fmt::Debug>(&mut self, what: String, actual: T, expected: T) {
         if actual != expected {
-            self.failures
-                .push(format!("{what}: в порте {actual:?}, в эталоне {expected:?}"));
+            self.failures.push(format!(
+                "{what}: в порте {actual:?}, в эталоне {expected:?}"
+            ));
         }
     }
 }
@@ -279,7 +279,10 @@ fn rows_json(model: &WallpaperListModel, name: &str, report: &mut Report) -> Val
         for (i, key) in ENTRY_KEYS.iter().enumerate() {
             let role = model.role_number(&QString::from(*key));
             report.check(role == FIRST_ENTRY_ROLE + i as i32, || {
-                format!("{name}: роль {key} = {role}, а должна быть {}", FIRST_ENTRY_ROLE + i as i32)
+                format!(
+                    "{name}: роль {key} = {role}, а должна быть {}",
+                    FIRST_ENTRY_ROLE + i as i32
+                )
             });
             object.insert(
                 (*key).to_string(),
@@ -312,8 +315,20 @@ fn run_case(case: &Value, report: &mut Report) {
 
     connect_base!(&mut guards, &journal, page.list, WallpaperListQuery, "list");
     connect_base!(&mut guards, &journal, page.get, WallpaperGetQuery, "get");
-    connect_base!(&mut guards, &journal, page.apply, WallpaperApplyQuery, "apply");
-    connect_base!(&mut guards, &journal, page.remove, WallpaperRemoveQuery, "remove");
+    connect_base!(
+        &mut guards,
+        &journal,
+        page.apply,
+        WallpaperApplyQuery,
+        "apply"
+    );
+    connect_base!(
+        &mut guards,
+        &journal,
+        page.remove,
+        WallpaperRemoveQuery,
+        "remove"
+    );
     connect_base!(&mut guards, &journal, page.scan, WallpaperScanQuery, "scan");
     connect_base!(
         &mut guards,
@@ -322,7 +337,13 @@ fn run_case(case: &Value, report: &mut Report) {
         WallpaperPropertySetQuery,
         "propertySet"
     );
-    connect_base!(&mut guards, &journal, page.layout, WallpaperLayoutSetQuery, "layout");
+    connect_base!(
+        &mut guards,
+        &journal,
+        page.layout,
+        WallpaperLayoutSetQuery,
+        "layout"
+    );
     connect_base!(
         &mut guards,
         &journal,
@@ -332,39 +353,228 @@ fn run_case(case: &Value, report: &mut Report) {
     );
 
     // ── the queries' own signals ────────────────────────────────────────
-    connect_prop!(&mut guards, &journal, page.list(), on_wp_type_changed, "list", "wpTypeChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_search_text_changed, "list", "searchTextChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_sorts_changed, "list", "sortsChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_filters_changed, "list", "filtersChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_filter_logics_changed, "list", "filterLogicsChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_skip_types_changed, "list", "skipTypesChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_filter_tags_changed, "list", "filterTagsChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_skip_content_ratings_changed, "list", "skipContentRatingsChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_filter_state_changed, "list", "filterStateChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_has_active_filters_changed, "list", "hasActiveFiltersChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_total_changed, "list", "totalChanged");
-    connect_prop!(&mut guards, &journal, page.list(), on_items_changed, "list", "itemsChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_wp_type_changed,
+        "list",
+        "wpTypeChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_search_text_changed,
+        "list",
+        "searchTextChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_sorts_changed,
+        "list",
+        "sortsChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_filters_changed,
+        "list",
+        "filtersChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_filter_logics_changed,
+        "list",
+        "filterLogicsChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_skip_types_changed,
+        "list",
+        "skipTypesChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_filter_tags_changed,
+        "list",
+        "filterTagsChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_skip_content_ratings_changed,
+        "list",
+        "skipContentRatingsChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_filter_state_changed,
+        "list",
+        "filterStateChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_has_active_filters_changed,
+        "list",
+        "hasActiveFiltersChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_total_changed,
+        "list",
+        "totalChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.list(),
+        on_items_changed,
+        "list",
+        "itemsChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.get(), on_wallpaper_id_changed, "get", "wallpaperIdChanged");
-    connect_prop!(&mut guards, &journal, page.get(), on_wallpaper_changed, "get", "wallpaperChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.get(),
+        on_wallpaper_id_changed,
+        "get",
+        "wallpaperIdChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.get(),
+        on_wallpaper_changed,
+        "get",
+        "wallpaperChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.apply(), on_wallpaper_changed, "apply", "wallpaperChanged");
-    connect_prop!(&mut guards, &journal, page.apply(), on_targets_changed, "apply", "targetsChanged");
-    connect_prop!(&mut guards, &journal, page.apply(), on_renderer_name_changed, "apply", "rendererNameChanged");
-    connect_prop!(&mut guards, &journal, page.apply(), on_renderer_id_changed, "apply", "rendererIdChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.apply(),
+        on_wallpaper_changed,
+        "apply",
+        "wallpaperChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.apply(),
+        on_targets_changed,
+        "apply",
+        "targetsChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.apply(),
+        on_renderer_name_changed,
+        "apply",
+        "rendererNameChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.apply(),
+        on_renderer_id_changed,
+        "apply",
+        "rendererIdChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.remove(), on_wallpaper_id_changed, "remove", "wallpaperIdChanged");
-    connect_prop!(&mut guards, &journal, page.scan(), on_count_changed, "scan", "countChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.remove(),
+        on_wallpaper_id_changed,
+        "remove",
+        "wallpaperIdChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.scan(),
+        on_count_changed,
+        "scan",
+        "countChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.property_set(), on_wallpaper_id_changed, "propertySet", "wallpaperIdChanged");
-    connect_prop!(&mut guards, &journal, page.property_set(), on_property_key_changed, "propertySet", "propertyKeyChanged");
-    connect_prop!(&mut guards, &journal, page.property_set(), on_property_value_changed, "propertySet", "propertyValueChanged");
-    connect_prop!(&mut guards, &journal, page.property_set(), on_reset_changed, "propertySet", "resetChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.property_set(),
+        on_wallpaper_id_changed,
+        "propertySet",
+        "wallpaperIdChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.property_set(),
+        on_property_key_changed,
+        "propertySet",
+        "propertyKeyChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.property_set(),
+        on_property_value_changed,
+        "propertySet",
+        "propertyValueChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.property_set(),
+        on_reset_changed,
+        "propertySet",
+        "resetChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.layout(), on_params_changed, "layout", "paramsChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.layout(),
+        on_params_changed,
+        "layout",
+        "paramsChanged"
+    );
 
-    connect_prop!(&mut guards, &journal, page.portal(), on_wallpaper_id_changed, "portal", "wallpaperIdChanged");
-    connect_prop!(&mut guards, &journal, page.portal(), on_uri_changed, "portal", "uriChanged");
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.portal(),
+        on_wallpaper_id_changed,
+        "portal",
+        "wallpaperIdChanged"
+    );
+    connect_prop!(
+        &mut guards,
+        &journal,
+        page.portal(),
+        on_uri_changed,
+        "portal",
+        "uriChanged"
+    );
 
     // The removal report — the page's toast hangs on it.
     let sink = Arc::clone(&journal);
@@ -394,9 +604,10 @@ fn run_case(case: &Value, report: &mut Report) {
         model_pin().on_selection_changed(move |_| push(&sink, "list.model", Sig::ModelSelection)),
     );
     let sink = Arc::clone(&journal);
-    guards.push(model_pin().on_selected_count_changed(move |_| {
-        push(&sink, "list.model", Sig::ModelSelectedCount)
-    }));
+    guards
+        .push(model_pin().on_selected_count_changed(move |_| {
+            push(&sink, "list.model", Sig::ModelSelectedCount)
+        }));
 
     // ── scenario steps ──────────────────────────────────────────────────
     for step in case
@@ -432,9 +643,9 @@ fn run_case(case: &Value, report: &mut Report) {
                     }
                     ("list", "skipTypes") => page.list().set_skip_types(qstringlist(&list_of())),
                     ("list", "filterTags") => page.list().set_filter_tags(qstringlist(&list_of())),
-                    ("list", "skipContentRatings") => {
-                        page.list().set_skip_content_ratings(qstringlist(&list_of()))
-                    }
+                    ("list", "skipContentRatings") => page
+                        .list()
+                        .set_skip_content_ratings(qstringlist(&list_of())),
                     ("list", "forwardError") => page.list().set_forward_error(flag()),
                     ("get", "wallpaperId") => page.get().set_wallpaper_id(text()),
                     ("apply", "wallpaper") => page.apply().set_wallpaper(json_to_variant(&value)),
@@ -454,9 +665,9 @@ fn run_case(case: &Value, report: &mut Report) {
                     ("layout", "locationX") => page.layout().set_location_x(number()),
                     ("layout", "locationY") => page.layout().set_location_y(number()),
                     ("portal", "wallpaperId") => page.portal().set_wallpaper_id(text()),
-                    (other_q, other_p) => {
-                        report.check(false, || format!("{name}: нет свойства {other_q}.{other_p}"))
-                    }
+                    (other_q, other_p) => report.check(false, || {
+                        format!("{name}: нет свойства {other_q}.{other_p}")
+                    }),
                 }
             }
             "call" => {
@@ -844,14 +1055,22 @@ fn run_v044(report: &mut Report) {
     let mut guards: Vec<QMetaObjectConnectionGuard> = Vec::new();
     let sink = Arc::clone(&frames);
     guards.push(hide().on_send_request(move |_, token, _field, request| {
-        sink.lock().expect("кадры").push((token, decode(request.as_slice())));
+        sink.lock()
+            .expect("кадры")
+            .push((token, decode(request.as_slice())));
     }));
     let sink = Arc::clone(&updates);
     guards.push(hide().on_updated(move |_, ids, hidden, count| {
-        sink.lock().expect("отчёты").push((strings_of(&ids), hidden, count));
+        sink.lock()
+            .expect("отчёты")
+            .push((strings_of(&ids), hidden, count));
     }));
 
-    report.eq("v0.4.4: скрытие.hidden по умолчанию".into(), hide().hidden(), true);
+    report.eq(
+        "v0.4.4: скрытие.hidden по умолчанию".into(),
+        hide().hidden(),
+        true,
+    );
     hide().set_wallpaper_id(QString::from("wp-1"));
     hide().reload();
     hide().set_hidden_for_ids(qstringlist(&["a".into(), String::new(), "b".into()]), false);
@@ -878,9 +1097,11 @@ fn run_v044(report: &mut Report) {
     for (token, count) in sent.iter().map(|(t, _)| *t).rev().zip([2u32, 1]) {
         hide().deliver_response(
             token,
-            &respond(pb::response::Payload::WallpaperHide(pb::WallpaperHideResponse {
-                updated_count: count,
-            })),
+            &respond(pb::response::Payload::WallpaperHide(
+                pb::WallpaperHideResponse {
+                    updated_count: count,
+                },
+            )),
         );
     }
     report.eq(
@@ -903,7 +1124,9 @@ fn run_v044(report: &mut Report) {
     let mut guards: Vec<QMetaObjectConnectionGuard> = Vec::new();
     let sink = Arc::clone(&frames);
     guards.push(layout().on_send_request(move |_, token, _field, request| {
-        sink.lock().expect("кадры").push((token, decode(request.as_slice())));
+        sink.lock()
+            .expect("кадры")
+            .push((token, decode(request.as_slice())));
     }));
     report.eq(
         "v0.4.4: раскладка.flip по умолчанию (FLIP_NONE)".into(),
@@ -938,7 +1161,9 @@ fn run_v044(report: &mut Report) {
     let mut guards: Vec<QMetaObjectConnectionGuard> = Vec::new();
     let sink = Arc::clone(&frames);
     guards.push(list().on_send_request(move |_, token, _field, request| {
-        sink.lock().expect("кадры").push((token, decode(request.as_slice())));
+        sink.lock()
+            .expect("кадры")
+            .push((token, decode(request.as_slice())));
     }));
     let hidden_filters = || {
         frames
@@ -953,7 +1178,11 @@ fn run_v044(report: &mut Report) {
     };
     list().set_limit(100);
     report.eq("v0.4.4: список.limit хранится".into(), list().limit(), 100);
-    report.eq("v0.4.4: limit сам список не грузит".into(), hidden_filters(), Vec::new());
+    report.eq(
+        "v0.4.4: limit сам список не грузит".into(),
+        hidden_filters(),
+        Vec::new(),
+    );
     list().set_hidden_filter(pb::WallpaperHiddenFilter::Only as i32);
     list().delay_reload();
     list().delay_reload();
@@ -995,10 +1224,9 @@ fn run_v050(report: &mut Report) {
         let frame = pb::ServerFrame {
             kind: Some(pb::server_frame::Kind::Response(pb::Response {
                 status: pb::Status::Ok as i32,
-                payload: Some(pb::response::Payload::WallpaperList(pb::WallpaperListResponse {
-                    wallpapers,
-                    count,
-                })),
+                payload: Some(pb::response::Payload::WallpaperList(
+                    pb::WallpaperListResponse { wallpapers, count },
+                )),
                 ..Default::default()
             })),
         }
@@ -1016,7 +1244,9 @@ fn run_v050(report: &mut Report) {
     let sink = Arc::clone(&frames);
     guards.push(list().on_send_request(move |_, token, _field, request| {
         if let Some(pb::request::Payload::WallpaperList(r)) =
-            pb::Request::decode(request.as_slice()).ok().and_then(|r| r.payload)
+            pb::Request::decode(request.as_slice())
+                .ok()
+                .and_then(|r| r.payload)
         {
             sink.lock().expect("кадры").push((token, r));
         }
@@ -1029,16 +1259,39 @@ fn run_v050(report: &mut Report) {
             .map(|(_, r)| (r.page, r.page_size))
             .collect::<Vec<_>>()
     };
-    let last_token = || frames.lock().expect("кадры").last().map(|(t, _)| *t).unwrap_or(-1);
+    let last_token = || {
+        frames
+            .lock()
+            .expect("кадры")
+            .last()
+            .map(|(t, _)| *t)
+            .unwrap_or(-1)
+    };
 
     list().set_limit(50);
     rexon_process_events(300);
-    report.eq("v0.5.0: limit до первого запуска не грузит".into(), pages(), vec![]);
+    report.eq(
+        "v0.5.0: limit до первого запуска не грузит".into(),
+        pages(),
+        vec![],
+    );
     list().reload();
-    report.eq("v0.5.0: reload — страница 0 размером limit".into(), pages(), vec![(0, 50)]);
+    report.eq(
+        "v0.5.0: reload — страница 0 размером limit".into(),
+        pages(),
+        vec![(0, 50)],
+    );
     list().deliver_response(last_token(), &respond(0, 50, 120));
-    report.eq("v0.5.0: первая страница в модели".into(), model().count(), 50);
-    report.eq("v0.5.0: noMore после первой страницы".into(), list().no_more(), false);
+    report.eq(
+        "v0.5.0: первая страница в модели".into(),
+        model().count(),
+        50,
+    );
+    report.eq(
+        "v0.5.0: noMore после первой страницы".into(),
+        list().no_more(),
+        false,
+    );
 
     // Like the grid: the model itself asks for more, the query sends page 1.
     model().fetch_more(&cxx_qt_lib::QModelIndex::default());
@@ -1052,12 +1305,20 @@ fn run_v050(report: &mut Report) {
         vec![(0, 50), (1, 50)],
     );
     list().deliver_response(last_token(), &respond(50, 50, 120));
-    report.eq("v0.5.0: страница дописана вставкой".into(), model().count(), 100);
+    report.eq(
+        "v0.5.0: страница дописана вставкой".into(),
+        model().count(),
+        100,
+    );
     report.eq("v0.5.0: offset после догрузки".into(), list().offset(), 1);
     list().fetch_more(50);
     list().deliver_response(last_token(), &respond(100, 20, 120));
     report.eq("v0.5.0: последняя страница".into(), model().count(), 120);
-    report.eq("v0.5.0: noMore на последней странице".into(), list().no_more(), true);
+    report.eq(
+        "v0.5.0: noMore на последней странице".into(),
+        list().no_more(),
+        true,
+    );
     list().fetch_more(50);
     report.eq("v0.5.0: после noMore догрузки нет".into(), pages().len(), 3);
 
@@ -1067,7 +1328,11 @@ fn run_v050(report: &mut Report) {
     let stale = last_token();
     list().set_search_text(QString::from("море"));
     list().deliver_response(stale, &respond(0, 3, 3));
-    report.eq("v0.5.0: устаревший ответ не перебивает список".into(), model().count(), 120);
+    report.eq(
+        "v0.5.0: устаревший ответ не перебивает список".into(),
+        model().count(),
+        120,
+    );
     rexon_process_events(300);
     let last = frames.lock().expect("кадры").last().cloned();
     report.eq(
@@ -1135,7 +1400,10 @@ fn run_v050_playlists(report: &mut Report) {
                 payload: None,
             },
         ],
-        sorts: vec![pb::WallpaperSortRule { key: 0, direction: 1 }],
+        sorts: vec![pb::WallpaperSortRule {
+            key: 0,
+            direction: 1,
+        }],
         search_text: "море".into(),
         ..Default::default()
     };
@@ -1178,7 +1446,10 @@ fn run_v050_playlists(report: &mut Report) {
     let sink = |sent: &Sent| {
         let sent = Arc::clone(sent);
         move |token: i64, request: &QByteArray| {
-            if let Some(p) = pb::Request::decode(request.as_slice()).ok().and_then(|r| r.payload) {
+            if let Some(p) = pb::Request::decode(request.as_slice())
+                .ok()
+                .and_then(|r| r.payload)
+            {
                 sent.lock().expect("кадры").push((token, p));
             }
         }
@@ -1197,12 +1468,21 @@ fn run_v050_playlists(report: &mut Report) {
     list().reload();
     let fresh = last().map(|(t, _)| t).unwrap_or(-1);
     let listing = |playlists: Vec<pb::PlaylistSummary>| {
-        response(pb::response::Payload::PlaylistList(pb::PlaylistListResponse { playlists }))
+        response(pb::response::Payload::PlaylistList(
+            pb::PlaylistListResponse { playlists },
+        ))
     };
     list().deliver_response(fresh, &listing(vec![smart.clone(), curated.clone()]));
     list().deliver_response(stale, &listing(vec![]));
-    let rows = list().playlists().value::<QList<QVariant>>().unwrap_or_default();
-    report.eq("v0.5.0 плейлисты: устаревший ответ списка отброшен".into(), rows.len(), 2);
+    let rows = list()
+        .playlists()
+        .value::<QList<QVariant>>()
+        .unwrap_or_default();
+    report.eq(
+        "v0.5.0 плейлисты: устаревший ответ списка отброшен".into(),
+        rows.len(),
+        2,
+    );
     let first = rows.get(0).cloned().unwrap_or_default();
     report.eq(
         "v0.5.0 плейлисты: smartSelection в карте списка — выборка демона".into(),
@@ -1234,14 +1514,21 @@ fn run_v050_playlists(report: &mut Report) {
     rexon_process_events(300);
     report.eq(
         "v0.5.0 плейлисты: PlaylistDetailQuery с id 0 — ни кадра, ни ошибки, ни статуса".into(),
-        (count() - before, detail().status(), detail().error().to_string(), *error_signals.lock().expect("счёт")),
+        (
+            count() - before,
+            detail().status(),
+            detail().error().to_string(),
+            *error_signals.lock().expect("счёт"),
+        ),
         (0, 0, String::new(), 0),
     );
     let getting = |p: pb::PlaylistSummary| {
-        response(pb::response::Payload::PlaylistGet(pb::PlaylistGetResponse {
-            playlist: Some(p),
-            wallpapers: vec![],
-        }))
+        response(pb::response::Payload::PlaylistGet(
+            pb::PlaylistGetResponse {
+                playlist: Some(p),
+                wallpapers: vec![],
+            },
+        ))
     };
     detail().set_playlist_id(7.0);
     rexon_process_events(300);
@@ -1288,7 +1575,11 @@ fn run_v050_playlists(report: &mut Report) {
     rexon_process_events(300);
     report.eq(
         "v0.5.0 плейлисты: смена на id 0 — молча".into(),
-        (count() - before, detail().status(), *error_signals.lock().expect("счёт")),
+        (
+            count() - before,
+            detail().status(),
+            *error_signals.lock().expect("счёт"),
+        ),
         (0, 2, 0),
     );
 
@@ -1307,44 +1598,70 @@ fn run_v050_playlists(report: &mut Report) {
     report.eq(
         "v0.5.0 плейлисты: saveSmart(0) — PlaylistCreate с очищенной выборкой, без состава".into(),
         last().map(|(_, p)| p),
-        Some(pb::request::Payload::PlaylistCreate(pb::PlaylistCreateRequest {
-            name: "Новый".into(),
-            mode: 1,
-            interval_secs: 300,
-            entry_ids: vec![],
-            synchronized_selection: true,
-            source: clean.clone(),
-        })),
+        Some(pb::request::Payload::PlaylistCreate(
+            pb::PlaylistCreateRequest {
+                name: "Новый".into(),
+                mode: 1,
+                interval_secs: 300,
+                entry_ids: vec![],
+                synchronized_selection: true,
+                source: clean.clone(),
+            },
+        )),
     );
     let created = last().map(|(t, _)| t).unwrap_or(-1);
     mutation().deliver_response(
         created,
-        &response(pb::response::Payload::PlaylistCreate(pb::PlaylistCreateResponse { id: 42 })),
+        &response(pb::response::Payload::PlaylistCreate(
+            pb::PlaylistCreateResponse { id: 42 },
+        )),
     );
     report.eq(
         "v0.5.0 плейлисты: createdId и done() после создания".into(),
-        (mutation().created_id(), *done.lock().expect("счёт"), mutation().status()),
+        (
+            mutation().created_id(),
+            *done.lock().expect("счёт"),
+            mutation().status(),
+        ),
         (42.0, 1, 2),
     );
 
-    mutation().save_smart(6.0, QString::from("Закаты 2"), 2, 600, false, &selection, 3.0);
+    mutation().save_smart(
+        6.0,
+        QString::from("Закаты 2"),
+        2,
+        600,
+        false,
+        &selection,
+        3.0,
+    );
     report.eq(
         "v0.5.0 плейлисты: saveSmart(id) — PlaylistUpdate с выборкой и номером правки".into(),
         last().map(|(_, p)| p),
-        Some(pb::request::Payload::PlaylistUpdate(pb::PlaylistUpdateRequest {
-            id: 6,
-            name: "Закаты 2".into(),
-            mode: 2,
-            interval_secs: 600,
-            expected_revision: 3,
-            entry_ids: vec![],
-            synchronized_selection: false,
-            source: clean.clone(),
-        })),
+        Some(pb::request::Payload::PlaylistUpdate(
+            pb::PlaylistUpdateRequest {
+                id: 6,
+                name: "Закаты 2".into(),
+                mode: 2,
+                interval_secs: 600,
+                expected_revision: 3,
+                entry_ids: vec![],
+                synchronized_selection: false,
+                source: clean.clone(),
+            },
+        )),
     );
 
     let before = count();
-    mutation().save_smart(6.0, QString::from("x"), 1, 0, true, &QVariant::default(), 0.0);
+    mutation().save_smart(
+        6.0,
+        QString::from("x"),
+        1,
+        0,
+        true,
+        &QVariant::default(),
+        0.0,
+    );
     report.eq(
         "v0.5.0 плейлисты: saveSmart не с выборкой — без кадра, ошибка и done()".into(),
         (
@@ -1363,7 +1680,9 @@ fn run_v050_playlists(report: &mut Report) {
         rexon_delete_object(raw_list);
     }
     if report.failures.len() > failures_before {
-        report.diverged.push("v0.5.0: умные плейлисты и поколения".into());
+        report
+            .diverged
+            .push("v0.5.0: умные плейлисты и поколения".into());
     }
 }
 
@@ -1383,8 +1702,8 @@ fn run_v050_playlists(report: &mut Report) {
 /// `commitToFilter` (a filled subfilter).
 fn run_v050_filter_gadgets(report: &mut Report) {
     use crate::wallpaper_queries::qobject::{
-        rexon_coerce_gadget, rexon_default_gadget, rexon_gadget_set_by_role,
-        rexon_gadget_set_int, rexon_role_names,
+        rexon_coerce_gadget, rexon_default_gadget, rexon_gadget_set_by_role, rexon_gadget_set_int,
+        rexon_role_names,
     };
     use rexon_core::proto::control as pb;
     use rexon_core::we_settings as ws;
@@ -1401,7 +1720,9 @@ fn run_v050_filter_gadgets(report: &mut Report) {
             // Without real types there is nothing to check — this is a failure, not a
             // skip.
             report.check(false, || format!("v0.5.0 гаджеты фильтров: {why}"));
-            report.diverged.push("v0.5.0: правила фильтров на гаджетах".into());
+            report
+                .diverged
+                .push("v0.5.0: правила фильтров на гаджетах".into());
             return;
         }
     }
@@ -1418,21 +1739,56 @@ fn run_v050_filter_gadgets(report: &mut Report) {
 
     use pb::wallpaper_filter_rule::Payload;
     let string = |value: &str, condition: i32| {
-        Payload::StringFilter(pb::WallpaperStringFilter { value: value.into(), condition })
+        Payload::StringFilter(pb::WallpaperStringFilter {
+            value: value.into(),
+            condition,
+        })
     };
     let int = |value: i64, condition: i32| {
         Payload::IntFilter(pb::WallpaperIntFilter { value, condition })
     };
     use pb::WallpaperFilterType as T;
     let cases: Vec<(&str, T, Payload)> = vec![
-        ("Name/contains", T::Name, string("zzqxw", pb::StringCondition::Contains as i32)),
-        ("Type/is", T::WpType, string("scene", pb::StringCondition::Is as i32)),
-        ("ContentRating/is not", T::ContentRating, string("Mature", pb::StringCondition::IsNot as i32)),
-        ("Library/includes", T::Library, int(2, pb::IntCondition::Equal as i32)),
-        ("Library/excludes", T::Library, int(5, pb::IntCondition::EqualNot as i32)),
-        ("Width/>", T::Width, int(1920, pb::IntCondition::Greater as i32)),
-        ("Height/<", T::Height, int(1080, pb::IntCondition::Less as i32)),
-        ("Size/>=", T::Size, int(5_000_000_000, pb::IntCondition::GreaterEqual as i32)),
+        (
+            "Name/contains",
+            T::Name,
+            string("zzqxw", pb::StringCondition::Contains as i32),
+        ),
+        (
+            "Type/is",
+            T::WpType,
+            string("scene", pb::StringCondition::Is as i32),
+        ),
+        (
+            "ContentRating/is not",
+            T::ContentRating,
+            string("Mature", pb::StringCondition::IsNot as i32),
+        ),
+        (
+            "Library/includes",
+            T::Library,
+            int(2, pb::IntCondition::Equal as i32),
+        ),
+        (
+            "Library/excludes",
+            T::Library,
+            int(5, pb::IntCondition::EqualNot as i32),
+        ),
+        (
+            "Width/>",
+            T::Width,
+            int(1920, pb::IntCondition::Greater as i32),
+        ),
+        (
+            "Height/<",
+            T::Height,
+            int(1080, pb::IntCondition::Less as i32),
+        ),
+        (
+            "Size/>=",
+            T::Size,
+            int(5_000_000_000, pb::IntCondition::GreaterEqual as i32),
+        ),
         (
             "Tag/is",
             T::Tag,
@@ -1475,20 +1831,28 @@ fn run_v050_filter_gadgets(report: &mut Report) {
         );
         // Unwrapping must not change the gadget itself: the second time gives the
         // same.
-        report.eq(format!("v0.5.0 гаджет правила {label}: второй разворот"), second, first);
+        report.eq(
+            format!("v0.5.0 гаджет правила {label}: второй разворот"),
+            second,
+            first,
+        );
 
         // The way back (`replaceState` from a saved selection) is intact too.
         let back = rexon_coerce_gadget(&rule_type, &json_to_variant(&Value::Object(map.clone())));
         report.eq(
             format!("v0.5.0 гаджет правила {label}: обратный путь"),
-            variant_to_json(&back).as_object().map(ws::map_to_filter_rule),
+            variant_to_json(&back)
+                .as_object()
+                .map(ws::map_to_filter_rule),
             Some(expected),
         );
     }
     // No noise: map values are numbers, and no internal `*_p` goes out.
     let rule = rexon_coerce_gadget(
         &rule_type,
-        &json_to_variant(&json!({"type": 1, "group": 1, "stringFilter": {"value": "a", "condition": 3}})),
+        &json_to_variant(
+            &json!({"type": 1, "group": 1, "stringFilter": {"value": "a", "condition": 3}}),
+        ),
     );
     report.eq(
         "v0.5.0 гаджет правила: карта без служебных свойств, числа — числами".into(),
@@ -1497,7 +1861,9 @@ fn run_v050_filter_gadgets(report: &mut Report) {
     );
 
     if report.failures.len() > failures_before {
-        report.diverged.push("v0.5.0: правила фильтров на гаджетах".into());
+        report
+            .diverged
+            .push("v0.5.0: правила фильтров на гаджетах".into());
     }
 }
 

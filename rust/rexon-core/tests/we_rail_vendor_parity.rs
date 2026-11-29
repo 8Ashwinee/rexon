@@ -21,9 +21,8 @@ use rexon_core::we_window as w;
 mod i18n_pin;
 
 /// The vendor translation: the only source of reference labels.
-const VENDOR_TS: &str = include_str!(
-    "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/i18n/waywallen_ru.ts"
-);
+const VENDOR_TS: &str =
+    include_str!("../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/i18n/waywallen_ru.ts");
 
 /// The English original label for each vendor rail item.
 ///
@@ -36,8 +35,18 @@ const RAIL_SOURCES: &[(&str, &str)] = &[
     ("status_qml", "Status"),
     ("plugins_qml", "Plugins"),
     ("settings_qml", "Settings"),
-    ("about_qml", "About"),
 ];
+
+/// Vendor items whose label deliberately differs from the vendor one — a
+/// CLOSED list, each with its reason: (id, vendor source, our English, our
+/// Russian).
+///
+/// * `about_qml` — «About waywallen», not «About» (27.11.2026): the tab is
+///   waywallen built into Rexon, and a bare «About» next to the waywallen
+///   logo reads as «about Rexon». The vendor page opens inside our frame
+///   (`qml_ui/AboutWaywallenPage.qml`) that says so.
+const RAIL_DELIBERATE: &[(&str, &str, &str, &str)] =
+    &[("about_qml", "About", "About waywallen", "О waywallen")];
 
 /// How many translated messages are known to exist in the `Window` context.
 ///
@@ -110,9 +119,7 @@ fn vendor_rail_labels_are_the_reference() {
             .iter()
             .find(|(s, _)| s == source)
             .map(|(_, t)| t.as_str())
-            .unwrap_or_else(|| {
-                panic!("в контексте Window нет перевода строки {source:?}")
-            });
+            .unwrap_or_else(|| panic!("в контексте Window нет перевода строки {source:?}"));
 
         assert_eq!(
             item.label, expected,
@@ -139,6 +146,47 @@ fn english_rail_labels_are_the_vendor_source_strings() {
     }
 }
 
+/// A deliberate label is ours, not a forgotten vendor one: it differs from
+/// the vendor string and its translation and still names waywallen.
+#[test]
+fn deliberate_rail_labels_stay_deliberate() {
+    let dict = window_translations();
+    let specs = w::qml_page_specs();
+    for (id, source, en, ru) in RAIL_DELIBERATE {
+        let label = |pin: fn() -> std::sync::MutexGuard<'static, ()>| {
+            let _lang = pin();
+            specs_label(&w::qml_page_specs(), id)
+        };
+        assert!(
+            specs.iter().any(|i| i.id == *id && i.vendor),
+            "item {id} is no longer a vendor one"
+        );
+        assert_eq!(label(i18n_pin::en), *en, "English label of {id}");
+        assert_eq!(label(i18n_pin::ru), *ru, "Russian label of {id}");
+        assert_ne!(
+            en, source,
+            "{id}: the deliberate label equals the vendor one — drop it from the list"
+        );
+        let vendor_ru = dict
+            .iter()
+            .find(|(s, _)| s == source)
+            .map(|(_, t)| t.as_str());
+        assert_ne!(
+            Some(*ru),
+            vendor_ru,
+            "{id}: equals the vendor translation — drop it from the list"
+        );
+    }
+}
+
+fn specs_label(specs: &[w::RailItem], id: &str) -> String {
+    specs
+        .iter()
+        .find(|i| i.id == id)
+        .map(|i| i.label.clone())
+        .unwrap_or_default()
+}
+
 #[test]
 fn every_vendor_rail_item_has_a_reference() {
     // Should an eighth FOREIGN page appear, its reference must be added here
@@ -151,11 +199,12 @@ fn every_vendor_rail_item_has_a_reference() {
         .collect();
     for id in &vendor_ids {
         assert!(
-            RAIL_SOURCES.iter().any(|(known, _)| known == id),
+            RAIL_SOURCES.iter().any(|(known, _)| known == id)
+                || RAIL_DELIBERATE.iter().any(|(known, ..)| known == id),
             "у вендорного пункта {id} не задан английский оригинал подписи"
         );
     }
-    assert_eq!(vendor_ids.len(), RAIL_SOURCES.len());
+    assert_eq!(vendor_ids.len(), RAIL_SOURCES.len() + RAIL_DELIBERATE.len());
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -206,8 +255,7 @@ fn read_vendor_page(qml: &str) -> (bool, bool, bool) {
         .unwrap_or_else(|e| panic!("нет вендорной страницы {path}: {e}"));
     let is_page = src.lines().any(|l| l.trim_start().starts_with("MD.Page {"));
     let own_header = has_root_property(&src, "showHeader");
-    let has_bar_content =
-        has_root_property(&src, "title") || has_root_property(&src, "actions");
+    let has_bar_content = has_root_property(&src, "title") || has_root_property(&src, "actions");
     (is_page, own_header, has_bar_content)
 }
 

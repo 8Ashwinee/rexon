@@ -38,6 +38,13 @@ Item {
 
     activeFocusOnTab: area.enabled && area.visible
 
+    // The magnifier is a button for assistive technology too: the badge
+    // shows only on hover, the area is always there.
+    Accessible.role: Accessible.Button
+    Accessible.name: area.tooltip
+    Accessible.focusable: true
+    Accessible.onPressAction: area.activated()
+
     Keys.onReturnPressed: area.activated()
     Keys.onEnterPressed: area.activated()
     Keys.onSpacePressed: area.activated()

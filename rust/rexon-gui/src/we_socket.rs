@@ -313,7 +313,9 @@ thread_local! {
 }
 
 fn call_text(hook: &'static std::thread::LocalKey<Cell<TextHook>>, text: &[u8]) {
-    let Some(f) = hook.with(Cell::get) else { return };
+    let Some(f) = hook.with(Cell::get) else {
+        return;
+    };
     let len = i32::try_from(text.len()).unwrap_or(i32::MAX);
     f(text.as_ptr().cast::<c_char>(), len);
 }
@@ -349,11 +351,15 @@ fn error_frame(request_id: u64, message: &str) -> Vec<u8> {
         message: message.to_owned(),
         ..Default::default()
     };
-    pb::ServerFrame { kind: Some(pb::server_frame::Kind::Response(resp)) }.encode_to_vec()
+    pb::ServerFrame {
+        kind: Some(pb::server_frame::Kind::Response(resp)),
+    }
+    .encode_to_vec()
 }
 
 /// The text the user will see instead of an eternal spinner.
-const DISCONNECTED_TEXT: &str = rexon_core::i18n::n_("The connection to the wallpaper engine was lost");
+const DISCONNECTED_TEXT: &str =
+    rexon_core::i18n::n_("The connection to the wallpaper engine was lost");
 
 /// Hand a daemon frame to its addressees.
 ///
@@ -386,7 +392,9 @@ pub fn dispatch_frame(bytes: &[u8]) -> bool {
             if crate::we_transport::deliver_response_bytes(request_id as i64, bytes) {
                 return true;
             }
-            let Some(f) = ON_RESPONSE.with(Cell::get) else { return false };
+            let Some(f) = ON_RESPONSE.with(Cell::get) else {
+                return false;
+            };
             let len = i32::try_from(bytes.len()).unwrap_or(i32::MAX);
             f(request_id as i64, bytes.as_ptr().cast::<c_char>(), len);
             true
@@ -581,7 +589,10 @@ pub fn send_request_frame(field: &str, frame: &[u8]) {
             // when the daemon brings up the renderer — lay the background service
             // under it later.
             rexon_core::wallpaper_backend::set_layer_shell_display_off_live(false);
-            rexon_core::wallpaper_backend::restack_cinnamon_background_after("сцена Wallpaper Engine", CINNAMON_SCENE_RESTACK_MS);
+            rexon_core::wallpaper_backend::restack_cinnamon_background_after(
+                "сцена Wallpaper Engine",
+                CINNAMON_SCENE_RESTACK_MS,
+            );
         }
     }
     match gate {
@@ -604,13 +615,19 @@ pub fn send_request_frame(field: &str, frame: &[u8]) {
             if display_setup() == rexon_core::wallpaper_backend::DisplaySetup::RexonHost {
                 rexon_core::log_info!("x11-display", "применение обоев: дисплеев нет — поднимаем вывод на рабочий стол X11, кадр «{field}» ждёт");
                 start_rexon_display_host();
-            } else if display_setup() == rexon_core::wallpaper_backend::DisplaySetup::GnomeExtension {
+            } else if display_setup() == rexon_core::wallpaper_backend::DisplaySetup::GnomeExtension
+            {
                 rexon_core::log_info!("gnome-display", "применение обоев: дисплеев нет — включаем расширение вывода waywallen, кадр «{field}» ждёт");
                 start_gnome_display_extension();
             } else {
                 rexon_core::log_info!("kde-plugin", "применение обоев: дисплеев нет — назначаем плагин обоев KDE, кадр «{field}» ждёт");
                 let daemon_version = KDE_DAEMON_VERSION.lock().ok().and_then(|v| v.clone());
-                prepare_display_backend(daemon_version, find_daemon_binary(), false, KdePurpose::Apply);
+                prepare_display_backend(
+                    daemon_version,
+                    find_daemon_binary(),
+                    false,
+                    KdePurpose::Apply,
+                );
             }
         }
     }
@@ -620,7 +637,8 @@ pub fn send_request_frame(field: &str, frame: &[u8]) {
 const CINNAMON_SCENE_RESTACK_MS: u64 = 5000;
 
 /// The plugin assignment state for the sake of held-back frames.
-static KDE_SELECT_STATE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(KDE_SELECT_IDLE);
+static KDE_SELECT_STATE: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(KDE_SELECT_IDLE);
 const KDE_SELECT_IDLE: u8 = 0;
 const KDE_SELECT_RUNNING: u8 = 1;
 const KDE_SELECT_OK: u8 = 2;
@@ -628,7 +646,8 @@ const KDE_SELECT_FAILED: u8 = 3;
 
 /// The desktops' plugins before the assignment — a snapshot for the
 /// rollback.
-static KDE_PREVIOUS: Mutex<Option<Vec<rexon_core::waywallen_kde_plugin::DesktopPlugin>>> = Mutex::new(None);
+static KDE_PREVIOUS: Mutex<Option<Vec<rexon_core::waywallen_kde_plugin::DesktopPlugin>>> =
+    Mutex::new(None);
 /// The plugin was assigned for this apply (it was not on the desktops
 /// before).
 static KDE_SELECTED_NOW: AtomicBool = AtomicBool::new(false);
@@ -636,7 +655,8 @@ static KDE_SELECTED_NOW: AtomicBool = AtomicBool::new(false);
 /// at its end.
 static KDE_REVERT_WANTED: AtomicBool = AtomicBool::new(false);
 /// The rollback thread's outcome for the main thread.
-static KDE_REVERT_RESULT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(KDE_REVERT_NONE);
+static KDE_REVERT_RESULT: std::sync::atomic::AtomicU8 =
+    std::sync::atomic::AtomicU8::new(KDE_REVERT_NONE);
 const KDE_REVERT_NONE: u8 = 0;
 const KDE_REVERT_OK: u8 = 1;
 const KDE_REVERT_FAILED: u8 = 2;
@@ -649,7 +669,10 @@ fn kde_select_finished_without_plugin(ok: bool) {
         *slot = None;
     }
     KDE_SELECTED_NOW.store(false, Ordering::SeqCst);
-    KDE_SELECT_STATE.store(if ok { KDE_SELECT_OK } else { KDE_SELECT_FAILED }, Ordering::SeqCst);
+    KDE_SELECT_STATE.store(
+        if ok { KDE_SELECT_OK } else { KDE_SELECT_FAILED },
+        Ordering::SeqCst,
+    );
     qobject::sock_post_tick(TIMER_KDE_HOLD);
 }
 
@@ -666,7 +689,14 @@ fn kde_select_finished(
         *slot = previous;
     }
     KDE_SELECTED_NOW.store(selected, Ordering::SeqCst);
-    KDE_SELECT_STATE.store(if selected { KDE_SELECT_OK } else { KDE_SELECT_FAILED }, Ordering::SeqCst);
+    KDE_SELECT_STATE.store(
+        if selected {
+            KDE_SELECT_OK
+        } else {
+            KDE_SELECT_FAILED
+        },
+        Ordering::SeqCst,
+    );
     qobject::sock_post_tick(TIMER_KDE_HOLD);
 }
 
@@ -694,9 +724,9 @@ fn check_kde_hold() {
     let done = matches!(state, KDE_SELECT_OK | KDE_SELECT_FAILED);
     let ok = state == KDE_SELECT_OK;
     let displays = DISPLAY_IDS.with(|ids| ids.borrow().len());
-    let waited = HELD_SINCE
-        .with(Cell::get)
-        .map_or(u64::MAX, |t| u64::try_from(t.elapsed().as_millis()).unwrap_or(u64::MAX));
+    let waited = HELD_SINCE.with(Cell::get).map_or(u64::MAX, |t| {
+        u64::try_from(t.elapsed().as_millis()).unwrap_or(u64::MAX)
+    });
     if !rexon_core::waywallen_kde_plugin::release_held(done, ok, displays, waited) {
         return;
     }
@@ -709,25 +739,37 @@ fn check_kde_hold() {
         rexon_core::waywallen_kde_plugin::select_state_for_log(done, ok)
     );
     // What ends up on the desktop is decided by the LAST frame — we watch it.
-    let last_id = frames.last().and_then(|f| pb::Request::decode(f.as_slice()).ok()).map(|r| r.request_id);
+    let last_id = frames
+        .last()
+        .and_then(|f| pb::Request::decode(f.as_slice()).ok())
+        .map(|r| r.request_id);
     for frame in &frames {
         send_frame(frame);
     }
     APPLY_WATCH.with(|w| {
-        *w.borrow_mut() = last_id
-            .map(|id| (rexon_core::waywallen_kde_plugin::ApplyWatch::new(id), std::time::Instant::now()));
+        *w.borrow_mut() = last_id.map(|id| {
+            (
+                rexon_core::waywallen_kde_plugin::ApplyWatch::new(id),
+                std::time::Instant::now(),
+            )
+        });
     });
     // The timer keeps ticking — now for the watcher.
 }
 
 /// The daemon's answer to the watched apply frame — give it to the watcher.
 fn watch_response(request_id: u64, bytes: &[u8]) {
-    let watched = APPLY_WATCH.with(|w| w.borrow().as_ref().is_some_and(|(w, _)| w.watches(request_id)));
+    let watched = APPLY_WATCH.with(|w| {
+        w.borrow()
+            .as_ref()
+            .is_some_and(|(w, _)| w.watches(request_id))
+    });
     if !watched {
         return;
     }
-    let Ok(pb::ServerFrame { kind: Some(pb::server_frame::Kind::Response(rsp)) }) =
-        pb::ServerFrame::decode(bytes)
+    let Ok(pb::ServerFrame {
+        kind: Some(pb::server_frame::Kind::Response(rsp)),
+    }) = pb::ServerFrame::decode(bytes)
     else {
         return;
     };
@@ -743,7 +785,11 @@ fn watch_response(request_id: u64, bytes: &[u8]) {
 }
 
 /// A step of the apply watcher; the outcome is by the core's decision.
-fn watch_verdict(step: impl FnOnce(&mut rexon_core::waywallen_kde_plugin::ApplyWatch) -> rexon_core::waywallen_kde_plugin::WatchVerdict) {
+fn watch_verdict(
+    step: impl FnOnce(
+        &mut rexon_core::waywallen_kde_plugin::ApplyWatch,
+    ) -> rexon_core::waywallen_kde_plugin::WatchVerdict,
+) {
     use rexon_core::waywallen_kde_plugin::WatchVerdict;
     let verdict = APPLY_WATCH.with(|w| w.borrow_mut().as_mut().map(|(watch, _)| step(watch)));
     match verdict {
@@ -774,22 +820,34 @@ fn start_kde_revert() {
     }
     let previous = KDE_PREVIOUS.lock().ok().and_then(|mut slot| slot.take());
     let selected_now = KDE_SELECTED_NOW.swap(false, Ordering::SeqCst);
-    let Some(js) = rexon_core::waywallen_kde_plugin::revert_plugins_js(selected_now, previous.as_deref()) else {
+    let Some(js) =
+        rexon_core::waywallen_kde_plugin::revert_plugins_js(selected_now, previous.as_deref())
+    else {
         rexon_core::log_info!(
             "kde-plugin",
             "применение обоев не удалось; откатывать нечего (плагин стоял до применения или снимка нет)"
         );
         return;
     };
-    rexon_core::log_info!("kde-plugin", "применение обоев не удалось — возвращаем столам прежние обои");
-    let spawned = std::thread::Builder::new().name("rexon-kde-revert".into()).spawn(move || {
-        let ok = {
-            let _guard = KDE_ENSURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            plasma_evaluate(&KdeEnv::live(), &js, 15.0).is_some()
-        };
-        KDE_REVERT_RESULT.store(if ok { KDE_REVERT_OK } else { KDE_REVERT_FAILED }, Ordering::SeqCst);
-        qobject::sock_post_tick(TIMER_KDE_REVERT);
-    });
+    rexon_core::log_info!(
+        "kde-plugin",
+        "применение обоев не удалось — возвращаем столам прежние обои"
+    );
+    let spawned = std::thread::Builder::new()
+        .name("rexon-kde-revert".into())
+        .spawn(move || {
+            let ok = {
+                let _guard = KDE_ENSURE_LOCK
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                plasma_evaluate(&KdeEnv::live(), &js, 15.0).is_some()
+            };
+            KDE_REVERT_RESULT.store(
+                if ok { KDE_REVERT_OK } else { KDE_REVERT_FAILED },
+                Ordering::SeqCst,
+            );
+            qobject::sock_post_tick(TIMER_KDE_REVERT);
+        });
     if let Err(e) = spawned {
         rexon_core::log_warn!("kde-plugin", "откат обоев не запущен: {e}");
         KDE_REVERT_RESULT.store(KDE_REVERT_FAILED, Ordering::SeqCst);
@@ -806,7 +864,10 @@ fn kde_revert_finished() {
             wkp::revert_done_text()
         }
         KDE_REVERT_FAILED => {
-            rexon_core::log_warn!("kde-plugin", "прежние обои столов вернуть не вышло: Plasma не ответила");
+            rexon_core::log_warn!(
+                "kde-plugin",
+                "прежние обои столов вернуть не вышло: Plasma не ответила"
+            );
             // Here the user has something to DO themselves (restore the wallpaper
             // by hand) — this is an error toast, it stays until closed, as at the
             // vendor.
@@ -927,8 +988,8 @@ pub fn ensure_running() {
         // plugin). The live daemon's version is needed by the plugin
         // compatibility watcher; if there is no daemon yet, the preparation will
         // ask `--version` of the binary that will be launched.
-        let daemon_version = (st.running && !st.version.trim().is_empty())
-            .then(|| st.version.trim().to_owned());
+        let daemon_version =
+            (st.running && !st.version.trim().is_empty()).then(|| st.version.trim().to_owned());
         // Never: only installation: opening the tab does NOT change the desktop
         // wallpaper (defect of 30.10.2026 — a black desktop with an empty
         // library). The plugin is assigned as the wallpaper on applying —
@@ -960,7 +1021,11 @@ pub fn ensure_running() {
             };
             // Under the service `systemctl` was launched, not the engine: we ask the
             // service about the engine. Otherwise we judge by the process's own PID.
-            let kind = if service { StartKind::Service } else { StartKind::Process(child.id()) };
+            let kind = if service {
+                StartKind::Service
+            } else {
+                StartKind::Process(child.id())
+            };
             let watch = we_client::StartWatch::new(matches!(kind, StartKind::Process(p) if p != 0));
             START.with(|s| {
                 *s.borrow_mut() = Some(StartRun {
@@ -1029,7 +1094,10 @@ fn spawn_engine(program: &str, args: &[String]) -> Option<std::process::Child> {
         }
     };
     let mut cmd = std::process::Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(stdout).stderr(stderr);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(stdout)
+        .stderr(stderr);
     // SAFETY: in the child process before exec — only setsid (async-signal-safe).
     unsafe {
         cmd.pre_exec(|| {
@@ -1039,7 +1107,12 @@ fn spawn_engine(program: &str, args: &[String]) -> Option<std::process::Child> {
     }
     match cmd.spawn() {
         Ok(child) => {
-            rexon_core::log_info!("we", "движок запущен: pid {} ({program} {}), вывод — {out_path}", child.id(), args.join(" "));
+            rexon_core::log_info!(
+                "we",
+                "движок запущен: pid {} ({program} {}), вывод — {out_path}",
+                child.id(),
+                args.join(" ")
+            );
             Some(child)
         }
         Err(e) => {
@@ -1052,7 +1125,10 @@ fn spawn_engine(program: &str, args: &[String]) -> Option<std::process::Child> {
 /// The engine's output file — next to the Rexon log.
 fn engine_output_path() -> String {
     let log = rexon_core::applog::log_path();
-    let dir = log.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|| ".".into());
+    let dir = log
+        .parent()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_else(|| ".".into());
     let _ = std::fs::create_dir_all(&dir);
     we_client::daemon_output_log_path(&dir)
 }
@@ -1061,12 +1137,14 @@ fn engine_output_path() -> String {
 /// dead daemon would hang as a zombie while the window is open. The exit
 /// code goes as a line into the log.
 fn reap_engine(mut child: std::process::Child) {
-    let spawned = std::thread::Builder::new().name("we-reap".into()).spawn(move || {
-        let pid = child.id();
-        if let Ok(status) = child.wait() {
-            rexon_core::log_info!("we", "процесс движка pid {pid} завершился: {status}");
-        }
-    });
+    let spawned = std::thread::Builder::new()
+        .name("we-reap".into())
+        .spawn(move || {
+            let pid = child.id();
+            if let Ok(status) = child.wait() {
+                rexon_core::log_info!("we", "процесс движка pid {pid} завершился: {status}");
+            }
+        });
     if let Err(e) = spawned {
         rexon_core::log_warn!("we", "поток-сборщик движка не запущен: {e}");
     }
@@ -1089,19 +1167,28 @@ fn log_engine_exit(child: Option<&mut std::process::Child>, kind: StartKind) {
         },
         _ => we_client::EngineExit::Unknown,
     };
-    let owner = run(&we_client::daemon_name_owner_pid_argv(), we_client::BUSCTL_TIMEOUT_SECS as f64).map(|out| {
-        match we_client::parse_name_owner_pid(&out.stdout) {
-            Some(p) => {
-                let cmdline = std::fs::read(format!("/proc/{p}/cmdline"))
-                    .map(|b| String::from_utf8_lossy(&b).replace('\0', " ").trim().to_string())
-                    .unwrap_or_default();
-                we_client::BusNameOwner::Process { pid: p, cmdline }
-            }
-            None => we_client::BusNameOwner::Free,
+    let owner = run(
+        &we_client::daemon_name_owner_pid_argv(),
+        we_client::BUSCTL_TIMEOUT_SECS as f64,
+    )
+    .map(|out| match we_client::parse_name_owner_pid(&out.stdout) {
+        Some(p) => {
+            let cmdline = std::fs::read(format!("/proc/{p}/cmdline"))
+                .map(|b| {
+                    String::from_utf8_lossy(&b)
+                        .replace('\0', " ")
+                        .trim()
+                        .to_string()
+                })
+                .unwrap_or_default();
+            we_client::BusNameOwner::Process { pid: p, cmdline }
         }
+        None => we_client::BusNameOwner::Free,
     });
     let path = engine_output_path();
-    let text = std::fs::read(&path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let text = std::fs::read(&path)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
     let tail = we_client::text_tail(&text, we_client::DAEMON_OUTPUT_TAIL_LINES);
     for line in we_client::daemon_exit_report(pid, exit, owner.as_ref(), &path, &tail) {
         rexon_core::log_warn!("we", "{line}");
@@ -1115,7 +1202,10 @@ fn engine_life(kind: StartKind) -> Option<we_client::EngineLife> {
         StartKind::Process(0) => None,
         StartKind::Process(pid) => we_client::read_process_life(pid),
         StartKind::Service => {
-            let out = run(&we_client::engine_unit_show_argv(), we_client::BUSCTL_TIMEOUT_SECS as f64)?;
+            let out = run(
+                &we_client::engine_unit_show_argv(),
+                we_client::BUSCTL_TIMEOUT_SECS as f64,
+            )?;
             let entries = we_client::read_proc_entries();
             we_client::service_life(&out.stdout, &entries)
         }
@@ -1141,16 +1231,23 @@ pub extern "C" fn launch_daemon_hook() -> bool {
 /// A tick of the launch watcher: the bus, the process's signs of life — the
 /// core's decision.
 fn poll_once() {
-    let Some((kind, step_ms)) = START.with(|s| s.borrow().as_ref().map(|r| (r.kind, r.step_ms))) else {
+    let Some((kind, step_ms)) = START.with(|s| s.borrow().as_ref().map(|r| (r.kind, r.step_ms)))
+    else {
         qobject::sock_timer_stop(TIMER_POLL);
         return;
     };
     let st = probe();
     // While there is no bus, we ask the process; once it is up, there is no
     // reason to ask.
-    let life = if st.running && st.ws_port != 0 { None } else { engine_life(kind) };
+    let life = if st.running && st.ws_port != 0 {
+        None
+    } else {
+        engine_life(kind)
+    };
     let step = START.with(|s| {
-        s.borrow_mut().as_mut().map(|r| r.watch.tick(&st, life, step_ms))
+        s.borrow_mut()
+            .as_mut()
+            .map(|r| r.watch.tick(&st, life, step_ms))
     });
     match step {
         Some(we_client::StartStep::Ready { status }) => {
@@ -1430,9 +1527,14 @@ fn on_plugin_list(frame: &[u8]) {
 /// The shared part of both paths: compare the active copies with the
 /// package and decide. `Some` — restart (the key is already remembered);
 /// `None` — not needed or already tried.
-fn plugin_refresh_step(active: &[we_client::PluginCopy]) -> Option<(String, Vec<we_client::StalePlugin>)> {
+fn plugin_refresh_step(
+    active: &[we_client::PluginCopy],
+) -> Option<(String, Vec<we_client::StalePlugin>)> {
     let bundled = crate::we_env::bundled_plugins();
-    let tried = PLUGIN_REFRESH_TRIED.lock().map(|g| g.clone()).unwrap_or(None);
+    let tried = PLUGIN_REFRESH_TRIED
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or(None);
     match we_client::plugin_refresh_decision(&bundled, active, tried.as_deref()) {
         we_client::PluginRefresh::Fine => None,
         we_client::PluginRefresh::GiveUp { stale } => {
@@ -1467,7 +1569,8 @@ enum RestartOutcome {
 fn restart_for_plugins(key: String, stale: Vec<we_client::StalePlugin>) -> RestartOutcome {
     let outcome = restart_daemon(&key, &PLUGIN_REFRESH_TRIED, "ради плагинов из пакета");
     if outcome == RestartOutcome::Restarted {
-        let kind = crate::we_env::package_engine().map_or(we_client::EngineKind::Bundled, |l| l.kind);
+        let kind =
+            crate::we_env::package_engine().map_or(we_client::EngineKind::Bundled, |l| l.kind);
         rexon_core::utils::notify_live(
             &we_client::plugin_refresh_title(),
             &we_client::plugin_refresh_body_for(kind, &stale),
@@ -1488,12 +1591,19 @@ fn engine_refresh_step(live: &str) -> Option<(String, String, we_client::EngineK
     let layout = crate::we_env::daemon_binary()
         .and_then(|b| we_client::layout_of(&we_client::engine_layouts(), &b).cloned());
     let runs_bundled = layout.is_some();
-    let kind = layout.as_ref().map_or(we_client::EngineKind::Bundled, |l| l.kind);
+    let kind = layout
+        .as_ref()
+        .map_or(we_client::EngineKind::Bundled, |l| l.kind);
     let on_disk = match &layout {
-        Some(l) => crate::we_env::FsProbe.binary_version(&l.daemon).unwrap_or_default(),
+        Some(l) => crate::we_env::FsProbe
+            .binary_version(&l.daemon)
+            .unwrap_or_default(),
         None => String::new(),
     };
-    let tried = ENGINE_REFRESH_TRIED.lock().map(|g| g.clone()).unwrap_or(None);
+    let tried = ENGINE_REFRESH_TRIED
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or(None);
     match we_client::engine_refresh_decision(runs_bundled, live, &on_disk, tried.as_deref()) {
         we_client::EngineRefresh::Fine => None,
         we_client::EngineRefresh::GiveUp => {
@@ -1515,7 +1625,12 @@ fn engine_refresh_step(live: &str) -> Option<(String, String, we_client::EngineK
 
 /// Restart the daemon for the sake of a new engine from the package; if it
 /// worked — a notification.
-fn restart_for_engine(key: String, live: &str, on_disk: &str, kind: we_client::EngineKind) -> RestartOutcome {
+fn restart_for_engine(
+    key: String,
+    live: &str,
+    on_disk: &str,
+    kind: we_client::EngineKind,
+) -> RestartOutcome {
     let outcome = restart_daemon(&key, &ENGINE_REFRESH_TRIED, "ради нового движка из пакета");
     if outcome == RestartOutcome::Restarted {
         rexon_core::utils::notify_live(
@@ -1535,14 +1650,20 @@ fn restart_daemon(key: &str, tried: &Mutex<Option<String>>, why: &str) -> Restar
     let secs = we_client::SYSTEMCTL_TIMEOUT_SECS as f64;
     // A download or a scan is in progress — do not break it; we will try on
     // the next connection (or with a repeat of the package watcher).
-    let tasks = run(&we_client::busctl_tasks_argv(), we_client::BUSCTL_TIMEOUT_SECS as f64)
-        .map(|out| we_client::parse_busctl_tasks(&out.stdout))
-        .unwrap_or_default();
+    let tasks = run(
+        &we_client::busctl_tasks_argv(),
+        we_client::BUSCTL_TIMEOUT_SECS as f64,
+    )
+    .map(|out| we_client::parse_busctl_tasks(&out.stdout))
+    .unwrap_or_default();
     if we_client::daemon_busy(&tasks) {
         if let Ok(mut g) = tried.lock() {
             *g = None;
         }
-        rexon_core::log_info!("we", "демон занят задачами — перезапуск {why} отложен ({key})");
+        rexon_core::log_info!(
+            "we",
+            "демон занят задачами — перезапуск {why} отложен ({key})"
+        );
         return RestartOutcome::Busy;
     }
     let eu = rexon_core::engine_update::engine_unit_active_argv();
@@ -1629,7 +1750,12 @@ fn query_active_plugins(port: i64, timeout_ms: i32) -> Option<Vec<we_client::Plu
     if socket.is_null() {
         return None;
     }
-    PLUGIN_QUERY.with(|q| *q.borrow_mut() = PluginQuery { socket, ..PluginQuery::default() });
+    PLUGIN_QUERY.with(|q| {
+        *q.borrow_mut() = PluginQuery {
+            socket,
+            ..PluginQuery::default()
+        }
+    });
     let mut sock = unsafe { Pin::new_unchecked(&mut *socket) };
     let on_connected = sock.as_mut().on_connected(|_sock| {
         let request_id = alloc_request_id() as u64;
@@ -1644,16 +1770,21 @@ fn query_active_plugins(port: i64, timeout_ms: i32) -> Option<Vec<we_client::Plu
     });
     let on_message = sock.as_mut().on_binary_message_received(|_sock, message| {
         let bytes: Vec<u8> = message.into();
-        let Ok(Frame::Response(request_id)) = read_frame(&bytes) else { return };
+        let Ok(Frame::Response(request_id)) = read_frame(&bytes) else {
+            return;
+        };
         if request_id == 0 || request_id != PLUGIN_QUERY.with(|q| q.borrow().request_id) {
             return;
         }
         PLUGIN_QUERY.with(|q| q.borrow_mut().answer = we_client::active_plugins_from_frame(&bytes));
         qobject::sock_quit_loop();
     });
-    let on_disconnected = sock.as_mut().on_disconnected(|_sock| qobject::sock_quit_loop());
+    let on_disconnected = sock
+        .as_mut()
+        .on_disconnected(|_sock| qobject::sock_quit_loop());
     unsafe { qobject::sock_quit_loop_on_error(socket) };
-    sock.as_mut().open_url(&QUrl::from(format!("ws://127.0.0.1:{port}/").as_str()));
+    sock.as_mut()
+        .open_url(&QUrl::from(format!("ws://127.0.0.1:{port}/").as_str()));
     qobject::sock_run_loop(timeout_ms);
     // The guards are removed BEFORE the socket, otherwise they would poke a
     // dead object.
@@ -1687,7 +1818,10 @@ fn package_check() -> bool {
         // There is no daemon — nothing to check: when launching, Rexon will pass it
         // `--plugin` itself, and someone else's launch will be caught by the tab's
         // check on connection.
-        rexon_core::log_info!("we", "сверка с пакетом движка: демон не запущен — сверять не с чем");
+        rexon_core::log_info!(
+            "we",
+            "сверка с пакетом движка: демон не запущен — сверять не с чем"
+        );
         return false;
     }
     // The engine itself first: a restart for its sake will bring up the daemon
@@ -1697,7 +1831,10 @@ fn package_check() -> bool {
         return restart_for_engine(key, &st.version, &on_disk, kind) == RestartOutcome::Busy;
     }
     let Some(active) = query_active_plugins(st.ws_port, we_client::ENGINE_WATCH_QUERY_MS) else {
-        rexon_core::log_warn!("we", "сверка с пакетом движка: демон не ответил на plugin_list");
+        rexon_core::log_warn!(
+            "we",
+            "сверка с пакетом движка: демон не ответил на plugin_list"
+        );
         return false;
     };
     match plugin_refresh_step(&active) {
@@ -1734,7 +1871,10 @@ fn package_watch_loop() {
     let mut first = true;
     loop {
         if !std::mem::take(&mut first) {
-            watch.wait_burst(we_client::ENGINE_WATCH_QUIET_MS, we_client::ENGINE_WATCH_MAX_MS);
+            watch.wait_burst(
+                we_client::ENGINE_WATCH_QUIET_MS,
+                we_client::ENGINE_WATCH_MAX_MS,
+            );
             // The watch is reset BEFORE the check: a write in the middle of the
             // check will not be lost.
             if let Some(fresh) = rexon_core::fs_watch::Watch::new(targets()) {
@@ -1751,7 +1891,10 @@ fn package_watch_loop() {
             retries += 1;
             // A new batch of writes while waiting — check after it.
             if watch.wait(we_client::ENGINE_WATCH_BUSY_RETRY_MS) {
-                watch.settle(we_client::ENGINE_WATCH_QUIET_MS, we_client::ENGINE_WATCH_MAX_MS);
+                watch.settle(
+                    we_client::ENGINE_WATCH_QUIET_MS,
+                    we_client::ENGINE_WATCH_MAX_MS,
+                );
             }
         }
     }
@@ -1876,8 +2019,10 @@ fn publish_kde_plugin(state: KdePluginState) {
     if let Ok(mut slot) = KDE_STATE.lock() {
         *slot = Some(state.clone());
     }
-    let sinks: Vec<KdeSink> =
-        KDE_SINKS.lock().map(|s| s.iter().map(|(_, f)| f.clone()).collect()).unwrap_or_default();
+    let sinks: Vec<KdeSink> = KDE_SINKS
+        .lock()
+        .map(|s| s.iter().map(|(_, f)| f.clone()).collect())
+        .unwrap_or_default();
     for sink in sinks {
         sink(&state);
     }
@@ -1921,13 +2066,23 @@ pub fn display_setup() -> rexon_core::wallpaper_backend::DisplaySetup {
 /// The shell bus — in a separate thread; further holding is run by the same
 /// core (`release_held`).
 fn start_gnome_display_extension() {
-    let spawned = std::thread::Builder::new().name("rexon-gnome-display".into()).spawn(|| {
-        use rexon_core::wallpaper_backend::{set_waywallen_gnome_display_live, GnomeDisplaySwitch as R};
-        let ok = matches!(set_waywallen_gnome_display_live(true), R::Switched | R::Already);
-        kde_select_finished_without_plugin(ok);
-    });
+    let spawned = std::thread::Builder::new()
+        .name("rexon-gnome-display".into())
+        .spawn(|| {
+            use rexon_core::wallpaper_backend::{
+                set_waywallen_gnome_display_live, GnomeDisplaySwitch as R,
+            };
+            let ok = matches!(
+                set_waywallen_gnome_display_live(true),
+                R::Switched | R::Already
+            );
+            kde_select_finished_without_plugin(ok);
+        });
     if let Err(e) = spawned {
-        rexon_core::log_warn!("gnome-display", "включение расширения вывода не запущено: {e}");
+        rexon_core::log_warn!(
+            "gnome-display",
+            "включение расширения вывода не запущено: {e}"
+        );
         kde_select_finished_without_plugin(false);
     }
 }
@@ -1948,7 +2103,9 @@ pub(crate) fn display_host_binary() -> Option<String> {
     let mut fs = crate::we_env::FsProbe;
     std::env::current_exe()
         .ok()
-        .and_then(|exe| rexon_core::wallpaper_backend::rexon_display_host_sibling(&exe.to_string_lossy()))
+        .and_then(|exe| {
+            rexon_core::wallpaper_backend::rexon_display_host_sibling(&exe.to_string_lossy())
+        })
         .filter(|cand| fs.is_exec_file(cand))
         .or_else(|| fs.which(rexon_core::wallpaper_engine::WALLPAPER_HOST_BINARY))
 }
@@ -1971,7 +2128,9 @@ fn ensure_display_manifest(host: &str) -> Result<bool, String> {
     if !wb::rexon_display_manifest_stale(current.as_deref(), host) {
         return Ok(false);
     }
-    let dir = std::path::Path::new(&path).parent().ok_or("у пути определения нет каталога")?;
+    let dir = std::path::Path::new(&path)
+        .parent()
+        .ok_or("у пути определения нет каталога")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let tmp = format!("{path}.tmp");
     std::fs::write(&tmp, wb::rexon_display_manifest(host)).map_err(|e| format!("{tmp}: {e}"))?;
@@ -1987,7 +2146,12 @@ fn display_host_running() -> bool {
         return false;
     }
     let path = rexon_core::wallpaper_backend::rexon_host_lock_path(&runtime);
-    let Ok(file) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path) else {
+    let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+    else {
         return false;
     };
     match file.try_lock() {
@@ -2057,7 +2221,12 @@ fn spawn_display_host(host: &str) -> bool {
     }
     match cmd.spawn() {
         Ok(mut child) => {
-            rexon_core::log_info!("x11-display", "хост вывода запущен: pid {} ({})", child.id(), argv.join(" "));
+            rexon_core::log_info!(
+                "x11-display",
+                "хост вывода запущен: pid {} ({})",
+                child.id(),
+                argv.join(" ")
+            );
             // Pick up the exit code so as not to leave a zombie.
             std::thread::spawn(move || {
                 if let Ok(status) = child.wait() {
@@ -2067,7 +2236,11 @@ fn spawn_display_host(host: &str) -> bool {
             true
         }
         Err(e) => {
-            rexon_core::log_warn!("x11-display", "хост вывода не запустился ({}): {e}", argv.join(" "));
+            rexon_core::log_warn!(
+                "x11-display",
+                "хост вывода не запустился ({}): {e}",
+                argv.join(" ")
+            );
             false
         }
     }
@@ -2112,18 +2285,20 @@ fn start_desktop_icons_prepare() {
     if DESKTOP_ICONS_BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    let spawned = std::thread::Builder::new().name("rexon-desktop-icons".into()).spawn(move || {
-        let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
-        let mut io = rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys);
-        let notice = rexon_core::wallpaper_backend::prepare_desktop_icons(&mut io, owner);
-        DESKTOP_ICONS_BUSY.store(false, Ordering::SeqCst);
-        if let Some(text) = notice {
-            if let Ok(mut slot) = DESKTOP_ICONS_NOTICE.lock() {
-                *slot = Some(text);
+    let spawned = std::thread::Builder::new()
+        .name("rexon-desktop-icons".into())
+        .spawn(move || {
+            let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
+            let mut io = rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys);
+            let notice = rexon_core::wallpaper_backend::prepare_desktop_icons(&mut io, owner);
+            DESKTOP_ICONS_BUSY.store(false, Ordering::SeqCst);
+            if let Some(text) = notice {
+                if let Ok(mut slot) = DESKTOP_ICONS_NOTICE.lock() {
+                    *slot = Some(text);
+                }
+                qobject::sock_post_tick(TIMER_DESKTOP_ICONS);
             }
-            qobject::sock_post_tick(TIMER_DESKTOP_ICONS);
-        }
-    });
+        });
     if let Err(e) = spawned {
         DESKTOP_ICONS_BUSY.store(false, Ordering::SeqCst);
         rexon_core::log_warn!("desktop-icons", "подготовка значков стола не запущена: {e}");
@@ -2132,11 +2307,16 @@ fn start_desktop_icons_prepare() {
 
 /// Main thread: show the message about the icons as an informational toast.
 fn desktop_icons_prepared() {
-    let Some(text) = DESKTOP_ICONS_NOTICE.lock().ok().and_then(|mut slot| slot.take()) else {
+    let Some(text) = DESKTOP_ICONS_NOTICE
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+    else {
         return;
     };
     let owner = session_desktop_icons_owner();
-    let hidden = owner.is_some_and(|o| text == rexon_core::wallpaper_backend::desktop_icons_hidden_text(o));
+    let hidden =
+        owner.is_some_and(|o| text == rexon_core::wallpaper_backend::desktop_icons_hidden_text(o));
     if hidden && DESKTOP_ICONS_WARNED.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -2145,10 +2325,14 @@ fn desktop_icons_prepared() {
 
 /// A failed apply is rolled back — restore the desktop as it was too.
 fn start_desktop_icons_restore() {
-    let spawned = std::thread::Builder::new().name("rexon-desktop-icons".into()).spawn(|| {
-        let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
-        rexon_core::wallpaper_backend::restore_desktop_icons(&mut rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys));
-    });
+    let spawned = std::thread::Builder::new()
+        .name("rexon-desktop-icons".into())
+        .spawn(|| {
+            let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
+            rexon_core::wallpaper_backend::restore_desktop_icons(
+                &mut rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys),
+            );
+        });
     if let Err(e) = spawned {
         rexon_core::log_warn!("desktop-icons", "возврат стола не запущен: {e}");
     }
@@ -2179,7 +2363,9 @@ fn prepare_display_backend(
             // be launched.
             let daemon_version = daemon_version.or_else(|| {
                 use rexon_core::we_client::DaemonFs;
-                binary.as_deref().and_then(|bin| crate::we_env::FsProbe.binary_version(bin))
+                binary
+                    .as_deref()
+                    .and_then(|bin| crate::we_env::FsProbe.binary_version(bin))
             });
             if let Ok(mut slot) = KDE_DAEMON_VERSION.lock() {
                 if daemon_version.is_some() {
@@ -2187,7 +2373,9 @@ fn prepare_display_backend(
                 }
             }
             let (ok, selected, previous, message) = {
-                let _guard = KDE_ENSURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let _guard = KDE_ENSURE_LOCK
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 ensure_kde_plugin(&KdeEnv::live(), daemon_version, consent, purpose)
             };
             if purpose.selects() {
@@ -2196,7 +2384,10 @@ fn prepare_display_backend(
             if ok {
                 rexon_core::log_info!("kde-plugin", "плагин обоев waywallen для KDE: {message}");
             } else {
-                rexon_core::log_warn!("kde-plugin", "плагин обоев waywallen для KDE (не удалось): {message}");
+                rexon_core::log_warn!(
+                    "kde-plugin",
+                    "плагин обоев waywallen для KDE (не удалось): {message}"
+                );
             }
             if consent {
                 finish_consent_install();
@@ -2224,7 +2415,10 @@ fn prepare_display_backend(
 fn finish_consent_install() {
     let current = KDE_STATE.lock().ok().and_then(|s| s.clone());
     if let Some(state) = current.filter(|s| s.installing) {
-        publish_kde_plugin(KdePluginState { installing: false, ..state });
+        publish_kde_plugin(KdePluginState {
+            installing: false,
+            ..state
+        });
     }
 }
 
@@ -2238,9 +2432,22 @@ pub fn install_kde_plugin_with_consent() -> bool {
         return false;
     }
     let daemon_version = KDE_DAEMON_VERSION.lock().ok().and_then(|v| v.clone());
-    let previous = KDE_STATE.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
-    publish_kde_plugin(KdePluginState { installing: true, failure: None, ..previous });
-    prepare_display_backend(daemon_version, find_daemon_binary(), true, KdePurpose::Prepare);
+    let previous = KDE_STATE
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .unwrap_or_default();
+    publish_kde_plugin(KdePluginState {
+        installing: true,
+        failure: None,
+        ..previous
+    });
+    prepare_display_backend(
+        daemon_version,
+        find_daemon_binary(),
+        true,
+        KdePurpose::Prepare,
+    );
     // The preparation may not have started (not KDE, already running) — then
     // remove "installing".
     if !KDE_PREPARE_BUSY.load(Ordering::SeqCst) {
@@ -2306,7 +2513,12 @@ fn install_package_live(package: &str, on_stage: &mut dyn FnMut(&str)) -> Result
 static KDE_PACKAGE_FAILURE: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 
 fn package_failure(env: &KdeEnv) -> Option<String> {
-    KDE_PACKAGE_FAILURE.lock().ok()?.iter().find(|(home, _)| *home == env.home).map(|(_, r)| r.clone())
+    KDE_PACKAGE_FAILURE
+        .lock()
+        .ok()?
+        .iter()
+        .find(|(home, _)| *home == env.home)
+        .map(|(_, r)| r.clone())
 }
 
 fn set_package_failure(env: &KdeEnv, reason: Option<String>) {
@@ -2330,22 +2542,28 @@ fn read_system_plugin(env: &KdeEnv) -> rexon_core::waywallen_kde_plugin::SystemP
     else {
         return wkp::SystemPlugin::default();
     };
-    let owner = rexon_core::utils::resolve_tool("pacman", &[], env.path.as_deref()).and_then(|pacman| {
-        let report = rexon_core::utils::run(
-            &rexon_core::utils::RunSpec {
-                argv: wkp::pacman_owner_argv(&pacman, &wkp::metadata_json_path(&dir)),
-                output: rexon_core::utils::RunOutput::Capture,
-                timeout_secs: Some(10),
-                lang_c: true,
-                env: Vec::new(),
-                stderr_to_stdout: false,
-            },
-            env.path.as_deref(),
-        );
-        wkp::parse_pacman_owner(&String::from_utf8_lossy(&report.stdout))
-    });
+    let owner =
+        rexon_core::utils::resolve_tool("pacman", &[], env.path.as_deref()).and_then(|pacman| {
+            let report = rexon_core::utils::run(
+                &rexon_core::utils::RunSpec {
+                    argv: wkp::pacman_owner_argv(&pacman, &wkp::metadata_json_path(&dir)),
+                    output: rexon_core::utils::RunOutput::Capture,
+                    timeout_secs: Some(10),
+                    lang_c: true,
+                    env: Vec::new(),
+                    stderr_to_stdout: false,
+                },
+                env.path.as_deref(),
+            );
+            wkp::parse_pacman_owner(&String::from_utf8_lossy(&report.stdout))
+        });
     let (package, version) = owner.map_or((None, None), |(p, v)| (Some(p), Some(v)));
-    wkp::SystemPlugin { present: true, dir: Some(dir), version, package }
+    wkp::SystemPlugin {
+        present: true,
+        dir: Some(dir),
+        version,
+        package,
+    }
 }
 
 /// Move the copy in `~/.local` that hides the packaged plugin to a backup
@@ -2355,7 +2573,9 @@ fn read_system_plugin(env: &KdeEnv) -> rexon_core::waywallen_kde_plugin::SystemP
 fn move_user_copy_away(env: &KdeEnv) -> Result<String, String> {
     use rexon_core::waywallen_kde_plugin as wkp;
     let install = wkp::install_dir(&env.home);
-    let stamp = rexon_core::qt_app::Timestamp::now_local().map(|t| t.file_stamp()).unwrap_or_else(|| "0".to_owned());
+    let stamp = rexon_core::qt_app::Timestamp::now_local()
+        .map(|t| t.file_stamp())
+        .unwrap_or_else(|| "0".to_owned());
     let dest = wkp::user_copy_backup_dir(&env.home, &stamp);
     if let Some(parent) = std::path::Path::new(&dest).parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
@@ -2367,11 +2587,18 @@ fn move_user_copy_away(env: &KdeEnv) -> Result<String, String> {
 /// Install a package for live wallpapers with the banner of the tab showing the
 /// build: "installing", the stage, and at the end either nothing (the caller
 /// publishes what follows) or the reason it failed.
-fn install_package_with_banner(install: PackageInstaller, package: &str, why: &str) -> Result<(), String> {
+fn install_package_with_banner(
+    install: PackageInstaller,
+    package: &str,
+    why: &str,
+) -> Result<(), String> {
     use rexon_core::waywallen_kde_plugin::PluginNotice;
     let publish_stage = |stage: &str| {
         publish_kde_plugin(KdePluginState {
-            notice: Some(PluginNotice::PackageInstalling { package: package.to_owned(), stage: stage.to_owned() }),
+            notice: Some(PluginNotice::PackageInstalling {
+                package: package.to_owned(),
+                stage: stage.to_owned(),
+            }),
             installing: true,
             failure: None,
         });
@@ -2387,9 +2614,15 @@ fn install_package_with_banner(install: PackageInstaller, package: &str, why: &s
     match &result {
         Ok(()) => rexon_core::log_info!("kde-plugin", "{package} installed in {secs} s"),
         Err(reason) => {
-            rexon_core::log_warn!("kde-plugin", "{package} not installed after {secs} s: {reason}");
+            rexon_core::log_warn!(
+                "kde-plugin",
+                "{package} not installed after {secs} s: {reason}"
+            );
             publish_kde_plugin(KdePluginState {
-                notice: Some(PluginNotice::PackageMissing { package: package.to_owned(), reason: reason.clone() }),
+                notice: Some(PluginNotice::PackageMissing {
+                    package: package.to_owned(),
+                    reason: reason.clone(),
+                }),
                 installing: false,
                 failure: None,
             });
@@ -2402,7 +2635,11 @@ fn install_package_with_banner(install: PackageInstaller, package: &str, why: &s
 /// retry in this process.
 fn install_plugin_package(env: &KdeEnv) -> Result<(), String> {
     use rexon_core::waywallen_kde_plugin::PACKAGE_NAME;
-    let result = install_package_with_banner(env.install_package, PACKAGE_NAME, "no plugin and no bundled copy");
+    let result = install_package_with_banner(
+        env.install_package,
+        PACKAGE_NAME,
+        "no plugin and no bundled copy",
+    );
     set_package_failure(env, result.as_ref().err().cloned());
     result
 }
@@ -2421,7 +2658,8 @@ fn ensure_x11_output_element() {
     let env = |name: &str| std::env::var(name).unwrap_or_default();
     let is_file = |p: &str| std::path::Path::new(p).is_file();
     let available = || {
-        let plasmoids = wkp::plasmoid_display_wrappers(Some(&crate::we_env::pkg_dir()), &crate::we_env::home());
+        let plasmoids =
+            wkp::plasmoid_display_wrappers(Some(&crate::we_env::pkg_dir()), &crate::we_env::home());
         let dirs = wkp::qml_import_dirs(&env("QML_IMPORT_PATH"), &env("QML2_IMPORT_PATH"));
         // Only "is there an element at all": the host itself picks where the wrapper goes.
         wkp::pick_display_item(&dirs, Some("-"), &plasmoids, &is_file).is_some()
@@ -2453,11 +2691,17 @@ fn read_plugin_check(
     use std::path::Path;
 
     let sha = |p: &str| std::fs::read(p).ok().map(|bytes| wkp::file_sha(&bytes));
-    let vendor_version =
-        |base: &str| std::fs::read_to_string(wkp::vendor_toml_path(base)).ok().and_then(|t| wkp::parse_vendor_version(&t));
+    let vendor_version = |base: &str| {
+        std::fs::read_to_string(wkp::vendor_toml_path(base))
+            .ok()
+            .and_then(|t| wkp::parse_vendor_version(&t))
+    };
     let bundle_so = wkp::find_runtime_so(bundle, None);
     let bundle_rel = bundle_so.as_deref().and_then(|so| {
-        Path::new(so).strip_prefix(bundle).ok().and_then(|r| r.to_str().map(str::to_owned))
+        Path::new(so)
+            .strip_prefix(bundle)
+            .ok()
+            .and_then(|r| r.to_str().map(str::to_owned))
     });
     let present = Path::new(&wkp::metadata_json_path(install)).is_file();
     let installed = if present {
@@ -2465,7 +2709,8 @@ fn read_plugin_check(
             present,
             vendor_version: vendor_version(install),
             marker: std::fs::read_to_string(marker).is_ok_and(|t| !t.trim().is_empty()),
-            runtime_sha: wkp::find_runtime_so(install, bundle_rel.as_deref()).and_then(|so| sha(&so)),
+            runtime_sha: wkp::find_runtime_so(install, bundle_rel.as_deref())
+                .and_then(|so| sha(&so)),
         }
     } else {
         wkp::InstalledPlugin::default()
@@ -2495,7 +2740,12 @@ fn ensure_kde_plugin(
     daemon_version: Option<String>,
     consent: bool,
     purpose: KdePurpose,
-) -> (bool, bool, Option<Vec<rexon_core::waywallen_kde_plugin::DesktopPlugin>>, String) {
+) -> (
+    bool,
+    bool,
+    Option<Vec<rexon_core::waywallen_kde_plugin::DesktopPlugin>>,
+    String,
+) {
     use rexon_core::waywallen_kde_plugin as wkp;
 
     if !wkp::is_kde(&env.desktop) {
@@ -2509,7 +2759,8 @@ fn ensure_kde_plugin(
     let tool = rexon_core::utils::resolve_tool("kpackagetool6", &[], path_env.as_deref());
 
     let read_check = || {
-        let mut check = read_plugin_check(&bundle, &install, &marker, daemon_version.clone(), consent);
+        let mut check =
+            read_plugin_check(&bundle, &install, &marker, daemon_version.clone(), consent);
         check.system = read_system_plugin(env);
         check.bundle_missing = !bundle_is_valid(&bundle);
         check.package_failed = package_failure(env).is_some();
@@ -2529,13 +2780,18 @@ fn ensure_kde_plugin(
     if plan.action == wkp::PluginAction::NeedPackage {
         // The banner names the reason of the last failure.
         let reason = package_failure(env).unwrap_or_default();
-        plan.notice = Some(wkp::PluginNotice::PackageMissing { package: wkp::PACKAGE_NAME.to_owned(), reason });
+        plan.notice = Some(wkp::PluginNotice::PackageMissing {
+            package: wkp::PACKAGE_NAME.to_owned(),
+            reason,
+        });
     }
     let summary = format!(
         "{} (бандл {}, установлен {}, демон {})",
         plan.reason,
         check.bundle_version.as_deref().unwrap_or("?"),
-        plan.installed_version.as_deref().unwrap_or(if check.installed.present { "?" } else { "—" }),
+        plan.installed_version
+            .as_deref()
+            .unwrap_or(if check.installed.present { "?" } else { "—" }),
         check.daemon_version.as_deref().unwrap_or("?"),
     );
     let summary = match (&check.system.dir, plan.action) {
@@ -2550,7 +2806,11 @@ fn ensure_kde_plugin(
     let outcome = if plan.action == wkp::PluginAction::RemoveUserCopy {
         match move_user_copy_away(env) {
             Ok(dest) => {
-                publish_kde_plugin(KdePluginState { notice: plan.notice.clone(), installing: false, failure: None });
+                publish_kde_plugin(KdePluginState {
+                    notice: plan.notice.clone(),
+                    installing: false,
+                    failure: None,
+                });
                 // The plugin under the same Id changed (copy → package): a shell that
                 // has the copy's `.so` in memory is restarted by the same rule as after
                 // an update.
@@ -2564,10 +2824,23 @@ fn ensure_kde_plugin(
             }
             Err(reason) => {
                 if consent {
-                    let previous = KDE_STATE.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
-                    publish_kde_plugin(KdePluginState { installing: false, failure: Some(reason.clone()), ..previous });
+                    let previous = KDE_STATE
+                        .lock()
+                        .ok()
+                        .and_then(|s| s.clone())
+                        .unwrap_or_default();
+                    publish_kde_plugin(KdePluginState {
+                        installing: false,
+                        failure: Some(reason.clone()),
+                        ..previous
+                    });
                 }
-                return (false, false, None, format!("could not move the copy away: {reason}; {summary}"));
+                return (
+                    false,
+                    false,
+                    None,
+                    format!("could not move the copy away: {reason}; {summary}"),
+                );
             }
         }
     } else if plan.action.installs() {
@@ -2579,7 +2852,11 @@ fn ensure_kde_plugin(
             }
             Err(reason) => {
                 if consent {
-                    let previous = KDE_STATE.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
+                    let previous = KDE_STATE
+                        .lock()
+                        .ok()
+                        .and_then(|s| s.clone())
+                        .unwrap_or_default();
                     publish_kde_plugin(KdePluginState {
                         installing: false,
                         failure: Some(reason.clone()),
@@ -2590,7 +2867,11 @@ fn ensure_kde_plugin(
             }
         }
     } else {
-        publish_kde_plugin(KdePluginState { notice: plan.notice.clone(), installing: false, failure: None });
+        publish_kde_plugin(KdePluginState {
+            notice: plan.notice.clone(),
+            installing: false,
+            failure: None,
+        });
         wkp::InstallOutcome {
             calls: Vec::new(),
             ok: true,
@@ -2600,12 +2881,17 @@ fn ensure_kde_plugin(
         }
     };
     let changed = plan.action.installs() || plan.action == wkp::PluginAction::RemoveUserCopy;
-    let base = if changed { format!("{}; {summary}", outcome.message) } else { summary };
+    let base = if changed {
+        format!("{}; {summary}", outcome.message)
+    } else {
+        summary
+    };
 
     // What is set as the desktops' wallpaper now. `None` — Plasma did not
     // answer.
     let current = || {
-        plasma_evaluate(env, &wkp::current_plugins_js(), 10.0).map(|out| wkp::parse_current_plugins(&out))
+        plasma_evaluate(env, &wkp::current_plugins_js(), 10.0)
+            .map(|out| wkp::parse_current_plugins(&out))
     };
 
     // A restart — only if we UPDATED a plugin that is already set as the
@@ -2615,19 +2901,28 @@ fn ensure_kde_plugin(
     let in_use = outcome.installed_now
         && check.installed.present
         && current().is_some_and(|p| wkp::any_selected(&p));
-    let restarted = wkp::restart_after_install(outcome.installed_now, check.installed.present, in_use)
-        && restart_plasmashell(env);
+    let restarted =
+        wkp::restart_after_install(outcome.installed_now, check.installed.present, in_use)
+            && restart_plasmashell(env);
 
     if !purpose.selects() {
         return (
             true,
             false,
             None,
-            format!("{}; на десктопах не выбираем до применения обоев", wkp::ensure_message(&base, false, restarted)),
+            format!(
+                "{}; на десктопах не выбираем до применения обоев",
+                wkp::ensure_message(&base, false, restarted)
+            ),
         );
     }
     if !plan.select {
-        return (true, false, None, format!("{}; на десктопах не выбираем", outcome.message));
+        return (
+            true,
+            false,
+            None,
+            format!("{}; на десктопах не выбираем", outcome.message),
+        );
     }
 
     // The third value is "just assigned": only then is it worth waiting for
@@ -2656,14 +2951,22 @@ fn ensure_kde_plugin(
         }
         Some(_) => (true, false),
     };
-    (true, selected_now, previous, wkp::ensure_message(&base, selected, restarted))
+    (
+        true,
+        selected_now,
+        previous,
+        wkp::ensure_message(&base, selected, restarted),
+    )
 }
 
 /// The bundle is fit for kpackagetool6: a directory with metadata.json.
 fn bundle_is_valid(bundle: &str) -> bool {
     use std::path::Path;
     Path::new(bundle).is_dir()
-        && Path::new(&rexon_core::waywallen_kde_plugin::metadata_json_path(bundle)).is_file()
+        && Path::new(&rexon_core::waywallen_kde_plugin::metadata_json_path(
+            bundle,
+        ))
+        .is_file()
 }
 
 /// Install/update the plugin from the bundle with the core's pipeline
@@ -2680,7 +2983,10 @@ fn run_kpackagetool(
     use rexon_core::waywallen_kde_plugin as wkp;
     // The "we installed it" marker: the bundle version, without it — the
     // runtime hash.
-    let marker_value = check.bundle_version.clone().or_else(|| check.bundle_sha.clone());
+    let marker_value = check
+        .bundle_version
+        .clone()
+        .or_else(|| check.bundle_sha.clone());
     let mut launch_error: Option<String> = None;
     let outcome = wkp::install_or_upgrade(
         tool,
@@ -2695,7 +3001,11 @@ fn run_kpackagetool(
             Some(out) => out,
             None => {
                 launch_error.get_or_insert_with(|| argv.join(" "));
-                wkp::RunOutput { rc: -1, stdout: String::new(), stderr: String::new() }
+                wkp::RunOutput {
+                    rc: -1,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                }
             }
         },
     );
@@ -2707,7 +3017,10 @@ fn run_kpackagetool(
     }
     if let Some(version) = &outcome.marker_to_write {
         if let Err(e) = rexon_core::utils::atomic_write(marker, version) {
-            rexon_core::log_warn!("kde-plugin", "не удалось записать метку версии плагина обоев: {e}");
+            rexon_core::log_warn!(
+                "kde-plugin",
+                "не удалось записать метку версии плагина обоев: {e}"
+            );
         }
     }
     Ok(outcome)
@@ -2721,19 +3034,32 @@ fn run_kpackagetool(
 /// wallpaper. The engine version is asked from the binary that will be
 /// launched, and only when it cannot be decided without it.
 pub fn refresh_installed_kde_plugin(trigger: &'static str) {
-    let spawned = std::thread::Builder::new().name("rexon-kde-refresh".into()).spawn(move || {
-        let message = {
-            let _guard = KDE_ENSURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            refresh_kde_plugin(&KdeEnv::live())
-        };
-        match message {
-            Ok(Some(text)) => rexon_core::log_info!("kde-plugin", "освежение плагина обоев KDE ({trigger}): {text}"),
-            Ok(None) => {}
-            Err(text) => rexon_core::log_warn!("kde-plugin", "освежение плагина обоев KDE ({trigger}) не удалось: {text}"),
-        }
-    });
+    let spawned = std::thread::Builder::new()
+        .name("rexon-kde-refresh".into())
+        .spawn(move || {
+            let message = {
+                let _guard = KDE_ENSURE_LOCK
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                refresh_kde_plugin(&KdeEnv::live())
+            };
+            match message {
+                Ok(Some(text)) => rexon_core::log_info!(
+                    "kde-plugin",
+                    "освежение плагина обоев KDE ({trigger}): {text}"
+                ),
+                Ok(None) => {}
+                Err(text) => rexon_core::log_warn!(
+                    "kde-plugin",
+                    "освежение плагина обоев KDE ({trigger}) не удалось: {text}"
+                ),
+            }
+        });
     if let Err(e) = spawned {
-        rexon_core::log_warn!("kde-plugin", "освежение плагина обоев KDE ({trigger}) не запущено: {e}");
+        rexon_core::log_warn!(
+            "kde-plugin",
+            "освежение плагина обоев KDE ({trigger}) не запущено: {e}"
+        );
     }
 }
 
@@ -2761,8 +3087,9 @@ fn refresh_kde_plugin(env: &KdeEnv) -> Result<Option<String>, String> {
     // working plugin.
     if decision.upgrades() {
         use rexon_core::we_client::DaemonFs;
-        check.daemon_version =
-            find_daemon_binary().as_deref().and_then(|bin| crate::we_env::FsProbe.binary_version(bin));
+        check.daemon_version = find_daemon_binary()
+            .as_deref()
+            .and_then(|bin| crate::we_env::FsProbe.binary_version(bin));
         decision = wkp::refresh_decision(&check, tool.is_some(), bundle_valid);
     }
     let versions = format!(
@@ -2774,18 +3101,26 @@ fn refresh_kde_plugin(env: &KdeEnv) -> Result<Option<String>, String> {
     match decision {
         RefreshDecision::NotInstalled | RefreshDecision::UpToDate => return Ok(None),
         RefreshDecision::NoTool => {
-            return Ok(Some(format!("kpackagetool6 не найден — пропускаем ({versions})")))
+            return Ok(Some(format!(
+                "kpackagetool6 не найден — пропускаем ({versions})"
+            )))
         }
         // A distribution build of Rexon has no bundle: the plugin comes as a package,
         // and there is nothing to refresh the copy with — not an error.
         RefreshDecision::NoBundle => {
-            return Ok(Some(format!("no bundled plugin in this Rexon build, the copy is left as is ({versions})")))
+            return Ok(Some(format!(
+                "no bundled plugin in this Rexon build, the copy is left as is ({versions})"
+            )))
         }
         RefreshDecision::Skip(action) => {
-            return Ok(Some(format!("сторож версии против ({}) — не трогаем ({versions})", action.as_str())))
+            return Ok(Some(format!(
+                "сторож версии против ({}) — не трогаем ({versions})",
+                action.as_str()
+            )))
         }
         RefreshDecision::RemoveUserCopy => {
-            let dest = move_user_copy_away(env).map_err(|reason| format!("could not move the copy away: {reason}"))?;
+            let dest = move_user_copy_away(env)
+                .map_err(|reason| format!("could not move the copy away: {reason}"))?;
             publish_kde_plugin(KdePluginState::default());
             let on_kde = wkp::is_kde(&env.desktop);
             let in_use = on_kde
@@ -2796,7 +3131,11 @@ fn refresh_kde_plugin(env: &KdeEnv) -> Result<Option<String>, String> {
                 "packaged plugin {} ({}), our copy in ~/.local moved to {dest}{}",
                 check.system.version.as_deref().unwrap_or("?"),
                 check.system.package.as_deref().unwrap_or("owner unknown"),
-                if restarted { "; plasmashell restarted" } else { "" }
+                if restarted {
+                    "; plasmashell restarted"
+                } else {
+                    ""
+                }
             )));
         }
         RefreshDecision::Upgrade => {}
@@ -2813,11 +3152,16 @@ fn refresh_kde_plugin(env: &KdeEnv) -> Result<Option<String>, String> {
         && outcome.installed_now
         && plasma_evaluate(env, &wkp::current_plugins_js(), 10.0)
             .is_some_and(|out| wkp::any_selected(&wkp::parse_current_plugins(&out)));
-    let restarted = wkp::refresh_restarts(on_kde, outcome.installed_now, in_use) && restart_plasmashell(env);
+    let restarted =
+        wkp::refresh_restarts(on_kde, outcome.installed_now, in_use) && restart_plasmashell(env);
     Ok(Some(format!(
         "{} ({versions}){}",
         outcome.message,
-        if restarted { "; plasmashell перезапущен" } else { "" }
+        if restarted {
+            "; plasmashell перезапущен"
+        } else {
+            ""
+        }
     )))
 }
 
@@ -2840,11 +3184,20 @@ fn run(argv: &[String], timeout_secs: f64) -> Option<rexon_core::waywallen_kde_p
 fn plasma_evaluate(env: &KdeEnv, js: &str, timeout_secs: f64) -> Option<String> {
     use rexon_core::utils;
     let path_env = env.path.clone();
-    let (kind, exe) = utils::DBUS_TOOL_PREFERENCE.iter().find_map(|(tool, kind)| {
-        utils::resolve_tool(tool, &[], path_env.as_deref()).map(|exe| (*kind, exe))
-    })?;
+    let (kind, exe) = utils::DBUS_TOOL_PREFERENCE
+        .iter()
+        .find_map(|(tool, kind)| {
+            utils::resolve_tool(tool, &[], path_env.as_deref()).map(|exe| (*kind, exe))
+        })?;
     let (dest, path, method) = utils::PLASMA_EVALUATE_SCRIPT;
-    let argv = utils::dbus_call_argv(kind, &exe, dest, path, method, &[utils::DbusArg::Str(js.to_owned())]);
+    let argv = utils::dbus_call_argv(
+        kind,
+        &exe,
+        dest,
+        path,
+        method,
+        &[utils::DbusArg::Str(js.to_owned())],
+    );
     let out = run(&argv, timeout_secs)?;
     if out.rc != 0 {
         return None;
@@ -2864,7 +3217,8 @@ fn restart_plasmashell(env: &KdeEnv) -> bool {
         // The tool is looked up by the same PATH as the others: otherwise
         // substituting the environment in the tests would not reach the shell
         // restart.
-        if let Some(exe) = rexon_core::utils::resolve_tool(&call.argv[0], &[], env.path.as_deref()) {
+        if let Some(exe) = rexon_core::utils::resolve_tool(&call.argv[0], &[], env.path.as_deref())
+        {
             call.argv[0] = exe;
         }
         last = run(&call.argv, call.timeout_secs as f64);
@@ -2932,7 +3286,12 @@ pub fn stop_active_on_port(port: i64, timeout_ms: i32) -> (String, i64) {
     if socket.is_null() {
         return fail();
     }
-    STOP.with(|s| *s.borrow_mut() = StopState { socket, ..StopState::default() });
+    STOP.with(|s| {
+        *s.borrow_mut() = StopState {
+            socket,
+            ..StopState::default()
+        }
+    });
 
     let mut sock = unsafe { Pin::new_unchecked(&mut *socket) };
     let on_connected = sock.as_mut().on_connected(|_sock| stop_on_connected());
@@ -2942,10 +3301,13 @@ pub fn stop_active_on_port(port: i64, timeout_ms: i32) -> (String, i64) {
     });
     // A disconnection before completion — we exit: this is the original's
     // `("error", 0)` branch.
-    let on_disconnected = sock.as_mut().on_disconnected(|_sock| qobject::sock_quit_loop());
+    let on_disconnected = sock
+        .as_mut()
+        .on_disconnected(|_sock| qobject::sock_quit_loop());
     unsafe { qobject::sock_quit_loop_on_error(socket) };
 
-    sock.as_mut().open_url(&QUrl::from(format!("ws://127.0.0.1:{port}/").as_str()));
+    sock.as_mut()
+        .open_url(&QUrl::from(format!("ws://127.0.0.1:{port}/").as_str()));
     let by_guard = qobject::sock_run_loop(timeout_ms) != 0;
 
     let (ok, killed, connected) = STOP.with(|s| {
@@ -2954,8 +3316,16 @@ pub fn stop_active_on_port(port: i64, timeout_ms: i32) -> (String, i64) {
     });
     if !ok {
         let why = unsafe { qobject::sock_error_string(socket) }.to_string();
-        let stage = if connected { "ответ демона не дошёл" } else { "рукопожатие WebSocket не завершилось" };
-        let cause = if by_guard { format!("за {timeout_ms} мс") } else { why };
+        let stage = if connected {
+            "ответ демона не дошёл"
+        } else {
+            "рукопожатие WebSocket не завершилось"
+        };
+        let cause = if by_guard {
+            format!("за {timeout_ms} мс")
+        } else {
+            why
+        };
         rexon_core::log_warn!("we", "снятие живых обоев: {stage} ({cause})");
     }
 
@@ -3004,7 +3374,9 @@ fn stop_on_connected() {
 }
 
 fn stop_on_frame(bytes: &[u8]) {
-    let Ok(frame) = pb::ServerFrame::decode(bytes) else { return };
+    let Ok(frame) = pb::ServerFrame::decode(bytes) else {
+        return;
+    };
     let Some(pb::server_frame::Kind::Response(resp)) = frame.kind else {
         return;
     };
@@ -3094,8 +3466,8 @@ mod kde_plugin_tests {
         /// plugin (`None` — none).
         fn new(name: &str, plugins: &str, installed: Option<&str>) -> Stand {
             use std::os::unix::fs::PermissionsExt;
-            let root = std::env::temp_dir()
-                .join(format!("rexon-kde-stand-{name}-{}", std::process::id()));
+            let root =
+                std::env::temp_dir().join(format!("rexon-kde-stand-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             let bin = root.join("bin");
             let home = root.join("home");
@@ -3106,22 +3478,41 @@ mod kde_plugin_tests {
                 let so_dir = base.join("contents/ui/Plugin/WaywallenDisplayEmbed");
                 std::fs::create_dir_all(&so_dir).unwrap();
                 std::fs::write(base.join("metadata.json"), "{}").unwrap();
-                std::fs::write(base.join("vendor.toml"), format!("version = \"{version}\"\n")).unwrap();
+                std::fs::write(
+                    base.join("vendor.toml"),
+                    format!("version = \"{version}\"\n"),
+                )
+                .unwrap();
                 std::fs::write(so_dir.join(wkp::RUNTIME_SO_NAME), so).unwrap();
             };
-            package(Path::new(&wkp::bundle_dir(pkg.to_str().unwrap())), "0.4.3", b"bundle");
+            package(
+                Path::new(&wkp::bundle_dir(pkg.to_str().unwrap())),
+                "0.4.3",
+                b"bundle",
+            );
             if let Some(version) = installed {
                 // The same version — the same runtime: otherwise the version watcher
                 // will decide to "refresh" and honestly reinstall the plugin.
-                let so: &[u8] = if version == "0.4.3" { b"bundle" } else { b"old" };
-                package(Path::new(&wkp::install_dir(home.to_str().unwrap())), version, so);
+                let so: &[u8] = if version == "0.4.3" {
+                    b"bundle"
+                } else {
+                    b"old"
+                };
+                package(
+                    Path::new(&wkp::install_dir(home.to_str().unwrap())),
+                    version,
+                    so,
+                );
             }
             let log = root.join("calls.log");
             let script = |tool: &str, body: &str| {
                 let path = bin.join(tool);
                 std::fs::write(
                     &path,
-                    format!("#!/bin/sh\necho \"{tool} $*\" >> '{}'\n{body}\nexit 0\n", log.display()),
+                    format!(
+                        "#!/bin/sh\necho \"{tool} $*\" >> '{}'\n{body}\nexit 0\n",
+                        log.display()
+                    ),
                 )
                 .unwrap();
                 std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -3129,7 +3520,10 @@ mod kde_plugin_tests {
             script("kpackagetool6", "");
             script("systemctl", "");
             // The packaged plugin's owner, as pacman says it under LANG=C.
-            script("pacman", "echo \"$2 is owned by plasma-wallpaper-waywallen 0.4.6-1\"");
+            script(
+                "pacman",
+                "echo \"$2 is owned by plasma-wallpaper-waywallen 0.4.6-1\"",
+            );
             // Reading the desktops' plugins answers with a list, assigning — with
             // an empty answer, like the real Plasma.
             // A snapshot per desktop (`id=plugin`) — desktop numbers from one.
@@ -3180,9 +3574,9 @@ mod kde_plugin_tests {
         }
 
         fn kpackagetool_installs(&self) -> bool {
-            self.calls()
-                .lines()
-                .any(|l| l.starts_with("kpackagetool6") && (l.contains(" -i ") || l.contains(" -u ")))
+            self.calls().lines().any(|l| {
+                l.starts_with("kpackagetool6") && (l.contains(" -i ") || l.contains(" -u "))
+            })
         }
 
         fn user_copy_present(&self) -> bool {
@@ -3192,7 +3586,9 @@ mod kde_plugin_tests {
         /// Copies moved to the backup next to waywallen's data.
         fn backups(&self) -> Vec<PathBuf> {
             let dir = Path::new(&self.env.home).join(".local/share/waywallen");
-            std::fs::read_dir(dir).map(|it| it.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+            std::fs::read_dir(dir)
+                .map(|it| it.flatten().map(|e| e.path()).collect())
+                .unwrap_or_default()
         }
 
         fn calls(&self) -> String {
@@ -3202,11 +3598,15 @@ mod kde_plugin_tests {
         /// Whether the plugin was assigned as the wallpaper (the `select_plugin`
         /// JS).
         fn selected(&self) -> bool {
-            self.calls().lines().any(|l| l.starts_with("dbus-send") && l.contains("wallpaperPlugin ="))
+            self.calls()
+                .lines()
+                .any(|l| l.starts_with("dbus-send") && l.contains("wallpaperPlugin ="))
         }
 
         fn restarted(&self) -> bool {
-            self.calls().lines().any(|l| l.starts_with("systemctl") && l.contains("restart"))
+            self.calls()
+                .lines()
+                .any(|l| l.starts_with("systemctl") && l.contains("restart"))
         }
     }
 
@@ -3233,9 +3633,16 @@ mod kde_plugin_tests {
     /// Instead of the AUR build: records the call and puts the packaged plugin into
     /// the stand's `XDG_DATA_DIRS` (or fails with the given reason).
     fn fake_install_package(package: &str, on_stage: &mut dyn FnMut(&str)) -> Result<(), String> {
-        let root = STAND_ROOT.with(|r| r.borrow().clone()).expect("stand of this thread");
-        let mut log = std::fs::OpenOptions::new().append(true).create(true).open(root.join("calls.log")).unwrap();
-        std::io::Write::write_all(&mut log, format!("install-package {package}\n").as_bytes()).unwrap();
+        let root = STAND_ROOT
+            .with(|r| r.borrow().clone())
+            .expect("stand of this thread");
+        let mut log = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(root.join("calls.log"))
+            .unwrap();
+        std::io::Write::write_all(&mut log, format!("install-package {package}\n").as_bytes())
+            .unwrap();
         on_stage("Building");
         if let Some(reason) = INSTALL_FAILS.with(|f| f.borrow().clone()) {
             return Err(reason);
@@ -3252,10 +3659,18 @@ mod kde_plugin_tests {
         let (ok, _, _, message) = ensure_kde_plugin(&stand.env, None, false, KdePurpose::Prepare);
         assert!(ok, "{message}");
         assert!(!stand.kpackagetool_installs(), "{}", stand.calls());
-        assert!(message.contains("0.4.6 (plasma-wallpaper-waywallen)"), "{message}");
-        let (ok, selected_now, _, message) = ensure_kde_plugin(&stand.env, None, true, KdePurpose::Apply);
+        assert!(
+            message.contains("0.4.6 (plasma-wallpaper-waywallen)"),
+            "{message}"
+        );
+        let (ok, selected_now, _, message) =
+            ensure_kde_plugin(&stand.env, None, true, KdePurpose::Apply);
         assert!(ok && selected_now, "{message}");
-        assert!(!stand.kpackagetool_installs(), "even with consent: {}", stand.calls());
+        assert!(
+            !stand.kpackagetool_installs(),
+            "even with consent: {}",
+            stand.calls()
+        );
         assert!(!stand.user_copy_present());
     }
 
@@ -3266,12 +3681,22 @@ mod kde_plugin_tests {
         let stand = Stand::new("ourcopy", "org.waywallen.kde", Some("0.4.3")).packaged();
         let (ok, _, _, message) = ensure_kde_plugin(&stand.env, None, false, KdePurpose::Prepare);
         assert!(ok, "{message}");
-        assert!(!stand.user_copy_present(), "the copy still hides the package");
+        assert!(
+            !stand.user_copy_present(),
+            "the copy still hides the package"
+        );
         let backups = stand.backups();
         assert_eq!(backups.len(), 1, "{backups:?}");
-        assert!(backups[0].join("vendor.toml").is_file(), "the copy is kept whole: {backups:?}");
+        assert!(
+            backups[0].join("vendor.toml").is_file(),
+            "the copy is kept whole: {backups:?}"
+        );
         assert!(!stand.kpackagetool_installs(), "{}", stand.calls());
-        assert!(stand.restarted(), "the copy's .so was in the shell: {}", stand.calls());
+        assert!(
+            stand.restarted(),
+            "the copy's .so was in the shell: {}",
+            stand.calls()
+        );
     }
 
     /// The same at Rexon start (any desktop): the quiet refresh never upgrades
@@ -3284,14 +3709,20 @@ mod kde_plugin_tests {
         assert!(message.is_some_and(|m| m.contains("moved to")));
         assert!(!stand.user_copy_present());
         assert!(!stand.kpackagetool_installs(), "{}", stand.calls());
-        assert!(!stand.restarted(), "no shell outside Plasma: {}", stand.calls());
+        assert!(
+            !stand.restarted(),
+            "no shell outside Plasma: {}",
+            stand.calls()
+        );
     }
 
     /// A foreign copy (KDE Store) is not touched without consent; with it — moved
     /// to the backup as well.
     #[test]
     fn foreign_copy_moves_only_by_consent() {
-        let stand = Stand::new("foreign", "org.kde.image", Some("0.4.0")).packaged().foreign_copy();
+        let stand = Stand::new("foreign", "org.kde.image", Some("0.4.0"))
+            .packaged()
+            .foreign_copy();
         let (ok, _, _, message) = ensure_kde_plugin(&stand.env, None, false, KdePurpose::Prepare);
         assert!(ok, "{message}");
         assert!(stand.user_copy_present(), "moved without consent");
@@ -3307,9 +3738,16 @@ mod kde_plugin_tests {
     #[test]
     fn missing_plugin_installs_the_package() {
         let stand = Stand::new("nopkg", "org.kde.image", None).without_bundle();
-        let (ok, selected_now, _, message) = ensure_kde_plugin(&stand.env, None, false, KdePurpose::Apply);
+        let (ok, selected_now, _, message) =
+            ensure_kde_plugin(&stand.env, None, false, KdePurpose::Apply);
         assert!(ok && selected_now, "{message}");
-        assert!(stand.calls().contains("install-package plasma-wallpaper-waywallen"), "{}", stand.calls());
+        assert!(
+            stand
+                .calls()
+                .contains("install-package plasma-wallpaper-waywallen"),
+            "{}",
+            stand.calls()
+        );
         assert!(message.contains("packaged plugin"), "{message}");
         assert!(!stand.kpackagetool_installs(), "{}", stand.calls());
     }
@@ -3330,7 +3768,10 @@ mod kde_plugin_tests {
         let (ok, _, _, message) = ensure_kde_plugin(&stand.env, None, true, KdePurpose::Prepare);
         assert!(ok, "{message}");
         assert_eq!(attempts(), 2, "the button retries");
-        assert!(super::package_failure(&stand.env).is_none(), "success clears the failure");
+        assert!(
+            super::package_failure(&stand.env).is_none(),
+            "success clears the failure"
+        );
     }
 
     /// Never: defect of 30.10.2026: the first tab opening with an empty
@@ -3343,14 +3784,28 @@ mod kde_plugin_tests {
             ensure_kde_plugin(&stand.env, None, false, KdePurpose::Prepare);
         assert!(ok, "{message}");
         assert!(!selected_now);
-        assert!(previous.is_none(), "ничего не назначали — и откатывать нечего");
         assert!(
-            stand.calls().lines().any(|l| l.starts_with("kpackagetool6") && l.contains(" -i ")),
+            previous.is_none(),
+            "ничего не назначали — и откатывать нечего"
+        );
+        assert!(
+            stand
+                .calls()
+                .lines()
+                .any(|l| l.starts_with("kpackagetool6") && l.contains(" -i ")),
             "плагин ставится заранее: {}",
             stand.calls()
         );
-        assert!(!stand.selected(), "обои стола не меняются: {}", stand.calls());
-        assert!(!stand.restarted(), "plasmashell не перезапускается: {}", stand.calls());
+        assert!(
+            !stand.selected(),
+            "обои стола не меняются: {}",
+            stand.calls()
+        );
+        assert!(
+            !stand.restarted(),
+            "plasmashell не перезапускается: {}",
+            stand.calls()
+        );
         assert!(!message.contains("выбран на десктопах"), "{message}");
     }
 
@@ -3363,7 +3818,11 @@ mod kde_plugin_tests {
             ensure_kde_plugin(&stand.env, None, false, KdePurpose::Apply);
         assert!(ok, "{message}");
         assert!(selected_now, "{message}");
-        assert!(stand.selected(), "плагин назначен обоями: {}", stand.calls());
+        assert!(
+            stand.selected(),
+            "плагин назначен обоями: {}",
+            stand.calls()
+        );
         // A snapshot of the previous wallpapers — for a rollback if the live
         // wallpaper does not start.
         assert_eq!(
@@ -3373,19 +3832,30 @@ mod kde_plugin_tests {
                 plugin: "org.kde.image".to_owned()
             }])
         );
-        assert!(!stand.restarted(), "свежая установка оболочку не трогает: {}", stand.calls());
+        assert!(
+            !stand.restarted(),
+            "свежая установка оболочку не трогает: {}",
+            stand.calls()
+        );
     }
 
     /// The plugin is already everywhere — it is not assigned again, and there
     /// is no reason to wait for a display.
     #[test]
     fn applying_with_plugin_everywhere_does_not_reselect() {
-        let stand = Stand::new("everywhere", "org.waywallen.kde,org.waywallen.kde", Some("0.4.3"));
+        let stand = Stand::new(
+            "everywhere",
+            "org.waywallen.kde,org.waywallen.kde",
+            Some("0.4.3"),
+        );
         let (ok, selected_now, previous, message) =
             ensure_kde_plugin(&stand.env, None, false, KdePurpose::Apply);
         assert!(ok, "{message}");
         assert!(!selected_now);
-        assert!(previous.is_none(), "плагин стоял до применения — откатывать нечего");
+        assert!(
+            previous.is_none(),
+            "плагин стоял до применения — откатывать нечего"
+        );
         assert!(!stand.selected(), "{}", stand.calls());
     }
 
@@ -3469,7 +3939,10 @@ mod tests {
             })),
             ..Default::default()
         };
-        pb::ServerFrame { kind: Some(pb::server_frame::Kind::Response(resp)) }.encode_to_vec()
+        pb::ServerFrame {
+            kind: Some(pb::server_frame::Kind::Response(resp)),
+        }
+        .encode_to_vec()
     }
 
     /// The `state` field arrives from the `health` answer, while someone else's
@@ -3494,14 +3967,21 @@ mod tests {
 
         super::HEALTH_ID.with(|c| c.set(41));
         assert!(super::dispatch_frame(&health_frame(41, "ready")));
-        assert_eq!(super::HEALTH_ID.with(std::cell::Cell::get), 0, "ожидание снято");
+        assert_eq!(
+            super::HEALTH_ID.with(std::cell::Cell::get),
+            0,
+            "ожидание снято"
+        );
         // A repeat of the same number is no longer ours: there is nothing more
         // to wait for.
         super::dispatch_frame(&health_frame(41, "ready"));
 
         super::unsubscribe(id);
         super::dispatch_frame(&health_frame(41, "ready"));
-        assert_eq!(*seen.borrow(), vec![super::DaemonEvent::Health("ready".into())]);
+        assert_eq!(
+            *seen.borrow(),
+            vec![super::DaemonEvent::Health("ready".into())]
+        );
     }
 
     /// The broadcast reaches EACH subscriber, while unsubscribing removes

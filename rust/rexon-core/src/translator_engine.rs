@@ -60,8 +60,8 @@ use std::sync::{Mutex, OnceLock};
 use crate::appearance_cache::LiveCache;
 use crate::translator::{
     detect_lang_heuristic, drop_invented_repeats, fold_name_links, invented_latin_word,
-    is_prose_segment, is_soft_guarded_name, mask_names, mask_only, plan_translate_text,
-    probe_text, render_folded, segment_html, split_sentence_edges, translatable_flags_with_links,
+    is_prose_segment, is_soft_guarded_name, mask_names, mask_only, plan_translate_text, probe_text,
+    render_folded, segment_html, split_sentence_edges, translatable_flags_with_links,
     translation_cache_key, unmask_tech_names, user_lang_from_locale, MaskedNames, NameLinkRun,
     Segment, TranslatePlan,
 };
@@ -209,12 +209,20 @@ pub fn model_files_in(
     }
     let shared = format!("{dir}/vocab.{pair}.spm");
     if is_file(&shared) {
-        return Some(ModelFiles { model, src_vocab: shared.clone(), trg_vocab: shared });
+        return Some(ModelFiles {
+            model,
+            src_vocab: shared.clone(),
+            trg_vocab: shared,
+        });
     }
     let src_vocab = format!("{dir}/srcvocab.{pair}.spm");
     let trg_vocab = format!("{dir}/trgvocab.{pair}.spm");
     if is_file(&src_vocab) && is_file(&trg_vocab) {
-        return Some(ModelFiles { model, src_vocab, trg_vocab });
+        return Some(ModelFiles {
+            model,
+            src_vocab,
+            trg_vocab,
+        });
     }
     None
 }
@@ -342,7 +350,10 @@ fn with_worker<R>(src: &str, tgt: &str, f: impl FnOnce(&Worker) -> R) -> Option<
     let mut slot = engine_slot().lock().ok()?;
     if slot.is_none() {
         let worker = spawn_worker(src, tgt);
-        *slot = Some(Loaded { pair: pair.clone(), worker });
+        *slot = Some(Loaded {
+            pair: pair.clone(),
+            worker,
+        });
     }
     let loaded = slot.as_ref()?;
     if loaded.pair != pair {
@@ -373,11 +384,18 @@ impl TranslateEngine for LiveEngine {
         let asked: Vec<String> = block.iter().map(|s| s.to_string()).collect();
         let done = with_worker(src, tgt, |worker| {
             let (reply, answer) = std::sync::mpsc::channel::<Vec<String>>();
-            worker.jobs.send(Job { block: asked, reply }).ok()?;
+            worker
+                .jobs
+                .send(Job {
+                    block: asked,
+                    reply,
+                })
+                .ok()?;
             answer.recv().ok()
         });
         // The thread died or the mailbox is closed — refusal for the whole block (the trait contract).
-        done.flatten().unwrap_or_else(|| vec![String::new(); block.len()])
+        done.flatten()
+            .unwrap_or_else(|| vec![String::new(); block.len()])
     }
 }
 
@@ -428,7 +446,10 @@ pub struct LiveTranslation {
 
 impl LiveTranslation {
     fn untouched(text: &str) -> Self {
-        LiveTranslation { text: text.to_string(), was_translated: false }
+        LiveTranslation {
+            text: text.to_string(),
+            was_translated: false,
+        }
     }
 }
 
@@ -552,7 +573,10 @@ pub fn translate_live_batch_guarded(
         let probe = probe_text(text);
         let detected = detect_lang_heuristic(&probe);
         // The source candidate — the same the decision will choose: detected or `en`.
-        let candidate = detected.as_deref().filter(|s| !s.is_empty()).unwrap_or("en");
+        let candidate = detected
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("en");
         // The original's `src_pair_ensurable` = «the path for THIS candidate
         // can be assembled»; `engine_available` = «there is at least some
         // path» (the decision falls back to `en`, and if there is no model for
@@ -603,13 +627,21 @@ pub fn translate_live_batch_guarded(
                 }
             }
         }
-        prepared.push(Some(Prepared { segments, flags, runs, pair }));
+        prepared.push(Some(Prepared {
+            segments,
+            flags,
+            runs,
+            pair,
+        }));
     }
 
     // Names from links are guarded on a par with the item name: «Sweet» in
     // «…to fit my Sweet theme» is the name of a neighbouring theme, not «сладкий».
-    let guarded_all: Vec<&str> =
-        guarded.iter().copied().chain(link_names.iter().map(String::as_str)).collect();
+    let guarded_all: Vec<&str> = guarded
+        .iter()
+        .copied()
+        .chain(link_names.iter().map(String::as_str))
+        .collect();
     let guarded = guarded_all.as_slice();
 
     // The cache comes BEFORE the engine; the engine on the rest, and the cache WRITE right after it.
@@ -633,10 +665,13 @@ pub fn translate_live_batch_guarded(
         // shared by all items («Installation:», «Copy the folder to ~/.themes»)
         // would be cached anew for every item, i.e. the segment cache would
         // lose its point.
-        for (w, translated) in
-            misses.iter().zip(translate_misses(&misses, src, tgt, engine, guarded))
+        for (w, translated) in misses
+            .iter()
+            .zip(translate_misses(&misses, src, tgt, engine, guarded))
         {
-            let Some(translated) = translated else { continue };
+            let Some(translated) = translated else {
+                continue;
+            };
             cache.put_translation(&translation_cache_key(src, tgt, w), &translated);
             ready[pair].insert((*w).to_string(), translated);
         }
@@ -698,7 +733,11 @@ struct Prepared {
 /// selection and filling engine blocks go by it.
 fn sentence_texts(text: &str) -> Vec<String> {
     use fxtranslate::segment::{BasicSegmenter, Segmenter};
-    BasicSegmenter.sentences(text).iter().map(|s| s.of(text).to_string()).collect()
+    BasicSegmenter
+        .sentences(text)
+        .iter()
+        .map(|s| s.of(text).to_string())
+        .collect()
 }
 
 /// Whether the `src`→`tgt` pair is ready, remembering what was already asked.
@@ -791,8 +830,9 @@ fn translate_misses(
     let mut spoiled: Vec<bool> = vec![false; flat.len()];
 
     // ── pass 1: bare sentences, without placeholders.
-    let bare: Vec<usize> =
-        (0..flat.len()).filter(|i| prose[*i] && core(*i).chars().any(char::is_alphabetic)).collect();
+    let bare: Vec<usize> = (0..flat.len())
+        .filter(|i| prose[*i] && core(*i).chars().any(char::is_alphabetic))
+        .collect();
     let asked: Vec<&str> = bare.iter().map(|i| core(*i)).collect();
     // ⚠️ Names (technologies — by the core's list, item and author — from the
     // caller) are hidden HERE, i.e. AFTER splitting into sentences, not
@@ -808,8 +848,11 @@ fn translate_misses(
             continue;
         }
         let masked = mask_names(source, guarded);
-        let lost: Vec<bool> =
-            masked.names.iter().map(|n| !name_stands_verbatim(&answer, n)).collect();
+        let lost: Vec<bool> = masked
+            .names
+            .iter()
+            .map(|n| !name_stands_verbatim(&answer, n))
+            .collect();
         if lost.iter().any(|l| *l) {
             retry.push((*i, masked, lost, answer));
             continue;
@@ -822,8 +865,10 @@ fn translate_misses(
     // ── pass 2: the same sentences, but under placeholders — ONLY the names
     // the engine lost in the first pass ([`mask_only`]). A placeholder itself
     // confuses the decoder, and with four at once it breaks; with one it does not.
-    let hidden: Vec<MaskedNames> =
-        retry.iter().map(|(_, masked, lost, _)| mask_only(masked, lost)).collect();
+    let hidden: Vec<MaskedNames> = retry
+        .iter()
+        .map(|(_, masked, lost, _)| mask_only(masked, lost))
+        .collect();
     let asked: Vec<&str> = hidden.iter().map(|m| m.text.as_str()).collect();
     let second = translate_blocks(engine, src, tgt, &asked);
     for (((i, masked, lost, first), only), answer) in retry.iter().zip(hidden.iter()).zip(second) {
@@ -883,7 +928,13 @@ fn translate_misses(
         let pieces: Vec<String> = spans
             .iter()
             .zip(mine.iter())
-            .map(|(span, t)| if t.is_empty() { span.of(text).to_string() } else { t.clone() })
+            .map(|(span, t)| {
+                if t.is_empty() {
+                    span.of(text).to_string()
+                } else {
+                    t.clone()
+                }
+            })
             .collect();
         out.push(Some(fxtranslate::segment::reassemble(text, spans, &pieces)));
     }
@@ -925,9 +976,14 @@ fn name_stands_verbatim(answer: &str, name: &str) -> bool {
     while let Some(at) = answer[from..].find(name) {
         let start = from + at;
         let end = start + name.len();
-        let free_before =
-            answer[..start].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
-        let free_after = answer[end..].chars().next().is_none_or(|c| !c.is_alphanumeric());
+        let free_before = answer[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let free_after = answer[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
         if free_before && free_after {
             return true;
         }
@@ -991,9 +1047,7 @@ mod tests {
     /// separate ones — both Firefox layouts.
     #[test]
     fn a_model_needs_both_weights_and_a_vocabulary() {
-        let shared = |p: &str| {
-            p == "/m/model.enru.intgemm.alphas.bin" || p == "/m/vocab.enru.spm"
-        };
+        let shared = |p: &str| p == "/m/model.enru.intgemm.alphas.bin" || p == "/m/vocab.enru.spm";
         let files = model_files_in("/m", "en", "ru", &shared).expect("общий словарь");
         assert_eq!(files.src_vocab, files.trg_vocab);
         assert!(files.model.ends_with("model.enru.intgemm.alphas.bin"));
@@ -1022,7 +1076,10 @@ mod tests {
         assert_eq!(lift_first_letter("This theme", "Эта тема"), "Эта тема");
         assert_eq!(lift_first_letter("and also", "и ещё"), "и ещё");
         // A leading non-letter is kept, the first LETTER is raised.
-        assert_eq!(lift_first_letter("«Dark» theme", "«тёмная» тема"), "«Тёмная» тема");
+        assert_eq!(
+            lift_first_letter("«Dark» theme", "«тёмная» тема"),
+            "«Тёмная» тема"
+        );
         // No letters at all — the line is not touched.
         assert_eq!(lift_first_letter("Theme", "— 1.2.3 —"), "— 1.2.3 —");
     }

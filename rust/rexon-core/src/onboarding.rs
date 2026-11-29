@@ -97,7 +97,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "Rexon changes how your desktop looks: themes, wallpapers, cursors, \
              fonts. I'll show you where everything is in a minute. You can skip \
-             this and turn it on later in Settings."
+             this and turn it on later in Settings.",
         ),
     },
     Step {
@@ -107,7 +107,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "The main tab. Here are the theme catalog, wallpapers, cursors and \
              fonts. A theme can be downloaded and applied in one click — no need \
-             to search websites and unpack archives by hand."
+             to search websites and unpack archives by hand.",
         ),
     },
     Step {
@@ -117,7 +117,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "Pick a section on the left; theme cards with previews are on the \
              right. The button on a card downloads the theme and applies it right \
-             away. Rexon keeps your previous look, so you can always go back."
+             away. Rexon keeps your previous look, so you can always go back.",
         ),
     },
     Step {
@@ -127,7 +127,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "Video and animated wallpapers — the same as Wallpaper Engine on \
              Windows. The Workshop is here too: wallpapers can be downloaded and \
-             set right from it."
+             set right from it.",
         ),
     },
     Step {
@@ -137,7 +137,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "Install and switch desktops — KDE, GNOME, Cinnamon and others. The \
              current desktop can't be removed: otherwise there would be nothing \
-             to log in to after a reboot."
+             to log in to after a reboot.",
         ),
     },
     Step {
@@ -147,7 +147,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "Switching desktops tends to reset your default apps — browser, \
              terminal, viewer. Protection in Settings remembers your choice and \
-             brings it back. It is on from the start."
+             brings it back. It is on from the start.",
         ),
     },
     Step {
@@ -157,7 +157,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "A startup movie when you log in — like on the Steam Deck — and \
              Steam profile backgrounds. You can pick a movie from the ones \
-             already in your library."
+             already in your library.",
         ),
     },
     Step {
@@ -167,7 +167,7 @@ pub const STEPS: &[Step] = &[
         text: n_(
             "That's all. You can take the tour again or turn it off in Settings. \
              If something goes wrong with the appearance, the Start menu has an \
-             emergency recovery item."
+             emergency recovery item.",
         ),
     },
 ];
@@ -272,8 +272,10 @@ pub fn ask_title() -> String {
 }
 /// Explanation of the question.
 pub fn ask_text() -> String {
-    tr("It takes about a minute: I'll show where to change themes, wallpapers \
-        and appearance. You can turn this on or off later in Settings.")
+    tr(
+        "It takes about a minute: I'll show where to change themes, wallpapers \
+        and appearance. You can turn this on or off later in Settings.",
+    )
 }
 /// The consent button.
 pub fn ask_yes() -> String {
@@ -419,7 +421,10 @@ pub struct OverlayPalette {
 pub fn overlay_palette_for(skin_id: &str) -> OverlayPalette {
     let colors = crate::ui_base::skin_colors(skin_id);
     let pick = |key: &str, fallback: &str| -> String {
-        colors.get(key).cloned().unwrap_or_else(|| fallback.to_string())
+        colors
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| fallback.to_string())
     };
     let halo_hex = pick("accent", "#66c0f4");
     let halo = crate::ui_base::parse_hex(&halo_hex).unwrap_or(HALO_COLOR);
@@ -465,7 +470,10 @@ pub fn title_qss(pal: &OverlayPalette) -> String {
 
 /// QSS of the card explanation.
 pub fn body_qss(pal: &OverlayPalette) -> String {
-    format!("color: {}; font-weight: {};", pal.card_text, BODY_FONT_WEIGHT)
+    format!(
+        "color: {}; font-weight: {};",
+        pal.card_text, BODY_FONT_WEIGHT
+    )
 }
 
 /// QSS of the "Skip" button — a flat label, accent-colored under the cursor.
@@ -647,7 +655,9 @@ pub fn aim_target(step_id: &str) -> AimTarget {
 /// an honest value. The Python bridge crashed at this point while parsing the
 /// argument and silently showed nothing — fixed here, for both entry points.
 pub fn enabled_from(settings: &serde_json::Map<String, serde_json::Value>) -> Option<bool> {
-    settings.get(KEY_ENABLED).and_then(serde_json::Value::as_bool)
+    settings
+        .get(KEY_ENABLED)
+        .and_then(serde_json::Value::as_bool)
 }
 
 /// Shown steps from the settings, reduced to a list of strings.

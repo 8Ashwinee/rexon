@@ -50,7 +50,10 @@ pub const BUS_NAME: &str = "org.freedesktop.Notifications";
 pub const MARKER: &str = "# Rexon: notifications-slot";
 
 /// System directories of session-bus D-Bus activation files.
-pub const SYSTEM_SERVICE_DIRS: &[&str] = &["/usr/share/dbus-1/services", "/usr/local/share/dbus-1/services"];
+pub const SYSTEM_SERVICE_DIRS: &[&str] = &[
+    "/usr/share/dbus-1/services",
+    "/usr/local/share/dbus-1/services",
+];
 
 /// A notification daemon: the name of its program (the last path segment in
 /// `Exec=`) and the `$XDG_CURRENT_DESKTOP` values on which it is native.
@@ -68,16 +71,39 @@ pub const SHELL_WAITER: &str = "plasma_waitforname";
 
 /// Desktops on wlroots and relatives, where the notification daemon is a
 /// separate program.
-const WLROOTS_DESKTOPS: &[&str] = &["Hyprland", "sway", "labwc", "niri", "river", "wlroots", "Wayfire"];
+const WLROOTS_DESKTOPS: &[&str] = &[
+    "Hyprland", "sway", "labwc", "niri", "river", "wlroots", "Wayfire",
+];
 
 pub const DAEMONS: &[DaemonInfo] = &[
-    DaemonInfo { binary: SHELL_WAITER, desktops: &["KDE"] },
-    DaemonInfo { binary: "mate-notification-daemon", desktops: &["MATE"] },
-    DaemonInfo { binary: "xfce4-notifyd", desktops: &["XFCE"] },
-    DaemonInfo { binary: "lxqt-notificationd", desktops: &["LXQt"] },
-    DaemonInfo { binary: "mako", desktops: WLROOTS_DESKTOPS },
-    DaemonInfo { binary: "swaync", desktops: WLROOTS_DESKTOPS },
-    DaemonInfo { binary: "dunst", desktops: WLROOTS_DESKTOPS },
+    DaemonInfo {
+        binary: SHELL_WAITER,
+        desktops: &["KDE"],
+    },
+    DaemonInfo {
+        binary: "mate-notification-daemon",
+        desktops: &["MATE"],
+    },
+    DaemonInfo {
+        binary: "xfce4-notifyd",
+        desktops: &["XFCE"],
+    },
+    DaemonInfo {
+        binary: "lxqt-notificationd",
+        desktops: &["LXQt"],
+    },
+    DaemonInfo {
+        binary: "mako",
+        desktops: WLROOTS_DESKTOPS,
+    },
+    DaemonInfo {
+        binary: "swaync",
+        desktops: WLROOTS_DESKTOPS,
+    },
+    DaemonInfo {
+        binary: "dunst",
+        desktops: WLROOTS_DESKTOPS,
+    },
 ];
 
 /// One system activation file for [`BUS_NAME`].
@@ -138,7 +164,10 @@ pub fn render(providers: &[Provider]) -> Option<String> {
     if providers.len() < 2 {
         return None;
     }
-    let mut sorted: Vec<&Provider> = providers.iter().filter(|p| p.installed && exec_is_safe(&p.exec)).collect();
+    let mut sorted: Vec<&Provider> = providers
+        .iter()
+        .filter(|p| p.installed && exec_is_safe(&p.exec))
+        .collect();
     sorted.sort_by(|a, b| a.file.cmp(&b.file));
     let by_binary = |bin: &str| sorted.iter().find(|p| p.binary() == bin).copied();
 
@@ -148,7 +177,12 @@ pub fn render(providers: &[Provider]) -> Option<String> {
         let Some(provider) = by_binary(daemon.binary) else {
             continue;
         };
-        let desktops: Vec<&str> = daemon.desktops.iter().copied().filter(|d| !taken.contains(d)).collect();
+        let desktops: Vec<&str> = daemon
+            .desktops
+            .iter()
+            .copied()
+            .filter(|d| !taken.contains(d))
+            .collect();
         if desktops.is_empty() {
             continue;
         }
@@ -218,10 +252,13 @@ pub struct SlotPaths {
 impl SlotPaths {
     /// Paths of the live session: `$XDG_DATA_HOME` (or `~/.local/share`).
     pub fn from_env(home: &str, xdg_data_home: &str) -> Self {
-        let data = crate::utils::data_home(Some(xdg_data_home).filter(|v| v.starts_with('/')), home);
+        let data =
+            crate::utils::data_home(Some(xdg_data_home).filter(|v| v.starts_with('/')), home);
         SlotPaths {
             system_dirs: SYSTEM_SERVICE_DIRS.iter().map(PathBuf::from).collect(),
-            user_file: Path::new(&data).join("dbus-1/services").join(format!("{BUS_NAME}.service")),
+            user_file: Path::new(&data)
+                .join("dbus-1/services")
+                .join(format!("{BUS_NAME}.service")),
         }
     }
 }
@@ -254,7 +291,11 @@ pub fn scan_providers(dirs: &[PathBuf]) -> Vec<Provider> {
             let exec = exec.unwrap_or_default();
             let program = exec.split_whitespace().next().unwrap_or("");
             let installed = program.starts_with('/') && Path::new(program).is_file();
-            out.push(Provider { file, exec, installed });
+            out.push(Provider {
+                file,
+                exec,
+                installed,
+            });
         }
     }
     out
@@ -264,7 +305,9 @@ pub fn scan_providers(dirs: &[PathBuf]) -> Vec<Provider> {
 /// (`Nothing` — nothing changed).
 pub fn sync(paths: &SlotPaths) -> Result<Action, String> {
     let providers = scan_providers(&paths.system_dirs);
-    let existing = std::fs::read(&paths.user_file).ok().map(|raw| String::from_utf8_lossy(&raw).into_owned());
+    let existing = std::fs::read(&paths.user_file)
+        .ok()
+        .map(|raw| String::from_utf8_lossy(&raw).into_owned());
     let action = decide(&providers, existing.as_deref());
     let target = paths.user_file.to_string_lossy();
     match &action {
@@ -273,7 +316,8 @@ pub fn sync(paths: &SlotPaths) -> Result<Action, String> {
             if let Some(dir) = paths.user_file.parent() {
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             }
-            crate::utils::atomic_write_str_err(&target, text).map_err(|e| format!("{target}: {e}"))?;
+            crate::utils::atomic_write_str_err(&target, text)
+                .map_err(|e| format!("{target}: {e}"))?;
         }
         Action::Remove => {
             std::fs::remove_file(&paths.user_file).map_err(|e| format!("{target}: {e}"))?;
@@ -285,7 +329,9 @@ pub fn sync(paths: &SlotPaths) -> Result<Action, String> {
 /// Remove our file (Rexon uninstall). `true` — the file was ours and was removed.
 pub fn release(user_file: &Path) -> bool {
     match std::fs::read(user_file) {
-        Ok(raw) if is_ours(&String::from_utf8_lossy(&raw)) => std::fs::remove_file(user_file).is_ok(),
+        Ok(raw) if is_ours(&String::from_utf8_lossy(&raw)) => {
+            std::fs::remove_file(user_file).is_ok()
+        }
         _ => false,
     }
 }
@@ -303,8 +349,16 @@ pub fn sync_live() {
     match sync(&paths) {
         Ok(Action::Nothing) => {}
         Ok(action) => {
-            let what = if action == Action::Remove { "убран" } else { "записан" };
-            log_info!("notifications", "файл выбора демона уведомлений {what}: {}", paths.user_file.display());
+            let what = if action == Action::Remove {
+                "убран"
+            } else {
+                "записан"
+            };
+            log_info!(
+                "notifications",
+                "файл выбора демона уведомлений {what}: {}",
+                paths.user_file.display()
+            );
             reload_bus_live();
         }
         Err(e) => log_warn!("notifications", "файл выбора демона уведомлений: {e}"),
@@ -327,7 +381,8 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rexon-notify-slot-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("rexon-notify-slot-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -347,7 +402,9 @@ mod tests {
             std::fs::create_dir_all(root.join("bin")).unwrap();
             let paths = SlotPaths {
                 system_dirs: vec![sys, root.join("missing")],
-                user_file: root.join("home/dbus-1/services").join(format!("{BUS_NAME}.service")),
+                user_file: root
+                    .join("home/dbus-1/services")
+                    .join(format!("{BUS_NAME}.service")),
             };
             Bench { root, paths }
         }
@@ -379,12 +436,19 @@ mod tests {
     }
 
     fn p(file: &str, exec: &str) -> Provider {
-        Provider { file: file.into(), exec: exec.into(), installed: true }
+        Provider {
+            file: file.into(),
+            exec: exec.into(),
+            installed: true,
+        }
     }
 
     #[test]
     fn render_branches_only_for_installed_daemons() {
-        let mut gone = p("org.xfce.xfce4-notifyd.Notifications.service", "/usr/lib/xfce4/notifyd/xfce4-notifyd");
+        let mut gone = p(
+            "org.xfce.xfce4-notifyd.Notifications.service",
+            "/usr/lib/xfce4/notifyd/xfce4-notifyd",
+        );
         gone.installed = false;
         let text = render(&[
             p("fr.emersion.mako.service", "/usr/bin/mako"),
@@ -392,7 +456,10 @@ mod tests {
                 "org.freedesktop.mate.Notifications.service",
                 "/usr/lib/mate-notification-daemon/mate-notification-daemon --idle-exit",
             ),
-            p("org.kde.plasma.Notifications.service", "/usr/bin/plasma_waitforname org.freedesktop.Notifications"),
+            p(
+                "org.kde.plasma.Notifications.service",
+                "/usr/bin/plasma_waitforname org.freedesktop.Notifications",
+            ),
             gone,
         ])
         .unwrap();
@@ -407,12 +474,19 @@ mod tests {
              *:Hyprland:*|*:sway:*|*:labwc:*|*:niri:*|*:river:*|*:wlroots:*|*:Wayfire:*) exec /usr/bin/mako;; \
              *) exec /usr/bin/plasma_waitforname org.freedesktop.Notifications;; esac'"
         );
-        assert!(!text.contains("xfce4-notifyd;;"), "нет программы — нет ветки");
+        assert!(
+            !text.contains("xfce4-notifyd;;"),
+            "нет программы — нет ветки"
+        );
     }
 
     #[test]
     fn render_without_plasma_falls_back_to_failure() {
-        let text = render(&[p("a.service", "/usr/bin/mako"), p("b.service", "/usr/bin/dunst")]).unwrap();
+        let text = render(&[
+            p("a.service", "/usr/bin/mako"),
+            p("b.service", "/usr/bin/dunst"),
+        ])
+        .unwrap();
         assert!(text.contains("*) exit 1;;"));
         // Two for one desktop: the branch goes to the one higher in the table.
         assert!(text.contains("exec /usr/bin/mako;;"));
@@ -421,7 +495,11 @@ mod tests {
 
     #[test]
     fn render_skips_exec_that_would_break_quoting() {
-        let text = render(&[p("a.service", "/usr/bin/mako --x 'y'"), p("b.service", "/usr/bin/xfce4-notifyd")]).unwrap();
+        let text = render(&[
+            p("a.service", "/usr/bin/mako --x 'y'"),
+            p("b.service", "/usr/bin/xfce4-notifyd"),
+        ])
+        .unwrap();
         assert!(!text.contains("mako"));
         assert!(text.contains("*:XFCE:*) exec /usr/bin/xfce4-notifyd;;"));
     }
@@ -430,13 +508,25 @@ mod tests {
     fn single_provider_needs_no_file() {
         assert_eq!(render(&[p("a.service", "/usr/bin/mako")]), None);
         // Two, but both unknown — the file would only take the name away from everyone.
-        assert_eq!(render(&[p("a.service", "/usr/bin/foo"), p("b.service", "/usr/bin/bar")]), None);
-        assert_eq!(decide(&[p("a.service", "/usr/bin/mako")], None), Action::Nothing);
+        assert_eq!(
+            render(&[
+                p("a.service", "/usr/bin/foo"),
+                p("b.service", "/usr/bin/bar")
+            ]),
+            None
+        );
+        assert_eq!(
+            decide(&[p("a.service", "/usr/bin/mako")], None),
+            Action::Nothing
+        );
     }
 
     #[test]
     fn decide_respects_foreign_and_cleans_own() {
-        let two = [p("a.service", "/usr/bin/mako"), p("b.service", "/usr/bin/xfce4-notifyd")];
+        let two = [
+            p("a.service", "/usr/bin/mako"),
+            p("b.service", "/usr/bin/xfce4-notifyd"),
+        ];
         let ours = render(&two).unwrap();
         assert_eq!(decide(&two, None), Action::Write(ours.clone()));
         assert_eq!(decide(&two, Some(&ours)), Action::Nothing);
@@ -461,9 +551,18 @@ mod tests {
     fn sync_writes_when_duplicates_and_removes_when_gone() {
         let b = Bench::new("sync");
         let mako = b.provider("fr.emersion.mako.service", "mako", "", true);
-        let notifyd = b.provider("org.xfce.xfce4-notifyd.Notifications.service", "xfce4-notifyd", "", true);
+        let notifyd = b.provider(
+            "org.xfce.xfce4-notifyd.Notifications.service",
+            "xfce4-notifyd",
+            "",
+            true,
+        );
         // An unrelated file for another name is not a provider.
-        std::fs::write(b.paths.system_dirs[0].join("org.other.service"), "[D-BUS Service]\nName=org.other\nExec=/x\n").unwrap();
+        std::fs::write(
+            b.paths.system_dirs[0].join("org.other.service"),
+            "[D-BUS Service]\nName=org.other\nExec=/x\n",
+        )
+        .unwrap();
         assert_eq!(scan_providers(&b.paths.system_dirs).len(), 2);
 
         assert!(matches!(sync(&b.paths).unwrap(), Action::Write(_)));
@@ -497,7 +596,12 @@ mod tests {
     fn release_removes_only_ours() {
         let b = Bench::new("release");
         b.provider("a.service", "mako", "", true);
-        b.provider("b.service", "plasma_waitforname", " org.freedesktop.Notifications", true);
+        b.provider(
+            "b.service",
+            "plasma_waitforname",
+            " org.freedesktop.Notifications",
+            true,
+        );
         sync(&b.paths).unwrap();
         assert!(b.user_text().is_some_and(|t| is_ours(&t)));
         assert!(release(&b.paths.user_file));
@@ -509,7 +613,12 @@ mod tests {
     fn missing_binary_gets_no_branch_but_counts_as_duplicate() {
         let b = Bench::new("stale");
         b.provider("a.service", "mako", "", false);
-        let kde = b.provider("b.service", "plasma_waitforname", " org.freedesktop.Notifications", true);
+        let kde = b.provider(
+            "b.service",
+            "plasma_waitforname",
+            " org.freedesktop.Notifications",
+            true,
+        );
         assert!(matches!(sync(&b.paths).unwrap(), Action::Write(_)));
         let text = b.user_text().unwrap();
         assert!(!text.contains("bin/mako"));
@@ -519,8 +628,14 @@ mod tests {
     #[test]
     fn user_file_follows_xdg_data_home() {
         let p = SlotPaths::from_env("/home/u", "/data");
-        assert_eq!(p.user_file, Path::new("/data/dbus-1/services/org.freedesktop.Notifications.service"));
+        assert_eq!(
+            p.user_file,
+            Path::new("/data/dbus-1/services/org.freedesktop.Notifications.service")
+        );
         let p = SlotPaths::from_env("/home/u", "");
-        assert_eq!(p.user_file, Path::new("/home/u/.local/share/dbus-1/services/org.freedesktop.Notifications.service"));
+        assert_eq!(
+            p.user_file,
+            Path::new("/home/u/.local/share/dbus-1/services/org.freedesktop.Notifications.service")
+        );
     }
 }

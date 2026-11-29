@@ -19,7 +19,10 @@ fn argv(v: &[&str]) -> Vec<String> {
 
 /// A fresh fake home.
 fn sandbox(name: &str) -> SessionEnv {
-    let root = format!("{}/compositor_autostart/{name}", env!("CARGO_TARGET_TMPDIR"));
+    let root = format!(
+        "{}/compositor_autostart/{name}",
+        env!("CARGO_TARGET_TMPDIR")
+    );
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(format!("{root}/home/.config")).unwrap();
     fs::create_dir_all(format!("{root}/etc/xdg")).unwrap();
@@ -49,7 +52,11 @@ fn cycle(env: &SessionEnv, c: Compositor, path: &str, before: Option<&str>) -> S
     let mut env = env.clone();
     env.installed = vec![c];
     let r = ca::sync_command(&env, "tray", Some(&argv(TRAY)));
-    let o = r.outcomes.iter().find(|o| o.compositor == c).expect("композитор в отчёте");
+    let o = r
+        .outcomes
+        .iter()
+        .find(|o| o.compositor == c)
+        .expect("композитор в отчёте");
     assert_eq!(o.path, path, "{c:?}: не тот файл");
     assert!(o.result.is_ok(), "{c:?}: {:?}", o.result);
     let after = read(path);
@@ -58,14 +65,21 @@ fn cycle(env: &SessionEnv, c: Compositor, path: &str, before: Option<&str>) -> S
     // Repeat — the file does not change by a single byte.
     let r2 = ca::sync_command(&env, "tray", Some(&argv(TRAY)));
     let o2 = r2.outcomes.iter().find(|o| o.compositor == c).unwrap();
-    assert_eq!(o2.result, Ok(Change::Unchanged), "{c:?}: повтор что-то менял");
+    assert_eq!(
+        o2.result,
+        Ok(Change::Unchanged),
+        "{c:?}: повтор что-то менял"
+    );
     assert_eq!(read(path), after);
 
     // Removal — byte for byte the former file (or no file again).
     ca::sync_command(&env, "tray", None);
     match before {
         Some(b) => assert_eq!(read(path), b, "{c:?}: снятие не вернуло прежний файл"),
-        None => assert!(!Path::new(path).exists(), "{c:?}: заведённый файл не удалён"),
+        None => assert!(
+            !Path::new(path).exists(),
+            "{c:?}: заведённый файл не удалён"
+        ),
     }
     after
 }
@@ -77,14 +91,20 @@ fn sway_existing_config_with_include_and_no_trailing_newline() {
     let before = "include /etc/sway/config.d/*\nset $mod Mod4\nbindsym $mod+Return exec foot";
     put(&path, before);
     let after = cycle(&env, Compositor::Sway, &path, Some(before));
-    assert!(after.contains("\nexec '/opt/Rexon Apps/rexon-main-window' --tray\n"), "{after}");
+    assert!(
+        after.contains("\nexec '/opt/Rexon Apps/rexon-main-window' --tray\n"),
+        "{after}"
+    );
     assert!(after.contains("# >>> rexon:tray +nl >>>"), "{after}");
 }
 
 #[test]
 fn sway_missing_user_config_includes_system_one() {
     let env = sandbox("sway_missing");
-    put(&format!("{}/sway/config", env.sysconf), "bindsym Mod4+Return exec foot\n");
+    put(
+        &format!("{}/sway/config", env.sysconf),
+        "bindsym Mod4+Return exec foot\n",
+    );
     let path = format!("{}/sway/config", env.config_home);
     let after = cycle(&env, Compositor::Sway, &path, None);
     let sys = format!("{}/sway/config", env.sysconf);
@@ -108,9 +128,17 @@ fn sway_without_any_config_refuses() {
     let r = ca::sync_command(&env, "tray", Some(&argv(TRAY)));
     assert_eq!(r.outcomes[0].result, Err(Refusal::ConfigMissing));
     assert!(!Path::new(&format!("{}/sway/config", env.config_home)).exists());
-    let msg = r.current_refusal(&env).expect("текущий сеанс sway — отказ сказан");
-    assert!(msg.contains("Sway") && msg.contains("exec '/opt/Rexon Apps/rexon-main-window' --tray"), "{msg}");
-    assert!(r.not_show_in().is_empty(), "без строки запись от sway не прячем");
+    let msg = r
+        .current_refusal(&env)
+        .expect("текущий сеанс sway — отказ сказан");
+    assert!(
+        msg.contains("Sway") && msg.contains("exec '/opt/Rexon Apps/rexon-main-window' --tray"),
+        "{msg}"
+    );
+    assert!(
+        r.not_show_in().is_empty(),
+        "без строки запись от sway не прячем"
+    );
 }
 
 #[test]
@@ -128,7 +156,11 @@ fn hyprland_lua_preferred_over_conf() {
         ),
         "{after}"
     );
-    assert_eq!(read(&conf), "source = ~/.config/hypr/extra.conf\n", "conf не тронут");
+    assert_eq!(
+        read(&conf),
+        "source = ~/.config/hypr/extra.conf\n",
+        "conf не тронут"
+    );
 }
 
 #[test]
@@ -138,7 +170,12 @@ fn hyprland_legacy_conf_with_source() {
     let before = "source = ~/.config/hypr/a.conf\nexec-once = waybar\n";
     put(&conf, before);
     let after = cycle(&env, Compositor::Hyprland, &conf, Some(before));
-    assert!(after.ends_with("exec-once = '/opt/Rexon Apps/rexon-main-window' --tray\n# <<< rexon:tray <<<\n"), "{after}");
+    assert!(
+        after.ends_with(
+            "exec-once = '/opt/Rexon Apps/rexon-main-window' --tray\n# <<< rexon:tray <<<\n"
+        ),
+        "{after}"
+    );
 }
 
 #[test]
@@ -193,7 +230,10 @@ fn niri_kdl_and_niri_config_env() {
     let before = "include \"extra.kdl\"\ninput {\n    keyboard { }\n}\n";
     put(&path, before);
     let after = cycle(&env, Compositor::Niri, &path, Some(before));
-    assert!(after.contains("spawn-at-startup \"/opt/Rexon Apps/rexon-main-window\" \"--tray\"\n"), "{after}");
+    assert!(
+        after.contains("spawn-at-startup \"/opt/Rexon Apps/rexon-main-window\" \"--tray\"\n"),
+        "{after}"
+    );
     assert!(after.contains("// >>> rexon:tray >>>"), "{after}");
 
     let mut env2 = sandbox("niri_env");
@@ -222,9 +262,17 @@ fn river_init_inserted_before_exec_and_stays_executable() {
     e.installed = vec![Compositor::River];
     ca::sync_command(&e, "tray", Some(&argv(TRAY)));
     let after = read(&path);
-    let pos_block = after.find("'/opt/Rexon Apps/rexon-main-window' --tray &").expect("строка есть");
-    assert!(pos_block < after.find("exec rill").unwrap(), "блок обязан стоять до exec: {after}");
-    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o755);
+    let pos_block = after
+        .find("'/opt/Rexon Apps/rexon-main-window' --tray &")
+        .expect("строка есть");
+    assert!(
+        pos_block < after.find("exec rill").unwrap(),
+        "блок обязан стоять до exec: {after}"
+    );
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
     ca::sync_command(&e, "tray", None);
     assert_eq!(read(&path), before);
 }
@@ -253,7 +301,10 @@ fn labwc_existing_and_created_with_system_autostart() {
     put(&sys, "waybar &\n");
     let path2 = format!("{}/labwc/autostart", env2.config_home);
     let after = cycle(&env2, Compositor::Labwc, &path2, None);
-    assert!(after.contains(&format!(". {sys}\n")), "системный autostart исполняется первым: {after}");
+    assert!(
+        after.contains(&format!(". {sys}\n")),
+        "системный autostart исполняется первым: {after}"
+    );
 }
 
 #[test]
@@ -264,8 +315,13 @@ fn wayfire_inside_existing_section_and_plugin_check() {
     put(&path, before);
     let after = cycle(&env, Compositor::Wayfire, &path, Some(before));
     let head = after.find("[autostart]\n").unwrap();
-    let key = after.find("rexon_tray = '/opt/Rexon Apps/rexon-main-window' --tray").unwrap();
-    assert!(head < key && key < after.find("autostart_wf_shell").unwrap(), "{after}");
+    let key = after
+        .find("rexon_tray = '/opt/Rexon Apps/rexon-main-window' --tray")
+        .unwrap();
+    assert!(
+        head < key && key < after.find("autostart_wf_shell").unwrap(),
+        "{after}"
+    );
 
     let mut off = sandbox("wayfire_off");
     let p = format!("{}/wayfire.ini", off.config_home);
@@ -298,7 +354,10 @@ fn update_changes_only_body_and_keeps_flags() {
     ca::sync_command(&e, "tray", Some(&argv(&["/old/rexon", "--tray"])));
     ca::sync_command(&e, "tray", Some(&argv(&["/new/rexon", "--tray"])));
     let t = read(&path);
-    assert!(t.contains("exec /new/rexon --tray") && !t.contains("/old/"), "{t}");
+    assert!(
+        t.contains("exec /new/rexon --tray") && !t.contains("/old/"),
+        "{t}"
+    );
     ca::sync_command(&e, "tray", None);
     assert_eq!(read(&path), "bar {}");
 }
@@ -336,15 +395,25 @@ fn not_installed_compositor_gets_block_removed() {
 fn mirror_desktop_hides_entry_only_where_line_landed() {
     let mut env = sandbox("mirror");
     put(&format!("{}/sway/config", env.config_home), "bar {}\n");
-    put(&format!("{}/niri/config.kdl", env.config_home), "layout {}\n");
+    put(
+        &format!("{}/niri/config.kdl", env.config_home),
+        "layout {}\n",
+    );
     env.installed = vec![Compositor::Sway, Compositor::Niri, Compositor::Hyprland];
     let desktop = format!(
         "[Desktop Entry]\nType=Application\nName=Rexon\nExec={} --tray\n",
         rexon_core::installer::desktop_exec_arg(TRAY[0])
     );
     let m = ca::mirror_desktop(&env, "tray", &desktop);
-    assert!(m.desktop.contains("NotShowIn=sway;niri;\n"), "{}", m.desktop);
-    assert!(!m.desktop.contains("Hyprland"), "у Hyprland конфига нет — запись не прячем");
+    assert!(
+        m.desktop.contains("NotShowIn=sway;niri;\n"),
+        "{}",
+        m.desktop
+    );
+    assert!(
+        !m.desktop.contains("Hyprland"),
+        "у Hyprland конфига нет — запись не прячем"
+    );
     assert!(read(&format!("{}/niri/config.kdl", env.config_home))
         .contains("spawn-at-startup \"/opt/Rexon Apps/rexon-main-window\" \"--tray\""));
 }
@@ -356,10 +425,16 @@ fn session_detection_prefers_full_desktop() {
     env.current_desktop = vec!["Budgie".into(), "GNOME".into()];
     assert_eq!(ca::current_session(&env), ca::CurrentSession::FullDesktop);
     env.current_desktop = vec!["labwc".into(), "wlroots".into()];
-    assert_eq!(ca::current_session(&env), ca::CurrentSession::Compositor(Compositor::Labwc));
+    assert_eq!(
+        ca::current_session(&env),
+        ca::CurrentSession::Compositor(Compositor::Labwc)
+    );
     env.vars.clear();
     env.current_desktop = vec!["Hyprland".into()];
-    assert_eq!(ca::current_session(&env), ca::CurrentSession::Compositor(Compositor::Hyprland));
+    assert_eq!(
+        ca::current_session(&env),
+        ca::CurrentSession::Compositor(Compositor::Hyprland)
+    );
     env.current_desktop.clear();
     assert_eq!(ca::current_session(&env), ca::CurrentSession::Unknown);
 }
@@ -371,20 +446,45 @@ fn status_is_truthful_in_compositor_session() {
     env.installed = vec![Compositor::Niri];
     let desktop = "[Desktop Entry]\nType=Application\nExec=x\n";
     // No config, the XDG target is not raised — it will not work.
-    assert!(!ca::works_in_current_session(&env, "tray", Some(desktop), || false));
+    assert!(!ca::works_in_current_session(
+        &env,
+        "tray",
+        Some(desktop),
+        || false
+    ));
     // niri-session raises xdg-desktop-autostart.target — it will work.
-    assert!(ca::works_in_current_session(&env, "tray", Some(desktop), || true));
+    assert!(ca::works_in_current_session(
+        &env,
+        "tray",
+        Some(desktop),
+        || true
+    ));
     // The entry is hidden from niri and there is no line — it will not work even with the target.
     let hidden = ca::with_not_show_in(desktop, &["niri"]);
-    assert!(!ca::works_in_current_session(&env, "tray", Some(&hidden), || true));
+    assert!(!ca::works_in_current_session(
+        &env,
+        "tray",
+        Some(&hidden),
+        || true
+    ));
     // The line is in place — it will work.
-    put(&format!("{}/niri/config.kdl", env.config_home), "layout {}\n");
+    put(
+        &format!("{}/niri/config.kdl", env.config_home),
+        "layout {}\n",
+    );
     ca::sync_command(&env, "tray", Some(&argv(&["x"])));
-    assert!(ca::works_in_current_session(&env, "tray", Some(&hidden), || false));
+    assert!(ca::works_in_current_session(
+        &env,
+        "tray",
+        Some(&hidden),
+        || false
+    ));
     // A full desktop — as before.
     env.vars.clear();
     env.current_desktop = vec!["KDE".into()];
-    assert!(ca::works_in_current_session(&env, "nothing", None, || false));
+    assert!(ca::works_in_current_session(&env, "nothing", None, || {
+        false
+    }));
 }
 
 #[test]
@@ -395,19 +495,37 @@ fn foreign_block_helper_roundtrip() {
     let before = "monitor=,preferred,auto,1\n";
     put(&path, before);
     let body = vec!["exec-once = qs -c noctalia-shell".to_string()];
-    assert_eq!(ca::ensure_block(&path, Syntax::HyprConf, "shell", &body, None), Ok(Change::Written));
-    assert_eq!(ca::ensure_block(&path, Syntax::HyprConf, "shell", &body, None), Ok(Change::Unchanged));
-    assert_eq!(ca::remove_block(&path, Syntax::HyprConf, "shell"), Ok(Change::Removed));
+    assert_eq!(
+        ca::ensure_block(&path, Syntax::HyprConf, "shell", &body, None),
+        Ok(Change::Written)
+    );
+    assert_eq!(
+        ca::ensure_block(&path, Syntax::HyprConf, "shell", &body, None),
+        Ok(Change::Unchanged)
+    );
+    assert_eq!(
+        ca::remove_block(&path, Syntax::HyprConf, "shell"),
+        Ok(Change::Removed)
+    );
     assert_eq!(read(&path), before);
     let missing = format!("{}/nope.conf", env.config_home);
-    assert_eq!(ca::ensure_block(&missing, Syntax::HyprConf, "shell", &body, None), Err(Refusal::ConfigMissing));
-    assert_eq!(ca::remove_block(&missing, Syntax::HyprConf, "shell"), Ok(Change::Unchanged));
+    assert_eq!(
+        ca::ensure_block(&missing, Syntax::HyprConf, "shell", &body, None),
+        Err(Refusal::ConfigMissing)
+    );
+    assert_eq!(
+        ca::remove_block(&missing, Syntax::HyprConf, "shell"),
+        Ok(Change::Unchanged)
+    );
 }
 
 /// The refusal strings are in the catalog and translated into Russian and German
 /// (Russian is the source of meaning). The catalog is built by a real `msgfmt`.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po with the real msgfmt"
+)]
 fn refusal_texts_are_translated() {
     use rexon_core::i18n;
     let msgids = [
@@ -425,7 +543,10 @@ fn refusal_texts_are_translated() {
     // because a neighbouring check managed to switch the process language.
     let _lang = i18n_pin::en();
     assert_eq!(Refusal::ConfigMissing.text(), msgids[0]);
-    assert_eq!(Refusal::Io("x".into()).text(), "its settings file couldn't be changed (x)");
+    assert_eq!(
+        Refusal::Io("x".into()).text(),
+        "its settings file couldn't be changed (x)"
+    );
     // The Russian original is checked through the built catalog: msgmerge wraps
     // a long msgstr over several po lines, and searching the file text breaks.
     let ru_not_covered = "%1 не запускает программы из общего списка автозапуска, а вписать Rexon в его настройки не удалось: %2.";
@@ -444,9 +565,15 @@ fn refusal_texts_are_translated() {
         let cat = i18n::Catalog::load(&out).expect("каталог читается");
         let _ = fs::remove_file(&out);
         for id in msgids {
-            let got = cat.get(None, id).unwrap_or_else(|| panic!("{lang}: нет перевода «{id}»"));
+            let got = cat
+                .get(None, id)
+                .unwrap_or_else(|| panic!("{lang}: нет перевода «{id}»"));
             assert_ne!(got, id, "{lang}: не переведено «{id}»");
-            assert_eq!(id.matches('%').count(), got.matches('%').count(), "{lang}: «{id}»");
+            assert_eq!(
+                id.matches('%').count(),
+                got.matches('%').count(),
+                "{lang}: «{id}»"
+            );
         }
         if lang == "ru" {
             assert_eq!(cat.get(None, msgids[5]), Some(ru_not_covered));
@@ -463,7 +590,12 @@ fn two_blocks_removed_in_install_order_keep_bytes() {
         TextEdit::Write(t) => t,
         other => panic!("ждали Write, пришло {other:?}"),
     };
-    for syntax in [Syntax::Sway, Syntax::HyprConf, Syntax::NiriKdl, Syntax::Shell] {
+    for syntax in [
+        Syntax::Sway,
+        Syntax::HyprConf,
+        Syntax::NiriKdl,
+        Syntax::Shell,
+    ] {
         let body = |id: &str| match syntax {
             Syntax::Sway => vec![format!("exec {id}")],
             Syntax::HyprConf => vec![format!("exec-once = {id}")],
@@ -472,18 +604,33 @@ fn two_blocks_removed_in_install_order_keep_bytes() {
         };
         let before = "first line\nlast line without newline";
         let one = write(ca::upsert_text(Some(before), syntax, "tray", &body("a"), &[]).unwrap());
-        let two = write(ca::upsert_text(Some(&one), syntax, "session-env", &body("b"), &[]).unwrap());
+        let two =
+            write(ca::upsert_text(Some(&one), syntax, "session-env", &body("b"), &[]).unwrap());
 
         // In install order.
         let mid = write(ca::remove_text(&two, syntax, "tray"));
-        assert!(mid.starts_with(&format!("{before}\n")), "{syntax:?}: метка прилипла к строке человека:\n{mid}");
-        assert!(ca::has_block(&mid, syntax, "session-env"), "{syntax:?}:\n{mid}");
-        assert_eq!(write(ca::remove_text(&mid, syntax, "session-env")), before, "{syntax:?}");
+        assert!(
+            mid.starts_with(&format!("{before}\n")),
+            "{syntax:?}: метка прилипла к строке человека:\n{mid}"
+        );
+        assert!(
+            ca::has_block(&mid, syntax, "session-env"),
+            "{syntax:?}:\n{mid}"
+        );
+        assert_eq!(
+            write(ca::remove_text(&mid, syntax, "session-env")),
+            before,
+            "{syntax:?}"
+        );
 
         // In reverse order.
         let mid = write(ca::remove_text(&two, syntax, "session-env"));
         assert_eq!(mid, one, "{syntax:?}");
-        assert_eq!(write(ca::remove_text(&mid, syntax, "tray")), before, "{syntax:?}");
+        assert_eq!(
+            write(ca::remove_text(&mid, syntax, "tray")),
+            before,
+            "{syntax:?}"
+        );
     }
 }
 
@@ -496,15 +643,20 @@ fn two_blocks_in_our_new_file_delete_it_in_the_end() {
         TextEdit::Write(t) => t,
         e => panic!("{e:?}"),
     };
-    let two = match ca::upsert_text(Some(&one), syntax, "session-env", &["b &".into()], &[]).unwrap() {
-        TextEdit::Write(t) => t,
-        e => panic!("{e:?}"),
-    };
+    let two =
+        match ca::upsert_text(Some(&one), syntax, "session-env", &["b &".into()], &[]).unwrap() {
+            TextEdit::Write(t) => t,
+            e => panic!("{e:?}"),
+        };
     let mid = match ca::remove_text(&two, syntax, "tray") {
         TextEdit::Write(t) => t,
         e => panic!("{e:?}"),
     };
-    assert_eq!(ca::remove_text(&mid, syntax, "session-env"), TextEdit::Delete, "{mid}");
+    assert_eq!(
+        ca::remove_text(&mid, syntax, "session-env"),
+        TextEdit::Delete,
+        "{mid}"
+    );
 }
 
 /// The person appended lines after our block: the line break before them
@@ -512,7 +664,15 @@ fn two_blocks_in_our_new_file_delete_it_in_the_end() {
 #[test]
 fn foreign_lines_after_block_keep_their_newline() {
     let syntax = Syntax::Sway;
-    let one = match ca::upsert_text(Some("set $mod Mod4"), syntax, "tray", &["exec a".into()], &[]).unwrap() {
+    let one = match ca::upsert_text(
+        Some("set $mod Mod4"),
+        syntax,
+        "tray",
+        &["exec a".into()],
+        &[],
+    )
+    .unwrap()
+    {
         TextEdit::Write(t) => t,
         e => panic!("{e:?}"),
     };
@@ -532,14 +692,23 @@ fn remove_all_rexon_takes_session_env_too() {
     let env = sandbox("remove_all_session_env");
     let body = vec!["export TERMINAL='kitty'".to_string()];
     let files = [
-        (format!("{}/.xprofile", env.home), "xrdb -merge ~/.Xresources"),
-        (format!("{}/labwc/environment", env.config_home), "XKB_DEFAULT_LAYOUT=us\n"),
+        (
+            format!("{}/.xprofile", env.home),
+            "xrdb -merge ~/.Xresources",
+        ),
+        (
+            format!("{}/labwc/environment", env.config_home),
+            "XKB_DEFAULT_LAYOUT=us\n",
+        ),
     ];
     for (path, before) in &files {
-        let with = match ca::upsert_text(Some(before), Syntax::Shell, ca::ID_SESSION_ENV, &body, &[]).unwrap() {
-            TextEdit::Write(t) => t,
-            e => panic!("{e:?}"),
-        };
+        let with =
+            match ca::upsert_text(Some(before), Syntax::Shell, ca::ID_SESSION_ENV, &body, &[])
+                .unwrap()
+            {
+                TextEdit::Write(t) => t,
+                e => panic!("{e:?}"),
+            };
         put(path, &with);
     }
     let done = ca::remove_all_rexon(&env);
@@ -565,11 +734,23 @@ fn sway_include_stays_while_our_blocks_remain() {
     let syntax = Syntax::Sway;
     let include = vec!["include /etc/sway/config".to_string()];
     let one = written(ca::upsert_text(None, syntax, "tray", &["exec a".into()], &include).unwrap());
-    let two = written(ca::upsert_text(Some(&one), syntax, "session-splash", &["exec b".into()], &include).unwrap());
+    let two = written(
+        ca::upsert_text(
+            Some(&one),
+            syntax,
+            "session-splash",
+            &["exec b".into()],
+            &include,
+        )
+        .unwrap(),
+    );
     assert_eq!(two.matches("include /etc/sway/config").count(), 1, "{two}");
 
     let mid = written(ca::remove_text(&two, syntax, "tray"));
-    assert!(mid.contains("include /etc/sway/config\n"), "include ушёл вместе с первым блоком:\n{mid}");
+    assert!(
+        mid.contains("include /etc/sway/config\n"),
+        "include ушёл вместе с первым блоком:\n{mid}"
+    );
     assert!(mid.contains("exec b") && !mid.contains("exec a"), "{mid}");
     assert!(
         mid.find("include").unwrap() < mid.find("exec b").unwrap(),
@@ -577,10 +758,21 @@ fn sway_include_stays_while_our_blocks_remain() {
     );
     // Repeating the install of the second block does not duplicate the include and changes nothing.
     assert_eq!(
-        ca::upsert_text(Some(&mid), syntax, "session-splash", &["exec b".into()], &include).unwrap(),
+        ca::upsert_text(
+            Some(&mid),
+            syntax,
+            "session-splash",
+            &["exec b".into()],
+            &include
+        )
+        .unwrap(),
         TextEdit::Unchanged
     );
-    assert_eq!(ca::remove_text(&mid, syntax, "session-splash"), TextEdit::Delete, "{mid}");
+    assert_eq!(
+        ca::remove_text(&mid, syntax, "session-splash"),
+        TextEdit::Delete,
+        "{mid}"
+    );
 
     // Reverse order — as before: the file is deleted.
     let mid = written(ca::remove_text(&two, syntax, "session-splash"));
@@ -600,7 +792,10 @@ fn sway_include_stays_while_our_blocks_remain() {
 #[test]
 fn sway_created_config_keeps_include_on_disk() {
     let env = sandbox("sway_two_blocks");
-    put(&format!("{}/sway/config", env.sysconf), "bindsym Mod4+Return exec foot\n");
+    put(
+        &format!("{}/sway/config", env.sysconf),
+        "bindsym Mod4+Return exec foot\n",
+    );
     let path = format!("{}/sway/config", env.config_home);
     let mut e = env.clone();
     e.installed = vec![Compositor::Sway];
@@ -608,7 +803,10 @@ fn sway_created_config_keeps_include_on_disk() {
     ca::sync_command(&e, "session-splash", Some(&argv(&["/x/splash"])));
     ca::sync_command(&e, "tray", None);
     let t = read(&path);
-    assert!(t.contains(&format!("include {}/sway/config\n", env.sysconf)), "{t}");
+    assert!(
+        t.contains(&format!("include {}/sway/config\n", env.sysconf)),
+        "{t}"
+    );
     assert!(t.contains("exec /x/splash"), "{t}");
     ca::sync_command(&e, "session-splash", None);
     assert!(!Path::new(&path).exists(), "заведённый файл не удалён");
@@ -620,25 +818,66 @@ fn sway_created_config_keeps_include_on_disk() {
 #[test]
 fn preamble_moves_to_next_block_labwc_and_wayfire() {
     let cases: [(Syntax, Vec<String>, [&str; 2]); 2] = [
-        (Syntax::Shell, vec![". /etc/xdg/labwc/autostart".into()], ["a &", "b &"]),
+        (
+            Syntax::Shell,
+            vec![". /etc/xdg/labwc/autostart".into()],
+            ["a &", "b &"],
+        ),
         (Syntax::WayfireIni, vec![], ["rexon_a = a", "rexon_b = b"]),
     ];
     for (syntax, pre, [a, b]) in cases {
         let one = written(ca::upsert_text(None, syntax, "tray", &[a.into()], &pre).unwrap());
-        let two = written(ca::upsert_text(Some(&one), syntax, "session-splash", &[b.into()], &pre).unwrap());
+        let two = written(
+            ca::upsert_text(Some(&one), syntax, "session-splash", &[b.into()], &pre).unwrap(),
+        );
         // The second block is entirely after the first, not inside it.
-        assert!(two.starts_with(&one), "{syntax:?}: второй блок лёг внутрь первого:\n{two}");
+        assert!(
+            two.starts_with(&one),
+            "{syntax:?}: второй блок лёг внутрь первого:\n{two}"
+        );
         let mid = written(ca::remove_text(&two, syntax, "tray"));
-        let head = if syntax == Syntax::Shell { ". /etc/xdg/labwc/autostart" } else { "[autostart]" };
-        assert!(mid.contains(head) && mid.find(head).unwrap() < mid.find(b).unwrap(), "{syntax:?}:\n{mid}");
-        assert_eq!(ca::remove_text(&mid, syntax, "session-splash"), TextEdit::Delete, "{syntax:?}: {mid}");
+        let head = if syntax == Syntax::Shell {
+            ". /etc/xdg/labwc/autostart"
+        } else {
+            "[autostart]"
+        };
+        assert!(
+            mid.contains(head) && mid.find(head).unwrap() < mid.find(b).unwrap(),
+            "{syntax:?}:\n{mid}"
+        );
+        assert_eq!(
+            ca::remove_text(&mid, syntax, "session-splash"),
+            TextEdit::Delete,
+            "{syntax:?}: {mid}"
+        );
     }
     // Wayfire, a foreign file without a section: after removing both — the former bytes.
     let before = "[core]\nplugins = autostart\n";
-    let one = written(ca::upsert_text(Some(before), Syntax::WayfireIni, "tray", &["rexon_a = a".into()], &[]).unwrap());
-    let two = written(ca::upsert_text(Some(&one), Syntax::WayfireIni, "session-splash", &["rexon_b = b".into()], &[]).unwrap());
+    let one = written(
+        ca::upsert_text(
+            Some(before),
+            Syntax::WayfireIni,
+            "tray",
+            &["rexon_a = a".into()],
+            &[],
+        )
+        .unwrap(),
+    );
+    let two = written(
+        ca::upsert_text(
+            Some(&one),
+            Syntax::WayfireIni,
+            "session-splash",
+            &["rexon_b = b".into()],
+            &[],
+        )
+        .unwrap(),
+    );
     assert_eq!(two.matches("[autostart]").count(), 1, "{two}");
     let mid = written(ca::remove_text(&two, Syntax::WayfireIni, "tray"));
     assert!(mid.contains("[autostart]\nrexon_b = b"), "{mid}");
-    assert_eq!(written(ca::remove_text(&mid, Syntax::WayfireIni, "session-splash")), before);
+    assert_eq!(
+        written(ca::remove_text(&mid, Syntax::WayfireIni, "session-splash")),
+        before
+    );
 }
