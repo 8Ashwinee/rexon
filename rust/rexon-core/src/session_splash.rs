@@ -408,18 +408,41 @@ pub fn scan_movies(
 
     // Inventory (Points Shop) — with human names from the cache.
     let sm_dir = format!("{root}/config/communityitemscache/startupmovies");
-    let mut sorted_files: Vec<&String> = inventory_files.iter().collect();
+    for rec in inventory_movie_records(&sm_dir, inventory_files, names) {
+        let path = rec["path"].as_str().unwrap_or_default().to_string();
+        if !seen.contains(&path) {
+            seen.push(path);
+            result.push(rec);
+        }
+    }
+
+    // Custom clips — the third source, as in Steam itself.
+    for rec in custom_movie_records(root, custom_files) {
+        let path = rec["path"].as_str().unwrap_or_default().to_string();
+        if !seen.contains(&path) {
+            seen.push(path);
+            result.push(rec);
+        }
+    }
+    result
+}
+
+/// Records `{id, name, path, builtin}` of Points Shop clips lying in `dir`
+/// as `<communityitemid>_<anything>.webm|.mp4` — the naming of Steam's own
+/// download folder, kept by Rexon's copies too ([`shop_movie_file_name`]).
+/// The listing is unsorted; sorting here — like `sorted()`.
+pub fn inventory_movie_records(dir: &str, files: &[String], names: &Value) -> Vec<Value> {
+    let mut sorted_files: Vec<&String> = files.iter().collect();
     sorted_files.sort();
+    let mut out = Vec::new();
     for fname in sorted_files {
+        if fname.starts_with('.') || fname.contains('/') {
+            continue;
+        }
         let ext = splitext_ext_lower(fname);
         if ext != ".webm" && ext != ".mp4" {
             continue;
         }
-        let path = format!("{sm_dir}/{fname}");
-        if seen.contains(&path) {
-            continue;
-        }
-        seen.push(path.clone());
         // Fix #3: id from the STEM (without the extension) — in Python
         // `fn.split("_", 1)[0]` of a name without «_» captured «.webm».
         let stem = &fname[..fname.len() - ext.len()];
@@ -436,20 +459,107 @@ pub fn scan_movies(
         let mut m = Map::new();
         m.insert("id".into(), Value::from(cid));
         m.insert("name".into(), Value::from(nice));
-        m.insert("path".into(), Value::from(path));
+        m.insert("path".into(), Value::from(format!("{dir}/{fname}")));
         m.insert("builtin".into(), Value::from(false));
-        result.push(Value::Object(m));
+        out.push(Value::Object(m));
     }
+    out
+}
 
-    // Custom clips — the third source, as in Steam itself.
-    for rec in custom_movie_records(root, custom_files) {
-        let path = rec["path"].as_str().unwrap_or_default().to_string();
-        if !seen.contains(&path) {
-            seen.push(path);
-            result.push(rec);
+// ── Points Shop clips Steam has not downloaded ─────────────────────────
+//
+// WHY. Steam keeps a bought startup movie on disk only after it was picked
+// once in «Customization → Startup Movie» (`sp.js` `DownloadMovie` →
+// `config/communityitemscache/startupmovies/<id>_<hash>.webm`). On a fresh
+// Steam install the folder does not exist at all, while `GetStartupMovies`
+// in `localconfig.vdf` still lists every owned clip with its CDN address
+// (`movie_webm`, `movie_webm_local_path` empty). The scan used to look at the
+// folder only, so after a reinstall the bought clips silently vanished from
+// the showcase (27.11.2026: 7 built-in clips, the two owned ones missing).
+// Now Rexon downloads such clips into its own folder and shows them as
+// Points Shop clips. Steam's own folder is never written.
+
+/// Rexon's copies of Points Shop clips, relative to `$XDG_DATA_HOME`. Data,
+/// not cache: a chosen startup movie must survive a cache cleanup.
+pub const SHOP_MOVIES_SUBDIR: &str = "rexon/steam-shop-movies";
+
+/// Rexon's folder of Points Shop clips Steam has not downloaded.
+pub fn shop_movies_dir(xdg_data_home: Option<&str>, home: &str) -> String {
+    let base = match xdg_data_home {
+        Some(x) if !x.is_empty() => x.trim_end_matches('/').to_string(),
+        _ => format!("{home}/.local/share"),
+    };
+    format!("{base}/{SHOP_MOVIES_SUBDIR}")
+}
+
+/// The CDN asset of an owned clip: `movie_webm`, otherwise `movie_mp4`.
+fn shop_movie_asset(item: &Value) -> &str {
+    for key in ["movie_webm", "movie_mp4"] {
+        if let Some(v) = item.get(key).and_then(Value::as_str) {
+            if !v.trim().is_empty() {
+                return v.trim();
+            }
         }
     }
-    result
+    ""
+}
+
+/// File name of Rexon's copy: `<communityitemid>_<asset stem>.<ext>` — the
+/// same shape as Steam's download folder, so [`inventory_movie_records`] reads
+/// both. The extension is lowercased (Steam serves `….webM` too). `None` for
+/// an id that is not a number or an asset that is not a webm/mp4 file.
+pub fn shop_movie_file_name(cid: &str, asset: &str) -> Option<String> {
+    if cid.is_empty() || !cid.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let base = asset.rsplit('/').next().unwrap_or(asset);
+    let base = base.split(['?', '#']).next().unwrap_or(base);
+    let ext = splitext_ext_lower(base);
+    if ext != ".webm" && ext != ".mp4" {
+        return None;
+    }
+    let stem = &base[..base.len() - ext.len()];
+    if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return None;
+    }
+    Some(format!("{cid}_{stem}{ext}"))
+}
+
+/// Full download address of a CDN asset path from `GetStartupMovies`.
+pub fn shop_movie_url(asset: &str) -> String {
+    if asset.starts_with("https://") || asset.starts_with("http://") {
+        return asset.to_string();
+    }
+    format!(
+        "{}{}",
+        crate::steam_profile_items::COMMUNITY_IMG_BASE,
+        asset.trim_start_matches('/')
+    )
+}
+
+/// Owned clips that are on disk neither in Steam's download folder nor in
+/// Rexon's: `(address, destination)` pairs, sorted by id.
+///
+/// `items` — the result of [`parse_startup_movie_items`] (merged across
+/// users), `on_disk` — ids already found on disk.
+pub fn shop_movie_downloads(items: &Value, on_disk: &[String], shop_dir: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let Some(map) = items.as_object() else {
+        return out;
+    };
+    let mut ids: Vec<&String> = map.keys().collect();
+    ids.sort();
+    for cid in ids {
+        if on_disk.contains(cid) {
+            continue;
+        }
+        let asset = shop_movie_asset(&map[cid.as_str()]);
+        let Some(fname) = shop_movie_file_name(cid, asset) else {
+            continue;
+        };
+        out.push((shop_movie_url(asset), format!("{shop_dir}/{fname}")));
+    }
+    out
 }
 
 /// Steam custom clips: `<root>/config/uioverrides/movies/*.webm`.
@@ -3716,12 +3826,13 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             Vec::new()
         };
         let sm_dir = steam_inventory_dir(&root);
-        let (inventory, names) = if self.io.is_dir(&sm_dir) {
-            let inv = self.io.listdir(&sm_dir);
-            let nm = self.startup_movie_names(&root);
-            (inv, nm)
+        let inventory = if self.io.is_dir(&sm_dir) { self.io.listdir(&sm_dir) } else { Vec::new() };
+        let shop_dir = self.shop_movies_dir();
+        let shop = if self.io.is_dir(&shop_dir) { self.io.listdir(&shop_dir) } else { Vec::new() };
+        let names = if inventory.is_empty() && shop.is_empty() {
+            Value::Object(Map::new())
         } else {
-            (Vec::new(), Value::Object(Map::new()))
+            self.startup_movie_names(&root)
         };
         let custom_dir = steam_custom_movies_dir(&root);
         let custom = if self.io.is_dir(&custom_dir) {
@@ -3729,7 +3840,61 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         } else {
             Vec::new()
         };
-        scan_movies(&root, &builtin_present, &inventory, &names, &custom)
+        let mut out = scan_movies(&root, &builtin_present, &inventory, &names, &custom);
+        // Rexon's copies of owned clips Steam has not downloaded: only for an
+        // item the Steam profiles still list, and not when Steam has the same
+        // item on disk itself. They go before the custom clips — next to
+        // Steam's own Points Shop clips.
+        let at = out
+            .iter()
+            .position(|m| m.get("origin").is_some())
+            .unwrap_or(out.len());
+        let mut extra = Vec::new();
+        for rec in inventory_movie_records(&shop_dir, &shop, &names) {
+            let cid = rec["id"].as_str().unwrap_or_default();
+            let known = names.get(cid).is_some();
+            let dup = out.iter().chain(extra.iter()).any(|m: &Value| {
+                !m.get("builtin").is_some_and(truthy) && m["id"].as_str() == Some(cid)
+            });
+            if known && !dup {
+                extra.push(rec);
+            }
+        }
+        out.splice(at..at, extra);
+        out
+    }
+
+    /// Rexon's folder of Points Shop clips ([`shop_movies_dir`]).
+    pub fn shop_movies_dir(&mut self) -> String {
+        let x = self.io.env("XDG_DATA_HOME");
+        shop_movies_dir(if x.is_empty() { None } else { Some(&x) }, &self.home.clone())
+    }
+
+    /// Owned Points Shop clips that are not on disk yet — what the tab
+    /// downloads in the background ([`shop_movie_downloads`]). Empty without
+    /// Steam.
+    pub fn shop_movie_downloads(&mut self) -> Vec<(String, String)> {
+        let Some(root) = self.steam_root() else {
+            return Vec::new();
+        };
+        let items = self.startup_movie_items(&root);
+        if items.as_object().is_none_or(|m| m.is_empty()) {
+            return Vec::new();
+        }
+        let empty = Value::Object(Map::new());
+        let mut on_disk: Vec<String> = Vec::new();
+        let shop_dir = self.shop_movies_dir();
+        for dir in [steam_inventory_dir(&root), shop_dir.clone()] {
+            if self.io.is_dir(&dir) {
+                let files = self.io.listdir(&dir);
+                for rec in inventory_movie_records(&dir, &files, &empty) {
+                    if let Some(id) = rec["id"].as_str() {
+                        on_disk.push(id.to_string());
+                    }
+                }
+            }
+        }
+        shop_movie_downloads(&items, &on_disk, &shop_dir)
     }
 
     /// Supplement the scan records with item metadata — port of `_enrich_movies`.
@@ -3983,7 +4148,9 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     pub fn migration_candidate(&mut self) -> Option<String> {
         let current = self.load_config().get("path").and_then(Value::as_str).unwrap_or("").to_string();
         let exists = !current.is_empty() && self.io.is_file(&current);
-        let dirs = self.own_movie_dirs();
+        let mut dirs = self.own_movie_dirs();
+        // A Points Shop copy is ours too: it must not be copied once more.
+        dirs.push(self.shop_movies_dir());
         let root = self.steam_root();
         needs_migration(&current, exists, &dirs, root.as_deref()).then_some(current)
     }
