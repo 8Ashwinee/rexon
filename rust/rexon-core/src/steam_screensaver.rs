@@ -119,7 +119,7 @@ impl Default for Options {
             game_art: true,
             screenshots: true,
             clock: true,
-            interval_s: 9,
+            interval_s: STEAM_SLIDESHOW_INTERVAL_S,
             max_games: 16,
             max_screenshots: 16,
         }
@@ -459,6 +459,12 @@ pub struct Plan {
     pub manifest: Value,
 }
 
+/// Logo files of the games the «Logos of your games» mode bounces through, in
+/// order: the list the page gets as `logos` and the live preview shows.
+pub fn bounce_game_logos<'a>(games: &'a [GameArt], opts: &Options) -> Vec<&'a str> {
+    games.iter().take(opts.max_games).filter_map(|g| g.art.logo.as_deref()).collect()
+}
+
 /// Build the plan from what was found. Frames are interleaved: game art,
 /// screenshot, game art… — until one runs out, then the rest of the other.
 pub fn build_plan(games: &[GameArt], shots: &[ShotFile], opts: &Options, locale: &str) -> Plan {
@@ -480,13 +486,11 @@ pub fn build_plan(games: &[GameArt], shots: &[ShotFile], opts: &Options, locale:
         name
     };
 
+    let logos: Vec<String> =
+        bounce_game_logos(games, opts).into_iter().map(|p| add(&mut copies, Path::new(p), Fit::Logo)).collect();
     let mut art_slides = Vec::new();
-    let mut logos = Vec::new();
     for g in games.iter().take(opts.max_games) {
         let logo = g.art.logo.as_ref().map(|p| add(&mut copies, Path::new(p), Fit::Logo));
-        if let Some(l) = &logo {
-            logos.push(l.clone());
-        }
         if !opts.game_art {
             continue;
         }
@@ -1056,17 +1060,23 @@ pub fn status_text(statuses: &[Status]) -> String {
     if statuses.is_empty() {
         return tr("Steam was not found on this computer — install Steam and start it once.");
     }
+    // Steam holds one Rexon screensaver at a time: say which one it is.
     if let Some(st) = statuses.iter().find(|s| s.installed) {
-        return if st.slides == 0 {
-            tr("✅ Installed. No pictures were found, so the bouncing logo is shown.")
-        } else {
-            ntr("✅ Installed — %n picture.", "✅ Installed — %n pictures.", st.slides as u64)
+        return match (st.options.mode, st.slides) {
+            (Mode::Bounce, _) => tr("✅ Installed in Steam: the Rexon bouncing logo."),
+            (Mode::Slideshow, 0) => tr("✅ Installed in Steam: the slideshow with your settings. \
+                                        No pictures were found, so it shows the bouncing logo."),
+            (Mode::Slideshow, n) => ntr(
+                "✅ Installed in Steam: the slideshow with your settings — %n picture.",
+                "✅ Installed in Steam: the slideshow with your settings — %n pictures.",
+                n as u64,
+            ),
         };
     }
     if statuses.iter().any(|s| s.foreign) {
         return tr("Steam already has another screensaver called «Rexon». Rexon did not make it and leaves it alone.");
     }
-    tr("⚪ Not installed yet.")
+    tr("⚪ No Rexon screensaver is installed in Steam yet.")
 }
 
 /// What of the found will go into the slideshow: (frames with game art, screenshots).
@@ -1147,9 +1157,17 @@ pub const STEAM_BOUNCING_ID: &str = "steam-bouncinglogo";
 pub const STEAM_BUILTIN_PREFIX: &str = "steam-";
 /// Prefix of the user screensaver ids (`uioverrides`).
 pub const STEAM_USER_PREFIX: &str = "uioverride-";
-/// Keys of the Rexon cards.
-pub const REXON_SLIDESHOW_KEY: &str = "rexon:slideshow";
+/// Key of the Rexon card. The Rexon slideshow has no card of its own: it shows
+/// the same pictures as the Steam game slideshow, so its settings are the extra
+/// settings of that card (see [`install_plan`]).
 pub const REXON_BOUNCE_KEY: &str = "rexon:bounce";
+
+/// How the built-in Steam game slideshow behaves, as read from the installed
+/// Steam client (steamui, client of 11.2026): the next picture every 20 s, a
+/// clock at the top (taking turns with the account name), art of the recent
+/// games and the latest screenshots. Steam has no setting for the speed or the
+/// clock; art and screenshots can be switched in its own settings.
+pub const STEAM_SLIDESHOW_INTERVAL_S: u32 = 20;
 
 /// Snapshot size of a screensaver page (16:9, enough for the large card).
 pub const SNAPSHOT_SIZE: (u32, u32) = (640, 360);
@@ -1199,8 +1217,11 @@ pub struct Entry {
     pub page: String,
     /// Steam shows this screensaver now (read from the Steam settings).
     pub current: bool,
-    /// The Rexon mode the installed Rexon screensaver is built with.
+    /// The Rexon mode the installed Rexon screensaver is built with. On the
+    /// Steam game slideshow card: the Rexon copy with extra settings is installed.
     pub installed: bool,
+    /// Steam game slideshow card only: Steam shows the Rexon copy now.
+    pub copy_current: bool,
     /// Second line on the card: «Selected in Steam» / «Installed».
     pub state: String,
 }
@@ -1400,25 +1421,34 @@ pub fn catalog(root: Option<&Path>, steam_lang: &str, installed: Option<&Status>
     });
     let ours_current = our_id.is_some() && current == our_id;
 
+    let installed_mode = ours_installed.map(|s| s.options.mode);
     let mut out = Vec::new();
-    for c in mode_choices() {
-        let mode = if c.key == "bounce" { Mode::Bounce } else { Mode::Slideshow };
-        let is_installed = ours_installed.is_some_and(|s| s.options.mode == mode);
-        let is_current = is_installed && ours_current;
-        out.push(Entry {
-            key: format!("rexon:{}", c.key),
-            origin: Origin::Rexon,
-            preview: if mode == Mode::Bounce { PreviewKind::Bounce } else { PreviewKind::Slideshow },
-            title: c.label,
-            badge: origin_badge(Origin::Rexon),
-            page: String::new(),
-            current: is_current,
-            installed: is_installed,
-            state: state_text(is_current, is_installed),
-        });
-    }
+    // One Rexon card: the bouncing logo. The Rexon slideshow lives on the Steam
+    // game slideshow card.
+    let bounce_installed = installed_mode == Some(Mode::Bounce);
+    let bounce_current = bounce_installed && ours_current;
+    out.push(Entry {
+        key: REXON_BOUNCE_KEY.into(),
+        origin: Origin::Rexon,
+        preview: PreviewKind::Bounce,
+        title: tr("Bouncing logo"),
+        badge: origin_badge(Origin::Rexon),
+        page: String::new(),
+        current: bounce_current,
+        installed: bounce_installed,
+        copy_current: false,
+        state: state_text(bounce_current, bounce_installed),
+    });
     for (id, origin, preview, page) in steam {
         let is_current = current.as_deref() == Some(id.as_str());
+        let slideshow = id == STEAM_SLIDESHOW_ID;
+        let copy_installed = slideshow && installed_mode == Some(Mode::Slideshow);
+        let copy_current = copy_installed && ours_current;
+        let state = if copy_installed && !is_current {
+            copy_state_text(copy_current)
+        } else {
+            state_text(is_current, false)
+        };
         out.push(Entry {
             title: steam_title(&id, &names),
             badge: origin_badge(origin),
@@ -1427,8 +1457,9 @@ pub fn catalog(root: Option<&Path>, steam_lang: &str, installed: Option<&Status>
             preview,
             page,
             current: is_current,
-            installed: false,
-            state: state_text(is_current, false),
+            installed: copy_installed,
+            copy_current,
+            state,
         });
     }
     out
@@ -1442,6 +1473,175 @@ fn state_text(current: bool, installed: bool) -> String {
     } else {
         String::new()
     }
+}
+
+/// Second line of the Steam game slideshow card while the Rexon copy is installed.
+fn copy_state_text(current: bool) -> String {
+    if current {
+        tr("✅ Rexon copy selected in Steam")
+    } else {
+        tr("Rexon copy installed in Steam")
+    }
+}
+
+/// The settings of the built-in Steam game slideshow in Rexon terms: with them
+/// Rexon has nothing to add, and Steam shows its own slideshow.
+pub fn steam_slideshow_options() -> Options {
+    Options {
+        mode: Mode::Slideshow,
+        game_art: true,
+        screenshots: true,
+        clock: true,
+        interval_s: STEAM_SLIDESHOW_INTERVAL_S,
+        ..Options::default()
+    }
+}
+
+/// The slideshow settings differ from what Steam shows itself: only then is a
+/// Rexon copy of the slideshow worth installing.
+pub fn slideshow_extras(opts: &Options) -> bool {
+    let steam = steam_slideshow_options();
+    opts.clock != steam.clock
+        || opts.interval_s != steam.interval_s
+        || opts.game_art != steam.game_art
+        || opts.screenshots != steam.screenshots
+}
+
+/// The settings a card starts with: those of the installed Rexon screensaver
+/// when it is of the same mode, otherwise Steam's own.
+pub fn card_options(mode: Mode, installed: Option<&Options>) -> Options {
+    installed
+        .filter(|o| o.mode == mode)
+        .cloned()
+        .unwrap_or(Options { mode, ..steam_slideshow_options() })
+}
+
+/// What the install button of the large card does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InstallAction {
+    /// Nothing to install: no button.
+    None,
+    /// No Rexon screensaver in Steam yet.
+    Install,
+    /// The Rexon screensaver of this card is in Steam: rebuild it.
+    Update,
+    /// The other Rexon screensaver is in Steam: this one takes its place.
+    Replace,
+}
+
+/// The buttons and lines of the large card for the current settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InstallPlan {
+    pub action: InstallAction,
+    /// Steam game slideshow card: the settings differ from Steam's own.
+    pub extras: bool,
+    /// Caption of the install button (empty — no button).
+    pub button: String,
+    /// Caption of the remove button (empty — no button).
+    pub remove: String,
+    /// Explanation under the title (empty — the card's own `hint`).
+    pub hint: String,
+    /// Line under the buttons: what pressing will replace, or that the
+    /// settings are not applied yet.
+    pub note: String,
+}
+
+/// Decide what the large card offers. `installed` — the settings of the Rexon
+/// screensaver now in Steam (None — there is none), `our_name` — how the Steam
+/// list names it. Only the Rexon card and the Steam game slideshow card can
+/// install anything.
+///
+/// Steam holds ONE Rexon screensaver (one folder): installing the other mode
+/// replaces it, and the plan says so on the button and in the note.
+pub fn install_plan(entry: &Entry, opts: &Options, installed: Option<&Options>, our_name: &str) -> InstallPlan {
+    let mode = match entry.key.as_str() {
+        REXON_BOUNCE_KEY => Mode::Bounce,
+        STEAM_SLIDESHOW_ID => Mode::Slideshow,
+        _ => {
+            return InstallPlan {
+                action: InstallAction::None,
+                extras: false,
+                button: String::new(),
+                remove: String::new(),
+                hint: String::new(),
+                note: String::new(),
+            }
+        }
+    };
+    let extras = mode == Mode::Slideshow && slideshow_extras(opts);
+    let installed_mode = installed.map(|o| o.mode);
+    let action = match installed_mode {
+        _ if mode == Mode::Slideshow && !extras => InstallAction::None,
+        None => InstallAction::Install,
+        Some(m) if m == mode => InstallAction::Update,
+        Some(_) => InstallAction::Replace,
+    };
+    let button = match (action, mode) {
+        (InstallAction::None, _) => String::new(),
+        (InstallAction::Install, Mode::Slideshow) => tr("Install with Settings"),
+        (InstallAction::Install, Mode::Bounce) => tr("Install Screensaver"),
+        (InstallAction::Update, _) => tr("Update Screensaver"),
+        (InstallAction::Replace, _) => tr("Replace Screensaver"),
+    };
+    let remove = match (installed_mode == Some(mode), mode) {
+        (false, _) => String::new(),
+        (true, Mode::Slideshow) => tr("Remove Rexon Copy"),
+        (true, Mode::Bounce) => tr("Remove"),
+    };
+    let changed = installed.is_some_and(|o| o.mode == mode && o.to_ui() != opts.to_ui());
+    let note = match action {
+        InstallAction::Replace if mode == Mode::Slideshow => tr(
+            "Steam holds one Rexon screensaver at a time: installing replaces the Rexon bouncing logo.",
+        ),
+        InstallAction::Replace => tr(
+            "Steam holds one Rexon screensaver at a time: installing replaces your slideshow with extra settings.",
+        ),
+        InstallAction::Update if changed => tr("Press «Update Screensaver» to apply the changes."),
+        _ => String::new(),
+    };
+    let hint = match mode {
+        Mode::Bounce => {
+            let mode_hint = tr("A logo floats across the screen and bounces off the edges.");
+            if action == InstallAction::Replace {
+                format!("{mode_hint} {}", tr("Press «Replace Screensaver» — Rexon puts it into Steam."))
+            } else {
+                rexon_card_hint(&mode_hint, our_name, entry.current, entry.installed)
+            }
+        }
+        Mode::Slideshow => {
+            let copy_installed = installed_mode == Some(Mode::Slideshow);
+            if !extras {
+                let mut h = steam_choice_hint(&entry.title, entry.current);
+                h.push(' ');
+                h.push_str(&if copy_installed {
+                    tr("Your Rexon copy with extra settings is still in Steam — remove it if you no longer need it.")
+                } else {
+                    tr("Want a different speed or no clock? Change the extra settings below — Rexon then makes \
+                        its own copy of this slideshow for Steam.")
+                });
+                h
+            } else if !copy_installed {
+                // TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
+                trf(
+                    "Steam's own slideshow can't do these extra settings, so Rexon puts its own copy into Steam. \
+                     After installing, choose «%1» in Steam.",
+                    &[&our_name],
+                )
+            } else if entry.copy_current {
+                tr("Steam is showing the Rexon copy with your settings now.")
+            } else {
+                // TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
+                trf("The Rexon copy with your settings is installed — choose «%1» in Steam to see it there.", &[&our_name])
+            }
+        }
+    };
+    InstallPlan { action, extras, button, remove, hint, note }
+}
+
+/// Refusal to install the slideshow with Steam's own settings: Steam shows it itself.
+pub fn nothing_to_install() -> String {
+    tr("These are the settings of Steam's own slideshow — there is nothing to install. Choose it in Steam.")
 }
 
 /// The explanation under the large card of a screensaver Steam shows itself:
@@ -1601,15 +1801,278 @@ pub fn take_snapshot(browser: (&str, &str), page: &Path, out: &Path) -> Result<(
     result
 }
 
-/// The Rexon logo as a file in the cache (for the live preview of the bouncing logo).
-pub fn logo_file(cache: &Path) -> Option<PathBuf> {
-    let path = cache.join(REXON_LOGO_NAME);
-    let same = std::fs::metadata(&path).is_ok_and(|m| m.len() == REXON_LOGO_PNG.len() as u64);
-    if !same {
-        std::fs::create_dir_all(cache).ok()?;
-        std::fs::write(&path, REXON_LOGO_PNG).ok()?;
+// ── Live previews of the bouncing logos ─────────────────────────────────
+//
+// The card and the large card draw a bouncing logo live in the markup
+// (`SteamScreensaverSection.qml`, `BounceLogo`). What it looks like and how it
+// moves is decided here, from the same source the full-screen page uses, so
+// the preview behaves as the screensaver itself: the same speed, size and the
+// same change of look on every hit of an edge.
+
+/// Tints of the bouncing Rexon logo: `hue-rotate` degrees, one step per hit of
+/// an edge. The page (`data/steam-screensaver/screensaver.js`, `HUES`) has the
+/// same list — the test `bounce_constants_match_the_page` keeps them equal.
+pub const BOUNCE_HUES: [u16; 6] = [0, 70, 150, 205, 265, 320];
+/// Seconds the Rexon logo takes to cross the shorter side of the screen.
+pub const BOUNCE_TRAVEL_S: f64 = 12.0;
+/// Side of the box the Rexon logo fits into, as a share of the shorter side.
+pub const BOUNCE_LOGO_BOX: f64 = 0.26;
+/// Box of a game logo in the «Logos of your games» mode, as a share of the
+/// shorter side, and how far past that box the page lets the logo grow (game
+/// logos are wide and thin). The page has the same numbers — the test
+/// `bounce_constants_match_the_page` keeps them equal.
+pub const BOUNCE_GAME_LOGO_BOX: f64 = 0.34;
+pub const BOUNCE_GAME_LOGO_ZOOM: f64 = 1.4;
+/// Size of a tinted copy of the Rexon logo: enough for the large card on HiDPI.
+const BOUNCE_FRAME_PX: u32 = 256;
+
+/// The Steam bouncing logo folder inside the Steam root.
+const STEAM_BOUNCING_DIR: &str = "steamui/screensavers/bouncinglogo";
+/// The shorter side of the Steam Deck screen: the Steam page sizes its logo in
+/// pixels, the preview turns that into a share of the shorter side.
+const STEAM_REFERENCE_SHORT_SIDE: f64 = 800.0;
+/// What the Steam page uses when its files say nothing else.
+const STEAM_BOUNCE_TRAVEL_S: f64 = 10.0;
+const STEAM_BOUNCE_LOGO_W: f64 = 199.0;
+const STEAM_BOUNCE_LOGO_ASPECT: f64 = 199.0 / 60.0;
+
+/// How a live preview draws a bouncing logo.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BounceLook {
+    /// File addresses of the logo in each look it takes, in order: after every
+    /// hit of an edge the next one is shown.
+    pub frames: Vec<String>,
+    /// Seconds to cross the shorter side.
+    pub travel_s: f64,
+    /// The seconds are counted over the free span (the side minus the logo),
+    /// not over the whole side.
+    pub travel_over_free: bool,
+    /// Side of the box the logo fits into, as a share of the shorter side.
+    pub box_share: f64,
+    /// Width to height of the logo: it bounces with its own edges, not the box's.
+    pub aspect: f64,
+    /// Width to height of each look when they differ (game logos), in the order
+    /// of `frames`; empty — every look has `aspect`.
+    pub aspects: Vec<f64>,
+    /// Flies at exactly 45°; otherwise at a random angle between 30° and 60°.
+    pub diagonal: bool,
+    /// Starts with a random look instead of the first one.
+    pub random_first: bool,
+}
+
+/// CSS `hue-rotate(deg)` as the 3×3 matrix of the Filter Effects spec, applied
+/// to 8-bit sRGB values (as Chromium does for the CSS shorthand).
+fn hue_rotate(px: &mut image::RgbaImage, deg: f64) {
+    let (s, c) = deg.to_radians().sin_cos();
+    let m = [
+        [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928],
+        [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283],
+        [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072],
+    ];
+    for p in px.pixels_mut() {
+        let [r, g, b, _] = p.0;
+        let v = [f64::from(r), f64::from(g), f64::from(b)];
+        for (i, row) in m.iter().enumerate() {
+            p.0[i] = (row[0] * v[0] + row[1] * v[1] + row[2] * v[2]).round().clamp(0.0, 255.0) as u8;
+        }
     }
-    Some(path)
+}
+
+/// A short stamp of `bytes` for content-addressed cache names.
+fn stamp(bytes: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// The bouncing Rexon logo for the live preview: the logo tinted with each of
+/// [`BOUNCE_HUES`], as the page tints it, put into the cache once.
+pub fn rexon_bounce_look(cache: &Path) -> Option<BounceLook> {
+    let dir = cache.join("bounce");
+    let tag = stamp(REXON_LOGO_PNG);
+    let mut frames = Vec::new();
+    let mut base: Option<image::RgbaImage> = None;
+    for deg in BOUNCE_HUES {
+        let path = dir.join(format!("rexon-{tag}-{deg}.png"));
+        if !path.is_file() {
+            if base.is_none() {
+                let img = image::load_from_memory(REXON_LOGO_PNG).ok()?;
+                base = Some(img.resize(BOUNCE_FRAME_PX, BOUNCE_FRAME_PX, image::imageops::FilterType::Triangle).to_rgba8());
+            }
+            let mut px = base.clone()?;
+            if deg != 0 {
+                hue_rotate(&mut px, f64::from(deg));
+            }
+            std::fs::create_dir_all(&dir).ok()?;
+            let tmp = path.with_extension("png.new");
+            px.save_with_format(&tmp, image::ImageFormat::Png).ok()?;
+            std::fs::rename(&tmp, &path).ok()?;
+        }
+        frames.push(path.display().to_string());
+    }
+    let (w, h) = image::ImageReader::new(std::io::Cursor::new(REXON_LOGO_PNG))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    Some(BounceLook {
+        frames,
+        travel_s: BOUNCE_TRAVEL_S,
+        travel_over_free: false,
+        box_share: BOUNCE_LOGO_BOX,
+        aspect: f64::from(w) / f64::from(h.max(1)),
+        aspects: Vec::new(),
+        diagonal: false,
+        random_first: false,
+    })
+}
+
+/// The live preview of the «Logos of your games» mode: the same game logos the
+/// page bounces through ([`bounce_game_logos`]), one per hit of an edge,
+/// starting with a random one, sized like the page sizes them. A logo that does
+/// not open is left out, as the page drops it. `None` — no game logo at all:
+/// the page then shows the Rexon logo, and so does the preview.
+pub fn games_bounce_look(games: &[GameArt], opts: &Options) -> Option<BounceLook> {
+    let (frames, aspects): (Vec<String>, Vec<f64>) = bounce_game_logos(games, opts)
+        .into_iter()
+        .filter_map(|p| {
+            let (w, h) = image::image_dimensions(p).ok()?;
+            (w > 0 && h > 0).then(|| (p.to_string(), f64::from(w) / f64::from(h)))
+        })
+        .unzip();
+    let aspect = *aspects.first()?;
+    Some(BounceLook {
+        frames,
+        travel_s: BOUNCE_TRAVEL_S,
+        travel_over_free: false,
+        box_share: BOUNCE_GAME_LOGO_BOX * BOUNCE_GAME_LOGO_ZOOM,
+        aspect,
+        aspects,
+        diagonal: false,
+        random_first: true,
+    })
+}
+
+/// The live preview of the Rexon «Bouncing logo» card for the logo choice on
+/// screen: the game logos when they are chosen and found, otherwise the Rexon
+/// logo — what the full-screen page and the installed screensaver show.
+pub fn rexon_card_bounce_look(logo: LogoChoice, games: &[GameArt], opts: &Options, cache: &Path) -> Option<BounceLook> {
+    match logo {
+        LogoChoice::Games => games_bounce_look(games, opts).or_else(|| rexon_bounce_look(cache)),
+        LogoChoice::Rexon => rexon_bounce_look(cache),
+    }
+}
+
+/// The `<svg …id="logo"…>…</svg>` element of a page.
+fn logo_svg(html: &str) -> Option<&str> {
+    let mut from = 0;
+    while let Some(i) = html[from..].find("<svg") {
+        let start = from + i;
+        let tag_end = start + html[start..].find('>')?;
+        let tag = &html[start..tag_end];
+        if tag.contains("id=\"logo\"") || tag.contains("id='logo'") {
+            let end = start + html[start..].find("</svg>")? + "</svg>".len();
+            return Some(&html[start..end]);
+        }
+        from = tag_end;
+    }
+    None
+}
+
+/// Width to height from the `viewBox` of an `<svg>` element.
+fn svg_aspect(svg: &str) -> Option<f64> {
+    let tag = &svg[..svg.find('>')?];
+    let rest = &tag[tag.find("viewBox=")? + "viewBox=".len()..];
+    let quote = rest.chars().next()?;
+    let body = &rest[1..rest[1..].find(quote)? + 1];
+    let v: Vec<f64> = body.split([' ', ',']).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
+    (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0).then(|| v[2] / v[3])
+}
+
+/// The `#rgb`/`#rrggbb` strings of the array `const <name> = [ … ]` in a script.
+fn js_colors(js: &str, name: &str) -> Vec<String> {
+    let Some(i) = js.find(&format!("{name} =")) else { return Vec::new() };
+    let rest = &js[i..];
+    let (Some(open), Some(close)) = (rest.find('['), rest.find(']')) else { return Vec::new() };
+    if close < open {
+        return Vec::new();
+    }
+    rest[open + 1..close]
+        .split(',')
+        .map(|s| s.trim().trim_matches(|c| c == '\'' || c == '"').to_string())
+        .filter(|s| {
+            let hex = s.strip_prefix('#').unwrap_or("");
+            (hex.len() == 3 || hex.len() == 6) && hex.chars().all(|c| c.is_ascii_hexdigit())
+        })
+        .collect()
+}
+
+/// The number of `const <name> = <number>;` in a script.
+fn js_number(js: &str, name: &str) -> Option<f64> {
+    let rest = &js[js.find(&format!("{name} ="))? + name.len() + 2..];
+    let end = rest.find(';')?;
+    rest[..end].trim().parse().ok().filter(|v: &f64| *v > 0.0)
+}
+
+/// The `width: <n>px` of the `.logo` rule of a style sheet.
+fn css_logo_width(css: &str) -> Option<f64> {
+    let rule = &css[css.find(".logo")?..];
+    let body = &rule[rule.find('{')? + 1..rule.find('}')?];
+    body.split(';').find_map(|d| {
+        let (k, v) = d.split_once(':')?;
+        (k.trim() == "width").then(|| v.trim().trim_end_matches("px").trim().parse().ok())?
+    })
+}
+
+/// The built-in Steam bouncing logo for the live preview, read from the
+/// installed Steam (Rexon ships no Steam logo): the logo of its page in each
+/// of the page's colours, its speed and size. The copies go to the person's
+/// cache, like the page snapshots. `None` — the page is not there or has no
+/// logo; the card then keeps its snapshot.
+pub fn steam_bounce_look(root: &Path, cache: &Path) -> Option<BounceLook> {
+    let dir = root.join(STEAM_BOUNCING_DIR);
+    let html = std::fs::read_to_string(dir.join("index.html")).ok()?;
+    let svg = logo_svg(&html)?;
+    let js = std::fs::read_to_string(dir.join("main.js")).unwrap_or_default();
+    let css = std::fs::read_to_string(dir.join("main.css")).unwrap_or_default();
+    let mut colors = js_colors(&js, "COLORS");
+    if colors.is_empty() {
+        colors.push("#FFFFFF".into());
+    }
+    let out = cache.join("bounce");
+    let mut frames = Vec::new();
+    for color in &colors {
+        let body = svg.replace("currentColor", color);
+        let path = out.join(format!("steam-{}.svg", stamp(body.as_bytes())));
+        if !path.is_file() {
+            std::fs::create_dir_all(&out).ok()?;
+            std::fs::write(&path, &body).ok()?;
+        }
+        frames.push(path.display().to_string());
+    }
+    let width = css_logo_width(&css).unwrap_or(STEAM_BOUNCE_LOGO_W);
+    Some(BounceLook {
+        frames,
+        travel_s: js_number(&js, "TRAVEL_TIME_SEC").unwrap_or(STEAM_BOUNCE_TRAVEL_S),
+        travel_over_free: true,
+        box_share: (width / STEAM_REFERENCE_SHORT_SIDE).clamp(0.05, 0.9),
+        aspect: svg_aspect(svg).unwrap_or(STEAM_BOUNCE_LOGO_ASPECT),
+        aspects: Vec::new(),
+        diagonal: true,
+        random_first: true,
+    })
+}
+
+/// The live preview of a card, if it has one: the Rexon «Bouncing logo» mode
+/// and the built-in Steam bouncing logo.
+pub fn bounce_look(entry: &Entry, root: Option<&Path>, cache: &Path) -> Option<BounceLook> {
+    match entry.preview {
+        PreviewKind::Bounce => rexon_bounce_look(cache),
+        PreviewKind::Html if entry.key == STEAM_BOUNCING_ID => steam_bounce_look(root?, cache),
+        _ => None,
+    }
 }
 
 /// Pictures a slideshow card can show large: game art first, then screenshots.
@@ -2011,7 +2474,9 @@ mod tests {
         let foreign = status_text(&[st(false, true, 0)]);
         let empty = status_text(&[st(true, false, 0)]);
         let full = status_text(&[st(false, true, 0), st(true, false, 7)]);
-        let all = [&none, &fresh, &foreign, &empty, &full];
+        // The line names which Rexon screensaver is installed.
+        let bounce = status_text(&[Status { options: Options { mode: Mode::Bounce, ..Options::default() }, ..st(true, false, 7) }]);
+        let all = [&none, &fresh, &foreign, &empty, &full, &bounce];
         for (i, a) in all.iter().enumerate() {
             for b in &all[i + 1..] {
                 assert_ne!(a, b);
@@ -2085,9 +2550,9 @@ mod tests {
     fn catalog_without_steam_has_only_rexon_modes() {
         let c = catalog(None, "english", None);
         let keys: Vec<&str> = c.iter().map(|e| e.key.as_str()).collect();
-        assert_eq!(keys, [REXON_SLIDESHOW_KEY, REXON_BOUNCE_KEY]);
+        assert_eq!(keys, [REXON_BOUNCE_KEY]);
         assert!(c.iter().all(|e| e.origin == Origin::Rexon && !e.current && !e.installed && e.page.is_empty()));
-        assert_eq!(c[1].preview, PreviewKind::Bounce);
+        assert_eq!(c[0].preview, PreviewKind::Bounce);
     }
 
     #[test]
@@ -2097,10 +2562,10 @@ mod tests {
         fake_client(&root, Some("steam-bouncinglogo"));
         let c = catalog(Some(&root), "english", None);
         let keys: Vec<&str> = c.iter().map(|e| e.key.as_str()).collect();
-        assert_eq!(
-            keys,
-            [REXON_SLIDESHOW_KEY, REXON_BOUNCE_KEY, STEAM_SLIDESHOW_ID, STEAM_BOUNCING_ID, "uioverride-Night+Sky"]
-        );
+        assert_eq!(keys, [REXON_BOUNCE_KEY, STEAM_SLIDESHOW_ID, STEAM_BOUNCING_ID, "uioverride-Night+Sky"]);
+        // One slideshow card: the Rexon slideshow showed the same pictures and
+        // is now the extra settings of the Steam card.
+        assert_eq!(c.iter().filter(|e| e.preview == PreviewKind::Slideshow).count(), 1);
         let by = |k: &str| c.iter().find(|e| e.key == k).unwrap().clone();
         assert_eq!(by(STEAM_SLIDESHOW_ID).title, "Game Slideshow");
         assert_eq!(by(STEAM_BOUNCING_ID).title, "Bouncing Logo");
@@ -2135,10 +2600,137 @@ mod tests {
         assert!(c.iter().all(|e| e.key != STEAM_ID), "our folder is the Rexon card, not a user card");
         let bounce = c.iter().find(|e| e.key == REXON_BOUNCE_KEY).unwrap();
         assert!(bounce.installed && bounce.current && !bounce.state.is_empty());
-        let slides = c.iter().find(|e| e.key == REXON_SLIDESHOW_KEY).unwrap();
-        assert!(!slides.installed && !slides.current && slides.state.is_empty());
+        let slides = c.iter().find(|e| e.key == STEAM_SLIDESHOW_ID).unwrap();
+        assert!(!slides.installed && !slides.current && !slides.copy_current && slides.state.is_empty());
         assert_eq!(c.iter().filter(|e| e.current).count(), 1);
+
+        // The slideshow with extra settings replaces the bouncing logo (one
+        // folder) and is marked on the Steam game slideshow card.
+        let extra = Options { clock: false, ..steam_slideshow_options() };
+        install(&root, &extra, "english", "en").unwrap();
+        let st = status(&root);
+        assert_eq!(st.options.mode, Mode::Slideshow);
+        let c = catalog(Some(&root), "english", Some(&st));
+        let bounce = c.iter().find(|e| e.key == REXON_BOUNCE_KEY).unwrap();
+        assert!(!bounce.installed && !bounce.current);
+        let slides = c.iter().find(|e| e.key == STEAM_SLIDESHOW_ID).unwrap();
+        assert!(slides.installed && slides.copy_current && !slides.current, "{slides:?}");
+        assert!(!slides.state.is_empty() && slides.state != state_text(true, false));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn steam_slideshow_settings_need_no_rexon_copy() {
+        let steam = steam_slideshow_options();
+        assert_eq!(steam.interval_s, STEAM_SLIDESHOW_INTERVAL_S);
+        assert!(steam.clock && steam.game_art && steam.screenshots);
+        assert!(!slideshow_extras(&steam));
+        assert!(!slideshow_extras(&Options::default()), "a fresh card starts as Steam's own slideshow");
+        // The logo choice and the limits are not slideshow extras.
+        assert!(!slideshow_extras(&Options { logo: LogoChoice::Games, max_games: 3, ..steam.clone() }));
+        for extra in [
+            Options { clock: false, ..steam.clone() },
+            Options { interval_s: 9, ..steam.clone() },
+            Options { game_art: false, ..steam.clone() },
+            Options { screenshots: false, ..steam.clone() },
+        ] {
+            assert!(slideshow_extras(&extra), "{extra:?}");
+        }
+    }
+
+    #[test]
+    fn card_options_take_the_installed_mode_only() {
+        let bounce = Options { mode: Mode::Bounce, clock: false, interval_s: 5, ..Options::default() };
+        assert_eq!(card_options(Mode::Slideshow, Some(&bounce)), steam_slideshow_options());
+        assert_eq!(card_options(Mode::Bounce, Some(&bounce)), bounce);
+        assert_eq!(card_options(Mode::Bounce, None).mode, Mode::Bounce);
+        assert_eq!(card_options(Mode::Slideshow, None), steam_slideshow_options());
+    }
+
+    fn card(key: &str) -> Entry {
+        Entry {
+            key: key.into(),
+            origin: if key == REXON_BOUNCE_KEY { Origin::Rexon } else { Origin::Steam },
+            preview: PreviewKind::Slideshow,
+            title: "Game Slideshow".into(),
+            badge: String::new(),
+            page: String::new(),
+            current: false,
+            installed: false,
+            copy_current: false,
+            state: String::new(),
+        }
+    }
+
+    #[test]
+    fn install_plan_installs_the_slideshow_only_with_extras() {
+        let slides = card(STEAM_SLIDESHOW_ID);
+        let steam = steam_slideshow_options();
+        let extra = Options { interval_s: 7, ..steam.clone() };
+        let bounce = Options { mode: Mode::Bounce, ..Options::default() };
+        let name = "rexon (User Created)";
+
+        // Steam's own settings: Rexon installs nothing.
+        let p = install_plan(&slides, &steam, None, name);
+        assert_eq!(p.action, InstallAction::None);
+        assert!(!p.extras && p.button.is_empty() && p.remove.is_empty() && p.note.is_empty());
+        assert!(p.hint.contains("Game Slideshow"), "{}", p.hint);
+        // …even when the bouncing logo is installed: it stays as it is.
+        assert_eq!(install_plan(&slides, &steam, Some(&bounce), name).action, InstallAction::None);
+
+        // An extra: install, and the hint names the screensaver to pick in Steam.
+        let p = install_plan(&slides, &extra, None, name);
+        assert_eq!(p.action, InstallAction::Install);
+        assert!(p.extras && !p.button.is_empty() && p.remove.is_empty() && p.note.is_empty());
+        assert!(p.hint.contains(name), "{}", p.hint);
+
+        // The copy is installed with the same settings: update, nothing pending.
+        let p = install_plan(&slides, &extra, Some(&extra), name);
+        assert_eq!(p.action, InstallAction::Update);
+        assert!(!p.remove.is_empty() && p.note.is_empty());
+        // …with other settings: the note asks to update.
+        let p = install_plan(&slides, &Options { clock: false, ..extra.clone() }, Some(&extra), name);
+        assert_eq!(p.action, InstallAction::Update);
+        assert!(!p.note.is_empty());
+        // Back to Steam's settings with the copy still in Steam: nothing to
+        // install, but it can be removed, and the hint says so.
+        let p = install_plan(&slides, &steam, Some(&extra), name);
+        assert_eq!(p.action, InstallAction::None);
+        assert!(!p.remove.is_empty() && p.button.is_empty());
+        assert_ne!(p.hint, install_plan(&slides, &steam, None, name).hint);
+
+        // The bouncing logo is in Steam: the slideshow replaces it, out loud.
+        let p = install_plan(&slides, &extra, Some(&bounce), name);
+        assert_eq!(p.action, InstallAction::Replace);
+        assert!(!p.note.is_empty() && p.remove.is_empty());
+        assert_ne!(p.button, install_plan(&slides, &extra, None, name).button);
+    }
+
+    #[test]
+    fn install_plan_of_the_bouncing_logo_and_other_cards() {
+        let b = card(REXON_BOUNCE_KEY);
+        let bounce = Options { mode: Mode::Bounce, ..Options::default() };
+        let slideshow = Options { clock: false, ..steam_slideshow_options() };
+        let name = "rexon (User Created)";
+        let p = install_plan(&b, &bounce, None, name);
+        assert_eq!(p.action, InstallAction::Install);
+        assert!(p.note.is_empty() && p.remove.is_empty() && !p.extras);
+        let p = install_plan(&b, &bounce, Some(&bounce), name);
+        assert_eq!(p.action, InstallAction::Update);
+        assert!(!p.remove.is_empty());
+        let p = install_plan(&b, &bounce, Some(&slideshow), name);
+        assert_eq!(p.action, InstallAction::Replace);
+        assert!(!p.note.is_empty() && p.remove.is_empty());
+        // The replace notes of the two cards name what they replace.
+        let s = install_plan(&card(STEAM_SLIDESHOW_ID), &slideshow, Some(&bounce), name);
+        assert_ne!(p.note, s.note);
+
+        // Steam's other screensavers: nothing to install or remove.
+        for key in [STEAM_BOUNCING_ID, "uioverride-Night+Sky"] {
+            let p = install_plan(&card(key), &slideshow, Some(&slideshow), name);
+            assert_eq!(p.action, InstallAction::None);
+            assert!(p.button.is_empty() && p.remove.is_empty() && p.hint.is_empty() && p.note.is_empty());
+        }
     }
 
     #[test]
@@ -2201,12 +2793,148 @@ mod tests {
         // Without Steam: a page without pictures (it falls back to the logo).
         let page = build_preview(None, &cache, &opts, "english", "en").unwrap();
         assert!(page.is_file());
-        assert!(logo_file(&cache).unwrap().is_file());
+        assert!(rexon_bounce_look(&cache).is_some());
         let (g, s) = collect(&root, "english");
         assert_eq!(viewer_pictures(&g, &s, &opts).len(), 2);
         let none = Options { game_art: false, screenshots: false, ..opts };
         assert!(viewer_pictures(&g, &s, &none).is_empty());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    /// The live preview moves and tints the logo as the full-screen page does:
+    /// the numbers must not drift apart.
+    #[test]
+    fn bounce_constants_match_the_page() {
+        let hues = BOUNCE_HUES.map(|h| h.to_string()).join(", ");
+        assert!(PAGE_JS.contains(&format!("const HUES = [{hues}];")), "HUES of screensaver.js differ from BOUNCE_HUES");
+        assert!(PAGE_JS.contains(&format!("Math.min(W, H) / {};", BOUNCE_TRAVEL_S)), "speed of screensaver.js differs");
+        assert!(PAGE_JS.contains(&format!(": {})", BOUNCE_LOGO_BOX)), "logo size of screensaver.js differs");
+        assert!(PAGE_JS.contains(&format!("? {BOUNCE_GAME_LOGO_BOX} :")), "game logo box of screensaver.js differs");
+        assert!(PAGE_JS.contains(&format!("? {BOUNCE_GAME_LOGO_ZOOM} :")), "game logo zoom of screensaver.js differs");
+    }
+
+    /// «Logos of your games» chosen: the live preview bounces the game logos the
+    /// page gets, not the Rexon logo; without any game logo it falls back to
+    /// the Rexon logo, as the page does.
+    #[test]
+    fn rexon_card_preview_follows_the_logo_choice() {
+        let root = scratch("bounce-games");
+        let cache = root.join("cache");
+        let logo = |name: &str, w: u32, h: u32| {
+            let p = root.join(name);
+            image::RgbaImage::from_pixel(w, h, image::Rgba([200, 10, 10, 255])).save(&p).unwrap();
+            p.display().to_string()
+        };
+        let game = |id: &str, logo: Option<String>| GameArt {
+            appid: id.into(),
+            title: id.into(),
+            art: Art { hero: Some("hero.jpg".into()), logo, ..Art::default() },
+        };
+        let wide = logo("wide.png", 40, 10);
+        let tall = logo("tall.png", 10, 20);
+        let games = vec![
+            game("1", Some(wide.clone())),
+            game("2", None),
+            game("3", Some(root.join("missing.png").display().to_string())),
+            game("4", Some(tall.clone())),
+        ];
+        let opts = Options { mode: Mode::Bounce, logo: LogoChoice::Games, ..Options::default() };
+        let look = rexon_card_bounce_look(LogoChoice::Games, &games, &opts, &cache).unwrap();
+        assert_eq!(look.frames, vec![wide.clone(), tall.clone()], "game logos, the broken one left out");
+        assert_eq!(look.aspects, vec![4.0, 0.5]);
+        assert_eq!(look.aspect, 4.0);
+        assert!(look.random_first && !look.diagonal && !look.travel_over_free);
+        assert!((look.box_share - BOUNCE_GAME_LOGO_BOX * BOUNCE_GAME_LOGO_ZOOM).abs() < 1e-9);
+        // The same logos, in the same order, as the page gets.
+        let plan = build_plan(&games, &[], &opts, "en");
+        let page: Vec<PathBuf> = plan.manifest["logos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| plan.copies.iter().find(|c| Some(c.name.as_str()) == n.as_str()).unwrap().src.clone())
+            .collect();
+        let page_files: Vec<String> = page.iter().map(|p| p.display().to_string()).filter(|p| Path::new(p).is_file()).collect();
+        assert_eq!(look.frames, page_files);
+        // The limit of games counts as on the page.
+        let one = Options { max_games: 1, ..opts.clone() };
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &games, &one, &cache).unwrap().frames, vec![wide]);
+        // The Rexon logo chosen, or no game logo found — the Rexon logo.
+        let rexon = rexon_bounce_look(&cache).unwrap();
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Rexon, &games, &opts, &cache).unwrap(), rexon);
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &[game("2", None)], &opts, &cache).unwrap(), rexon);
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &[], &opts, &cache).unwrap(), rexon);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rexon_bounce_look_tints_like_the_page() {
+        let cache = scratch("bounce-rexon");
+        let look = rexon_bounce_look(&cache).unwrap();
+        assert_eq!(look.frames.len(), BOUNCE_HUES.len());
+        assert!(look.frames.iter().all(|f| Path::new(f).is_file() && f.starts_with(cache.to_str().unwrap())));
+        // The first look is the logo as is, the others really differ from it.
+        let first = image::open(&look.frames[0]).unwrap().to_rgba8();
+        let second = image::open(&look.frames[1]).unwrap().to_rgba8();
+        assert_ne!(first, second);
+        // Again — the same files, nothing rewritten.
+        assert_eq!(rexon_bounce_look(&cache).unwrap(), look);
+        // hue-rotate(0) keeps the colour; 180° turns pure red into cyan-ish.
+        let mut px = image::RgbaImage::from_pixel(1, 1, image::Rgba([255, 0, 0, 255]));
+        hue_rotate(&mut px, 0.0);
+        assert_eq!(px.get_pixel(0, 0).0, [255, 0, 0, 255]);
+        hue_rotate(&mut px, 180.0);
+        let [r, g, b, a] = px.get_pixel(0, 0).0;
+        assert!(r < 10 && g > 90 && b > 90 && a == 255, "{r} {g} {b}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn steam_bounce_look_is_read_from_the_installed_page() {
+        let root = scratch("bounce-steam");
+        let cache = root.join("cache");
+        let entry = |key: &str, preview| Entry {
+            key: key.into(),
+            origin: Origin::Steam,
+            preview,
+            title: String::new(),
+            badge: String::new(),
+            page: String::new(),
+            current: false,
+            installed: false,
+            copy_current: false,
+            state: String::new(),
+        };
+        let card = entry(STEAM_BOUNCING_ID, PreviewKind::Html);
+        // No page in this Steam — no live preview, the snapshot stays.
+        assert!(bounce_look(&card, Some(&root), &cache).is_none());
+        let dir = root.join(STEAM_BOUNCING_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.html"),
+            "<html><body><svg class=\"x\"></svg><svg id=\"logo\" class=\"logo\" fill=\"currentColor\" viewBox=\"0 0 4 1\">\
+             <path fill=\"currentColor\" d=\"M0 0h4v1H0z\"/></svg></body></html>",
+        )
+        .unwrap();
+        // Without the script and the style sheet — the defaults of the page.
+        let look = bounce_look(&card, Some(&root), &cache).unwrap();
+        assert_eq!(look.frames.len(), 1);
+        assert_eq!(look.travel_s, STEAM_BOUNCE_TRAVEL_S);
+        assert_eq!(look.aspect, 4.0);
+        std::fs::write(dir.join("main.js"), "const TRAVEL_TIME_SEC = 7;\nconst COLORS = [ '#FFFFFF', \"#ff0000\", 'bad' ];\n").unwrap();
+        std::fs::write(dir.join("main.css"), "body { width: 100%; }\n.logo {\n    width: 400px;\n    height: 60px;\n}\n").unwrap();
+        let look = bounce_look(&card, Some(&root), &cache).unwrap();
+        assert_eq!(look.frames.len(), 2);
+        assert_eq!(look.travel_s, 7.0);
+        assert!((look.box_share - 0.5).abs() < 1e-9);
+        assert!(look.travel_over_free && look.diagonal && look.random_first);
+        let red = std::fs::read_to_string(&look.frames[1]).unwrap();
+        assert!(red.starts_with("<svg id=\"logo\"") && red.ends_with("</svg>"));
+        assert!(red.contains("#ff0000") && !red.contains("currentColor"));
+        // Only that card is live; Steam is not written to.
+        assert!(bounce_look(&entry("steam-other", PreviewKind::Html), Some(&root), &cache).is_none());
+        assert!(bounce_look(&card, None, &cache).is_none());
+        assert!(!dir.join("cache").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

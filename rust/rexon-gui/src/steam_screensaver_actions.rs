@@ -50,6 +50,13 @@ pub mod qobject {
         #[qinvokable]
         fn catalog(self: &SteamScreensaverActions) -> QString;
 
+        /// What the large card of `key` offers with the settings `request`:
+        /// JSON `{action, extras, button, remove, hint, note}` (`ss::InstallPlan`).
+        /// Reads only the markers — instant.
+        #[qinvokable]
+        #[cxx_name = "installPlan"]
+        fn install_plan(self: &SteamScreensaverActions, key: &QString, request: &QString) -> QString;
+
         /// Take snapshots of the HTML screensavers that have none in the cache yet.
         /// The result goes into `poll()` under the key `snapshots`.
         #[qinvokable]
@@ -86,7 +93,7 @@ pub mod qobject {
     }
 }
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -95,6 +102,7 @@ use cxx_qt_lib::QString;
 use rexon_core::i18n::tr;
 use rexon_core::qt_steam as qs;
 use rexon_core::steam_screensaver as ss;
+use rexon_core::ui_base::css_color_to_qml;
 use serde_json::{json, Value};
 
 use crate::steam_showcase_actions::file_url;
@@ -116,6 +124,9 @@ struct ScanResult {
     pictures: Vec<Value>,
     /// Pictures of the Steam game slideshow (art and screenshots).
     steam_pictures: Vec<Value>,
+    /// Live preview of the Rexon bouncing-logo card with «Logos of your games»
+    /// chosen (the Rexon logo when no game logo is found).
+    games_bounce: Option<ss::BounceLook>,
 }
 
 /// Installation or removal.
@@ -154,6 +165,12 @@ pub struct SteamScreensaverActionsRust {
     show: Arc<Mutex<ShowJob>>,
     /// Pages of the HTML cards from the last `catalog()`: key → `index.html`.
     pages: Mutex<HashMap<String, PathBuf>>,
+    /// Cards of the last `catalog()` drawn live: their pages need no snapshot.
+    live: Mutex<HashSet<String>>,
+    /// Cards of the last `catalog()` and how the Steam list names our
+    /// screensaver — for `installPlan()`.
+    entries: Mutex<Vec<ss::Entry>>,
+    our_name: Mutex<String>,
 }
 
 fn qjson(v: &Value) -> QString {
@@ -179,15 +196,14 @@ fn options_of(request: &QString, base: &ss::Options) -> ss::Options {
     ss::Options::from_ui(&v, base)
 }
 
-/// Settings of the installed screensaver (the first one found), otherwise
-/// the defaults.
+/// Settings of the installed screensaver (the first one found).
+fn installed() -> Option<ss::Options> {
+    roots().iter().map(|r| ss::status(r)).find(|s| s.installed).map(|s| s.options)
+}
+
+/// Settings of the installed screensaver, otherwise the defaults.
 fn installed_options() -> ss::Options {
-    roots()
-        .iter()
-        .map(|r| ss::status(r))
-        .find(|s| s.installed)
-        .map(|s| s.options)
-        .unwrap_or_default()
+    installed().unwrap_or_default()
 }
 
 fn status_json() -> Value {
@@ -199,6 +215,9 @@ fn status_json() -> Value {
         "foreign": statuses.iter().any(|s| s.foreign),
         "text": ss::status_text(&statuses),
         "options": installed.map(|s| s.options.clone()).unwrap_or_default().to_ui(),
+        // What each card starts with: the installed settings of its mode, otherwise Steam's own.
+        "slideshowOptions": ss::card_options(ss::Mode::Slideshow, installed.map(|s| &s.options)).to_ui(),
+        "bounceOptions": ss::card_options(ss::Mode::Bounce, installed.map(|s| &s.options)).to_ui(),
         "updated": installed.map_or(0, |s| s.updated),
         "roots": statuses.iter().map(|s| json!({
             "label": ss::root_label(std::path::Path::new(&s.root)),
@@ -224,6 +243,12 @@ fn richest_root(lang: &str) -> Option<(PathBuf, Vec<ss::GameArt>, Vec<ss::ShotFi
             (r, g, s)
         })
         .max_by_key(|(_, g, s)| g.len() + s.len())
+}
+
+/// A live preview with its looks as addresses the markup can open.
+fn live_urls(mut look: ss::BounceLook) -> ss::BounceLook {
+    look.frames = look.frames.iter().map(|f| file_url(f)).collect();
+    look
 }
 
 /// Pictures as items of the shared large view (`RexonImageViewer.qml`).
@@ -276,7 +301,9 @@ impl qobject::SteamScreensaverActions {
             "heroHeight": qs::SV_HERO_H,
             "titleElideWidth": qs::SV_TITLE_ELIDE_W,
             "showText": qs::sv_test_text(),
-            "logo": ss::logo_file(&cache()).map(|p| file_url(&p.to_string_lossy())).unwrap_or_default(),
+            "slideshowKey": ss::STEAM_SLIDESHOW_ID,
+            "bounceKey": ss::REXON_BOUNCE_KEY,
+            "steamInterval": ss::STEAM_SLIDESHOW_INTERVAL_S,
         }))
     }
 
@@ -292,29 +319,35 @@ impl qobject::SteamScreensaverActions {
         // How the Steam list names our screensaver — in the Steam client language.
         let names = root.as_deref().map(|r| ss::steam_names(r, lang)).unwrap_or_default();
         let our_name = ss::steam_title(ss::STEAM_ID, &names);
-        let hints: HashMap<&str, String> = ss::mode_choices().into_iter().map(|c| (c.key, c.hint)).collect();
+        let inst = st.as_ref().filter(|s| s.installed).map(|s| s.options.clone());
         let snap_cache = cache();
         let dark = rexon_core::ui_base::active_skin_is_dark();
         let mut pages = HashMap::new();
+        let mut live = HashSet::new();
         let cards: Vec<Value> = entries
             .iter()
             .map(|e| {
                 let mut thumb = String::new();
+                // A bouncing logo is drawn live, as the screensaver moves it: no
+                // snapshot is needed for it (the page still opens full screen).
+                let bounce = ss::bounce_look(e, root.as_deref(), &snap_cache).map(live_urls);
+                if bounce.is_some() {
+                    live.insert(e.key.clone());
+                }
                 if !e.page.is_empty() {
                     let page = PathBuf::from(&e.page);
                     let shot = ss::snapshot_file(&snap_cache, &page);
-                    if shot.is_file() {
+                    if bounce.is_none() && shot.is_file() {
                         thumb = file_url(&shot.to_string_lossy());
                     }
                     pages.insert(e.key.clone(), page);
                 }
-                let hint = match e.origin {
-                    ss::Origin::Rexon => {
-                        let mode = e.key.strip_prefix("rexon:").unwrap_or("");
-                        ss::rexon_card_hint(hints.get(mode).map_or("", String::as_str), &our_name, e.current, e.installed)
-                    }
-                    _ => ss::steam_choice_hint(&e.title, e.current),
-                };
+                // The Rexon card and the Steam game slideshow take the hint of the
+                // install plan (it follows the settings on screen: `installPlan()`).
+                let mode = if e.key == ss::STEAM_SLIDESHOW_ID { ss::Mode::Slideshow } else { ss::Mode::Bounce };
+                let start = ss::card_options(mode, inst.as_ref());
+                let plan_hint = ss::install_plan(e, &start, inst.as_ref(), &our_name).hint;
+                let hint = if plan_hint.is_empty() { ss::steam_choice_hint(&e.title, e.current) } else { plan_hint };
                 // Badge tones of the «Video splash» cards: Steam — accent, Rexon — gold,
                 // the person's own — neutral.
                 let tone = match e.origin {
@@ -322,22 +355,48 @@ impl qobject::SteamScreensaverActions {
                     ss::Origin::Rexon => qs::BADGE_GOLD,
                     ss::Origin::User => qs::BADGE_NEUTRAL,
                 };
+                // The tones are QSS `rgba(…)`, which QML reads as an invalid colour
+                // and paints black: translate them like the «Video splash» cards do.
                 let (badge_bg, badge_fg) = qs::badge_colors(tone, dark);
+                let (badge_bg, badge_fg) = (css_color_to_qml(&badge_bg), css_color_to_qml(&badge_fg));
                 let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
                 v["thumb"] = json!(thumb);
                 v["hint"] = json!(hint);
                 v["badgeBackground"] = json!(badge_bg);
                 v["badgeColor"] = json!(badge_fg);
+                v["bounce"] = json!(bounce);
                 v
             })
             .collect();
         *self.rust().pages.lock().unwrap() = pages;
+        *self.rust().live.lock().unwrap() = live;
+        *self.rust().entries.lock().unwrap() = entries;
+        *self.rust().our_name.lock().unwrap() = our_name;
         qjson(&Value::Array(cards))
     }
 
+    fn install_plan(&self, key: &QString, request: &QString) -> QString {
+        let key = key.to_string();
+        let Some(entry) = self.rust().entries.lock().unwrap().iter().find(|e| e.key == key).cloned() else {
+            return qjson(&Value::Null);
+        };
+        let installed = installed();
+        let opts = options_of(request, &installed.clone().unwrap_or_default());
+        let name = self.rust().our_name.lock().unwrap().clone();
+        qjson(&json!(ss::install_plan(&entry, &opts, installed.as_ref(), &name)))
+    }
+
     fn start_snapshots(&self) -> QString {
-        let pages: Vec<(String, PathBuf)> =
-            self.rust().pages.lock().unwrap().iter().map(|(k, p)| (k.clone(), p.clone())).collect();
+        let live = self.rust().live.lock().unwrap().clone();
+        let pages: Vec<(String, PathBuf)> = self
+            .rust()
+            .pages
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| !live.contains(*k))
+            .map(|(k, p)| (k.clone(), p.clone()))
+            .collect();
         let slot = self.rust().snaps.clone();
         let serial = {
             let mut job = slot.lock().unwrap();
@@ -386,12 +445,15 @@ impl qobject::SteamScreensaverActions {
         std::thread::spawn(move || {
             let lang = qs::steam_language();
             let mut res = ScanResult::default();
-            if let Some((_, g, s)) = richest_root(lang) {
+            let (g, s) = richest_root(lang).map(|(_, g, s)| (g, s)).unwrap_or_default();
+            if !g.is_empty() || !s.is_empty() {
                 (res.art, res.shots) = ss::planned_counts(&g, &s, &opts);
                 res.pictures = viewer_items(&ss::viewer_pictures(&g, &s, &opts));
                 let all = ss::Options { game_art: true, screenshots: true, ..ss::Options::default() };
                 res.steam_pictures = viewer_items(&ss::viewer_pictures(&g, &s, &all));
             }
+            // The games come from the same collection the page is built from.
+            res.games_bounce = ss::rexon_card_bounce_look(ss::LogoChoice::Games, &g, &opts, &cache()).map(live_urls);
             res.text = ss::found_text(res.art, res.shots);
             let mut job = slot.lock().unwrap();
             // The user has already changed the settings — the old count is not needed.
@@ -409,6 +471,10 @@ impl qobject::SteamScreensaverActions {
             return QString::from(&ss::status_text(&[]));
         }
         let opts = options_of(request, &installed_options());
+        // Steam shows its own slideshow with these settings: no copy.
+        if opts.mode == ss::Mode::Slideshow && !ss::slideshow_extras(&opts) {
+            return QString::from(&ss::nothing_to_install());
+        }
         self.run_job(move || {
             let lang = qs::steam_language();
             let locale = page_locale();
@@ -472,7 +538,8 @@ impl qobject::SteamScreensaverActions {
             };
         }
         let mode = match key.as_str() {
-            ss::REXON_SLIDESHOW_KEY => ss::Mode::Slideshow,
+            // The Steam game slideshow with extra settings: the Rexon copy.
+            ss::STEAM_SLIDESHOW_ID => ss::Mode::Slideshow,
             ss::REXON_BOUNCE_KEY => ss::Mode::Bounce,
             _ => return QString::from(&ss::how_to_select()),
         };
@@ -518,6 +585,7 @@ impl qobject::SteamScreensaverActions {
                 "busy": false, "serial": s.serial, "done": true,
                 "art": r.art, "shots": r.shots, "text": r.text,
                 "pictures": r.pictures, "steamPictures": r.steam_pictures,
+                "gamesBounce": r.games_bounce,
             }),
         };
         let job = match &j.result {

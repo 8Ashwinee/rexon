@@ -15571,8 +15571,7 @@ msgstr ""
 msgid "Who the new font is for"
 msgstr "Para quién se instala el tipo de letra"
 
-#: rust/rexon-core/src/qt_settings.rs
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+#: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/steam_screensaver.rs
 msgid "Remove"
 msgstr "Eliminar"
 
@@ -22196,16 +22195,29 @@ msgstr ""
 "una vez."
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
+#, fuzzy
+#| msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
+msgid "✅ Installed in Steam: the Rexon bouncing logo."
 msgstr ""
 "✅ Instalado. No se han encontrado imágenes, así que se muestra el logotipo "
 "rebotando."
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "✅ Installed — %n picture."
-msgid_plural "✅ Installed — %n pictures."
-msgstr[0] "✅ Instalado: %n imagen."
-msgstr[1] "✅ Instalado: %n imágenes."
+#, fuzzy
+#| msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
+msgid ""
+"✅ Installed in Steam: the slideshow with your settings. No pictures were "
+"found, so it shows the bouncing logo."
+msgstr ""
+"✅ Instalado. No se han encontrado imágenes, así que se muestra el logotipo "
+"rebotando."
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "✅ Installed in Steam: the slideshow with your settings — %n picture."
+msgid_plural ""
+"✅ Installed in Steam: the slideshow with your settings — %n pictures."
+msgstr[0] ""
+msgstr[1] ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
@@ -22216,8 +22228,10 @@ msgstr ""
 "Rexon no lo toca."
 
 #: rust/rexon-core/src/steam_screensaver.rs
-msgid "⚪ Not installed yet."
-msgstr "⚪ Todavía no está instalado."
+#, fuzzy
+#| msgid "Installed in Steam"
+msgid "⚪ No Rexon screensaver is installed in Steam yet."
+msgstr "Instalado en Steam"
 
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
@@ -22291,6 +22305,105 @@ msgstr "✅ Elegido en Steam"
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid "Installed in Steam"
 msgstr "Instalado en Steam"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "✅ Selected in Steam"
+msgid "✅ Rexon copy selected in Steam"
+msgstr "✅ Elegido en Steam"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Installed in Steam"
+msgid "Rexon copy installed in Steam"
+msgstr "Instalado en Steam"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Installing"
+msgid "Install with Settings"
+msgstr "Instalando"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Install Screensaver"
+msgstr "Instalar el salvapantallas"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Update Screensaver"
+msgstr "Actualizar el salvapantallas"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Update Screensaver"
+msgid "Replace Screensaver"
+msgstr "Actualizar el salvapantallas"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Remove Font"
+msgid "Remove Rexon Copy"
+msgstr "Eliminar tipo de letra"
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam holds one Rexon screensaver at a time: installing replaces the Rexon "
+"bouncing logo."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam holds one Rexon screensaver at a time: installing replaces your "
+"slideshow with extra settings."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid "Press «Update Screensaver» to apply the changes."
+msgstr "Pulsa «Actualizar el salvapantallas» para aplicar los cambios."
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Press «Install Screensaver» — Rexon puts it into Steam."
+msgid "Press «Replace Screensaver» — Rexon puts it into Steam."
+msgstr "Pulsa «Instalar el salvapantallas» y Rexon lo añadirá a Steam."
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Your Rexon copy with extra settings is still in Steam — remove it if you no "
+"longer need it."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Want a different speed or no clock? Change the extra settings below — Rexon "
+"then makes its own copy of this slideshow for Steam."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"Steam's own slideshow can't do these extra settings, so Rexon puts its own "
+"copy into Steam. After installing, choose «%1» in Steam."
+msgstr ""
+
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Steam is showing this screensaver now."
+msgid "Steam is showing the Rexon copy with your settings now."
+msgstr "Steam muestra ahora este salvapantallas."
+
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
+#: rust/rexon-core/src/steam_screensaver.rs
+#, fuzzy
+#| msgid "Installed — choose «%1» in Steam to see it there."
+msgid ""
+"The Rexon copy with your settings is installed — choose «%1» in Steam to see "
+"it there."
+msgstr "Instalado: elige «%1» en Steam para verlo allí."
+
+#: rust/rexon-core/src/steam_screensaver.rs
+msgid ""
+"These are the settings of Steam's own slideshow — there is nothing to "
+"install. Choose it in Steam."
+msgstr ""
 
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
@@ -30263,14 +30376,6 @@ msgstr ""
 "los salvapantallas de tu Steam y los que Rexon puede crear para él."
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Update Screensaver"
-msgstr "Actualizar el salvapantallas"
-
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Install Screensaver"
-msgstr "Instalar el salvapantallas"
-
-#: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "Collects fresh artwork and screenshots and applies the settings above."
 msgstr ""
 "Vuelve a recopilar las ilustraciones y capturas de pantalla y aplica los "
@@ -30285,8 +30390,16 @@ msgid "Preparing the pictures…"
 msgstr "Preparando las imágenes…"
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
-msgid "Press «Update Screensaver» to apply the changes."
-msgstr "Pulsa «Actualizar el salvapantallas» para aplicar los cambios."
+msgid "Extra settings from Rexon"
+msgstr ""
+
+#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+msgid ""
+"Steam's own slideshow has none of these. With Steam's values — a new picture "
+"every %1 s, the clock on, game artwork and screenshots — Rexon installs "
+"nothing. Change any of them and Rexon makes its own copy of the slideshow "
+"for Steam."
+msgstr ""
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "Game artwork"
@@ -30299,6 +30412,12 @@ msgstr "Mis capturas de pantalla"
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "Next picture every:"
 msgstr "Cambiar de imagen cada:"
+
+#: rust/rexon-gui/qml/SteamScreensaverSection.qml
+#, fuzzy
+#| msgid "Installed in Steam"
+msgid "%1 s (as in Steam)"
+msgstr "Instalado en Steam"
 
 #: rust/rexon-gui/qml/SteamScreensaverSection.qml
 msgid "%1 s"
