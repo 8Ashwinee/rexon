@@ -52,14 +52,14 @@ it calls cargo for `rexon-gui` and `rexon-qt-filter` itself.
 
 ```bash
 # Running the application
-rexon-main-window              # Single Qt window (default)
-rexon-main-window --tray       # straight to the system tray, no window (start at login)
-rexon-main-window --desktops-qt       # standalone Qt tab "Desktops"
-rexon-main-window --compare-qt        # "DE comparison"
-rexon-main-window --appearance-qt     # "Appearance"
-rexon-main-window --extensions-qt     # "Extensions"
-rexon-main-window --settings-qt       # "Settings"
-rexon-main-window --recover-kde       # emergency rollback of the KDE theme
+rexon                         # Single Qt window (default)
+rexon --tray                  # straight to the system tray, no window (start at login)
+rexon --desktops-qt           # standalone Qt tab "Desktops"
+rexon --compare-qt            # "DE comparison"
+rexon --appearance-qt         # "Appearance"
+rexon --extensions-qt         # "Extensions"
+rexon --settings-qt           # "Settings"
+rexon --recover-kde           # emergency rollback of the KDE theme
 
 # The main window whose OWNER is Rust (a separate entry point for developers).
 # There are no widgets: QGuiApplication + ApplicationWindow in QML.
@@ -103,7 +103,8 @@ subsections). In every "Appearance" section: every store of the switcher
 (KDE Store, AUR, All, Wallhaven, Razer Axon…) → a screenshot; then the search word in
 the first store and again every store — checking that the word stayed in
 the field. Screenshots are `NN-<section>-<store>-<step>.png` (`browse`/`search`), next to them
-`report.txt` and `journal.log` (the process error stream: Qt/QML messages and the Rexon log). The report lists: tiles without a preview (k of n), empty results,
+`report.txt` and `journal.log` (the process error stream: Qt/QML messages and
+the Rexon log). The report lists: tiles without a preview (k of n), empty results,
 loading longer than 5 s or never finished (20 s), lost search text, a different
 header between stores of the same section (whether there is a search field and where), a status
 line with an error, network errors and QML warnings from the log — attached to the
@@ -130,16 +131,8 @@ presses Enter and search buttons, chooses in windows, presses keys,
 and moves through controls with Tab) and writes down what it could
 not find. It has two jobs:
 
-* the **audit** (no `--scenario`): every section tab, the search field,
-  the search button, and a Tab walk; the report lists controls without
-  a name, controls that cannot take keyboard focus, and clickable
-  things without a role.
-* a **scenario** (`--scenario FILE`): the steps of a live check of a
-  change — "open Appearance → Global Themes, press Apply on
-  Blue-Submarine, answer the window, check that the card says Active" —
-  with a journal and a screenshot of every step. This is how a fix is
-  checked without a person clicking through it.
-
+* the **audit** (no `--scenario`): every section tab, the search field, the search button, a Tab walk; the report lists controls without a name, controls that cannot take keyboard focus, and clickable things without a role;
+* a **scenario** (`--scenario FILE`): the steps of a live check of a change — "open Appearance → Global Themes, press Apply on Blue-Submarine, answer the window, check that the card says Active" — with a journal and a screenshot of every step. This is how a fix is checked without a person clicking through it.
 
 ```bash
 cd rust && cargo build-app                     # builds the robot next to the window
@@ -147,7 +140,7 @@ R=target/release/rexon-a11y-robot         # in a worktree: target-wt/release/…
 $R                                             # audit, all sections, report in ~/.cache/rexon/a11y
 $R --sections=appear,steam --language en --out ~/a11y
 $R --scenario tools/robot-scenarios/mate-theme-apply.toml \
-   --window ../wt-appearance-fix/target-wt/release/rexon-main-window --out ~/robot-mate
+  --window ../wt-appearance-fix/target-wt/release/rexon-main-window --out ~/robot-mate
 #   --window <path>    the window binary (default: rexon-main-window next to the robot)
 #   --language <lang>  the interface language of the window (LANGUAGE), e.g. en
 #   --keep-size        stand: keep the window at its own size (not spread over the
@@ -213,7 +206,7 @@ window = "dialog"                    # main | dialog | child | any (default)
 timeout = 30                         # every finding step waits up to this (default 20 s)
 
 [[step]]
-do = "wait"
+do = "wait"                           # until the element appears
 name = "Active"
 in = "Blue-Submarine"
 timeout = 90
@@ -273,6 +266,7 @@ attempt is in the actions list of the report. Checking these paths on the stand:
 ignored for an element of a card — the live case; `=1` — for every target),
 `REXON_A11Y_STAND_WM=marco` (a window manager on the stand's display: frames,
 reparenting and focus as on a desktop).
+
 A page of Appearance holds as many cards as the window shows: in a small window a
 theme may be on another page — search for it first (`do = "type"` into the search
 field), as a person would.
@@ -344,8 +338,8 @@ Live (`--live`) — the robot drives the window on the person's own desktop:
 
 ```bash
 $R --live --i-understand-this-changes-the-desktop \
-   --scenario tools/robot-scenarios/mate-theme-apply.toml \
-   --window path/to/another-worktree/target/release/rexon-main-window
+  --scenario tools/robot-scenarios/mate-theme-apply.toml \
+  --window path/to/another-worktree/target/release/rexon-main-window
 ```
 
 * only with a scenario and only with both flags (`a11y_scenario::live_gate`);
@@ -383,7 +377,8 @@ Closed in the shared components, so every section gets them:
   status lines and toasts ("Startup movies available: 9") are readable;
 * `RexonTextField` — Qt publishes the placeholder only as the description; the
   placeholder is now also the accessible name;
-* `RexonButton`, `RexonDangerButton` — a label made only of symbols ("🔍", "✕", "🗑️") takes the (already translated) tooltip as its accessible name: its own,
+* `RexonButton`, `RexonDangerButton` — a label made only of symbols ("🔍", "✕",
+  "🗑️") takes the (already translated) tooltip as its accessible name: its own,
   or that of the wrapper item (a disabled button does not catch hover, so the
   tooltip often hangs on the wrapper);
 * `RexonZoomArea` (the magnifier) — a button named by its tooltip ("Open large
@@ -405,7 +400,7 @@ Closed in the shared components, so every section gets them:
   and goes on;
 * QML windows opened by a page (`Popup`/`Dialog` inside the main window) are part
   of the main window's tree, not separate windows: find them with `window = "main"`
-  or `"any"`, not `"dialog"`.
+  or `"any"`, not `window = "dialog"`.
 
 A bare `MouseArea`/`TapHandler` needs `Accessible.role`, `Accessible.name` and
 `Accessible.onPressAction` (as in `DayNightSection.qml`, `ConkyScreenMap.qml`), the
@@ -445,7 +440,7 @@ scripts/sync-waywallen-qml.py --git https://github.com/hypengw/waywallen --ref v
 In one run it: puts `ui/qml`, `ui/i18n` and the vendored `ui/assets`
 byte for byte from the tag; GENERATES `ui/qmldir` from their `ui/build.lua` (there are no handwritten
 lines there); applies our series
-`waywallen/patches/NNNN-*.patch`; writes out `ui/QML_MATERIAL_PIN` —
+`waywallen/patches/NNNN-*.patch`; writes out `ui/QML_MATERIAL_PIN` — 
 the `Qcm.Material` revision from `lito.lock` of the same release, which
 `tools/build_qml_material.sh` picks up; prints the names of `W.*` types that the
 vendored QML calls but our module does not register (exit code 4).
@@ -538,3 +533,5 @@ After every edit:
 - `.rs` → `cd rust && cargo build-app` (a bare `cargo build` will not rebuild the tabs — see the section on the trap above)
 - `.cpp/.hpp` → diagnostics in the IDE (clang LSP); a full CMake build — by hand
 - screenshot-based regression → `scripts/image-diff new.png reference.png`
+
+---
