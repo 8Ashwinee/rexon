@@ -317,7 +317,9 @@ fn dialog_journal(header: &str, crash_text: &str, log_path: Option<&str>, clicke
         ("QMessageBox()".into(), Value::Null),
         ("setIcon".into(), Value::String("Icon.Critical".into())),
         ("setWindowTitle".into(), Value::String(d.title.clone())),
-        ("setText".into(), Value::String(d.text.clone())),
+        // The golden was captured without a tracker address; the text with the
+        // tracker is checked in `english_crash_window_has_no_russian`.
+        ("setText".into(), Value::String(qt_app::crash_dialog_text_for(d.fatal, None))),
     ];
     if let Some(inf) = &d.informative {
         out.push(("setInformativeText".into(), Value::String(inf.clone())));
@@ -622,9 +624,15 @@ fn english_crash_window_has_no_russian() {
     }
     assert_eq!(qt_app::crash_dialog_title(), "Rexon — An Error Occurred");
     assert_eq!(
-        qt_app::crash_dialog_text(true),
+        qt_app::crash_dialog_text_for(true, None),
         "Rexon quit unexpectedly.\n\nYou can copy the error report with the “Copy Report” \
          button and attach it to your message if you contact the developer."
+    );
+    assert_eq!(
+        qt_app::crash_dialog_text_for(true, Some("https://example.org/issues")),
+        "Rexon quit unexpectedly.\n\nHelp fix this error: click “Report a Problem”, describe \
+         on GitHub what happened and paste the report into your message — the “Copy Report” \
+         button copies it."
     );
     let labels: Vec<String> = qt_app::crash_buttons().into_iter().map(|b| b.1).collect();
     assert_eq!(labels, ["Copy Report", "Open Folder", "Close"]);

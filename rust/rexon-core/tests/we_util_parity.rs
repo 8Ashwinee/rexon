@@ -12,6 +12,8 @@
 
 use rexon_core::we_util as u;
 
+mod i18n_pin;
+
 // ── desktop ─────────────────────────────────────────────────────
 
 #[test]
@@ -252,4 +254,99 @@ fn display_object_takes_its_label_from_core() {
         ),
         "Canvas.displayLabel — имя холста, без номера"
     );
+}
+
+// ── waywallen built into Rexon (the rail, the «About waywallen» frame) ─────
+
+/// The labels keep the waywallen name and its author and say that the tab
+/// lives inside Rexon; Russian comes from the real `po/ru.po`.
+#[test]
+fn host_labels_name_waywallen_and_its_author() {
+    {
+        let _lang = i18n_pin::en();
+        assert_eq!(u::host_badge(), "built into Rexon");
+        let note = u::host_about_note();
+        for word in ["Rexon", "waywallen", "hypengw"] {
+            assert!(note.contains(word), "about note lost {word}: {note}");
+        }
+        assert_eq!(u::rexon_issues_label(), "Report a Rexon bug");
+    }
+    let _lang = i18n_pin::ru();
+    assert_eq!(u::host_badge(), "встроено в Rexon");
+    assert_eq!(
+        u::host_about_note(),
+        "Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw. \
+         Обновления, ошибки и поддержка waywallen — у его автора."
+    );
+    assert_eq!(u::rexon_issues_label(), "Сообщить об ошибке Rexon");
+}
+
+/// The tab has its own language switch: the labels follow the language it
+/// chose, not the one the process started with — both ways.
+#[test]
+fn host_labels_follow_the_tab_language() {
+    {
+        let _lang = i18n_pin::ru(); // builds the Russian catalog for the lookup below
+    }
+    {
+        let _lang = i18n_pin::en();
+        let [badge, note, label] = u::host_labels_in("ru");
+        assert_eq!(badge, "встроено в Rexon");
+        assert!(note.starts_with("Эта вкладка Rexon"), "{note}");
+        assert_eq!(label, "Сообщить об ошибке Rexon");
+        // The process language itself did not move.
+        assert_eq!(u::host_badge(), "built into Rexon");
+    }
+    let _lang = i18n_pin::ru();
+    let [badge, _, label] = u::host_labels_in("en");
+    assert_eq!(badge, "built into Rexon");
+    assert_eq!(label, "Report a Rexon bug");
+    assert_eq!(u::host_labels_in("ru")[0], "встроено в Rexon");
+    assert_eq!(u::host_badge(), "встроено в Rexon");
+}
+
+/// The Rexon bug button leads to the product tracker, the same one as the
+/// crash window's: no tracker — no button (an empty address).
+#[test]
+fn rexon_issues_button_follows_the_product_tracker() {
+    use rexon_core::qt_app;
+    let expected = qt_app::issue_tracker_url(qt_app::ISSUE_TRACKER_URL).unwrap_or_default();
+    assert_eq!(u::rexon_issues_url(), expected);
+    if !expected.is_empty() {
+        assert!(u::external_link_allowed(&u::rexon_issues_url()));
+    }
+}
+
+/// The tab reads the labels from the core through `W.App`, and the vendor
+/// «About» page is shown inside our frame, not edited: the vendored tree
+/// stays «upstream + our series» (`sync-waywallen-qml.py --check`).
+#[test]
+fn host_labels_reach_the_tab_without_editing_the_vendor() {
+    const APP_RS: &str = include_str!("../../rexon-gui/src/we_app.rs");
+    const PAGE_HOST: &str = include_str!("../../../data/qt_wallpaper_engine/qml_ui/PageHost.qml");
+    const FRAME: &str = include_str!("../../../data/qt_wallpaper_engine/qml_ui/AboutWaywallenPage.qml");
+    const ABOUT: &str =
+        include_str!("../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml");
+    // The three labels follow the tab's own language (`host_labels_in` with
+    // its `ui_language`, refreshed on `uiLanguageChanged`); the address does not
+    // depend on the language.
+    assert!(
+        APP_RS.matches("rexon_core::we_util::host_labels_in(&self.rust().ui_language)").count() == 3,
+        "W.App must read the three labels in the tab's language"
+    );
+    for p in ["READ = host_badge,\n                    NOTIFY = ui_language_changed",
+              "READ = host_about_note, NOTIFY = ui_language_changed",
+              "READ = rexon_issues_label, NOTIFY = ui_language_changed"] {
+        assert!(APP_RS.contains(p), "a label must be refreshed on the language signal: {p}");
+    }
+    assert!(APP_RS.contains("rexon_core::we_util::rexon_issues_url()"), "W.App does not expose rexon_issues_url");
+    assert!(PAGE_HOST.contains("W.App.hostBadge"), "the rail lost the «built into Rexon» line");
+    assert!(
+        PAGE_HOST.contains("Qt.resolvedUrl(\"AboutWaywallenPage.qml\")"),
+        "«About» must open inside our frame"
+    );
+    for prop in ["W.AboutPage", "W.App.hostAboutNote", "W.App.rexonIssuesUrl", "W.App.rexonIssuesLabel"] {
+        assert!(FRAME.contains(prop), "AboutWaywallenPage.qml lost {prop}");
+    }
+    assert!(!ABOUT.contains("W.App.host"), "the vendor page is not ours to edit");
 }

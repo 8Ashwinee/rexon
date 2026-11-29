@@ -26144,6 +26144,22 @@ msgstr "未检查：引擎没有“%1”壁纸的渲染器，因此无法比对�
 msgid "no connection to the daemon"
 msgstr "未连接到守护进程"
 
+#: rust/rexon-core/src/we_util.rs
+msgid "built into Rexon"
+msgstr "内置于 Rexon"
+
+#: rust/rexon-core/src/we_util.rs
+msgid ""
+"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. "
+"Updates, bug reports and support for waywallen come from its author."
+msgstr ""
+"Rexon 的这个标签页基于 waywallen——hypengw 开发的动态壁纸管理器。waywallen 的"
+"更新、问题反馈和支持请联系其作者。"
+
+#: rust/rexon-core/src/we_util.rs
+msgid "Report a Rexon bug"
+msgstr "报告 Rexon 的问题"
+
 #: rust/rexon-core/src/we_window.rs
 msgid "Discover"
 msgstr "发现"
@@ -26157,8 +26173,8 @@ msgid "Plugins"
 msgstr "插件"
 
 #: rust/rexon-core/src/we_window.rs
-msgid "About"
-msgstr "关于"
+msgid "About waywallen"
+msgstr "关于 waywallen"
 
 #. TRANSLATORS: label of the wallpapers page in a narrow 96 px side rail — keep it short
 #: rust/rexon-core/src/we_window.rs
@@ -28260,3 +28276,4 @@ msgstr "窗口边框大小："
 
 #~ msgid ", %1 to install"
 #~ msgstr "，待安装 %1 项"
+
