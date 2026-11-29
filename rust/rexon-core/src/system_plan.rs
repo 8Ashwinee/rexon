@@ -24,7 +24,7 @@
 //!   * the plans `update_db_plan` / `install_plan` / `remove_plan` (the full
 //!     remove pipeline: group expansion → installed query → forbidden set →
 //!     transitive closure → removal command) / `install_batch_plan` (legacy
-//!     `pkexec bash <tmp_sh>` with the script and a wrapper with the
+//!     `pkexec bash -c <script>` — the text in argv — with a wrapper with the
 //!     fs.protected_regular chown pitfall, the rexon-de-helper path, SteamOS
 //!     steamos-readonly, NixOS/immutable early exits, Gentoo overlay, the AUR
 //!     tail without root);
@@ -1104,7 +1104,8 @@ pub fn install_batch_plan_with_deps(
     update_first: bool,
     de_id: Option<&str>,
     de_helper_available: bool,
-    tmp_sh: &str,
+    // The script no longer goes through a file (TOCTOU): kept for the callers.
+    _tmp_sh: &str,
     tmp_log: &str,
 ) -> Result<BatchPlan, String> {
     let deps_only: Vec<String> = deps_only.iter().filter(|d| packages.contains(d)).cloned().collect();
@@ -1215,14 +1216,9 @@ pub fn install_batch_plan_with_deps(
              \x20 steamos-readonly enable 2>/dev/null || true\n\
              fi\n\
              # Give the ownership back, so the user can delete the tmp files\n\
-             chown $PKEXEC_UID:$PKEXEC_UID {tmp_log} {tmp_sh} 2>/dev/null\n\
+             chown $PKEXEC_UID:$PKEXEC_UID {tmp_log} 2>/dev/null\n\
              exit $EXIT_CODE\n"
         );
-        plan.steps.push(PlanStep::WriteFile {
-            path: tmp_sh.to_string(),
-            content: wrapper,
-            mode: 0o755,
-        });
         plan.steps.push(PlanStep::WriteFile {
             path: tmp_log.to_string(),
             content: String::new(),
@@ -1231,11 +1227,11 @@ pub fn install_batch_plan_with_deps(
         plan.steps.push(wait_lock_step(family));
         plan.steps.push(run_step(
             RunStepId::PkgMain,
-            vec!["pkexec".into(), "bash".into(), tmp_sh.to_string()],
+            pkexec_script_argv(&wrapper, ROOT_INSTALL_SCRIPT_NAME, &[]),
             Some(crate::utils::DOWNLOAD_TIMEOUT_SECS), false, "SteamOS: установка пакетов",
         ));
         plan.steps.push(PlanStep::RemoveFiles {
-            paths: vec![tmp_sh.to_string(), tmp_log.to_string()],
+            paths: vec![tmp_log.to_string()],
         });
         // AUR on SteamOS: right away, without waiting for the lock (as in Python).
         if !aur_packages.is_empty() {
@@ -1326,7 +1322,7 @@ pub fn install_batch_plan_with_deps(
         } else {
             // Part B: the named rexon-de-helper action (auth_admin_keep: a confirmed
             // password holds for a few minutes and only for the Rexon window);
-            // otherwise legacy `pkexec bash <tmp_sh>` (a password every time).
+            // otherwise legacy `pkexec bash -c <script>` (a password every time).
             // The helper installs the set from ITS OWN table, not the one passed: if
             // the set was adjusted (a group member dropped, a DKMS module added for the
             // installed kernel, the Deepin on Treeland variant), the wrapper installs.
@@ -1339,7 +1335,7 @@ pub fn install_batch_plan_with_deps(
                 .unwrap_or(false);
             plan.used_de_helper = use_de_helper;
 
-            if !use_de_helper {
+            let wrapper = if use_de_helper { None } else {
                 // One bash script → one pkexec (the legacy path). LC_ALL=C: stable English
                 // pacman output for the progress parser.
                 let mut script_lines: Vec<String> = vec![
@@ -1373,15 +1369,11 @@ pub fn install_batch_plan_with_deps(
                      EXIT_CODE=$?\n\
                      echo \"__REXON_EXIT__$EXIT_CODE\" >> {tmp_log}\n\
                      # Give the ownership back, so the user can delete the tmp files\n\
-                     chown $PKEXEC_UID:$PKEXEC_UID {tmp_log} {tmp_sh} 2>/dev/null\n\
+                     chown $PKEXEC_UID:$PKEXEC_UID {tmp_log} 2>/dev/null\n\
                      exit $EXIT_CODE\n"
                 );
-                plan.steps.push(PlanStep::WriteFile {
-                    path: tmp_sh.to_string(),
-                    content: wrapper,
-                    mode: 0o755,
-                });
-            }
+                Some(wrapper)
+            };
             // Log: clear it and give root access (fs.protected_regular=2).
             plan.steps.push(PlanStep::WriteFile {
                 path: tmp_log.to_string(),
@@ -1389,7 +1381,11 @@ pub fn install_batch_plan_with_deps(
                 mode: 0o666,
             });
             plan.steps.push(wait_lock_step(family));
-            let pkexec_argv = if use_de_helper {
+            let pkexec_argv = if let Some(wrapper) = &wrapper {
+                // The text in argv, not a file of the person's (TOCTOU, see
+                // `pkexec_script_argv`).
+                pkexec_script_argv(wrapper, ROOT_INSTALL_SCRIPT_NAME, &[])
+            } else {
                 let mut argv = vec!["pkexec".to_string(), de_helper_path().to_string()];
                 // Helper message language (decision of 30.09.2026).
                 argv.extend(crate::system_l10n::lang_args(de_helper_path()));
@@ -1398,21 +1394,13 @@ pub fn install_batch_plan_with_deps(
                     family.as_str().to_string(), tmp_log.to_string(),
                 ]);
                 argv
-            } else {
-                vec!["pkexec".to_string(), "bash".to_string(),
-                     tmp_sh.to_string()]
             };
-            // Behind `pkexec bash <script>` is the install of a whole desktop: 600 s
+            // Behind `pkexec bash -c <script>` is the install of a whole desktop: 600 s
             // was not always enough, and this is downloading, not a query.
             plan.steps.push(run_step(RunStepId::PkgMain, pkexec_argv,
                                      Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
                                      false, "Установка пакетов (один pkexec)"));
-            let mut cleanup = Vec::new();
-            if !use_de_helper {
-                cleanup.push(tmp_sh.to_string());
-            }
-            cleanup.push(tmp_log.to_string());
-            plan.steps.push(PlanStep::RemoveFiles { paths: cleanup });
+            plan.steps.push(PlanStep::RemoveFiles { paths: vec![tmp_log.to_string()] });
         }
     }
 
@@ -9565,6 +9553,91 @@ pub fn pkexec_auth_denied(returncode: i32, err: &str) -> bool {
     err.contains("Not authorized") || returncode == 126
 }
 
+// ── A root script handed over as TEXT ───────────────────────────────────────
+//
+// ⛔ The defect this closes (27.11.2026): root scripts were written to a file
+// in a temporary directory and started as `pkexec bash <file>`. The file
+// belongs to the person: anything running under the same account could swap
+// it between the password prompt and the moment root bash opens it, and run
+// its own code as root (TOCTOU). The text now goes in argv
+// (`pkexec <bash> -c <text> <name> <args…>`): argv of a setuid process cannot
+// be changed from outside after the start, so the text root runs is exactly
+// the text Rexon built. The same way as `steamos_sysext` and `repo_rebuild`.
+//
+// Why not stdin: the write end of a pipe is ours, and a process of the same
+// account may open it through `/proc/<pid>/fd` and add its own lines before
+// we close it. argv has no such door.
+
+/// Linux `MAX_ARG_STRLEN`: the longest ONE argv string, its NUL included. A
+/// longer one makes `execve` fail with E2BIG.
+pub const ARG_STRLEN_MAX: usize = 128 * 1024;
+/// Our own ceiling for all strings of one root command. `ARG_MAX` is a quarter
+/// of the stack limit (2 MiB with the usual 8 MiB) and the environment counts
+/// too — half of it is left to the environment.
+pub const ROOT_ARGV_BUDGET: usize = 1024 * 1024;
+/// `$0` of the package install wrapper (seen in the process list).
+pub const ROOT_INSTALL_SCRIPT_NAME: &str = "rexon-pkg-install";
+
+/// Bash for root scripts — an absolute path, so the caller's `PATH` doesn't
+/// choose the program that runs as root. NixOS has no `/bin/bash`.
+pub fn root_shell() -> &'static str {
+    ["/bin/bash", "/usr/bin/bash", "/run/current-system/sw/bin/bash"]
+        .into_iter()
+        .find(|p| is_exec_file(p))
+        .unwrap_or("/bin/bash")
+}
+
+/// `pkexec <bash> -c <script> <name> <args…>`: the root script as text in
+/// argv. `name` is `$0` of the script (seen in the process list), `args` —
+/// `$1…`.
+pub fn pkexec_script_argv(script: &str, name: &str, args: &[String]) -> Vec<String> {
+    let mut argv = vec![
+        "pkexec".to_string(),
+        root_shell().to_string(),
+        "-c".to_string(),
+        script.to_string(),
+        name.to_string(),
+    ];
+    argv.extend(args.iter().cloned());
+    argv
+}
+
+/// Whether the command fits what `execve` accepts: every string shorter than
+/// [`ARG_STRLEN_MAX`] and all of them together within [`ROOT_ARGV_BUDGET`].
+/// `Err` — a developer detail (the sizes).
+pub fn argv_fits(argv: &[String]) -> Result<(), String> {
+    if let Some(long) = argv.iter().find(|a| a.len() + 1 > ARG_STRLEN_MAX) {
+        return Err(format!("argv string of {} bytes > {ARG_STRLEN_MAX}", long.len() + 1));
+    }
+    let total: usize = argv.iter().map(|a| a.len() + 1 + std::mem::size_of::<usize>()).sum();
+    if total > ROOT_ARGV_BUDGET {
+        return Err(format!("argv of {total} bytes > {ROOT_ARGV_BUDGET}"));
+    }
+    Ok(())
+}
+
+/// Split `lines` (each ending with `\n`) into argv strings no longer than
+/// `max` bytes, every one starting with `tag`. A line is never cut: the root
+/// script glues the pieces back with the tag dropped. A line longer than `max`
+/// goes alone (then [`argv_fits`] says no).
+pub fn argv_chunks(tag: char, lines: &[String], max: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for l in lines {
+        if !cur.is_empty() && cur.len() + l.len() > max {
+            out.push(std::mem::take(&mut cur));
+        }
+        if cur.is_empty() {
+            cur.push(tag);
+        }
+        cur.push_str(l);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 /// What to show the person when pkexec returned NON-zero. Shared by all
 /// recovery operations (Plymouth, SDDM): choose the stream, trim whitespace,
 /// and replace an authorization refusal with a "run it by hand" hint.
@@ -12740,21 +12813,35 @@ glib-compile-schemas /usr/share/glib-2.0/schemas/\n",
 /// Raw (no named action) script that places panel files into the system
 /// directory. All paths are escaped: file names come from a foreign
 /// repository and must not be substituted into bash as is under root.
+///
+/// `staged_files` are full paths in a folder that belongs to the person: after
+/// the password prompt a process of the same account could put a symlink there
+/// (say, to /etc/shadow), and a plain `cp` as root would copy its target into
+/// a world-readable folder. So root first takes its own copy without following
+/// links (`cp -RP` also recreates a FIFO instead of reading it), refuses
+/// anything that is not a regular file, and installs only from that copy —
+/// the same order as the stage helper.
 pub fn mate_layouts_stage_script(dst: &str, staged_files: &[String]) -> String {
     let qdst = shlex_quote(dst);
+    let own = |f: &str| format!("\"$own\"/{}", shlex_quote(f.rsplit('/').next().unwrap_or(f)));
     let mut lines = vec![
         "#!/bin/bash".to_string(),
         "set -e".to_string(),
-        format!("install -d {}", qdst),
+        "own=$(mktemp -d)".to_string(),
+        "trap 'rm -rf -- \"$own\"' EXIT".to_string(),
     ];
     for f in staged_files {
+        let o = own(f);
+        lines.push(format!("cp -RP --no-preserve=all -- {} {o}", shlex_quote(f)));
         lines.push(format!(
-            "cp -f {} {}",
-            shlex_quote(f),
-            shlex_quote(&format!("{}/", dst))
+            "if [ -L {o} ] || [ ! -f {o} ]; then echo {} >&2; exit 1; fi",
+            shlex_quote(&format!("not a regular file: {}", f.rsplit('/').next().unwrap_or(f)))
         ));
     }
-    lines.push(format!("chmod -R a+rX {}", qdst));
+    lines.push(format!("install -d -m 0755 {qdst}"));
+    for f in staged_files {
+        lines.push(format!("install -m 0644 -- {} {}", own(f), shlex_quote(&format!("{dst}/"))));
+    }
     format!("{}\n", lines.join("\n"))
 }
 
@@ -15766,11 +15853,17 @@ mod install_preview_tests {
         assert!(de_helper_pkg_table().contains("\"pantheon|arch\")"));
     }
 
+    /// The wrapper text: it goes in argv after `pkexec <bash> -c`, never into
+    /// the `path` file (TOCTOU, see `pkexec_script_argv`).
     fn script_of(plan: &BatchPlan, path: &str) -> String {
+        assert!(
+            !plan.steps.iter().any(|s| matches!(s, PlanStep::WriteFile { path: p, .. } if p == path)),
+            "the wrapper must not be written to {path}"
+        );
         plan.steps
             .iter()
             .find_map(|s| match s {
-                PlanStep::WriteFile { path: p, content, .. } if p == path => Some(content.clone()),
+                PlanStep::Run { cmd, .. } if cmd.argv.get(2).map(String::as_str) == Some("-c") => Some(cmd.argv[3].clone()),
                 _ => None,
             })
             .unwrap_or_default()

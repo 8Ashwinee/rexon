@@ -28587,6 +28587,23 @@ msgstr ""
 msgid "no connection to the daemon"
 msgstr "pas de connexion au démon"
 
+#: rust/rexon-core/src/we_util.rs
+msgid "built into Rexon"
+msgstr "intégré à Rexon"
+
+#: rust/rexon-core/src/we_util.rs
+msgid ""
+"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. "
+"Updates, bug reports and support for waywallen come from its author."
+msgstr ""
+"Cet onglet de Rexon repose sur waywallen, un gestionnaire de fonds d’écran "
+"animés créé par hypengw. Les mises à jour, les rapports de bogues et le "
+"soutien de waywallen relèvent de son auteur."
+
+#: rust/rexon-core/src/we_util.rs
+msgid "Report a Rexon bug"
+msgstr "Signaler un bogue de Rexon"
+
 #: rust/rexon-core/src/we_window.rs
 msgid "Discover"
 msgstr "Découvrir"
@@ -28600,8 +28617,8 @@ msgid "Plugins"
 msgstr "Greffons"
 
 #: rust/rexon-core/src/we_window.rs
-msgid "About"
-msgstr "À propos"
+msgid "About waywallen"
+msgstr "À propos de waywallen"
 
 #. TRANSLATORS: label of the wallpapers page in a narrow 96 px side rail — keep it short
 #: rust/rexon-core/src/we_window.rs

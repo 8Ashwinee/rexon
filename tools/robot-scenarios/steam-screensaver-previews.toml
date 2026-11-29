@@ -1,0 +1,91 @@
+# Live check: Steam → Screensaver cards, buttons and the magnifier
+# (branch fix/steam-screensaver-previews).
+name = "steam-screensaver-previews"
+description = """
+Steam → Screensaver: the cards and the buttons are there; the magnifier on
+both "Bouncing Logo" cards (Rexon, Steam) opens the full-screen show, Escape closes it. Nothing is
+installed."""
+branch = "fix/steam-screensaver-previews"
+language = "en"
+allow = []
+
+[stand]
+share = ["~/.local/share/Steam", "~/.steam"]
+
+[[step]]
+do = "open"
+section = "Steam"
+sub = "Screensaver"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the Bouncing logo cards (Rexon and Steam)"
+name = "Bouncing Logo"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "assert"
+label = "the Watch Full Screen button"
+contains = "Full Screen"
+role = "push button"
+
+[[step]]
+do = "assert"
+label = "the Game Slideshow card"
+name = "Game Slideshow"
+role = "list item"
+
+# The Rexon card is live: its magnifier opens the full-screen show.
+[[step]]
+do = "press"
+label = "magnifier on Bouncing logo (Rexon)"
+name = "Open large view"
+in = "Bouncing logo (Rexon)"
+
+[[step]]
+do = "wait"
+label = "the full-screen show is up"
+role = ["frame", "window", "dialog"]
+window = "child"
+timeout = 40
+
+[[step]]
+do = "key"
+key = "Escape"
+
+[[step]]
+do = "wait"
+label = "Escape closed the show"
+role = ["frame", "window", "dialog"]
+window = "child"
+gone = true
+timeout = 20
+
+# Steam's own Bouncing Logo has no picture of its own: the magnifier falls
+# back to the show instead of doing nothing.
+[[step]]
+do = "press"
+label = "magnifier on Bouncing Logo (Steam)"
+name = "Open large view"
+in = "Bouncing Logo (Steam)"
+
+[[step]]
+do = "wait"
+label = "the show of Steam's Bouncing Logo is up"
+role = ["frame", "window", "dialog"]
+window = "child"
+timeout = 40
+
+[[step]]
+do = "key"
+key = "Escape"
+
+[[step]]
+do = "wait"
+label = "Escape closed it"
+role = ["frame", "window", "dialog"]
+window = "child"
+gone = true
+timeout = 20

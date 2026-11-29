@@ -3,6 +3,7 @@
 //! A port of the logic of the former Python package `rexon/`. Each module is
 //! checked byte for byte against the Python original (golden tests).
 
+pub mod a11y_scenario;
 pub mod accent;
 pub mod aeroshell;
 pub mod animations;

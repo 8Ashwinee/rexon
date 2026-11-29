@@ -28,7 +28,6 @@ rust/rexon-core/src/axon_window.rs 17
 rust/rexon-core/src/backup.rs 60
 rust/rexon-core/src/bin/desktop-entry.rs 6
 rust/rexon-core/src/bin/package-polkit.rs 14
-rust/rexon-core/src/bin/rexon-a11y-robot.rs 112
 rust/rexon-core/src/bin/vendor-check.rs 78
 rust/rexon-core/src/categories.rs 3
 rust/rexon-core/src/cli.rs 20
@@ -77,7 +76,7 @@ rust/rexon-core/src/install_journal.rs 71
 rust/rexon-core/src/install_plan.rs 74
 rust/rexon-core/src/installed_scan.rs 56
 rust/rexon-core/src/installer.rs 1
-rust/rexon-core/src/installer_exec.rs 168
+rust/rexon-core/src/installer_exec.rs 164
 rust/rexon-core/src/kdecoration.rs 7
 rust/rexon-core/src/keyboard_layout.rs 1
 rust/rexon-core/src/link_policy.rs 2

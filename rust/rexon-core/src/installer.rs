@@ -3223,34 +3223,35 @@ pub fn system_install_script(p: &InstallScriptParams) -> String {
     )
 }
 
-/// The command running the install script: `pkexec bash {tmp_sh}`, timeout
-/// [`SYSTEM_INSTALL_TIMEOUT_SECS`].
-pub fn system_install_cmd(tmp_sh: &str) -> Cmd {
+/// The command running the install script: its TEXT in argv (`pkexec <bash>
+/// -c <script> rexon-install`), timeout [`SYSTEM_INSTALL_TIMEOUT_SECS`].
+///
+/// ⛔ Fix of 27.11.2026: the original wrote the script to a file in `/tmp` and
+/// ran `pkexec bash <file>` — the file belongs to the person, so anything under
+/// the same account could swap it after the password prompt and run its own
+/// code as root. See [`crate::system_plan::pkexec_script_argv`].
+pub fn system_install_cmd(script: &str) -> Cmd {
     Cmd {
-        argv: vec!["pkexec".into(), "bash".into(), tmp_sh.to_string()],
+        argv: crate::system_plan::pkexec_script_argv(script, crate::installer_exec::INSTALL_SCRIPT_NAME, &[]),
         timeout_secs: Some(SYSTEM_INSTALL_TIMEOUT_SECS),
         lang_c: false,
     }
 }
 
-/// The system install plan: write the script → pkexec → clean up the temporary
-/// files. The helper/policy/desktop/launcher texts are written by the executor
-/// from the corresponding pub functions (here — only the wrapper script and argv).
-pub fn system_install_plan(p: &InstallScriptParams, tmp_sh: &str) -> Vec<PlanStep> {
+/// The system install plan: pkexec with the script text → clean up the
+/// temporary files. The helper/policy/desktop/launcher texts are written by
+/// the executor from the corresponding pub functions. There is no step writing
+/// the script: it goes in argv ([`system_install_cmd`]).
+pub fn system_install_plan(p: &InstallScriptParams) -> Vec<PlanStep> {
     vec![
-        PlanStep::WriteFile {
-            path: tmp_sh.to_string(),
-            content: system_install_script(p),
-            mode: 0o755,
-        },
         PlanStep::Run {
             id: RunStepId::AppInstall,
-            cmd: system_install_cmd(tmp_sh),
+            cmd: system_install_cmd(&system_install_script(p)),
             needs_root: true,
             description: "System install (one password)".into(),
         },
         PlanStep::RemoveFiles {
-            paths: install_cleanup_paths(p, tmp_sh),
+            paths: install_cleanup_paths(p, ""),
         },
     ]
 }
@@ -3487,10 +3488,11 @@ if command -v systemctl >/dev/null 2>&1; then systemctl daemon-reload 2>/dev/nul
     )
 }
 
-/// The command running the uninstall script: `pkexec bash {tmp_sh}`, timeout 300.
-pub fn uninstall_system_cmd(tmp_sh: &str) -> Cmd {
+/// The command running the uninstall script: its TEXT in argv (`pkexec
+/// <bash> -c <script> rexon-uninstall`, see [`system_install_cmd`]), timeout 300.
+pub fn uninstall_system_cmd(script: &str) -> Cmd {
     Cmd {
-        argv: vec!["pkexec".into(), "bash".into(), tmp_sh.to_string()],
+        argv: crate::system_plan::pkexec_script_argv(script, crate::installer_exec::UNINSTALL_SCRIPT_NAME, &[]),
         timeout_secs: Some(300),
         lang_c: false,
     }
@@ -3500,27 +3502,19 @@ pub fn uninstall_system_cmd(tmp_sh: &str) -> Cmd {
 /// [`crate::installer_exec::STEP_MARK`]).
 pub const UNINSTALL_SCRIPT_MARK: &str = "files";
 
-/// The system uninstall plan: write the script → pkexec → delete tmp_sh.
-pub fn uninstall_system_plan(sys: &InstallPaths, tmp_sh: &str) -> Vec<PlanStep> {
-    uninstall_system_plan_for(sys, &uninstall_system_paths(sys), tmp_sh)
+/// The system uninstall plan: one pkexec with the script text in argv.
+pub fn uninstall_system_plan(sys: &InstallPaths) -> Vec<PlanStep> {
+    uninstall_system_plan_for(sys, &uninstall_system_paths(sys))
 }
 
 /// A plan that removes exactly `paths` ([`uninstall_system_script_for`]).
-pub fn uninstall_system_plan_for(sys: &InstallPaths, paths: &[String], tmp_sh: &str) -> Vec<PlanStep> {
-    vec![
-        PlanStep::WriteFile {
-            path: tmp_sh.to_string(),
-            content: uninstall_system_script_for(sys, paths),
-            mode: 0o755,
-        },
-        PlanStep::Run {
-            id: RunStepId::AppUninstall,
-            cmd: uninstall_system_cmd(tmp_sh),
-            needs_root: true,
-            description: "System uninstall (pkexec)".into(),
-        },
-        PlanStep::RemoveFiles { paths: vec![tmp_sh.to_string()] },
-    ]
+pub fn uninstall_system_plan_for(sys: &InstallPaths, paths: &[String]) -> Vec<PlanStep> {
+    vec![PlanStep::Run {
+        id: RunStepId::AppUninstall,
+        cmd: uninstall_system_cmd(&uninstall_system_script_for(sys, paths)),
+        needs_root: true,
+        description: "System uninstall (pkexec)".into(),
+    }]
 }
 
 /// Candidates for the removal list of one install (system/user) — six paths in

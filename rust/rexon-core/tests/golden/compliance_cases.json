@@ -2566,7 +2566,7 @@
         {
           "op": "write_text",
           "path": "/tmpfake/rexon_layouts_2.sh",
-          "content": "#!/bin/bash\nset -e\ninstall -d /usr/share/mate-panel/layouts\ncp -f /tmp/rexon_layouts_stage_1/redmond.layout /usr/share/mate-panel/layouts/\ncp -f /tmp/rexon_layouts_stage_1/panel.dock /usr/share/mate-panel/layouts/\nchmod -R a+rX /usr/share/mate-panel/layouts\n"
+          "content": "#!/bin/bash\nset -e\nown=$(mktemp -d)\ntrap 'rm -rf -- \"$own\"' EXIT\ncp -RP --no-preserve=all -- /tmp/rexon_layouts_stage_1/redmond.layout \"$own\"/redmond.layout\nif [ -L \"$own\"/redmond.layout ] || [ ! -f \"$own\"/redmond.layout ]; then echo 'not a regular file: redmond.layout' >&2; exit 1; fi\ncp -RP --no-preserve=all -- /tmp/rexon_layouts_stage_1/panel.dock \"$own\"/panel.dock\nif [ -L \"$own\"/panel.dock ] || [ ! -f \"$own\"/panel.dock ]; then echo 'not a regular file: panel.dock' >&2; exit 1; fi\ninstall -d -m 0755 /usr/share/mate-panel/layouts\ninstall -m 0644 -- \"$own\"/redmond.layout /usr/share/mate-panel/layouts/\ninstall -m 0644 -- \"$own\"/panel.dock /usr/share/mate-panel/layouts/\n"
         },
         {
           "op": "chmod",
