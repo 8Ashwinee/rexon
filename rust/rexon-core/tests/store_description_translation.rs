@@ -1806,6 +1806,133 @@ fn source_phrase_fixes_only_where_tempo_is_the_weather() {
     );
 }
 
+/// The boot domain of English (29.11.2026, KDE Store comment «I thought
+/// this boot was for plymouth, but it is made for plasma» → «этот ботинок
+/// для плимута… для плазмы»): a boot next to the boot words is the boot
+/// screen or the booting, a splash of a theme is the boot screen; a shoe
+/// stays a shoe.
+#[test]
+fn english_boot_domain_source_fixes() {
+    let cases = [
+        (
+            "I thought this boot was for plymouth, but it is made for plasma :(",
+            "I thought this boot screen was for plymouth, but it is made for plasma :(",
+        ),
+        (
+            "Boot splash for Plymouth with a spinning logo.",
+            "Boot screen for Plymouth with a spinning logo.",
+        ),
+        (
+            "The splash screen does not show up.",
+            "The boot screen does not show up.",
+        ),
+        ("A Boot Splash Screen for KDE.", "A Boot screen for KDE."),
+        ("The splash for plasma 6.", "The boot screen for plasma 6."),
+        (
+            "Works on boot but not on shutdown.",
+            "Works during boot but not on shutdown.",
+        ),
+        (
+            "Shown at boot, before the login screen.",
+            "Shown during boot, before the login screen.",
+        ),
+        (
+            "The boot takes too long with this theme.",
+            "The booting takes too long with this theme.",
+        ),
+        (
+            "The startup animation stutters.",
+            "The boot animation stutters.",
+        ),
+        (
+            "The bootloader theme for GRUB.",
+            "The theme for the bootloader for GRUB.",
+        ),
+        (
+            "A greeter theme for LightDM.",
+            "A login screen theme for LightDM.",
+        ),
+    ];
+    for (text, want) in cases {
+        assert_eq!(g::prepare_for_engine("en", text), want, "{text}");
+    }
+    // No false hits: shoes, a car-free «boot» without the domain, the
+    // compounds already said right, a splash of colour or water, a
+    // «greeter» outside a display manager, other source languages.
+    for text in [
+        "My boots are wet after the rain.",
+        "He put on his leather boot and a jacket.",
+        "This boot is too tight for my feet.",
+        "A pair of boots.",
+        "I like this boot.",
+        "The boot screen is black after the update.",
+        "This boot animation is beautiful.",
+        "The boot logo is too small on my 4K screen.",
+        "Reboot the computer after installing.",
+        "A splash of colour on the panel theme.",
+        "Water splash on the desktop wallpaper.",
+        "Nice splash!",
+        "The greeter at the door smiled.",
+        "Change the boot order in the BIOS.",
+    ] {
+        assert_eq!(g::prepare_for_engine("en", text), text, "{text}");
+    }
+    assert_eq!(
+        g::prepare_for_engine("de", "Der boot splash ist schön."),
+        "Der boot splash ist schön."
+    );
+    // The second pass hides the names under placeholders: the context is
+    // looked up in the original sentence.
+    assert_eq!(
+        g::prepare_for_engine_in(
+            "en",
+            "I thought this boot was for __N0__, but it is made for __N1__ :(",
+            "I thought this boot was for plymouth, but it is made for plasma :(",
+        ),
+        "I thought this boot screen was for __N0__, but it is made for __N1__ :("
+    );
+    assert_eq!(
+        g::prepare_for_engine("en", "GRUB bootloader theme."),
+        "Theme for the GRUB bootloader."
+    );
+}
+
+/// Lower-case Plymouth and Plasma are the products in the boot domain
+/// («made for plasma» → «для плазмы», 29.11.2026); a plasma ball or a
+/// plasma TV is a word.
+#[test]
+fn lower_case_plymouth_and_plasma_are_names_in_context() {
+    let names = |t: &str| g::latin_names_in(t);
+    let has = |t: &str, n: &str| names(t).iter().any(|x| x == n);
+    let text = "I thought this boot was for plymouth, but it is made for plasma :(";
+    assert!(has(text, "plymouth"), "{:?}", names(text));
+    assert!(has(text, "plasma"), "{:?}", names(text));
+    assert!(has("It only works in plasma, not in gnome.", "plasma"));
+    assert!(has("This works with plymouth.", "plymouth"));
+    assert!(has("A splash theme for plasma.", "plasma"));
+    // Kept in Latin, the lower-case name reads as the name in Russian.
+    assert_eq!(
+        g::canonical_spelling("Работает только в plasma, а не в gnome."),
+        "Работает только в Plasma, а не в gnome."
+    );
+    assert_eq!(
+        g::canonical_spelling("Тема для plymouth: /usr/share/plymouth/themes, plasma-desktop."),
+        "Тема для Plymouth: /usr/share/plymouth/themes, plasma-desktop."
+    );
+    assert_eq!(
+        g::canonical_spelling("Это работает с plymouth. Файл plasma.desktop."),
+        "Это работает с Plymouth. Файл plasma.desktop."
+    );
+    for text in [
+        "The plasma ball on my desk.",
+        "My plasma TV broke, the theme looks fine.",
+        "Blood plasma donation.",
+        "It is made of plasma.",
+    ] {
+        assert!(!has(text, "plasma"), "{text}: {:?}", names(text));
+    }
+}
+
 /// Fixes of the intermediate English (29.11.2026): each one fires only on
 /// its source word in its context.
 #[test]

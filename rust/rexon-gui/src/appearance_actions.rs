@@ -884,6 +884,14 @@ pub mod qobject {
             greeter: &QString,
         );
 
+        /// "Install SDDM and make it the default" (`unit` — the offer's unit from
+        /// the probe): the package, then the same "Make default" with all its
+        /// checks, both through the window's privilege session. In a worker
+        /// thread; the answer is `loginManagerSwitched`, then a fresh probe.
+        #[qinvokable]
+        #[cxx_name = "installLoginManager"]
+        fn install_login_manager(self: Pin<&mut AppearanceActions>, unit: &QString);
+
         /// "Make Plasma (Wayland) the default session": the login screen itself
         /// opens or offers the X11 session `x11` (from the core's table
         /// `system_plan::X11_SESSION_SUCCESSORS`) — move only the session key to its
@@ -908,6 +916,16 @@ pub mod qobject {
         /// Transfer this desktop's look to the SDDM or Plasma Login Manager login
         /// screen (`reset` — "Reset"), like "Apply Plasma settings" of the KDE
         /// modules. The answer is `loginLookDone`, followed by a fresh probe.
+        /// Plasma Login Manager, after the question about parts of the look
+        /// installed only for this user (`plmLookParts` of the probe):
+        /// `install` — "Install for All Users" through the privilege session,
+        /// then the sync (not installed — nothing is synced); otherwise
+        /// "Continue Without Them" — the sync without their keys. The answer is
+        /// `loginLookDone`, followed by a fresh probe.
+        #[qinvokable]
+        #[cxx_name = "applyLoginLookParts"]
+        fn apply_login_look_parts(self: Pin<&mut AppearanceActions>, install: bool);
+
         #[qinvokable]
         #[cxx_name = "applyLoginLook"]
         fn apply_login_look(self: Pin<&mut AppearanceActions>, reset: bool);
@@ -3106,11 +3124,31 @@ impl qobject::AppearanceActions {
         QString::from(&last)
     }
 
-    fn make_default_login_manager(mut self: Pin<&mut Self>, unit: &QString, greeter: &QString) {
+    fn make_default_login_manager(self: Pin<&mut Self>, unit: &QString, greeter: &QString) {
+        let (unit, greeter) = (unit.to_string(), greeter.to_string());
+        self.change_login_manager(unit.clone(), move || {
+            let greeter = (!greeter.trim().is_empty()).then_some(greeter.trim());
+            rexon_core::system_exec::live().switch_login_manager(&unit, greeter)
+        });
+    }
+
+    fn install_login_manager(self: Pin<&mut Self>, unit: &QString) {
+        let unit = unit.to_string();
+        self.change_login_manager(unit.clone(), move || {
+            rexon_core::system_exec::live().install_and_switch_login_manager(&unit)
+        });
+    }
+
+    /// One login screen change at a time in a worker thread: `work` gives
+    /// `(done, text)`; the answer is `loginManagerSwitched`, then a fresh probe.
+    fn change_login_manager(
+        mut self: Pin<&mut Self>,
+        unit: String,
+        work: impl FnOnce() -> (bool, String) + Send + 'static,
+    ) {
         use std::sync::atomic::Ordering;
         let handle = self.as_mut().qt_thread();
         let state = self.rust().state.clone();
-        let (unit, greeter) = (unit.to_string(), greeter.to_string());
         if state.login_switching.swap(true, Ordering::SeqCst) {
             let msg = rexon_core::system_plan::login_manager_switch_failed(&rexon_core::i18n::tr(
                 "the previous change isn't finished yet",
@@ -3123,8 +3161,7 @@ impl qobject::AppearanceActions {
             return;
         }
         std::thread::spawn(move || {
-            let greeter = (!greeter.trim().is_empty()).then_some(greeter.trim());
-            let (ok, msg) = rexon_core::system_exec::live().switch_login_manager(&unit, greeter);
+            let (ok, msg) = work();
             let first = msg.lines().next().unwrap_or("");
             if ok {
                 rexon_core::log_info!("login", "login screen {unit}: made the default — {first}");
@@ -3229,6 +3266,16 @@ impl qobject::AppearanceActions {
             let de = greeter_desktop(&state);
             let look = system_plan::desktop_greeter_look_live(&de);
             system_plan::sddm_look_live(Some(&look))
+        });
+    }
+
+    fn apply_login_look_parts(mut self: Pin<&mut Self>, install: bool) {
+        let state = self.rust().state.clone();
+        self.as_mut().run_login_look(move || {
+            if !system_plan::is_plasma_login(&ainst::active_login_manager()) {
+                return Err(rexon_core::i18n::tr("Couldn't change the login screen."));
+            }
+            rexon_core::plasma_login::look_parts_live(&greeter_desktop(&state), install)
         });
     }
 
@@ -5505,6 +5552,13 @@ fn probe_login_screen_into(state: &Arc<State>, handle: &Handle) {
         let greeter = rexon_core::plasma_login::greeter_view_live(&de);
         if let (Some(obj), Ok(v)) = (answer.as_object_mut(), serde_json::to_value(&greeter)) {
             obj.insert("plmGreeter".into(), v);
+        }
+        // Parts of the look installed only for this user: PLM sees only system
+        // copies (KDE bug 515174) — the question before "Apply Plasma Settings".
+        if let Some(parts) = rexon_core::plasma_login::look_parts_view_live(&de) {
+            if let (Some(obj), Ok(v)) = (answer.as_object_mut(), serde_json::to_value(&parts)) {
+                obj.insert("plmLookParts".into(), v);
+            }
         }
     }
     if unit == "sddm" {

@@ -589,6 +589,8 @@ pub fn sidebar(home: &Path) -> Vec<ThemeCategory> {
     // "MATE panel" is not a theme catalog but ready panel layouts; it sits
     // among the MATE desktop sections.
     .chain(std::iter::once(mate_panel_category()))
+    // "Panel applets" — what goes on the MATE panel, next to its layouts.
+    .chain(std::iter::once(mate_applets_category()))
     // "Application menu" — only the menu button of the panel, on every desktop
     // that has one (`app_menu`); next to the panel layouts.
     .chain(std::iter::once(app_menu_category()))
@@ -879,6 +881,28 @@ pub fn mate_panel_category() -> ThemeCategory {
     }
 }
 
+/// The "Panel applets" section key.
+pub const MATE_APPLETS_KEY: &str = "mate-applets";
+
+/// The "Panel applets" section of MATE: a curated list of mate-panel applets
+/// with "Add to panel" / "Remove from panel" (`mate_applets`). Like
+/// [`mate_panel_category`] it has no store and its own screen
+/// (`appearance_page::SCREEN_MATE_APPLETS`); the number is synthetic, nothing
+/// depends on it.
+pub fn mate_applets_category() -> ThemeCategory {
+    ThemeCategory {
+        store: CatalogSource::None,
+        ..cat(
+            930,
+            MATE_APPLETS_KEY,
+            trc("appearance section", "Panel Applets"),
+            "🧩",
+            String::new(),
+            "",
+        )
+    }
+}
+
 /// The "Application menu" section key.
 pub const APP_MENU_KEY: &str = "appmenu";
 
@@ -1144,7 +1168,7 @@ pub fn category_available(cat_key: &str, de_id: &str) -> bool {
 pub fn category_available_in(cat_key: &str, de_id: &str, session: Session) -> bool {
     // Only MATE has mate-panel layouts; whether the panel itself is on this
     // machine is decided by the window (`mate_panel::is_available`).
-    if cat_key == MATE_PANEL_KEY {
+    if cat_key == MATE_PANEL_KEY || cat_key == MATE_APPLETS_KEY {
         return crate::de_customization::de_from_id(de_id)
             == Some(crate::de_customization::De::Mate);
     }
@@ -1538,6 +1562,9 @@ pub fn section_purpose(key: &str) -> Option<String> {
     match key {
         "nemoactions" => Some(tr(
             "Extra items in the right-click menu for files and folders in the Nemo file manager (Cinnamon).",
+        )),
+        MATE_APPLETS_KEY => Some(tr(
+            "Small programs on the MATE panel: clock, weather, volume, system load and more.",
         )),
         _ => None,
     }

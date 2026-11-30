@@ -2061,6 +2061,18 @@ pub const STAGE_CATEGORIES: &[&str] = &[
     "mate-layouts",
 ];
 
+/// Look parts "for all users" (Plasma style, icons and cursors, color
+/// scheme): what "Install for All Users" puts before Plasma Login Manager takes
+/// over the desktop's look — the login screen sees only system copies. The
+/// same place as fonts for all users (`/usr/local/share`, not a package's
+/// `/usr/share`). Only the privilege session helper executes these categories:
+/// the old `rexon-stage-helper` does not know them, and there is no raw path (Z5).
+pub const LOOK_STAGE_ROOTS: &[(&str, &str)] = &[
+    ("plasma-theme", "/usr/local/share/plasma/desktoptheme"),
+    ("icon-theme", "/usr/local/share/icons"),
+    ("color-scheme", "/usr/local/share/color-schemes"),
+];
+
 /// Destination root directories of the dir categories: port of `_STAGE_DIR_ROOT`.
 ///
 /// ⚠️ Rule #16: the webkit greeter theme path was wrong EVEN on Arch: the
@@ -2395,6 +2407,9 @@ pub fn pkg_helper_install_allowlist(family: PkgFamily) -> Vec<String> {
         add(&p);
     }
     for p in crate::app_menu::all_packages(fam) {
+        add(p);
+    }
+    for p in crate::mate_applets::all_packages(fam) {
         add(p);
     }
     out

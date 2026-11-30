@@ -845,6 +845,34 @@ pub fn file_display_name(fs: &FsSnapshot, file_path: &str, fallback: &str, local
         .unwrap_or_else(|| fallback.to_string())
 }
 
+/// A readable name from an identifier: `my-tool` → «My tool», `dark_blue` →
+/// «Dark blue». Dashes and underscores become spaces, runs of them collapse,
+/// the first letter goes up and the rest stays as written (`KDE-tweaks` →
+/// «KDE tweaks»). Only for a name that has nothing better — a file or a layout
+/// that does not name itself.
+pub fn human_name_from_id(raw: &str) -> String {
+    let spaced = raw.replace(['-', '_'], " ");
+    let joined = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = joined.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => raw.to_string(),
+    }
+}
+
+/// (shown name, source name) of a tile named only by its file: the readable
+/// name ([`human_name_from_id`]), and the raw stem stays searchable when it
+/// differs.
+fn name_from_file_stem(stem: &str) -> (String, String) {
+    let human = human_name_from_id(stem);
+    let source = if human == stem {
+        String::new()
+    } else {
+        stem.to_string()
+    };
+    (human, source)
+}
+
 /// A theme's human name for the card: `metadata.json` → `KPlugin.Name`,
 /// otherwise `metadata.desktop` → `Name=`, otherwise `index.theme` → `Name=`.
 /// A translation into the user's language is preferred over the generic one
@@ -2219,8 +2247,13 @@ fn mk_item(
     let (display, source_name) = if t.entry == "colors" {
         let file = format!("{}.colors", join(base_dir, name));
         let display = file_display_name(env.fs, &file, name, env.locale);
-        let source = file_source_name(env.fs, &file, name, &display);
-        (display, source)
+        if display == name {
+            // No `Name=` inside: the file name, made readable.
+            name_from_file_stem(name)
+        } else {
+            let source = file_source_name(env.fs, &file, name, &display);
+            (display, source)
+        }
     } else if t.entry == "files" {
         let stem = name.strip_suffix(t.probe).unwrap_or(name).to_string();
         // A Nemo action names itself inside the file (`Name[ru]`); the file
@@ -2232,7 +2265,7 @@ fn mk_item(
             .filter(|n| !n.is_empty());
         match human {
             Some(h) => (h, stem),
-            None => (stem, String::new()),
+            None => name_from_file_stem(&stem),
         }
     } else {
         let display = theme_display_name(env.fs, &theme_dir, name, env.locale);
@@ -5083,6 +5116,17 @@ mod tests {
     /// ships turned off (`Active=false`) not shown, the file name only as the
     /// fallback (and as the searchable source name).
     #[test]
+    fn human_name_from_id_reads_like_a_title() {
+        assert_eq!(human_name_from_id("my-tool"), "My tool");
+        assert_eq!(human_name_from_id("dark_blue"), "Dark blue");
+        assert_eq!(human_name_from_id("KDE--tweaks_"), "KDE tweaks");
+        assert_eq!(human_name_from_id("Breeze"), "Breeze");
+        assert_eq!(human_name_from_id("élan_vital"), "Élan vital");
+        assert_eq!(human_name_from_id("--"), "--");
+        assert_eq!(human_name_from_id(""), "");
+    }
+
+    #[test]
     fn nemo_actions_section_shows_human_names() {
         let base = tmp_dir("nemo-human");
         let home = base.join("home");
@@ -5107,6 +5151,7 @@ mod tests {
             "[Nemo Action]\nName=Compute _sha256sum\nComment=Checksum of %f\n",
         );
         write(&user.join("bare.nemo_action"), "[Nemo Action]\nExec=x\n");
+        write(&user.join("my-tool.nemo_action"), "[Nemo Action]\nExec=x\n");
         let scan = LiveScan {
             home: s(&home),
             usr_root: s(&usr),
@@ -5123,10 +5168,13 @@ mod tests {
             "change-background.nemo_action\nsha256.nemo_action".to_string(),
         )]);
         let got = scan.section("nemoactions", &active);
-        let names: Vec<(&str, &str, &str)> = got
+        let mut names: Vec<(&str, &str, &str)> = got
             .iter()
             .map(|it| (it.id.as_str(), it.name.as_str(), it.source_name.as_str()))
             .collect();
+        // Active ones first; the rest come in directory order, which the
+        // file system doesn't fix.
+        names[2..].sort();
         assert_eq!(
             names,
             vec![
@@ -5140,7 +5188,14 @@ mod tests {
                     "Compute sha256sum",
                     "sha256"
                 ),
-                ("local:nemoactions:bare.nemo_action", "bare", ""),
+                // No `Name` inside: the file name made readable, the raw one
+                // stays searchable.
+                ("local:nemoactions:bare.nemo_action", "Bare", "bare"),
+                (
+                    "local:nemoactions:my-tool.nemo_action",
+                    "My tool",
+                    "my-tool"
+                ),
             ],
             "{got:?}"
         );

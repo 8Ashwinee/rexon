@@ -28,7 +28,8 @@
 //!   * a login screen and a boot splash without an owner package, put in by
 //!     hand or by another installer — by the same root helper by path
 //!     (`LiveInstaller::remove_loose_system_theme`), also without delay;
-//!   * other system things (`/usr/share/…`) — no button at all
+//!   * other system things (`/usr/share/…`), enabled or not, and the
+//!     built-in KDE borders and Nemo actions — no button at all
 //!     ([`Verdict::System`]): the files belong to a package, and a disabled
 //!     «Remove» on every system tile only raised "why can't I?". The details
 //!     panel says instead which package it comes with
@@ -317,6 +318,19 @@ impl RemovalRoots {
             return Verdict::Hidden;
         }
         if active {
+            // A system item is not removable whether it is enabled or not: it
+            // reads like every other system tile (the package line, no button)
+            // instead of a disabled «Remove» that says "in use" — the enabled
+            // built-in Cinnamon applets showed exactly that. The login screen and
+            // boot splash directories stay out: a theme put there by hand or by
+            // Rexon is removable once switched off.
+            let target = disk_target(path);
+            let in_helper_dir = target
+                .rsplit_once('/')
+                .is_some_and(|(parent, _)| self.helper.iter().any(|d| d == parent));
+            if self.is_system(&target) && !in_helper_dir {
+                return Verdict::System { path: target };
+            }
             return Verdict::Blocked {
                 reason: removal_active_reason(),
             };
@@ -353,16 +367,19 @@ impl RemovalRoots {
                 return Verdict::Loose { path: target };
             }
         }
-        if self
-            .system
-            .iter()
-            .any(|d| target == *d || target.starts_with(&format!("{d}/")))
-        {
+        if self.is_system(&target) {
             return Verdict::System { path: target };
         }
         Verdict::Blocked {
             reason: removal_outside_reason(),
         }
+    }
+
+    /// Whether `target` lies in a system theme directory or under the usr root.
+    fn is_system(&self, target: &str) -> bool {
+        self.system
+            .iter()
+            .any(|d| target == d || target.starts_with(&format!("{d}/")))
     }
 
     /// Whether `path` is the folder of a nested widget of a Conky package.
@@ -884,6 +901,20 @@ fn builtin_nemo_action(item: &ThemeItem, home: &str) -> bool {
         && crate::installed_scan::nemo_action_builtin(&item.install_path, home)
 }
 
+/// «Remove» of an item shipped with the desktop that the general path rules
+/// would not call system: a built-in KDE border (`local:aurorae:<module>/<theme>`
+/// — a Qt module like Breeze or a system QML theme package; KDE has no remove
+/// button for them either) and a Nemo action outside the home folder. Both read
+/// like every other system tile ([`Verdict::System`]): no button, the details
+/// panel names the package. `None` — the general rules decide.
+fn builtin_verdict(item: &ThemeItem, home: &str) -> Option<Verdict> {
+    (builtin_decoration_without_removal(item, home) || builtin_nemo_action(item, home)).then(|| {
+        Verdict::System {
+            path: item.install_path.trim_end_matches('/').to_string(),
+        }
+    })
+}
+
 /// Hint on «Remove» of Rexon's own shell extension when it is the only copy.
 pub fn removal_own_extension_reason() -> String {
     tr(
@@ -1023,13 +1054,8 @@ impl LiveRemoval {
                 Err(reason) => Verdict::Blocked { reason },
             };
         }
-        // A built-in KDE border (`local:aurorae:<module>/<theme>`): a Qt module
-        // (Breeze, Oxygen) and a system QML theme package come with Plasma; KDE has no
-        // remove button for them — and neither do we.
-        if builtin_decoration_without_removal(item, &live_home())
-            || builtin_nemo_action(item, &live_home())
-        {
-            return Verdict::Hidden;
+        if let Some(v) = builtin_verdict(item, &live_home()) {
+            return v;
         }
         if let Some(v) = own_extension_verdict(item, &live_data_dirs(), &|p| Path::new(p).is_dir())
         {
@@ -1447,7 +1473,7 @@ mod tests {
     }
 
     #[test]
-    fn active_system_and_outside_are_blocked_with_reason() {
+    fn active_own_and_outside_are_blocked_system_is_not() {
         let (root, home, usr) = sandbox("blocked");
         let roots = RemovalRoots::new(&home, &usr);
         let journal = Map::new();
@@ -1471,6 +1497,30 @@ mod tests {
         assert_eq!(system, Verdict::System { path: sys.clone() });
         assert!(!system.visible() && !system.enabled());
         assert_eq!(system.tooltip(), removal_system_reason());
+        // Enabled or not, a system item reads the same: the enabled built-in
+        // Cinnamon applets showed a disabled «Remove» saying "in use".
+        let applet = format!("{usr}/share/cinnamon/applets/calendar@cinnamon.org");
+        mkdir(&applet);
+        assert_eq!(
+            roots.verdict(&applet, true, &journal, &HashSet::new()),
+            Verdict::System {
+                path: applet.clone()
+            }
+        );
+        assert_eq!(
+            roots.verdict(&sys, true, &journal, &HashSet::new()),
+            Verdict::System { path: sys.clone() }
+        );
+        // …but an enabled login screen or boot splash keeps "in use": once
+        // switched off a hand-put or Rexon-installed one is removable.
+        let splash = format!("{usr}/share/plymouth/themes/bgrt");
+        mkdir(&splash);
+        assert_eq!(
+            roots.verdict(&splash, true, &journal, &HashSet::new()),
+            Verdict::Blocked {
+                reason: removal_active_reason()
+            }
+        );
         // A system GTK/Cinnamon theme (mate-themes' Menta) — the same.
         let menta = format!("{usr}/share/themes/Menta");
         mkdir(&menta);
@@ -2053,5 +2103,51 @@ mod tests {
         assert!(!builtin_decoration_without_removal(&mine, home));
         let svg = tile("local:aurorae:Sweet", "/usr/share/aurorae/themes/Sweet");
         assert!(!builtin_decoration_without_removal(&svg, home));
+    }
+
+    #[test]
+    fn builtin_items_read_like_every_system_tile() {
+        let tile = |id: &str, path: &str| ThemeItem {
+            id: id.into(),
+            install_path: path.into(),
+            ..Default::default()
+        };
+        let home = "/h";
+        let nemo = "/usr/share/nemo/actions/set-as-background.nemo_action";
+        let v = builtin_verdict(&tile("local:nemoactions:set-as-background", nemo), home);
+        assert_eq!(v, Some(Verdict::System { path: nemo.into() }));
+        let v = v.unwrap();
+        assert!(!v.visible() && !v.enabled());
+        let breeze = "/usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.so";
+        assert_eq!(
+            builtin_verdict(&tile("local:aurorae:org.kde.breeze/Breeze", breeze), home),
+            Some(Verdict::System {
+                path: breeze.into()
+            })
+        );
+        // Own ones — by the general rules.
+        let mine = "/h/.local/share/nemo/actions/my-tool.nemo_action";
+        assert_eq!(
+            builtin_verdict(&tile("local:nemoactions:my-tool", mine), home),
+            None
+        );
+        // The same decision the path rules give every other system add-on.
+        let roots = RemovalRoots::new(home, "/usr");
+        let none = HashSet::new();
+        for sys in [
+            "/usr/share/cinnamon/applets/calendar@cinnamon.org",
+            "/usr/share/cinnamon/desklets/clock@cinnamon.org",
+            "/usr/share/cinnamon/extensions/watermark@cinnamon.org",
+            "/usr/share/gnome-shell/extensions/apps-menu@gnome-shell-extensions.gcampax.github.com",
+            "/usr/share/plasma/plasmoids/org.kde.plasma.digitalclock",
+            "/usr/share/kwin/scripts/minimizeall",
+            "/usr/share/kwin/effects/dimscreen",
+        ] {
+            assert_eq!(
+                roots.verdict(sys, false, &Map::new(), &none),
+                Verdict::System { path: sys.into() },
+                "{sys}"
+            );
+        }
     }
 }

@@ -232,6 +232,12 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("no_layouts", n_("staged has no .layout/.dock files")),
     // TRANSLATORS: Root helper message. mate-layouts are MATE panel layouts.
     ("layouts_installed", n_("mate-layouts installed")),
+    // TRANSLATORS: Root helper message. %1 is a theme name (Plasma style, icons, cursors or color scheme).
+    ("no_look_theme", n_("not a theme: %1")),
+    // TRANSLATORS: Root helper message. %1 is a theme name.
+    ("look_exists", n_("already installed for all users: %1")),
+    // TRANSLATORS: Root helper message. %1 is a theme name.
+    ("look_installed", n_("installed for all users: %1")),
     // ── rexon-system-helper ─────────────────────────────────────────────
     // TRANSLATORS: Root helper message. category, theme_id, staged, family are argument names.
     ("sys_args", n_("expected 4 arguments: category theme_id staged family")),

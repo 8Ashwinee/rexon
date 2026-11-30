@@ -345,7 +345,9 @@ pub fn check_de_id(de_id: &str) -> Check {
 
 /// A file staging category from [`plan::STAGE_CATEGORIES`].
 pub fn check_stage_category(category: &str) -> Check {
-    if plan::STAGE_CATEGORIES.contains(&category) {
+    if plan::STAGE_CATEGORIES.contains(&category)
+        || plan::LOOK_STAGE_ROOTS.iter().any(|(c, _)| *c == category)
+    {
         Ok(())
     } else {
         Err(Refusal::ItemName(clip(category)))
@@ -360,6 +362,7 @@ pub fn check_stage_category(category: &str) -> Check {
 pub fn stage_destination_roots(category: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = plan::STAGE_DIR_ROOT
         .iter()
+        .chain(plan::LOOK_STAGE_ROOTS)
         .filter(|(c, _)| *c == category)
         .map(|(_, root)| *root)
         .collect();
@@ -846,6 +849,8 @@ pub enum InstallSource<'a> {
     DistroLook,
     /// Application menus ([`crate::app_menu::all_packages`]).
     AppMenu,
+    /// MATE panel applets ([`crate::mate_applets::all_packages`]).
+    MateApplets,
 }
 
 /// The allowlist of one table. `Err` means there is no table (unknown desktop).
@@ -906,6 +911,7 @@ pub fn install_allowlist(family: PkgFamily, source: InstallSource<'_>) -> Check<
         InstallSource::ThemeSets => owned(&crate::themes::known_set_packages(family.as_str())),
         InstallSource::DistroLook => crate::distro_looks::builtin_package_names(family),
         InstallSource::AppMenu => owned(&crate::app_menu::all_packages(family.as_str())),
+        InstallSource::MateApplets => owned(&crate::mate_applets::all_packages(family.as_str())),
     })
 }
 

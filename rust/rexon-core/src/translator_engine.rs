@@ -1449,9 +1449,14 @@ fn translate_misses(
         .iter()
         .map(|(_, masked, lost, _)| mask_only(masked, lost))
         .collect();
+    // The context words of the source fixes may be the hidden names
+    // themselves: they are looked up in the original sentence.
     let expanded: Vec<String> = hidden
         .iter()
-        .map(|m| crate::translator_glossary::prepare_for_engine(src, &m.text))
+        .zip(retry.iter())
+        .map(|(m, (i, ..))| {
+            crate::translator_glossary::prepare_for_engine_in(src, &m.text, core(*i))
+        })
         .collect();
     let asked: Vec<&str> = expanded.iter().map(String::as_str).collect();
     let second = translate_blocks(engine, src, tgt, &asked);

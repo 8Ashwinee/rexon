@@ -5843,6 +5843,9 @@ pub struct LiveInstaller {
     /// The parts [`LiveInstaller::prepare_theme_deps`] left out and why: the
     /// theme is applied without them, and the result says so.
     dep_skips: Vec<(crate::themes::DepItem, crate::themes::DepSkip)>,
+    /// The section the last installation went to instead of the item's own
+    /// ([`LiveInstaller::kind_by_content`]); `None` — its own.
+    moved_to: Option<String>,
 }
 
 impl LiveInstaller {
@@ -5872,6 +5875,7 @@ impl LiveInstaller {
             global_choice: None,
             aur_choice: None,
             dep_skips: Vec::new(),
+            moved_to: None,
         }
     }
 
@@ -5928,8 +5932,12 @@ impl LiveInstaller {
         };
         let extract_dir = work.join("extracted");
         let extract_dir_s = extract_dir.to_string_lossy().into_owned();
+        let file = basename(archive_path).to_string();
         let result = match live_safe_extract(archive_path, &extract_dir_s) {
-            Ok(()) => self.install_archive(item, &cat, &extract_dir_s),
+            Ok(()) => match self.kind_by_content(item, &cat, &extract_dir_s, &file) {
+                Some(done) => done,
+                None => self.install_archive(item, &cat, &extract_dir_s),
+            },
             Err(e) => (
                 false,
                 trf("Couldn't unpack the archive: %1", &[&e]),
@@ -5957,6 +5965,9 @@ impl LiveInstaller {
                 Vec::new(),
             );
         };
+        if let Some(done) = self.kind_by_content(item, &cat, extract_dir, "") {
+            return done;
+        }
         // A system kind (SDDM, Plymouth) uses the same helper as a store
         // archive, with the same checks before the password window. The helper
         // takes only a directory under `/tmp`: that is where "Install from
@@ -5969,6 +5980,55 @@ impl LiveInstaller {
             return self.install_root_staged(item, &cat, &env, extract_dir);
         }
         self.install_archive(item, &cat, extract_dir)
+    }
+
+    /// The store put the item into another section than its files say
+    /// ([`crate::local_install::store_verdict`]): it is installed into its
+    /// own section when this desktop has it, otherwise refused with the
+    /// reason; a system theme is never installed from another section.
+    /// `None` — the files fit the section. `file` — the store file name, to
+    /// remember the verdict for the item card (empty — not a store file).
+    fn kind_by_content(
+        &mut self,
+        item: &crate::models::ThemeItem,
+        cat: &ThemeCategory,
+        extract_dir: &str,
+        file: &str,
+    ) -> Option<(bool, String, Vec<String>)> {
+        use crate::local_install as li;
+        let snap = install_tree_snapshot(extract_dir, &[]);
+        let verdict = li::store_verdict(&snap, extract_dir, &cat.key);
+        li::remember_kind_verdict(&self.home, &item.id, file, verdict.as_deref());
+        let found = verdict?;
+        let home = self.home_path();
+        crate::log_info!(
+            "appearance",
+            "Item {} of section {}: the files are of section {found}",
+            item.id,
+            cat.key
+        );
+        let line = li::kind_mismatch_line(&home, &cat.key, &found);
+        if li::is_root_section(&found) {
+            let note = li::kind_mismatch_root_note(&home, &found);
+            return Some((false, format!("{line} {note}"), Vec::new()));
+        }
+        let target = crate::categories::get_category(&home, &found)
+            .filter(|_| crate::categories::category_available(&found, &self.de));
+        let Some(target) = target else {
+            let note = li::kind_mismatch_unavailable_note(&home, &found);
+            return Some((false, format!("{line} {note}"), Vec::new()));
+        };
+        let (ok, message, names) = self.install_archive(item, &target, extract_dir);
+        if ok {
+            self.moved_to = Some(found.clone());
+        }
+        let message = if ok {
+            let note = li::kind_mismatch_installed_note(&home, &found);
+            format!("{line} {note}\n{message}")
+        } else {
+            format!("{line}\n{message}")
+        };
+        Some((ok, message, names))
     }
 
     /// The "archive" installation branch: the plan from [`plan_install`], execution here.
@@ -6135,9 +6195,6 @@ impl LiveInstaller {
         archive_path: &str,
     ) -> (bool, String, Vec<String>) {
         let env = Self::live_root_env(&cat.apply_kind);
-        if let Some(pre) = root_preflight(&env, cat) {
-            return (false, pre.message, Vec::new());
-        }
 
         // The helper accepts a staged path only under /tmp|/var/tmp: the
         // temporary directory must lie there, not in the user's $TMPDIR.
@@ -6147,8 +6204,18 @@ impl LiveInstaller {
         };
         let extract_dir = work.join("extracted");
         let extract_dir_s = extract_dir.to_string_lossy().into_owned();
+        let file = basename(archive_path).to_string();
+        // What the files are is looked at BEFORE the system gates: a Plasma
+        // splash screen in the store's Plymouth category is answered «this
+        // isn't a boot splash», not «the system part is missing».
         let result = match live_safe_extract(archive_path, &extract_dir_s) {
-            Ok(()) => self.install_root_staged(item, cat, &env, &extract_dir_s),
+            Ok(()) => match self.kind_by_content(item, cat, &extract_dir_s, &file) {
+                Some(done) => done,
+                None => match root_preflight(&env, cat) {
+                    Some(pre) => (false, pre.message, Vec::new()),
+                    None => self.install_root_staged(item, cat, &env, &extract_dir_s),
+                },
+            },
             Err(e) => (
                 false,
                 trf("Couldn't unpack the archive: %1", &[&e]),
@@ -7769,9 +7836,17 @@ impl LiveInstaller {
         item: &crate::models::ThemeItem,
         archive_path: &str,
     ) -> (bool, String) {
+        self.moved_to = None;
         let (ok, msg, names) = self.install(item, archive_path);
         if !ok {
             return (false, msg);
+        }
+        // The files were of another section: they are not applied by the
+        // rules of the item's section (a Plasma splash screen as a Plymouth
+        // theme would mean a password window and a boot theme that does not
+        // exist). The note says where it went; it is applied from there.
+        if self.moved_to.is_some() {
+            return (true, msg);
         }
         let Some(first) = names.first().cloned() else {
             return (true, msg);

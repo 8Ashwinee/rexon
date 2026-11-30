@@ -3750,7 +3750,7 @@ pub struct PanelSnapshot {
     /// `YYYYMMDD_HHMMSS`, local time.
     pub timestamp: String,
     /// Why it was taken: `manual`, `before_install`, `before_switch`,
-    /// `before_layout`, `migrated`.
+    /// `before_layout`, `before_menu`, `before_applet`, `migrated`.
     pub reason: String,
     /// The copy folder (or file, for the linked single-file copies).
     pub path: String,

@@ -2925,3 +2925,351 @@ fn switch_login_manager_reports_helper_reason() {
         (false, "Couldn't change the login screen: the link points elsewhere — the previous login screen is back".into())
     );
 }
+
+// ── "Install SDDM and make it the default" ──────────────────────────────────
+
+/// Plasma Login Manager only (SDDM is not installed), helpers deployed.
+fn plm_only_machine() -> FakeIo {
+    let sys = "/usr/lib/systemd/system";
+    arch()
+        .tool("systemctl")
+        .dir("/run/systemd/system")
+        .file(
+            &format!("{sys}/plasmalogin.service"),
+            "[Service]\nExecStart=/usr/bin/plasmalogin\n[Install]\nAlias=display-manager.service\n",
+        )
+        .link(DM_LINK, &format!("{sys}/plasmalogin.service"))
+        .exec_file("/usr/bin/plasmalogin")
+        .tool("kwin_wayland")
+        .tool("Xorg")
+        .file("/usr/lib/pam.d/plasmalogin", "")
+        .file("/etc/passwd", "plasmalogin:x:1:1::/:/bin/false\n")
+        .file("/usr/share/wayland-sessions/plasma.desktop", "")
+        .with_helpers()
+}
+
+/// The same machine after the `sddm` package is installed.
+fn plm_machine_with_sddm() -> FakeIo {
+    let sys = "/usr/lib/systemd/system";
+    plm_only_machine()
+        .file(
+            &format!("{sys}/sddm.service"),
+            "[Service]\nExecStart=/usr/bin/sddm\n[Install]\nAlias=display-manager.service\n",
+        )
+        .exec_file("/usr/bin/sddm")
+        .tool("sddm-greeter-qt6")
+        .file("/etc/pam.d/sddm", "")
+        .file(
+            "/etc/passwd",
+            "plasmalogin:x:1:1::/:/bin/false\nsddm:x:2:2::/:/bin/false\n",
+        )
+}
+
+/// A machine whose state changes once the privilege session installs a
+/// package: before — `before`, after a successful `PkgInstall` — `after`.
+/// Every privileged operation is recorded in order.
+struct Installs {
+    before: FakeIo,
+    after: FakeIo,
+    installed: std::cell::Cell<bool>,
+    ops: RefCell<Vec<rexon_core::privilege::op::PrivOp>>,
+}
+
+impl Installs {
+    fn new(before: FakeIo, after: FakeIo) -> Self {
+        Installs {
+            before,
+            after,
+            installed: std::cell::Cell::new(false),
+            ops: RefCell::new(Vec::new()),
+        }
+    }
+    fn cur(&self) -> &FakeIo {
+        if self.installed.get() {
+            &self.after
+        } else {
+            &self.before
+        }
+    }
+    fn kinds(&self) -> Vec<String> {
+        use rexon_core::privilege::op::PrivOp;
+        self.ops
+            .borrow()
+            .iter()
+            .map(|op| match op {
+                PrivOp::PkgInstall {
+                    packages, source, ..
+                } => format!("install {} ({source:?})", packages.join(" ")),
+                PrivOp::SwitchDm { unit, .. } => format!("switch {unit}"),
+                other => format!("{other:?}"),
+            })
+            .collect()
+    }
+}
+
+impl SystemIo for Installs {
+    fn run_priv(
+        &self,
+        op: &rexon_core::privilege::op::PrivOp,
+        files: &[String],
+        log: Option<&str>,
+    ) -> Option<RunOut> {
+        let out = self.cur().run_priv(op, files, log)?;
+        self.ops.borrow_mut().push(op.clone());
+        if matches!(op, rexon_core::privilege::op::PrivOp::PkgInstall { .. })
+            && out.returncode == Some(0)
+        {
+            self.installed.set(true);
+        }
+        Some(out)
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.cur().exists(path)
+    }
+    fn is_file(&self, path: &str) -> bool {
+        self.cur().is_file(path)
+    }
+    fn is_dir(&self, path: &str) -> bool {
+        self.cur().is_dir(path)
+    }
+    fn is_executable(&self, path: &str) -> bool {
+        self.cur().is_executable(path)
+    }
+    fn realpath(&self, path: &str) -> Option<String> {
+        self.cur().realpath(path)
+    }
+    fn read_text(&self, path: &str) -> Option<String> {
+        self.cur().read_text(path)
+    }
+    fn list_dir(&self, dir: &str) -> Option<Vec<String>> {
+        self.cur().list_dir(dir)
+    }
+    fn which(&self, name: &str) -> bool {
+        self.cur().which(name)
+    }
+    fn run(&self, argv: &[String], timeout_secs: Option<u64>, lang_c: bool) -> RunOut {
+        self.cur().run(argv, timeout_secs, lang_c)
+    }
+    fn env(&self, name: &str) -> String {
+        self.cur().env(name)
+    }
+    fn which_path(&self, name: &str) -> Option<String> {
+        self.cur().which_path(name)
+    }
+    fn write_text(&self, path: &str, content: &str) -> Result<(), String> {
+        self.cur().write_text(path, content)
+    }
+    fn copy_file(&self, src: &str, dst: &str) -> Result<(), String> {
+        self.cur().copy_file(src, dst)
+    }
+}
+
+fn with_session(io: FakeIo, reply: Reply) -> FakeIo {
+    FakeIo {
+        session: Some(reply),
+        ..io
+    }
+}
+
+/// SDDM is not installed: the section offers it with the package of the
+/// family, and the confirmation says what gets installed BEFORE the password;
+/// nothing is run except reading.
+#[test]
+fn login_screen_view_offers_to_install_missing_sddm() {
+    let _lang = i18n_pin::en();
+    let io = plm_only_machine();
+    let view = SystemExec::new(&io).login_screen_view();
+    assert!(view.managers.iter().all(|m| m.unit != "sddm"));
+    let offer = view.install_offer.expect("SDDM offer");
+    assert_eq!(offer.unit, "sddm");
+    assert_eq!(offer.package, "sddm");
+    assert!(offer.can_install, "{offer:?}");
+    assert_eq!(offer.reason, "");
+    assert_eq!(offer.button, "Install SDDM and Make It Default…");
+    assert_eq!(offer.state, "Not installed");
+    assert!(
+        offer.confirm.starts_with(
+            "Rexon installs the sddm package first, then makes SDDM the login screen.\n\n\
+             SDDM will appear after a restart."
+        ),
+        "{}",
+        offer.confirm
+    );
+    assert!(
+        offer
+            .confirm
+            .contains("Rexon brings back Plasma Login Manager by itself"),
+        "{}",
+        offer.confirm
+    );
+    assert!(pkexec_runs(&io).is_empty());
+
+    // Installed — no offer: the row's "Make default" is the way.
+    let view = SystemExec::new(&plm_machine_with_sddm()).login_screen_view();
+    assert!(view.install_offer.is_none());
+}
+
+/// Where switching would not work, the offer is locked: the whole section's
+/// reason stays in `note`, the button is not available.
+#[test]
+fn login_install_offer_locked_where_rexon_does_not_switch() {
+    let _lang = i18n_pin::en();
+    let kinoite = plm_only_machine().file(
+        "/etc/os-release",
+        "ID=kinoite\nID_LIKE=fedora\nNAME=Fedora Kinoite\n",
+    );
+    let view = SystemExec::new(&kinoite).login_screen_view();
+    let offer = view.install_offer.expect("offer");
+    assert!(!offer.can_install);
+    assert_eq!(
+        view.note,
+        rexon_core::system_exec::login_manager_immutable_note()
+    );
+    let got = SystemExec::new(&kinoite).install_and_switch_login_manager("sddm");
+    assert_eq!(
+        got,
+        (
+            false,
+            rexon_core::system_exec::login_manager_immutable_note()
+        )
+    );
+
+    let no_helper = arch()
+        .tool("systemctl")
+        .dir("/run/systemd/system")
+        .tool("pkexec");
+    let got = SystemExec::new(&no_helper).install_and_switch_login_manager("sddm");
+    assert_eq!(got, (false, plan::login_manager_needs_helper()));
+    assert!(pkexec_runs(&no_helper).is_empty());
+}
+
+/// Package families: the names come from the core's table.
+#[test]
+fn login_install_package_by_family() {
+    use rexon_core::system_exec::login_install_package;
+    for fam in [
+        PkgFamily::Arch,
+        PkgFamily::Debian,
+        PkgFamily::Fedora,
+        PkgFamily::Suse,
+    ] {
+        assert_eq!(
+            login_install_package(fam).as_deref(),
+            Some("sddm"),
+            "{fam:?}"
+        );
+    }
+    assert_eq!(
+        login_install_package(PkgFamily::Gentoo).as_deref(),
+        Some("x11-misc/sddm")
+    );
+}
+
+/// One privilege session: the package from the login screen table, then
+/// "Make default" with its checks against the installed SDDM.
+#[test]
+fn install_and_switch_installs_then_makes_default_in_one_session() {
+    let _lang = i18n_pin::en();
+    let ok = Reply::ok("done\n");
+    let io = Installs::new(
+        with_session(plm_only_machine(), ok.clone()),
+        with_session(plm_machine_with_sddm(), ok),
+    );
+    let (done, msg) = SystemExec::new(&io).install_and_switch_login_manager("sddm");
+    assert!(done, "{msg}");
+    assert!(
+        msg.starts_with("Done: SDDM will be the login screen after a restart."),
+        "{msg}"
+    );
+    assert_eq!(
+        io.kinds(),
+        vec!["install sddm (DisplayManager)", "switch sddm"]
+    );
+    assert!(pkexec_runs(&io.before).is_empty() && pkexec_runs(&io.after).is_empty());
+}
+
+/// All or nothing: the password window was closed or the package manager
+/// failed — nothing is switched, the reason is in words.
+#[test]
+fn install_and_switch_stops_when_package_does_not_install() {
+    let _lang = i18n_pin::en();
+    let cancelled = Installs::new(
+        with_session(plm_only_machine(), Reply::failed(126, "", "")),
+        plm_machine_with_sddm(),
+    );
+    let (done, msg) = SystemExec::new(&cancelled).install_and_switch_login_manager("sddm");
+    assert!(!done);
+    assert_eq!(
+        msg,
+        "Couldn't install SDDM: the administrator password wasn't confirmed"
+    );
+    assert_eq!(cancelled.kinds(), vec!["install sddm (DisplayManager)"]);
+
+    let broken = Installs::new(
+        with_session(
+            plm_only_machine(),
+            Reply::failed(1, "", "error: target not found: sddm\n"),
+        ),
+        plm_machine_with_sddm(),
+    );
+    let (done, msg) = SystemExec::new(&broken).install_and_switch_login_manager("sddm");
+    assert!(!done);
+    assert_eq!(msg, "Couldn't install SDDM: error: target not found: sddm");
+    assert_eq!(broken.kinds().len(), 1, "no switch after a failed install");
+}
+
+/// Installed, but "Make default" refused: said honestly that the package is
+/// there now.
+#[test]
+fn install_and_switch_says_installed_when_switch_fails() {
+    let _lang = i18n_pin::en();
+    let no_pam = FakeIo {
+        files: {
+            let mut f = plm_machine_with_sddm().files;
+            f.remove("/etc/pam.d/sddm");
+            f
+        },
+        ..with_session(plm_machine_with_sddm(), Reply::ok(""))
+    };
+    let io = Installs::new(with_session(plm_only_machine(), Reply::ok("")), no_pam);
+    let (done, msg) = SystemExec::new(&io).install_and_switch_login_manager("sddm");
+    assert!(!done);
+    assert!(
+        msg.starts_with("SDDM is installed. Couldn't change the login screen:"),
+        "{msg}"
+    );
+    assert_eq!(io.kinds(), vec!["install sddm (DisplayManager)"]);
+}
+
+/// Only the offered login screen: anything else is refused before the password.
+#[test]
+fn install_and_switch_refuses_other_units() {
+    let _lang = i18n_pin::en();
+    let io = with_session(plm_only_machine(), Reply::ok(""));
+    let (done, _) = SystemExec::new(&io).install_and_switch_login_manager("gdm");
+    assert!(!done);
+    assert!(io.priv_ops.borrow().is_empty());
+}
+
+#[test]
+fn login_install_offer_reads_in_russian() {
+    let _lang = i18n_pin::ru();
+    let offer = SystemExec::new(&plm_only_machine())
+        .login_screen_view()
+        .install_offer
+        .expect("offer");
+    assert_eq!(offer.button, "Установить SDDM и сделать основным…");
+    assert_eq!(
+        offer.confirm_title,
+        "Установить SDDM и сделать экраном входа?"
+    );
+    assert_eq!(offer.yes, "Установить и сделать основным");
+    assert_eq!(offer.state, "Не установлен");
+    assert!(
+        offer
+            .confirm
+            .starts_with("Сначала Rexon установит пакет sddm, затем сделает SDDM экраном входа."),
+        "{}",
+        offer.confirm
+    );
+}

@@ -548,6 +548,7 @@ pub mod local_preview_render;
 /// The main window host in Rust: an `ApplicationWindow` instead of a
 /// `QMainWindow`.
 pub mod main_window;
+pub mod mate_applets_actions;
 pub mod mate_panel_actions;
 /// The first-run tutorial for the Rust window; `request_replay` is the door
 /// of the "Take the tutorial again" button.

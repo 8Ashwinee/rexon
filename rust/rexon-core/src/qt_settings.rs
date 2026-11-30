@@ -8131,6 +8131,8 @@ pub fn backup_reason_label(reason: &str) -> String {
         "before_layout" => tr("automatically, before changing the layout"),
         // TRANSLATORS: why a copy of the panel was made: the application menu was changed.
         "before_menu" => tr("automatically, before changing the application menu"),
+        // TRANSLATORS: why a copy of the panel was made: a panel applet was added or removed.
+        "before_applet" => tr("automatically, before adding or removing a panel applet"),
         // TRANSLATORS: why a copy of the panel was made: an earlier Rexon version took it.
         "migrated" => tr("by an earlier version of Rexon"),
         other => other.to_string(),

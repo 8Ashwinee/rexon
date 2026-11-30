@@ -281,6 +281,11 @@ fn scripts_match_python_verbatim() {
     // its modules from install scripts, gdbus (glib2) and the programs of one
     // desktop a widget may start (`conky_foreign`: nautilus, geary, caja…) —
     // words added to the four install allowlists, nothing else.
+    // Updated 2026-11-29 (pkg helper, by hand): the «Panel applets» section of
+    // MATE (`mate_applets::all_packages`) — the applet packages per family
+    // (mate-applets, mate-media, mate-sensors-applet, the dock, the global menu…)
+    // added to the four install allowlists (names already there are not
+    // repeated), nothing else.
     assert_eq!(
         json!(de_helper_pkg_table()),
         s["de_helper_pkg_table"],

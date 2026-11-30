@@ -936,7 +936,7 @@ fn random_cookie() -> Vec<u8> {
 }
 
 /// Stop the process group of `child`: TERM, a second, KILL.
-fn kill_group(child: &mut std::process::Child) {
+pub(crate) fn kill_group(child: &mut std::process::Child) {
     let pid = child.id() as i32;
     // SAFETY: a signal to our own child's group (the group = its pid).
     unsafe {
@@ -1345,6 +1345,29 @@ impl Stand {
             }
         }
         Ok(card(bg, &piece, x0, y0, w, h))
+    }
+
+    /// The whole screen of the test bench: `(width, height, RGBA)`, opaque.
+    /// Used for programs that cover the screen (a Plymouth splash).
+    pub fn grab_screen(&self) -> Result<(u32, u32, Vec<u8>), String> {
+        let shot = {
+            let _g = x_lock();
+            // SAFETY: the test bench connection is live.
+            unsafe {
+                let prev = (self.lib.XSetErrorHandler)(Some(quiet_x_error));
+                let root = (self.lib.XDefaultRootWindow)(self.dpy);
+                let r = grab_raw(&self.lib, self.dpy, root);
+                (self.lib.XSync)(self.dpy, 0);
+                (self.lib.XSetErrorHandler)(prev);
+                r
+            }
+        }?;
+        let rgba = shot
+            .bgra
+            .chunks_exact(4)
+            .flat_map(|p| [p[2], p[1], p[0], 255])
+            .collect();
+        Ok((shot.width, shot.height, rgba))
     }
 
     /// A widget without its own window (`own_window = false`) draws on the root:

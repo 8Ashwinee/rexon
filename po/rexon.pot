@@ -1029,11 +1029,11 @@ msgstr ""
 msgid "The Plasma shell refused the change: %1"
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid "Will be installed from your distribution's repositories: %1."
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid "Will be built from AUR: %1 — this takes a few minutes."
 msgstr ""
 
@@ -1118,7 +1118,7 @@ msgstr ""
 msgid "Restore the previous menu?"
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid ""
 "“%1” is not available for your distribution: Rexon doesn't know where to "
 "install it from."
@@ -1132,11 +1132,11 @@ msgstr ""
 msgid "“%1” wasn't applied: couldn't install it: %2"
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid "✅ “%1” is already on the panel."
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid "Couldn't save a copy of the panel, so nothing was changed: %1"
 msgstr ""
 
@@ -1188,7 +1188,7 @@ msgstr ""
 msgid "you cancelled it in the GNOME Shell window"
 msgstr ""
 
-#: rust/rexon-core/src/app_menu.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/mate_applets.rs
 msgid "%1 has to be built from AUR"
 msgstr ""
 
@@ -1818,6 +1818,7 @@ msgid "Rexon doesn't know the package manager of this system"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
+#: rust/rexon-core/src/system_exec.rs
 msgid "the package manager reported an error"
 msgstr ""
 
@@ -4301,6 +4302,11 @@ msgctxt "appearance section"
 msgid "MATE Panel"
 msgstr ""
 
+#: rust/rexon-core/src/categories.rs rust/rexon-gui/qml/MateAppletsSection.qml
+msgctxt "appearance section"
+msgid "Panel Applets"
+msgstr ""
+
 #: rust/rexon-core/src/categories.rs rust/rexon-gui/qml/AppMenuSection.qml
 msgctxt "appearance section"
 msgid "Application Menu"
@@ -4433,6 +4439,12 @@ msgstr ""
 msgid ""
 "Extra items in the right-click menu for files and folders in the Nemo file "
 "manager (Cinnamon)."
+msgstr ""
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
+"Small programs on the MATE panel: clock, weather, volume, system load and "
+"more."
 msgstr ""
 
 #: rust/rexon-core/src/categories.rs
@@ -4569,11 +4581,11 @@ msgstr ""
 msgid "Couldn't unpack the archive of %1: %2"
 msgstr ""
 
-#: rust/rexon-core/src/cinnamon_spices.rs
+#: rust/rexon-core/src/cinnamon_spices.rs rust/rexon-core/src/system_exec.rs
 msgid "Installing %1…"
 msgstr ""
 
-#: rust/rexon-core/src/cinnamon_spices.rs
+#: rust/rexon-core/src/cinnamon_spices.rs rust/rexon-core/src/system_exec.rs
 msgid "Couldn't install %1: %2"
 msgstr ""
 
@@ -10703,6 +10715,71 @@ msgstr ""
 msgid "⚠️ Could not save the settings: %1"
 msgstr ""
 
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a boot splash (Plymouth)"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a login screen theme (SDDM)"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a Plasma splash screen shown after you log in"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a Plasma global theme"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a lock screen theme"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "an icon theme"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a cursor theme"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgid "a theme for the “%1” section"
+msgstr ""
+
+#. TRANSLATORS: %1 is what the store says the item is, %2 what its files
+#. really are («a boot splash (Plymouth)», «a Plasma splash screen shown
+#. after you log in»).
+#: rust/rexon-core/src/local_install.rs
+msgid "This isn't %1, it's %2."
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgid "Rexon installed it into the “%1” section."
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgid "It works only in Plasma, so nothing was installed."
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgid ""
+"The “%1” section isn't available on this desktop, so nothing was installed."
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+msgid ""
+"Install it from the “%1” section: it changes a system screen and needs the "
+"administrator password there."
+msgstr ""
+
 #. TRANSLATORS: file dialog filter; %1 is the list of file masks.
 #: rust/rexon-core/src/local_install.rs
 msgid "Supported files (%1)"
@@ -11030,6 +11107,460 @@ msgstr ""
 
 #: rust/rexon-core/src/manifest_v4.rs
 msgid "manifest.json is missing from the archive %1"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgctxt "panel applets group"
+msgid "Panel basics"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgctxt "panel applets group"
+msgid "System and hardware"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgctxt "panel applets group"
+msgid "Handy tools"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgctxt "panel applets group"
+msgid "Windows and docks"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgctxt "panel applets group"
+msgid "Just for fun"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Clock"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The time and date; a click opens a calendar."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Notification area"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Icons of programs running in the background — chat, Steam, network, updates."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Window list"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "A button for every open window, like the Windows taskbar."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Workspace switcher"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Small pictures of your virtual desktops; a click switches between them."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Show desktop"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"One click hides all windows and shows the desktop; another brings them back."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Window selector"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"All open windows in one small menu — takes less room than the window list."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs rust/rexon-core/src/qt_settings.rs
+msgid "Volume"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The speaker icon: change the volume or mute the sound."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Do not disturb"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Turns pop-up notifications off and on with one click."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Status icons (XApp)"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Icons of programs that use the newer status icon method of Linux Mint apps."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Indicators"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Sound, network, session and program indicators in one row, as in Ubuntu MATE."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Program indicators"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Only the indicators of programs, without the system ones."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Battery"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "How much charge the laptop battery has left and how long it lasts."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Screen brightness"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "A slider for the brightness of a laptop screen."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Keep awake"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Stops the screen from dimming and the computer from sleeping — for a film or "
+"a long download."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "System monitor"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Small live graphs of processor, memory, network and disk load."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Processor frequency"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The current processor speed; you can also pick a power mode."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Temperatures and fans"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Readings of the hardware sensors: processor and graphics card temperature, "
+"fan speed."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Network speed"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "How fast the internet is downloading and uploading right now."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Drives"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "USB sticks, disks and discs: open them or remove them safely."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Keyboard accessibility"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Shows which sticky and slow keys are on — for people who type with one hand."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Break reminder (Workrave)"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Reminds you to rest your eyes and hands; the timers stay on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Weather"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The weather and a forecast for your city, right on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Sticky notes"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Paper-like notes on the desktop; the panel button creates and hides them."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Timer"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Counts down and tells you when the time is up — tea, an oven, a break."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Trash"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The trash on the panel: drop files on it, empty it with a click."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Special characters"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Letters with accents, dashes, quotes and symbols to paste anywhere."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Dictionary"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Type a word and see what it means (an internet dictionary)."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Command output"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Shows the result of a command on the panel and refreshes it — for those who "
+"like scripts."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Internet radio"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Listen to online radio stations from the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Dock"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Pinned and running programs as icons, like the taskbar of Windows 10 and 11."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Window picker"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Open windows as icons and the title of the active one — for small screens."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Global menu"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The menu of the active program on the panel, as on a Mac."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Program menu (indicators)"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The menu of the active program on the panel, through the indicators."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Window buttons"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Close, minimize and maximize the active window from the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Window title"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The title of the active window on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs rust/rexon-core/src/window_buttons.rs
+msgid "Window menu"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"The menu of the active window (move, always on top, close) on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Wanda the fish"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "A swimming fish that tells fortunes when clicked."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Eyes"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "A pair of eyes that follow the mouse pointer."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "There is no MATE panel to put the applet on."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"This is the only way back to your open windows on the panel: without it a "
+"minimized window can only be found with Alt+Tab. Add another one first — the "
+"window list, the window selector or a dock."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"This is the only notification area on the panel: programs that keep running "
+"in the background (Steam, chats, updates) show their icons only there."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Panel applets are a part of MATE: choose MATE in “Current desktop”."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The MATE panel is not installed on this computer."
+msgstr ""
+
+#. TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"Small programs that live on the MATE panel: clock, weather, volume, system "
+"load and more. “Add to panel” puts one next to the clock; you can move it "
+"later with a right click → Move. The menu button is chosen in the "
+"“Application Menu” section."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Doesn't work in a Wayland session: the panel can't show it here."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Remove the applet from the panel?"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"“%1” will disappear from the panel, together with its own settings (a city "
+"for the weather, the text of notes and the like). You can add it again here "
+"at any time."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Build the applet from AUR?"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"“%1” is not in your distribution's repositories: Rexon will build package %2 "
+"from AUR (a few minutes) and then put the applet on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "The MATE panel is not available."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "This applet is not in Rexon's list."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Couldn't install “%1”: %2"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid ""
+"The package was installed, but the panel doesn't see “%1”: its description "
+"file is missing."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Couldn't read the MATE panel settings, so nothing was changed."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "“%1” is not installed."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "✅ “%1” is not on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Unknown action."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "Couldn't change the MATE panel: %1"
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "✅ “%1” is no longer on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "✅ “%1” is on the panel now."
+msgstr ""
+
+#: rust/rexon-core/src/mate_applets.rs
+msgid "You'll see it the next time you log in to MATE."
 msgstr ""
 
 #: rust/rexon-core/src/mate_panel.rs
@@ -11842,6 +12373,83 @@ msgstr ""
 
 #: rust/rexon-core/src/plasma_login.rs rust/rexon-core/src/system_plan.rs
 msgid "Done. The login screen settings are back to default."
+msgstr ""
+
+#. TRANSLATORS: %1 is a Plasma style name.
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Plasma style “%1”"
+msgstr ""
+
+#. TRANSLATORS: %1 is a color scheme name.
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Color scheme “%1”"
+msgstr ""
+
+#. TRANSLATORS: %1 is an icon theme name.
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Icons “%1”"
+msgstr ""
+
+#. TRANSLATORS: %1 is a cursor theme name.
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Cursors “%1”"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "its name has characters Rexon can't use in a system folder"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Rexon couldn't read it"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "it contains links, so Rexon can't copy it safely"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "it's too large to copy"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid ""
+"The login screen sees only themes installed for all users. These are "
+"installed only in your home folder, so the login screen would skip them or "
+"look broken:"
+msgstr ""
+
+#. TRANSLATORS: %1 is a folder path.
+#: rust/rexon-core/src/plasma_login.rs
+msgid ""
+"“Install for All Users” copies them to %1 (asks for the administrator "
+"password). “Continue Without Them” leaves the login screen its standard ones."
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid ""
+"On this system the system folders are read-only, so Rexon can't install "
+"themes for all users."
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Some of your look is installed only for you"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Install for All Users"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Continue Without Them"
+msgstr ""
+
+#. TRANSLATORS: %1 is a theme («Icons “Candy”»), %2 the reason.
+#: rust/rexon-core/src/plasma_login.rs
+msgid "Couldn't install %1 for all users: %2"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "the helper reported an error"
 msgstr ""
 
 #: rust/rexon-core/src/plasma_login.rs
@@ -13863,10 +14471,6 @@ msgid "Desktop logout"
 msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
-msgid "Volume"
-msgstr ""
-
-#: rust/rexon-core/src/qt_settings.rs
 msgid "Device connected"
 msgstr ""
 
@@ -15611,6 +16215,11 @@ msgstr ""
 msgid "automatically, before changing the application menu"
 msgstr ""
 
+#. TRANSLATORS: why a copy of the panel was made: a panel applet was added or removed.
+#: rust/rexon-core/src/qt_settings.rs
+msgid "automatically, before adding or removing a panel applet"
+msgstr ""
+
 #. TRANSLATORS: why a copy of the panel was made: an earlier Rexon version took it.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "by an earlier version of Rexon"
@@ -16009,6 +16618,7 @@ msgstr ""
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/system_de_exec.rs
 #: rust/rexon-core/src/we_window.rs rust/rexon-gui/src/extensions_actions.rs
 #: rust/rexon-gui/qml/AppMenuSection.qml
+#: rust/rexon-gui/qml/MateAppletsSection.qml
 #: rust/rexon-gui/qml/MatePanelSection.qml
 msgid "Yes"
 msgstr ""
@@ -16017,6 +16627,7 @@ msgstr ""
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/system_de_exec.rs
 #: rust/rexon-core/src/we_window.rs rust/rexon-gui/src/extensions_actions.rs
 #: rust/rexon-gui/qml/AppMenuSection.qml
+#: rust/rexon-gui/qml/MateAppletsSection.qml
 #: rust/rexon-gui/qml/MatePanelSection.qml
 msgid "No"
 msgstr ""
@@ -21725,6 +22336,16 @@ msgstr ""
 msgid "%1 keeps running until you log out."
 msgstr ""
 
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "Rexon doesn't know how %1 is packaged on this system."
+msgstr ""
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "%1 is installed."
+msgstr ""
+
 #: rust/rexon-core/src/system_exec.rs
 msgid ""
 "On this system the login screen is part of the read-only base, so Rexon "
@@ -21751,6 +22372,30 @@ msgstr ""
 #. TRANSLATORS: %1 is the login screen chosen for the next boot, %2 the one running now.
 #: rust/rexon-core/src/system_exec.rs
 msgid "%1 becomes the login screen after a restart. %2 is still running now."
+msgstr ""
+
+#. TRANSLATORS: %1 is a package name, %2 a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "Rexon installs the %1 package first, then makes %2 the login screen."
+msgstr ""
+
+#: rust/rexon-core/src/system_exec.rs
+msgctxt "login manager"
+msgid "Not installed"
+msgstr ""
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "Install %1 and Make It Default…"
+msgstr ""
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "Install %1 and make it the login screen?"
+msgstr ""
+
+#: rust/rexon-core/src/system_exec.rs
+msgid "Install and Make Default"
 msgstr ""
 
 #. TRANSLATORS: Printed by Rexon's root helper into the operation log (all helper messages are). "pkexec" is a program name.
@@ -22215,6 +22860,21 @@ msgstr ""
 #. TRANSLATORS: Root helper message. mate-layouts are MATE panel layouts.
 #: rust/rexon-core/src/system_l10n.rs
 msgid "mate-layouts installed"
+msgstr ""
+
+#. TRANSLATORS: Root helper message. %1 is a theme name (Plasma style, icons, cursors or color scheme).
+#: rust/rexon-core/src/system_l10n.rs
+msgid "not a theme: %1"
+msgstr ""
+
+#. TRANSLATORS: Root helper message. %1 is a theme name.
+#: rust/rexon-core/src/system_l10n.rs
+msgid "already installed for all users: %1"
+msgstr ""
+
+#. TRANSLATORS: Root helper message. %1 is a theme name.
+#: rust/rexon-core/src/system_l10n.rs
+msgid "installed for all users: %1"
 msgstr ""
 
 #. TRANSLATORS: Root helper message. category, theme_id, staged, family are argument names.
@@ -23329,7 +23989,7 @@ msgstr ""
 msgid "Done: %1 will be the login screen after a restart."
 msgstr ""
 
-#: rust/rexon-core/src/system_plan.rs
+#: rust/rexon-core/src/system_plan.rs rust/rexon-gui/src/appearance_actions.rs
 msgid "Couldn't change the login screen."
 msgstr ""
 
@@ -26507,10 +27167,6 @@ msgid "Combo box"
 msgstr ""
 
 #: rust/rexon-core/src/window_buttons.rs
-msgid "Window menu"
-msgstr ""
-
-#: rust/rexon-core/src/window_buttons.rs
 msgid "Application menu"
 msgstr ""
 
@@ -27489,6 +28145,42 @@ msgstr ""
 
 #: rust/rexon-gui/qml/LoginManagerSection.qml
 msgid "No picture"
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid "Add to panel"
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid "Install and add"
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid "Remove from panel"
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid ""
+"MATE isn't running now: changes take effect the next time you log in to it."
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid ""
+"This is a Wayland session: %1 applets that work only on X11 are not shown."
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid ""
+"Changing the panel… If something has to be installed, this can take a few "
+"minutes."
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid "On the panel"
+msgstr ""
+
+#: rust/rexon-gui/qml/MateAppletsSection.qml
+msgid "Working…"
 msgstr ""
 
 #: rust/rexon-gui/qml/MatePanelSection.qml

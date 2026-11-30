@@ -624,7 +624,7 @@ const COMMAND_HEADS: &[&str] = &[
 /// ⚠️ The spelling is CANONICAL (`GNOME`, not `gnome`): the case of a word
 /// found in the text is checked against it ([`name_casing_matches`]). For the
 /// segment filter the case still does not matter.
-const PRODUCT_NAMES: &[&str] = &[
+pub(crate) const PRODUCT_NAMES: &[&str] = &[
     "GNOME",
     "KDE",
     "Plasma",
