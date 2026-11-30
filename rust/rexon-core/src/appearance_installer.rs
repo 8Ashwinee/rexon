@@ -3551,15 +3551,18 @@ fn live_install_packages(
         // are needed at all.
         let op = repo_install_op(family, &repo, source);
         let session = if argv.first().map(String::as_str) == Some("pkexec") {
-            crate::privilege::run::run_live(&op, &[], None, &mut |_| {})
+            retry_on_pkg_lock(family, || {
+                crate::privilege::run::run_live(&op, &[], None, &mut |_| {})
+                    .map(|out| (out.returncode, format!("{}\n{}", out.stdout, out.stderr)))
+            })
         } else {
             None
         };
         match session {
-            Some(out) => match out.returncode {
+            Some((code, output)) => match code {
                 Some(0) => {}
                 Some(126) | Some(127) => return Err(password_not_confirmed()),
-                _ => return Err(tr("the package manager reported an error")),
+                _ => return Err(pkg_failure_reason(&output)),
             },
             None => commands.push(argv),
         }
@@ -3580,22 +3583,29 @@ fn live_install_packages(
         commands.push(crate::aur_install::install_argv(helper, &aur, false));
     }
     for argv in commands {
-        let report = crate::utils::run(
-            &RunSpec {
-                argv,
-                output: RunOutput::Capture,
-                timeout_secs: Some(3600),
-                lang_c: true,
-                stderr_to_stdout: true,
-                ..RunSpec::default()
-            },
-            path_env().as_deref(),
-        );
-        match report.returncode {
+        let (code, output) = retry_on_pkg_lock(family, || {
+            let report = crate::utils::run(
+                &RunSpec {
+                    argv: argv.clone(),
+                    output: RunOutput::Capture,
+                    timeout_secs: Some(3600),
+                    lang_c: true,
+                    stderr_to_stdout: true,
+                    ..RunSpec::default()
+                },
+                path_env().as_deref(),
+            );
+            Some((
+                report.returncode,
+                String::from_utf8_lossy(&report.stdout).into_owned(),
+            ))
+        })
+        .unwrap_or((None, String::new()));
+        match code {
             Some(0) => {}
             // pkexec: the window was closed (126) or the password was not accepted (127).
             Some(126) | Some(127) => return Err(password_not_confirmed()),
-            _ => return Err(tr("the package manager reported an error")),
+            _ => return Err(pkg_failure_reason(&output)),
         }
     }
     if !aur.is_empty() && !allow_aur {
@@ -3606,6 +3616,52 @@ fn live_install_packages(
         ));
     }
     Ok(())
+}
+
+/// Run an install, and if pacman found the database locked by someone else (a
+/// background PackageKit, a terminal), wait for the lock and run it again
+/// ([`crate::pkg_recovery::LOCK_RETRIES`] runs at most). `run` gives the exit
+/// code and the output; `None` — there was nothing to run with.
+fn retry_on_pkg_lock(
+    family: crate::system::PkgFamily,
+    mut run: impl FnMut() -> Option<(Option<i32>, String)>,
+) -> Option<(Option<i32>, String)> {
+    use crate::pkg_recovery as pr;
+    use crate::system_plan as sp;
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let got = run()?;
+        let locked = got.0 != Some(0)
+            && attempt < pr::LOCK_RETRIES
+            && pr::classify(&got.1) == Some(pr::PkgFailure::DatabaseLocked);
+        if !locked {
+            return Some(got);
+        }
+        crate::log_info!(
+            "install",
+            "package database locked by another program, waiting (attempt {attempt})"
+        );
+        let mut waiter = sp::LiveLockWait::new(|_: &str, _: &str| {});
+        let (free, _) = sp::wait_for_pkg_lock(
+            &mut waiter,
+            &sp::lock_paths_live(family),
+            sp::PKG_LOCK_TIMEOUT_SECS,
+        );
+        if !free {
+            return Some(got);
+        }
+    }
+}
+
+/// The reason for the person when the package manager failed: a stale
+/// database, no connection or a busy database in words
+/// ([`crate::pkg_recovery::failure_reason`]), otherwise the general phrase.
+fn pkg_failure_reason(output: &str) -> String {
+    match crate::pkg_recovery::classify(output) {
+        Some(failure) => crate::pkg_recovery::failure_reason(failure),
+        None => tr("the package manager reported an error"),
+    }
 }
 
 /// Whether package `package` is in the official repositories of family

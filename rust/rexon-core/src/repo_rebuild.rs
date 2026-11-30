@@ -402,6 +402,22 @@ pub fn version_tag(version: &str) -> String {
     version.replace(':', "-")
 }
 
+/// A distribution's own rebuild of an Arch package: a dotted release
+/// ("6.2.1-1.1", CachyOS rebuilds with a ".1"). Arch's packaging has no tag
+/// for it, and that is no reason for a warning to the person.
+pub fn distro_subrelease(version: &str) -> bool {
+    version
+        .rsplit_once('-')
+        .is_some_and(|(_, rel)| rel.contains('.'))
+}
+
+/// `repo` is a dotted rebuild of `recipe` ("6.2.1-1.1" of "6.2.1-1").
+pub fn is_subrelease_of(repo: &str, recipe: &str) -> bool {
+    repo.strip_prefix(recipe)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// `pkgbase` from a sync database entry (`<name>-<version>/desc`): the line
 /// after `%BASE%`.
 pub fn parse_db_base(desc: &str) -> Option<String> {
@@ -1407,6 +1423,54 @@ impl Run<'_> {
         Ok(())
     }
 
+    /// A root step hit someone else's database lock (a background PackageKit,
+    /// the person's terminal): pacman changed nothing, so we wait for the lock
+    /// and repeat (up to [`crate::pkg_recovery::LOCK_RETRIES`] runs). `true` —
+    /// repeat the step.
+    fn retry_on_lock(&self, r: &RunOut, log: &str, attempt: usize) -> Result<bool, Stop> {
+        use crate::pkg_recovery as pr;
+        if r.rc() == Some(0) || attempt >= pr::LOCK_RETRIES {
+            return Ok(false);
+        }
+        let text = format!(
+            "{}\n{}\n{}",
+            r.stdout,
+            r.stderr,
+            self.io.read_text(log).unwrap_or_default()
+        );
+        if pr::classify(&text) != Some(pr::PkgFailure::DatabaseLocked) {
+            return Ok(false);
+        }
+        crate::log_info!(
+            "rebuild",
+            "package database locked by another program, waiting (attempt {attempt})"
+        );
+        self.wait_lock()?;
+        Ok(true)
+    }
+
+    /// Why a root step failed, when the package manager said it in a way we
+    /// recognize ([`crate::pkg_recovery::classify`]): a stale database (the
+    /// window then offers the system update — the marker stage), no
+    /// connection, a locked database. `None` — the step's own text.
+    fn root_failure(&self, r: &RunOut, log: &str) -> Option<String> {
+        use crate::pkg_recovery as pr;
+        let text = format!(
+            "{}\n{}\n{}",
+            r.stdout,
+            r.stderr,
+            self.io.read_text(log).unwrap_or_default()
+        );
+        let failure = pr::classify(&text)?;
+        if let Some(stage) = pr::marker_stage(failure) {
+            for file in pr::missing_files(&text) {
+                crate::log_info!("rebuild", "not on any mirror: {file}");
+            }
+            self.emit(stage, "", None);
+        }
+        Some(pr::failure_message(failure))
+    }
+
     fn denied_message(&self, manual: &str) -> String {
         crate::system_plan::pkexec_denied_message(manual)
     }
@@ -1475,7 +1539,14 @@ impl Run<'_> {
             if head.rc() != Some(0) {
                 return Err(Stop::Failed(err_fetch(pkg)));
             }
-            self.emit(STAGE_WARNING, &msg_fetch_head(pkg, &tag), None);
+            // A distribution rebuild ("6.2.1-1.1" on CachyOS) has no tag of its
+            // own upstream: the usual case, said under "Details" without a mark.
+            let stage = if distro_subrelease(&version) {
+                STAGE_RAW
+            } else {
+                STAGE_WARNING
+            };
+            self.emit(stage, &msg_fetch_head(pkg, &tag), None);
         }
         let mut srcinfo = self
             .io
@@ -1484,8 +1555,13 @@ impl Run<'_> {
             .filter(|s| s.pkgnames.iter().any(|n| n == pkg))
             .ok_or_else(|| Stop::Failed(err_recipe(pkg)))?;
         if srcinfo.version() != version {
+            let stage = if is_subrelease_of(&version, &srcinfo.version()) {
+                STAGE_RAW
+            } else {
+                STAGE_WARNING
+            };
             self.emit(
-                STAGE_WARNING,
+                stage,
                 &msg_version_differs(&srcinfo.version(), &version),
                 None,
             );
@@ -1542,19 +1618,26 @@ impl Run<'_> {
             let op = PrivOp::BuildDeps {
                 names: missing.clone(),
             };
-            let r = match self.io.run_priv(&op, &[], &log, self.pacman_line_sink()) {
-                Some(r) => r,
-                None => {
-                    let argv = match &self.ctx.pkg_helper {
-                        Some(helper) => helper_deps_argv(helper, &missing),
-                        None => deps_install_argv(&missing),
-                    };
-                    self.io.run_logged(
-                        &argv,
-                        Some(INSTALL_TIMEOUT_SECS),
-                        &log,
-                        self.pacman_line_sink(),
-                    )
+            let mut attempt = 0;
+            let r = loop {
+                attempt += 1;
+                let r = match self.io.run_priv(&op, &[], &log, self.pacman_line_sink()) {
+                    Some(r) => r,
+                    None => {
+                        let argv = match &self.ctx.pkg_helper {
+                            Some(helper) => helper_deps_argv(helper, &missing),
+                            None => deps_install_argv(&missing),
+                        };
+                        self.io.run_logged(
+                            &argv,
+                            Some(INSTALL_TIMEOUT_SECS),
+                            &log,
+                            self.pacman_line_sink(),
+                        )
+                    }
+                };
+                if !self.retry_on_lock(&r, &log, attempt)? {
+                    break r;
                 }
             };
             if denied(r.rc()) {
@@ -1564,7 +1647,10 @@ impl Run<'_> {
                 ))));
             }
             if r.rc() != Some(0) {
-                return Err(Stop::Failed(err_deps(&missing)));
+                let why = self
+                    .root_failure(&r, &log)
+                    .unwrap_or_else(|| err_deps(&missing));
+                return Err(Stop::Failed(why));
             }
         }
         self.checkpoint()?;
@@ -1663,33 +1749,41 @@ impl Run<'_> {
         // installed by its own `build-deps` are removed (as with the package
         // helper). A file outside the rebuild directory won't be accepted by the
         // helper — it takes the old path, as above.
-        let via_session = if file.starts_with(&format!("{root}/")) {
-            let op = PrivOp::InstallBuilt {
-                package: LocalFile {
-                    slot: 0,
-                    label: file.clone(),
-                },
-                build_only: helper_build_only_names(&build_only_list),
-                replace,
+        let mut attempt = 0;
+        let mut session_used;
+        let r = loop {
+            attempt += 1;
+            let via_session = if file.starts_with(&format!("{root}/")) {
+                let op = PrivOp::InstallBuilt {
+                    package: LocalFile {
+                        slot: 0,
+                        label: file.clone(),
+                    },
+                    build_only: helper_build_only_names(&build_only_list),
+                    replace,
+                };
+                self.io.run_priv(
+                    &op,
+                    std::slice::from_ref(&file),
+                    &install_log,
+                    self.pacman_line_sink(),
+                )
+            } else {
+                None
             };
-            self.io.run_priv(
-                &op,
-                std::slice::from_ref(&file),
-                &install_log,
-                self.pacman_line_sink(),
-            )
-        } else {
-            None
-        };
-        let session_used = via_session.is_some();
-        let r = match via_session {
-            Some(r) => r,
-            None => self.io.run_logged(
-                &argv,
-                Some(INSTALL_TIMEOUT_SECS),
-                &install_log,
-                self.pacman_line_sink(),
-            ),
+            session_used = via_session.is_some();
+            let r = match via_session {
+                Some(r) => r,
+                None => self.io.run_logged(
+                    &argv,
+                    Some(INSTALL_TIMEOUT_SECS),
+                    &install_log,
+                    self.pacman_line_sink(),
+                ),
+            };
+            if !self.retry_on_lock(&r, &install_log, attempt)? {
+                break r;
+            }
         };
         if denied(r.rc()) {
             return Err(Stop::Failed(
@@ -1697,7 +1791,12 @@ impl Run<'_> {
             ));
         }
         if r.rc() != Some(0) {
-            return Err(Stop::Failed(err_install(built_name)));
+            // 29.11.2026, Deepin: pacman pulled a dependency that every mirror answered
+            // 404 for — a stale database, not a broken build.
+            let why = self
+                .root_failure(&r, &install_log)
+                .unwrap_or_else(|| err_install(built_name));
+            return Err(Stop::Failed(why));
         }
         // Not removed — as with the old path, not an error: the built package is installed.
         let remove_log = format!("{root}/{base}-remove.log");
@@ -1985,6 +2084,17 @@ pub fn rebuild_live(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn distro_rebuilds_are_not_warnings() {
+        assert!(super::distro_subrelease("6.2.1-1.1"));
+        assert!(super::distro_subrelease("1:2.0-3.2"));
+        assert!(!super::distro_subrelease("6.2.1-1"));
+        assert!(super::is_subrelease_of("6.2.1-1.1", "6.2.1-1"));
+        assert!(!super::is_subrelease_of("6.2.1-2", "6.2.1-1"));
+        assert!(!super::is_subrelease_of("6.2.1-1.1", "6.2.0-1"));
+        assert!(!super::is_subrelease_of("6.2.1-1.x", "6.2.1-1"));
+    }
+
     use super::*;
 
     // ── Recorded pacman answers, 19.10.2026 (CachyOS, extra) ───────────
@@ -2449,6 +2559,53 @@ pkgname = switchboard-plug-online-accounts\n";
         let outcome = rebuild_with(f, sink.clone(), cancel, &ctx(), &[PKG.to_string()]);
         let log = sink.0.lock().unwrap().clone();
         (outcome, log)
+    }
+
+    /// 29.11.2026, Deepin: the built package's dependency got 404 from every
+    /// mirror — the person hears «the list of packages is out of date», and the
+    /// window gets the marker for the update offer, not «couldn't be installed».
+    #[test]
+    fn stale_database_on_install_is_named() {
+        let mut f = pantheon_fake();
+        f.answers.retain(|(p, _)| p != "pacman -T");
+        f.answer("pacman -T", 0, "");
+        f.answer(
+            "pkexec /bin/bash -c export LC_ALL=C; f=",
+            1,
+            "error: failed retrieving file 'deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst' \
+             from mirror.cachyos.org : The requested URL returned error: 404\n\
+             error: failed to commit transaction (failed to retrieve some files)\n",
+        );
+        let (outcome, log) = rebuild(&f, &CancelToken::new());
+        assert!(!outcome.ok);
+        assert_eq!(outcome.message, crate::pkg_recovery::stale_db_message());
+        assert!(
+            log.iter()
+                .any(|(stage, _)| stage == crate::pkg_recovery::STAGE_STALE_DB),
+            "{log:#?}"
+        );
+    }
+
+    /// Someone else's lock on the install step: wait and repeat.
+    #[test]
+    fn locked_database_on_install_is_repeated() {
+        let mut f = pantheon_fake();
+        f.answers.retain(|(p, _)| p != "pacman -T");
+        f.answer("pacman -T", 0, "");
+        f.answer(
+            "pkexec /bin/bash -c export LC_ALL=C; f=",
+            1,
+            "error: failed to init transaction (unable to lock database)\n",
+        );
+        let (outcome, _) = rebuild(&f, &CancelToken::new());
+        assert!(!outcome.ok);
+        assert_eq!(outcome.message, crate::pkg_recovery::locked_message());
+        let installs = f
+            .calls()
+            .iter()
+            .filter(|c| c.starts_with("pkexec /bin/bash -c export LC_ALL=C; f="))
+            .count();
+        assert_eq!(installs, crate::pkg_recovery::LOCK_RETRIES);
     }
 
     #[test]

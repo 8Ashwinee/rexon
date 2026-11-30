@@ -762,3 +762,310 @@ fn english_progress_reads_naturally() {
 Try again later."
     );
 }
+
+// ── Steps and details: what the window lists and what it only counts ──────
+
+use rexon_core::system_plan::{self as plan, LogTailKind};
+
+/// The window as the progress window sees it: the steps, the details and the
+/// counter line.
+#[derive(Default)]
+struct Window {
+    tracker: dp::ProgressTracker,
+    steps: Vec<String>,
+    details: Vec<String>,
+    current: String,
+    bar: i32,
+}
+
+impl Window {
+    fn feed(&mut self, stage: &str, message: &str) {
+        let u = self.tracker.on_progress(stage, message, None);
+        if let Some(c) = u.current {
+            self.current = c;
+        }
+        if let Some(b) = u.bar {
+            self.bar = b;
+        }
+        if let Some(line) = u.log_line {
+            if u.step {
+                self.steps.push(line.clone());
+            }
+            self.details.push(line);
+        }
+    }
+
+    /// A line of pacman's install log, through the same reader the install
+    /// step uses (`LogTailKind::Pacman`).
+    fn pacman(&mut self, raw: &str) {
+        if let Some((stage, message)) = plan::log_tail_line(LogTailKind::Pacman, raw) {
+            self.feed(&stage, &message);
+        }
+    }
+}
+
+/// A shortened copy of the live Pantheon install log of 29.11.2026 (pacman
+/// under LC_ALL=C, `--noprogressbar`, VerbosePkgLists on, output to a file).
+const PANTHEON_LOG: &str = "\
+resolving dependencies...
+looking for conflicting packages...
+
+Package (86)                        New Version  Net Change  Download Size
+
+extra/granite7                      7.6.0-1        2.10 MiB       0.45 MiB
+extra/pantheon-files                7.1.0-1        9.80 MiB       2.70 MiB
+
+Total Download Size:    90.29 MiB
+Total Installed Size:  192.52 MiB
+
+:: Proceed with installation? [Y/n]
+:: Retrieving packages...
+ granite7-7.6.0-1-x86_64 downloading...
+ pantheon-files-7.1.0-1-x86_64 downloading...
+checking keyring...
+checking package integrity...
+loading package files...
+checking for file conflicts...
+checking available disk space...
+:: Processing package changes...
+installing granite7...
+installing pantheon-files...
+:: Running post-transaction hooks...
+( 1/13) Reloading system manager configuration...
+( 9/13) Compiling GSettings XML schema files...
+(10/13) Updating icon theme caches...
+(13/13) Updating the desktop file MIME type cache...
+";
+
+fn pantheon_window() -> Window {
+    let mut w = Window::default();
+    for line in PANTHEON_LOG.lines() {
+        w.pacman(line);
+        if line.trim_start().starts_with("granite7-") {
+            assert_eq!(w.current, "Downloading packages: 1 of 86");
+        }
+        if line == "installing pantheon-files..." {
+            assert_eq!(w.current, "Installing packages: 2 of 86");
+        }
+        if line.starts_with("( 1/13)") {
+            assert_eq!(w.current, "Finishing the installation: 1 of 13");
+        }
+        if line.starts_with("( 9/13)") {
+            assert_eq!(w.current, "Finishing the installation: 9 of 13");
+        }
+    }
+    w
+}
+
+/// The steps are our lines only; every raw English line of the log is under
+/// "Details" or counted, none of them is listed.
+#[test]
+fn pacman_install_lists_steps_and_counts_the_rest() {
+    let _lang = i18n_pin::en();
+    let w = pantheon_window();
+    assert_eq!(
+        w.steps,
+        [
+            "📋 Total packages: 86",
+            "⬇️  Download size: 90.29 MiB",
+            "💾 Installed size: 192.52 MiB",
+            "⬇️  Downloading packages…",
+        ],
+        "{:#?}",
+        w.details
+    );
+    // The table rows are program output: under "Details", as they were.
+    assert!(w.details.iter().any(|l| l.starts_with("extra/granite7")));
+    // No hook goes raw any more ("( 1/13)" was not understood before).
+    assert!(
+        !w.details
+            .iter()
+            .any(|l| l.contains("Reloading system manager")),
+        "{:#?}",
+        w.details
+    );
+    assert_eq!(w.current, "Finishing the installation: 13 of 13");
+    // The bar moved with the packages although pacman printed no counter.
+    assert!(w.bar > 0, "{}", w.bar);
+}
+
+#[test]
+fn pacman_install_reads_in_russian() {
+    let _lang = i18n_pin::ru();
+    let mut w = Window::default();
+    for line in PANTHEON_LOG.lines() {
+        w.pacman(line);
+        if line.trim_start().starts_with("pantheon-files-") {
+            assert_eq!(w.current, "Скачиваю пакеты: 2 из 86");
+        }
+        if line == "installing granite7..." {
+            assert_eq!(w.current, "Устанавливаю пакеты: 1 из 86");
+        }
+        if line.starts_with("( 1/13)") {
+            assert_eq!(w.current, "Завершение установки: 1 из 13");
+        }
+    }
+    assert_eq!(w.current, "Завершение установки: 13 из 13");
+    for step in &w.steps {
+        assert!(
+            cyrillic(step),
+            "a step not in the interface language: {step}"
+        );
+    }
+    assert_eq!(dp::details_label(), "Подробности");
+}
+
+/// A build (`repo_rebuild`, makepkg + ninja): the compiler lines go to
+/// "Details", the counter names what is being built.
+#[test]
+fn build_output_is_counted_under_the_last_step() {
+    let _lang = i18n_pin::en();
+    let mut w = Window::default();
+    w.feed("rebuild", "🔨 Building deepin-session-treeland…");
+    w.feed(dp::STAGE_RAW, "==> Starting build()...");
+    w.feed(
+        dp::STAGE_RAW,
+        "[42/76] Building CXX object src/CMakeFiles/treeland.dir/main.cpp.o",
+    );
+    assert_eq!(w.current, "🔨 Building deepin-session-treeland: 42 of 76");
+    w.feed(
+        dp::STAGE_RAW,
+        "/build/src/main.cpp:12:5: warning: unused variable 'x' [-Wunused-variable]",
+    );
+    w.feed(dp::STAGE_RAW, "[ 57%] Linking CXX executable treeland");
+    assert_eq!(w.current, "🔨 Building deepin-session-treeland: 57%");
+    assert_eq!(w.steps, ["🔨 Building deepin-session-treeland…"]);
+    assert_eq!(w.details.len(), 5);
+
+    let _ru = {
+        drop(_lang);
+        i18n_pin::ru()
+    };
+    let mut w = Window::default();
+    w.feed(dp::STAGE_RAW, "[3/10] Building C object a.o");
+    assert_eq!(w.current, "Сборка: 3 из 10");
+}
+
+/// pacman lines passed on raw (the rebuild's install step, a rollback) are
+/// counted the same way as the parsed ones.
+#[test]
+fn raw_pacman_lines_are_counted_too() {
+    let _lang = i18n_pin::en();
+    let mut w = Window::default();
+    w.feed(dp::STAGE_RAW, "Packages (2) a-1-1  b-2-1");
+    w.feed(dp::STAGE_RAW, "installing a...");
+    assert_eq!(w.current, "Installing packages: 1 of 2");
+    w.feed(dp::STAGE_RAW, "removing c...");
+    assert_eq!(w.current, "Removing packages: 2 of 2");
+    assert!(w.steps.is_empty(), "{:?}", w.steps);
+}
+
+/// The AUR tail: the helper's headers are program output, our parsed lines
+/// are steps, package lines are counted.
+#[test]
+fn aur_tail_keeps_our_lines_only() {
+    let _lang = i18n_pin::en();
+    let mut w = Window::default();
+    let (stage, intro) = plan::batch_aur_intro(false, 2);
+    w.feed(&stage, &intro);
+    for raw in [
+        "==> Making package: foo 1.0-1 (Sat Nov 29 12:00:00 2026)",
+        ":: Synchronizing package databases...",
+        "  -> Found foo.tar.gz",
+        " -> librda-0.0.5-1 is up to date -- skipping",
+        "installing foo...",
+    ] {
+        if let Some((_, line)) = plan::log_tail_line(LogTailKind::Aur, raw) {
+            w.feed("aur", &line);
+        }
+    }
+    assert_eq!(
+        w.steps,
+        [
+            intro.clone(),
+            "    ✅ already installed: librda".to_string()
+        ],
+        "{:#?}",
+        w.details
+    );
+    assert_eq!(w.current, "Installing packages: 1");
+}
+
+/// Our own notes and the stages with a title stay steps; a new title clears
+/// the counter of the previous stage.
+#[test]
+fn notes_are_steps_and_a_new_stage_clears_the_counter() {
+    let _lang = i18n_pin::en();
+    let mut w = Window::default();
+    w.feed("install", "📦 Installing: 3 packages");
+    w.feed("pkg_install", "📦 Installing: granite7");
+    assert_eq!(w.current, "Installing packages: 1");
+    w.feed(dp::STAGE_NOTE, "  Default apps are set");
+    w.feed("done_main", "✅ Main packages installed");
+    assert_eq!(w.current, "");
+    assert_eq!(
+        w.steps,
+        [
+            "📦 Installing: 3 packages",
+            "Default apps are set",
+            "✅ Main packages installed"
+        ]
+    );
+    assert!(dp::line_is_step(dp::STAGE_ERROR, "❌ x"));
+    assert!(dp::line_is_step(dp::STAGE_WARNING, "x"));
+    assert!(!dp::line_is_step(dp::STAGE_RAW, "x"));
+    assert!(!dp::line_is_step(
+        "section",
+        "📌 Synchronizing package databases..."
+    ));
+}
+
+/// The parser fixes found on the live log: the padded hook counter, the
+/// VerbosePkgLists header, the "<file> downloading..." form, and the size of
+/// the transaction for the honest result line.
+#[test]
+fn pacman_parser_reads_the_live_forms() {
+    let _lang = i18n_pin::en();
+    let hook =
+        plan::parse_pacman_line("( 1/13) Reloading system manager configuration...").unwrap();
+    assert_eq!(hook.stage, "hook");
+    assert_eq!((hook.current, hook.total), (Some(1), Some(13)));
+    let head = plan::parse_pacman_line("Package (86)   New Version   Net Change").unwrap();
+    assert_eq!((head.stage.as_str(), head.count), ("summary", Some(86)));
+    let dl = plan::parse_pacman_line(" granite7-7.6.0-1-x86_64 downloading...").unwrap();
+    assert_eq!(dl.stage, "download");
+    assert_eq!(dl.filename.as_deref(), Some("granite7-7.6.0-1-x86_64"));
+    assert_eq!(plan::pkg_transaction_size(PANTHEON_LOG), Some(86));
+    assert_eq!(plan::pkg_transaction_size("there is nothing to do"), None);
+    assert_eq!(
+        plan::pkg_total_of_message(&plan::pkg_total_message(86)),
+        Some(86)
+    );
+    assert_eq!(
+        plan::pkg_counter_of_message(&plan::pkg_download_start_message()),
+        None
+    );
+    assert_eq!(
+        plan::pkg_counter_of_message("    🔧 (2/5) Finishing the installation…"),
+        Some(plan::PkgCounter {
+            kind: plan::PkgCounterKind::Hook,
+            current: Some(2),
+            total: Some(5),
+        })
+    );
+    // The intro line has the same shape as a package line ("📦 Installing: 3
+    // packages") — it is only decoded for the counted stages.
+    assert!(dp::line_is_step("install", "📦 Installing: 3 packages"));
+}
+
+/// The executor's "ok" is not words for the person: a note joined to it
+/// stands alone (the Deepin install ended with "✅ ok", 29.11.2026).
+#[test]
+fn ok_result_does_not_leak_into_the_summary() {
+    assert_eq!(dp::join_result_message(dp::MSG_OK, "Log out."), "Log out.");
+    assert_eq!(
+        dp::join_result_message("Built.", "Log out."),
+        "Built.\n\nLog out."
+    );
+    assert_eq!(dp::join_result_message("", "Log out."), "Log out.");
+}

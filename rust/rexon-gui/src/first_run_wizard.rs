@@ -78,7 +78,7 @@ pub mod qobject {
         /// whole map.
         #[qsignal]
         #[cxx_name = "operationLog"]
-        fn operation_log(self: Pin<&mut FirstRunWizard>, line: QString);
+        fn operation_log_line(self: Pin<&mut FirstRunWizard>, line: QString, step: bool);
 
         /// Installation has finished: `ok` — did it work. By it the markup closes
         /// the wizard and releases the tutorial.
@@ -308,6 +308,12 @@ impl cxx_qt::Initialize for qobject::FirstRunWizard {
 }
 
 impl qobject::FirstRunWizard {
+    /// One of our own lines (a result, an error): shown with the steps and in
+    /// "Details" (`de_progress::ProgressUpdate::step`).
+    fn operation_log(self: Pin<&mut Self>, line: QString) {
+        self.operation_log_line(line, true);
+    }
+
     // ── Decision and labels ──────────────────────────────────────────────
 
     fn start(&self) -> VMap {
@@ -494,8 +500,8 @@ impl qobject::FirstRunWizard {
         let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
             return;
         };
-        if let Some(line) = log_line {
-            self.as_mut().operation_log(QString::from(&line));
+        if let Some((line, step)) = log_line {
+            self.as_mut().operation_log_line(QString::from(&line), step);
         }
         // There are no installation stages in `de_progress::STAGE_TITLES`, and the
         // core gives no title for them: the status line is the executor's last

@@ -639,16 +639,16 @@ impl PaletteHome {
     }
 
     pub fn dms_settings_file(&self) -> PathBuf {
-        self.config().join("DankMaterialShell/settings.json")
+        dms_dir(&self.config()).join("settings.json")
     }
     pub fn dms_session_file(&self) -> PathBuf {
-        self.state().join("DankMaterialShell/session.json")
+        dms_dir(&self.state()).join("session.json")
     }
     pub fn dms_colors_file(&self) -> PathBuf {
-        self.cache().join("DankMaterialShell/dms-colors.json")
+        dms_dir(&self.cache()).join("dms-colors.json")
     }
     pub fn dms_theme_file(&self) -> PathBuf {
-        self.config().join("DankMaterialShell/rexon-palette.json")
+        dms_dir(&self.config()).join("rexon-palette.json")
     }
 
     /// Rexon's memo: what existed before us and who leads the palette.
@@ -1707,7 +1707,7 @@ pub fn shell_palette(shell: DesktopShell, home: &PaletteHome) -> Result<Palette,
                     ))
                 }),
                 Err(_) => Err(PullError::Refused(tr(
-                    "DankMaterialShell has not saved its colors to a file: it needs the matugen package for that. Install matugen and change the theme in the shell once.",
+                    "Dux Shell has not saved its colors to a file: it needs the matugen package for that. Install matugen and change the theme in the shell once.",
                 ))),
             }
         }
@@ -2099,7 +2099,7 @@ pub fn live_banner() -> PaletteBanner {
 
 /// No live shell — nobody to act on.
 fn no_shell_msg() -> String {
-    tr("No running desktop shell (Noctalia, DankMaterialShell) was found in this session.")
+    tr("No running desktop shell (Noctalia, Dux Shell) was found in this session.")
 }
 
 /// «Pass Palette to Shell».
@@ -3541,4 +3541,17 @@ pub fn revert_scheme_layer(home: &PaletteHome) -> Result<String, String> {
             &[&skipped.join(", ")],
         )
     })
+}
+/// The DMS folder under an XDG base (config, state, cache): `dms` since
+/// Dux Shell 2.0; `DankMaterialShell` for an older install. 2.0 moves the old
+/// folder on its first start and leaves a link at the old name, so the new
+/// name wins whenever it exists, and a fresh install gets the new one.
+pub fn dms_dir(base: &std::path::Path) -> std::path::PathBuf {
+    let new = base.join("dms");
+    let legacy = base.join("DankMaterialShell");
+    if !new.exists() && legacy.exists() {
+        legacy
+    } else {
+        new
+    }
 }

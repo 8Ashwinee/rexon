@@ -1074,14 +1074,22 @@ fn razer_axon_is_a_wallpaper_source_only_when_axon_is_found() {
             "{other}"
         );
     }
-    let chip = ap::source_chips_in("wallpapers", true)
-        .into_iter()
-        .last()
-        .unwrap();
+    // Chip order (Wehrwolfmann, 30.11.2026): KDE Store, the section's own
+    // stores (Wallhaven, Razer Axon), then AUR and All.
+    let chips = ap::source_chips_in("wallpapers", true);
+    let order: Vec<&str> = chips.iter().map(|c| c.key).collect();
     assert_eq!(
-        (chip.key, chip.label.as_str()),
-        (ap::SOURCE_AXON, "Razer Axon")
+        order,
+        [
+            ap::SOURCE_OCS,
+            ap::SOURCE_WALLHAVEN,
+            ap::SOURCE_AXON,
+            ap::SOURCE_AUR,
+            ap::SOURCE_BOTH
+        ]
     );
+    let chip = chips.iter().find(|c| c.key == ap::SOURCE_AXON).unwrap();
+    assert_eq!(chip.label.as_str(), "Razer Axon");
     assert!(!chip.tooltip.is_empty());
     assert!(ap::source_chips_for("wallpapers")
         .iter()

@@ -46,6 +46,7 @@
 //! | `CacheRollback` (rolling back an update guard set from the pacman cache) | executed: the file only from the cache directory of this machine (`pacman-conf CacheDir`), opened by root itself without links (`openat2`), owner root, not writable by group/others; the name and version come from the `.PKGINFO` of the copy; the set is exactly the rollback of one guard finding by the pacman of this machine, versions strictly lower than the installed ones (`vercmp`); the `pacman -U --print` probe is exactly these packages; one transaction |
 //! | `FontInstall`, `FontRemove` (fonts "for all users") | executed: only the core directory `/usr/local/share/fonts` (package fonts are not touched); install: the file as an open fd, a root copy, `fc-query` on the copy, the name is a font file name, an existing file or link with that name means refusal (no overwriting); removal: only a regular font file inside the directory, not through a link; then `fc-cache -f` of the directory |
 //! | `SddmBackground`, `SddmClock`, `SddmLook` (SDDM login screen: theme background, «Show clock», carrying over the desktop look) | executed: the theme is a directory in `/usr/share/sddm/themes` (not a link) with a settings file from `metadata.desktop`; the clock is the `showClock` key in `<ConfigFile>.user`; the picture is an fd, a root copy, PNG/JPEG (WebP if the theme greeter's Qt has the WebP module) by signature, it goes in as `rexon-background.<ext>`, the name into `<ConfigFile>.user` (our previous one is removed, foreign files are not touched); carry-over: keys by the core rule `plan_sddm_look` with rollback, values checked, `-dpi` assembled by the helper; files come as fds, only names of the core table, UTF-8 up to 1 MiB, in the `sddm` home they are written as `sddm` (`setpriv`), not root; if the files fail, the keys are restored |
+//! | `SystemUpgrade` (a full update after a stale package database, [`crate::pkg_recovery`]) | executed: only pacman, never SteamOS; the mirror refresh unit is the one this machine has by the core rule ([`crate::pkg_recovery::mirror_refresh_unit`]), not a name from the window; always the full `pacman -Syu` (`-Syyu` after the refresh), never `-Sy` alone |
 //! | `AurInstall`, `AeroShellRebuild` | `Error{Refused, "not_for_helper"}`: the build is done by paru/yay as the user, root gets only pacman calls through the shim (B10) |
 //! | others | `Error{Refused, "not_supported_yet"}`: silently not executed |
 
@@ -766,6 +767,10 @@ pub enum Plan {
         theme: String,
         show: bool,
     },
+    /// A full system update; `mirrors` — refresh the mirror list first.
+    SystemUpgrade {
+        mirrors: bool,
+    },
 }
 
 fn theme_kind(k: op::SystemThemeKind) -> SystemThemeKind {
@@ -931,7 +936,8 @@ pub fn executes(op: &PrivOp) -> Result<(), &'static str> {
         | PrivOp::FontRemove { .. }
         | PrivOp::SddmBackground { .. }
         | PrivOp::SddmLook { .. }
-        | PrivOp::SddmClock { .. } => Ok(()),
+        | PrivOp::SddmClock { .. }
+        | PrivOp::SystemUpgrade { .. } => Ok(()),
         PrivOp::DeInstall { .. }
         | PrivOp::GentooSync { .. }
         | PrivOp::GentooOverlay { .. }
@@ -1247,6 +1253,13 @@ pub fn check_op(op: &PrivOp, facts: &Facts, fds: usize) -> Result<Plan, Deny> {
                 show: *show,
             })
         }
+        PrivOp::SystemUpgrade { mirrors } => {
+            if facts.family != PkgFamily::Arch {
+                return Err(Refusal::Family(facts.family.as_str()).into());
+            }
+            validate::check_mutable_system(SteamOsBlock::Desktops, facts.steamos)?;
+            Ok(Plan::SystemUpgrade { mirrors: *mirrors })
+        }
         _ => Err(Deny::refused(NOT_SUPPORTED_YET)),
     }
 }
@@ -1487,7 +1500,47 @@ pub fn execute(plan_: &Plan, ctx: &Ctx<'_>, files: Vec<OwnedFd>) -> Outcome {
             sddm_look(ctx, look.as_ref(), &files, names)
         }
         Plan::SddmClock { theme, show } => sddm_clock(ctx, theme, *show),
+        Plan::SystemUpgrade { mirrors } => system_upgrade(ctx, *mirrors),
     }
+}
+
+/// A full system update ([`crate::pkg_recovery::upgrade_steps`]): with
+/// `mirrors`, the mirror refresh unit THIS machine has (by the core rule, not
+/// by the window's word) runs first. A failed refresh does not stop the
+/// update: the old list is still in place, and the update says itself whether
+/// the files came.
+fn system_upgrade(ctx: &Ctx<'_>, mirrors: bool) -> Outcome {
+    use crate::pkg_recovery as pr;
+    if ctx.io.which("pacman").is_none() {
+        return ctx.fail("no_pm", &["pacman"]);
+    }
+    let unit = if mirrors {
+        let found = pr::mirror_refresh_unit(&|p| ctx.io.exists(p));
+        if found.is_none() || ctx.io.which("systemctl").is_none() {
+            return Outcome::Refused("refused.no_mirror_tool".into());
+        }
+        found
+    } else {
+        None
+    };
+    let level = if mirrors {
+        pr::Level::Mirrors
+    } else {
+        pr::Level::Upgrade
+    };
+    if let Err(o) = ctx.touch() {
+        return o;
+    }
+    let steps = pr::upgrade_steps(level, unit);
+    let last = steps.len() - 1;
+    let mut rc = Ok(None);
+    for (i, argv) in steps.iter().enumerate() {
+        rc = ctx.run(argv, &RunExtra::default());
+        if i < last && rc != Ok(Some(0)) {
+            ctx.io.log(&format!("mirror refresh failed: {rc:?}"));
+        }
+    }
+    finished(rc)
 }
 
 /// A command from the core table as is.
@@ -6956,6 +7009,83 @@ mod tests {
         );
         assert_eq!(out, Outcome::ok(None));
         assert!(io.touched_nothing());
+    }
+
+    // ── system update after a stale package database ─────────────────────
+
+    #[test]
+    fn system_upgrade_only_on_mutable_arch() {
+        let op = PrivOp::SystemUpgrade { mirrors: false };
+        assert_eq!(
+            check_op(&op, &facts(), 0),
+            Ok(Plan::SystemUpgrade { mirrors: false })
+        );
+        let steamos = Facts {
+            steamos: true,
+            ..facts()
+        };
+        assert!(check_op(&op, &steamos, 0).is_err());
+        let debian = Facts {
+            family: PkgFamily::Debian,
+            ..facts()
+        };
+        assert!(check_op(&op, &debian, 0).is_err());
+    }
+
+    #[test]
+    fn system_upgrade_is_a_full_update() {
+        let io = FakeIo::arch();
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: false },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::ok(None));
+        assert_eq!(
+            io.st().runs,
+            vec![strings(&[
+                "pacman",
+                "-Syu",
+                "--noconfirm",
+                "--noprogressbar",
+                "--color",
+                "never"
+            ])]
+        );
+    }
+
+    #[test]
+    fn system_upgrade_mirrors_uses_the_machine_unit() {
+        // No unit on the machine: refused before any command.
+        let io = FakeIo::arch();
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: true },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::Refused("refused.no_mirror_tool".into()));
+        assert!(io.touched_nothing());
+        // CachyOS: its own unit, then `-Syyu`.
+        let io = FakeIo::arch();
+        io.st().files.insert(
+            "/usr/lib/systemd/system/cachyos-rate-mirrors.service".into(),
+            String::new(),
+        );
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: true },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::ok(None));
+        let runs = io.st().runs.clone();
+        assert_eq!(
+            runs[0],
+            strings(&["systemctl", "start", "cachyos-rate-mirrors.service"])
+        );
+        assert_eq!(runs[1][..2], strings(&["pacman", "-Syyu"])[..]);
     }
 
     // ── update guard orphan ──────────────────────────────────────────────

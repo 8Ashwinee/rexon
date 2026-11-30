@@ -13,10 +13,11 @@
 //!   * Noctalia is in the official Arch repositories (`extra/noctalia`) and Fedora
 //!     44+ (`noctalia`); `cachyos/noctalia-shell` is the OLD v4 on
 //!     Quickshell, a different product, we do not install it;
-//!   * DankMaterialShell is split in Arch: `dms-shell` requires
-//!     `dms-shell-compositor`, which only `dms-shell-niri` and
-//!     `dms-shell-hyprland` provide. There is no variant for sway — in the sway card DMS
-//!     is inactive with an honest hint. On other distributions both shells come
+//!   * DMS (DankMaterialShell, renamed Dux Shell in 2.0) is one Arch package,
+//!     `dux-shell`, for niri, Hyprland and sway; it replaces the old split
+//!     `dms-shell` + `dms-shell-niri`/`-hyprland`. Its folders moved from
+//!     `DankMaterialShell` to `dms` ([`crate::shell_palette::dms_dir`]); the
+//!     command stays `dms run`. On other distributions both shells come
 //!     only from third-party repositories (COPR, OBS, PPA, the GURU overlay), and
 //!     Rexon does not enable those itself;
 //!   * the autostart line is a managed block of the shared helper
@@ -119,6 +120,9 @@ pub fn install_desktop_first(wm_name: &str) -> String {
     trf("Install %1 first", &[&wm_name])
 }
 
+/// The Arch package of DMS (Dux Shell, formerly DankMaterialShell).
+pub const DMS_PACKAGE: &str = "dux-shell";
+
 /// Shell packages for this compositor and distribution — in installation order.
 pub fn packages(
     shell: DesktopShell,
@@ -137,9 +141,10 @@ pub fn packages(
             if family != PkgFamily::Arch {
                 return Err(Unavailable::NotInRepos);
             }
+            // One package since the rename to Dux Shell (2.x): it replaces
+            // dms-shell and its per-compositor dms-shell-niri/-hyprland.
             match wm {
-                "niri" => Ok(vec!["dms-shell", "dms-shell-niri"]),
-                "hyprland" => Ok(vec!["dms-shell", "dms-shell-hyprland"]),
+                "niri" | "hyprland" | "sway" => Ok(vec![DMS_PACKAGE]),
                 _ => Err(Unavailable::NotPackagedForWm),
             }
         }

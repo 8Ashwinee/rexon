@@ -787,7 +787,7 @@ fn take_dms_colours_repeat_and_restore() {
     assert!(ok, "{msg}");
     assert_eq!(
         msg,
-        "The colors of DankMaterialShell are applied as the color scheme “Rexon — Shell Colors”."
+        "The colors of Dux Shell (DMS) are applied as the color scheme “Rexon — Shell Colors”."
     );
     assert_eq!(calls, ["RexonShell"]);
     let scheme = read(&home.color_scheme_file("RexonShell")).unwrap();
@@ -803,7 +803,7 @@ fn take_dms_colours_repeat_and_restore() {
     assert!(ok);
     assert_eq!(
         msg,
-        "The colors of DankMaterialShell are already applied — nothing to change."
+        "The colors of Dux Shell (DMS) are already applied — nothing to change."
     );
     assert_eq!(calls.len(), 1);
 

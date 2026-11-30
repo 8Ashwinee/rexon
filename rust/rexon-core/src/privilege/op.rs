@@ -434,6 +434,13 @@ pub enum PrivOp {
     /// the system directory and accepts its settings, the helper checks itself, as
     /// for [`PrivOp::SddmBackground`].
     SddmClock { theme: String, show: bool },
+    /// A full system update (`pacman -Syu`) after an install failed on a stale
+    /// package database ([`crate::pkg_recovery`]); with `mirrors` the
+    /// distribution's own mirror refresh unit runs first and the databases are
+    /// downloaded again (`-Syyu`). Only pacman, never on SteamOS. Which unit,
+    /// if any, the root helper finds out itself
+    /// ([`crate::pkg_recovery::mirror_refresh_unit`]); never `-Sy` alone.
+    SystemUpgrade { mirrors: bool },
 }
 
 /// Which of the former helpers are on the machine — the input of the "as now"
@@ -571,6 +578,18 @@ impl PrivOp {
             PrivOp::SddmBackground { .. } | PrivOp::SddmLook { .. } | PrivOp::SddmClock { .. } => {
                 None
             }
+            // The plain update is one command; with the mirror refresh there are two
+            // steps (the unit, then pacman), so the caller runs
+            // [`crate::pkg_recovery::upgrade_steps`] one by one.
+            PrivOp::SystemUpgrade { mirrors: false } => {
+                let mut argv = vec!["pkexec".to_string()];
+                argv.extend(
+                    crate::pkg_recovery::upgrade_steps(crate::pkg_recovery::Level::Upgrade, None)
+                        .remove(0),
+                );
+                Some(argv)
+            }
+            PrivOp::SystemUpgrade { mirrors: true } => None,
             PrivOp::Stage {
                 category,
                 name,
@@ -1036,7 +1055,35 @@ mod tests {
                 theme: "breeze".into(),
                 show: false,
             },
+            PrivOp::SystemUpgrade { mirrors: false },
+            PrivOp::SystemUpgrade { mirrors: true },
         ]
+    }
+
+    /// The system update's raw path is the full `-Syu`, never a bare `-Sy`.
+    #[test]
+    fn system_upgrade_raw_path_is_a_full_update() {
+        let plain = PrivOp::SystemUpgrade { mirrors: false };
+        assert_eq!(
+            plain.pkexec_argv(&helpers(false)),
+            Some(
+                [
+                    "pkexec",
+                    "pacman",
+                    "-Syu",
+                    "--noconfirm",
+                    "--noprogressbar",
+                    "--color",
+                    "never"
+                ]
+                .map(String::from)
+                .to_vec()
+            )
+        );
+        assert_eq!(
+            PrivOp::SystemUpgrade { mirrors: true }.pkexec_argv(&helpers(true)),
+            None
+        );
     }
 
     #[test]

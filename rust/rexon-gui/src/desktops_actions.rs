@@ -114,9 +114,11 @@ pub mod qobject {
 
         /// A line of the progress log — appended by the window rather than sent
         /// whole as a map: a desktop installation has thousands of them.
+        /// `step`: the line is one of the operation's steps (shown in the
+        /// window), otherwise program output for "Details" only.
         #[qsignal]
         #[cxx_name = "operationLog"]
-        fn operation_log(self: Pin<&mut DesktopsActions>, line: QString);
+        fn operation_log_line(self: Pin<&mut DesktopsActions>, line: QString, step: bool);
 
         /// The set of installed desktops may have changed — the page will
         /// recompute itself. Operations now run in the background, and the methods
@@ -222,6 +224,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "cancelOperation"]
         fn cancel_operation(self: Pin<&mut DesktopsActions>);
+
+        /// «Update the system and continue» under a failed installation: the
+        /// package database was stale (`pkg_recovery`). The update runs in the
+        /// same window, then the interrupted operation starts again by itself.
+        #[qinvokable]
+        #[cxx_name = "recoverOperation"]
+        fn recover_operation(self: Pin<&mut DesktopsActions>);
 
         /// The password step (SteamOS, "deck" has no password): set the password
         /// from two fields and continue the operation waiting for "Yes".
@@ -371,6 +380,7 @@ use cxx_qt_lib::{QList, QMap, QMapPair_QString_QVariant, QString, QVariant};
 use rexon_core::de_progress as dp;
 use rexon_core::deepin_treeland as dt;
 use rexon_core::distro_looks as dl;
+use rexon_core::pkg_recovery as pr;
 use rexon_core::qt_compare as qc;
 use rexon_core::qt_desktops as qd;
 use rexon_core::repo_rebuild;
@@ -426,6 +436,36 @@ pub struct DesktopsActionsRust {
     /// screen saver is not running or a foreign one is: the question is shown
     /// when the outcome window is closed (`sg::survey_live`).
     screensaver_offer: Option<sg::Restore>,
+    /// Stale package database recovery (`pkg_recovery`): the last operation
+    /// that can be repeated after a system update, the step offered under its
+    /// failure, the step already done in this chain, and «the next start is
+    /// the continuation» (keep the log, keep the chain).
+    recovery: Recovery,
+}
+
+/// See [`DesktopsActionsRust::recovery`].
+#[derive(Default)]
+struct Recovery {
+    retry: Option<PendingOp>,
+    offered: Option<pr::Level>,
+    done: Option<pr::Level>,
+    continuing: bool,
+}
+
+/// Operations that install packages and can be repeated after the system
+/// update: installing a desktop (also «Check / Repair» and adding a session),
+/// rebuilding from the Arch sources, Deepin on Treeland, installing a shell.
+fn retryable(pending: &PendingOp) -> bool {
+    matches!(
+        pending,
+        PendingOp::Install { .. }
+            | PendingOp::Rebuild { .. }
+            | PendingOp::Treeland { .. }
+            | PendingOp::Shell {
+                job: ShellJob::Install,
+                ..
+            }
+    )
 }
 
 /// What the operation window shows. All labels come from the core.
@@ -466,6 +506,19 @@ pub(crate) struct OpView {
     pub(crate) option_checked: bool,
     /// Variant switches of the question window (empty — there are none).
     pub(crate) choices: Vec<qd::LookSelect>,
+    /// The new progress window continues the previous one (the system update
+    /// and the repeated installation): the log is not cleared.
+    pub(crate) keep_log: bool,
+    /// The recovery button under a failed operation (empty — no button),
+    /// [`OpView::offer_recovery`].
+    pub(crate) recover_text: String,
+    /// The operation reported a stale package database
+    /// (`pkg_recovery::STAGE_STALE_DB` and its kin).
+    pub(crate) pkg_failure: Option<pr::PkgFailure>,
+    /// The operation finished with a failure: the window opens "Details".
+    pub(crate) failed: bool,
+    /// The counters over the progress messages (`de_progress::ProgressTracker`).
+    pub(crate) tracker: dp::ProgressTracker,
 }
 
 impl OpView {
@@ -526,6 +579,8 @@ impl OpView {
         );
         m.insert(QString::from("resultText"), s(&self.result_text));
         m.insert(QString::from("danger"), QVariant::from(&self.danger));
+        m.insert(QString::from("failed"), QVariant::from(&self.failed));
+        m.insert(QString::from("detailsText"), s(&dp::details_label()));
         let or = |own: &str, fallback: String| {
             if own.is_empty() {
                 fallback
@@ -583,22 +638,62 @@ impl OpView {
             choices.append(QVariant::from(&cm));
         }
         m.insert(QString::from("choices"), QVariant::from(&choices));
+        m.insert(QString::from("keepLog"), QVariant::from(&self.keep_log));
+        m.insert(QString::from("recoverText"), s(&self.recover_text));
         m
     }
 
-    /// A progress message. `false` means the window is no longer in progress
+    /// A recovery marker stage (`pkg_recovery::failure_of_stage`): remembered,
+    /// nothing is shown. `true` — the message was a marker.
+    pub(crate) fn note_marker(&mut self, stage: &str) -> bool {
+        match pr::failure_of_stage(stage) {
+            Some(failure) => {
+                if self.phase == "running" {
+                    self.pkg_failure = Some(failure);
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// After a failed operation that reported a stale package database: the
+    /// core's next recovery step (`pkg_recovery::offer_live`) as the note and
+    /// the button under the log; «Close» becomes «Cancel». `previous` — the
+    /// step already done in this chain. Nothing more to offer after a step —
+    /// the core's «try later».
+    pub(crate) fn offer_recovery(&mut self, previous: Option<pr::Level>) -> Option<pr::Level> {
+        let failure = self.pkg_failure?;
+        match pr::offer_live(failure, previous) {
+            Some(level) => {
+                self.result_text = html(&pr::offer_text(level));
+                self.recover_text = pr::offer_button(level);
+                self.close_text = dx::dialog_cancel();
+                Some(level)
+            }
+            None => {
+                if previous.is_some() {
+                    self.result_text = html(&pr::gave_up_message());
+                }
+                None
+            }
+        }
+    }
+
+    /// A progress message. `None` means the window is no longer in progress
     /// and there is nothing to change; otherwise a line for the window's log,
-    /// if there is one.
+    /// if there is one, and whether it is a step (see
+    /// `de_progress::ProgressUpdate::step`).
     pub(crate) fn apply_progress(
         &mut self,
         stage: &str,
         message: &str,
         fraction: Option<f64>,
-    ) -> Option<Option<String>> {
+    ) -> Option<Option<(String, bool)>> {
         if self.phase != "running" {
             return None;
         }
-        let update = dp::on_progress(stage, message, fraction);
+        let update = self.tracker.on_progress(stage, message, fraction);
         if let Some(bar) = update.bar {
             self.bar = bar;
         }
@@ -608,7 +703,7 @@ impl OpView {
         if let Some(current) = update.current {
             self.current = current;
         }
-        Some(update.log_line)
+        Some(update.log_line.map(|line| (line, update.step)))
     }
 
     /// The outcome of the operation. `result` is the note under the log on
@@ -620,6 +715,7 @@ impl OpView {
     ) -> Option<String> {
         let done = dp::on_done(outcome.ok, &outcome.message);
         self.phase = "done".to_string();
+        self.failed = !outcome.ok && !outcome.cancelled;
         if let Some(bar) = done.bar {
             self.bar = bar;
         }
@@ -756,6 +852,12 @@ fn html(text: &str) -> String {
 }
 
 impl qobject::DesktopsActions {
+    /// One of our own lines (a result, an error): shown with the steps and in
+    /// "Details" (`de_progress::ProgressUpdate::step`).
+    fn operation_log(self: Pin<&mut Self>, line: QString) {
+        self.operation_log_line(line, true);
+    }
+
     fn status(&self) -> QString {
         QString::from(&self.rust().status)
     }
@@ -1434,6 +1536,17 @@ impl qobject::DesktopsActions {
     /// Start the operation answered with "Yes" (and, if needed, with a password
     /// set): the progress window and the worker thread.
     fn start_operation(mut self: Pin<&mut Self>, pending: PendingOp) {
+        // A start by the person begins a new recovery chain; the repeat after the
+        // system update continues it (and keeps the log).
+        let continuing = std::mem::take(&mut self.as_mut().rust_mut().recovery.continuing);
+        {
+            let rec = &mut self.as_mut().rust_mut().recovery;
+            if !continuing {
+                rec.done = None;
+            }
+            rec.offered = None;
+            rec.retry = retryable(&pending).then(|| pending.clone());
+        }
         // The "reboot" outcome instead of the ordinary one — when the executor
         // decided by the installation plan that what was done will not work
         // without a reboot (`DeOpOutcome::restart_needed`).
@@ -1536,7 +1649,10 @@ impl qobject::DesktopsActions {
         };
         let token = dx::CancelToken::new();
         self.as_mut().rust_mut().cancel = Some(token.clone());
-        self.as_mut().set_op(OpView::running(&operation_title));
+        self.as_mut().set_op(OpView {
+            keep_log: continuing,
+            ..OpView::running(&operation_title)
+        });
         let handle = self.as_mut().qt_thread();
         let current = current_de().unwrap_or_else(|| "unknown".to_string());
         // Installing or repairing the CURRENT desktop is its "Check / Repair":
@@ -1625,6 +1741,13 @@ impl qobject::DesktopsActions {
         if let Some(line) = op.apply_done(&outcome, result) {
             self.as_mut().operation_log(QString::from(&line));
         }
+        // A stale package database: the update button under the log.
+        let offered = if !outcome.ok && !outcome.cancelled && self.rust().recovery.retry.is_some() {
+            op.offer_recovery(self.rust().recovery.done)
+        } else {
+            None
+        };
+        self.as_mut().rust_mut().recovery.offered = offered;
         self.as_mut().rust_mut().cancel = None;
         let footer = dx::operation_footer(&title, &op.status);
         self.as_mut().set_op(op);
@@ -1658,12 +1781,15 @@ impl qobject::DesktopsActions {
         message: String,
         fraction: Option<f64>,
     ) {
+        if self.as_mut().rust_mut().op.note_marker(&stage) {
+            return;
+        }
         let mut op = self.rust().op.clone();
         let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
             return;
         };
-        if let Some(line) = log_line {
-            self.as_mut().operation_log(QString::from(&line));
+        if let Some((line, step)) = log_line {
+            self.as_mut().operation_log_line(QString::from(&line), step);
         }
         // Most pacman lines do not touch the bar and the labels; the `operation`
         // notification recomputes all bindings of the window, so it is sent only
@@ -1671,6 +1797,74 @@ impl qobject::DesktopsActions {
         let old = &self.rust().op;
         if op.bar != old.bar || op.status != old.status || op.current != old.current {
             self.set_op(op);
+        }
+    }
+
+    fn recover_operation(mut self: Pin<&mut Self>) {
+        if self.rust().op.phase != "done" {
+            return;
+        }
+        let Some(level) = self.as_mut().rust_mut().recovery.offered.take() else {
+            return;
+        };
+        let title = pr::upgrade_title(level);
+        let token = dx::CancelToken::new();
+        self.as_mut().rust_mut().cancel = Some(token.clone());
+        self.as_mut().set_op(OpView {
+            keep_log: true,
+            ..OpView::running(&title)
+        });
+        self.as_mut().set_status(
+            dx::operation_footer(&title, &dp::initial_status()),
+            dx::FooterKind::Pending,
+        );
+        let handle = self.as_mut().qt_thread();
+        std::thread::spawn(move || {
+            let sink: Arc<dyn dx::DeOpSink> = Arc::new(QtSink {
+                handle: handle.clone(),
+            });
+            let outcome = dx::system_upgrade_live(sink, token, level);
+            deliver(&handle, move |object| {
+                object.finish_upgrade(outcome, level, title);
+            });
+        });
+    }
+
+    /// The system update finished: on success the interrupted operation starts
+    /// again by itself in the same window; on failure the outcome, and the next
+    /// recovery step if the core has one.
+    fn finish_upgrade(
+        mut self: Pin<&mut Self>,
+        outcome: dx::DeOpOutcome,
+        level: pr::Level,
+        title: String,
+    ) {
+        self.as_mut().rust_mut().recovery.done = Some(level);
+        if outcome.ok {
+            if let Some(pending) = self.as_mut().rust_mut().recovery.retry.take() {
+                self.as_mut().rust_mut().cancel = None;
+                self.as_mut().rust_mut().recovery.continuing = true;
+                self.start_operation(pending);
+                return;
+            }
+        }
+        let mut op = self.rust().op.clone();
+        if let Some(line) = op.apply_done(&outcome, String::new()) {
+            self.as_mut().operation_log(QString::from(&line));
+        }
+        let offered = if outcome.cancelled {
+            None
+        } else {
+            op.offer_recovery(Some(level))
+        };
+        self.as_mut().rust_mut().recovery.offered = offered;
+        self.as_mut().rust_mut().cancel = None;
+        let footer = dx::operation_footer(&title, &op.status);
+        self.as_mut().set_op(op);
+        self.as_mut()
+            .set_status(footer, dx::outcome_footer_kind(&outcome));
+        if outcome.ok {
+            self.desktops_changed();
         }
     }
 
@@ -1696,6 +1890,10 @@ impl qobject::DesktopsActions {
                 .set_status(String::new(), dx::FooterKind::Pending);
         }
         self.as_mut().rust_mut().pending = None;
+        if phase == "done" {
+            // «Cancel» under the update offer: the chain ends here.
+            self.as_mut().rust_mut().recovery = Recovery::default();
+        }
         // "Check / Repair" found a screen saver problem: the outcome window is
         // closed, and now comes the question with the one button that fixes it.
         if phase == "done" {

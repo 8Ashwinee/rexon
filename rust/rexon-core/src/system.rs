@@ -2515,7 +2515,7 @@ impl DesktopShell {
     pub fn label(self) -> &'static str {
         match self {
             DesktopShell::Noctalia => "Noctalia",
-            DesktopShell::DankMaterialShell => "DankMaterialShell",
+            DesktopShell::DankMaterialShell => "Dux Shell (DMS)",
         }
     }
 
@@ -2666,6 +2666,11 @@ pub const SHELL_ENV_MARKERS: &[(DesktopShell, &[EnvMarker])] = &[
             EnvMarker {
                 name: "QS_APP_ID",
                 value: Some("com.danklinux.dms"),
+            },
+            // Dux Shell 2.x (`core/cmd/dms/shellapp.go`).
+            EnvMarker {
+                name: "QS_APP_ID",
+                value: Some("dev.duxlabs.shell"),
             },
         ],
     ),

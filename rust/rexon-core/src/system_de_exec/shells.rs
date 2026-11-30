@@ -389,7 +389,7 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             }
         }
         if was_on && current_de == wm {
-            self.raw(&running_shell_hint(shell.label()));
+            self.note(&running_shell_hint(shell.label()));
         }
         self.emit("done", &shell_removed(shell.label(), name), Some(1.0));
         Ok(de_progress::MSG_OK.to_string())
@@ -454,7 +454,7 @@ mod tests {
             if b == "noctalia" || b == "dms" {
                 if installed
                     .iter()
-                    .any(|p| p.starts_with(if b == "dms" { "dms-shell" } else { b }))
+                    .any(|p| p.starts_with(if b == "dms" { "dux-shell" } else { b }))
                 {
                     io.bins.insert(b.to_string());
                 }
@@ -549,23 +549,29 @@ mod tests {
         );
     }
 
-    /// DMS under sway: refusal BEFORE the password and before writing files.
+    /// DMS under sway (Dux Shell 2.x runs there): the one `dux-shell` package
+    /// goes to the package helper, not a refusal.
     #[test]
-    fn dms_for_sway_is_refused_before_anything() {
-        crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let io = machine(&[]);
+    fn dms_for_sway_installs_dux_shell() {
+        let mut io = machine(&[]);
+        io.session = Some(out(0, "", ""));
+        io.files.borrow_mut().insert(
+            "/home/t/.config/sway/config".to_string(),
+            "bindsym $mod+q kill\n".to_string(),
+        );
         let (ex, _rec) = exec(&io);
         let outcome = ex.shell_install("sway", DesktopShell::DankMaterialShell);
-        assert!(!outcome.ok);
-        assert!(
-            outcome
-                .message
-                .contains("only together with niri or Hyprland"),
-            "{}",
-            outcome.message
-        );
-        assert!(io.index_of("write").is_none());
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")));
+        let ops = io.priv_ops.borrow();
+        let [PrivOp::PkgInstall { packages, .. }] = ops.as_slice() else {
+            panic!("{ops:?} {}", outcome.message);
+        };
+        assert_eq!(packages, &vec!["dux-shell".to_string()]);
+        assert!(crate::privilege::validate::check_install(
+            PkgFamily::Arch,
+            packages,
+            crate::privilege::validate::InstallSource::Shell
+        )
+        .is_ok());
     }
 
     /// No compositor: «install the desktop first», no password.

@@ -1447,6 +1447,31 @@ pub enum HelperLine {
     Skip,
 }
 
+/// The names our helpers sign their own messages with (`rx_say` prints
+/// "<name>: <text in the person's language>", `system_l10n::localize_script`).
+pub const HELPER_NAMES: &[&str] = &[
+    "rexon-sysext-build",
+    "rexon-sysext-caches",
+    "rexon-sysext-sync",
+    "rexon-session-guard",
+];
+
+/// The progress stage of a helper log line: the helper's own message is a
+/// step of the operation (`de_progress::STAGE_NOTE`), anything else (pacman's
+/// output, `tail` of a download log) is program output for "Details" only.
+pub fn helper_log_stage(line: &str) -> &'static str {
+    let own = HELPER_NAMES.iter().any(|name| {
+        line.trim_start()
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(": "))
+    });
+    if own {
+        de_progress::STAGE_NOTE
+    } else {
+        de_progress::STAGE_RAW
+    }
+}
+
 /// Parsing a helper output line (`@progress 40` — a fraction in percent).
 pub fn parse_helper_line(line: &str) -> HelperLine {
     let t = line.trim_end();
@@ -1954,7 +1979,7 @@ pub fn helper_step_rc(
 ) -> Option<i32> {
     let mut line = |l: &str| match parse_helper_line(l) {
         HelperLine::Progress(f) => sink.progress("install", "", Some(0.02 + f * 0.93)),
-        HelperLine::Log(t) => sink.progress(de_progress::STAGE_RAW, &t, None),
+        HelperLine::Log(t) => sink.progress(helper_log_stage(&t), &t, None),
         HelperLine::Skip => {}
     };
     match session(&priv_op(op, de_id), &mut line) {
@@ -1974,7 +1999,7 @@ fn run_helper(argv: &[String], sink: Arc<dyn DeOpSink>) -> Option<i32> {
         crate::system_plan::LogTailKind::Raw,
         move |_stage, line| match parse_helper_line(line) {
             HelperLine::Progress(f) => emit_sink.progress("install", "", Some(0.02 + f * 0.93)),
-            HelperLine::Log(l) => emit_sink.progress(de_progress::STAGE_RAW, &l, None),
+            HelperLine::Log(l) => emit_sink.progress(helper_log_stage(&l), &l, None),
             HelperLine::Skip => {}
         },
     );
@@ -2337,6 +2362,32 @@ mod tests {
         }
         // The text fits into one argument (MAX_ARG_STRLEN = 128 KiB).
         assert!(text.len() < 120_000, "{}", text.len());
+    }
+
+    #[test]
+    fn helper_messages_are_steps_and_the_rest_is_output() {
+        assert_eq!(
+            helper_log_stage("rexon-sysext-build: Packing the image…"),
+            de_progress::STAGE_NOTE
+        );
+        assert_eq!(
+            helper_log_stage("error: failed retrieving file 'x.pkg.tar.zst'"),
+            de_progress::STAGE_RAW
+        );
+        assert_eq!(
+            helper_log_stage("rexon-sysext-buildx: y"),
+            de_progress::STAGE_RAW
+        );
+        // Every helper this module builds is in the list.
+        for (name, script) in [
+            ("rexon-sysext-build", build_script()),
+            ("rexon-sysext-caches", caches_script()),
+            ("rexon-sysext-sync", sync_script()),
+            ("rexon-session-guard", guard_script()),
+        ] {
+            assert!(HELPER_NAMES.contains(&name));
+            assert!(script.contains(name), "{name}");
+        }
     }
 
     #[test]

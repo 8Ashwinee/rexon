@@ -61,6 +61,15 @@ first = "Blue-Submarine"
 # The owner's theme: its cursor is only in the AUR — ONE window with what
 # the theme needs. The scenario doesn't build from the AUR: «Cancel», and the
 # theme is not applied at all (no theme "without the cursor").
+# 28 themes, 17 on a page: after Blue-Submarine moved first Yaru-MATE-dark
+# may be on another page — found by the search, as a person would.
+[[step]]
+do = "type"
+label = "search Yaru-MATE-dark"
+contains = "Search themes"
+role = ["text", "entry"]
+text = "Yaru-MATE-dark"
+
 [[step]]
 do = "press"
 label = "Apply Yaru-MATE-dark"

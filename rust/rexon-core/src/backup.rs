@@ -1680,7 +1680,15 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                 parts.push(PanelPart::Home(".config/waybar".to_string()));
                 reload.push(PanelReload::ReloadSignal("waybar"));
             }
-            for dir in [".config/noctalia", ".config/DankMaterialShell"] {
+            for dir in [
+                ".config/noctalia",
+                ".config/dms",
+                ".config/DankMaterialShell",
+            ] {
+                // DMS 2.x leaves a link at the old name to the new folder.
+                if dir == ".config/DankMaterialShell" && (probe.home_exists)(".config/dms") {
+                    continue;
+                }
                 if (probe.home_exists)(dir) {
                     parts.push(PanelPart::Home(dir.to_string()));
                 }
@@ -2038,7 +2046,17 @@ pub fn panel_copy_save(
                     let (ok, raw) =
                         io.run(&crate::dde::dconfig_get_key_argv(appid, resource, &key));
                     if !ok {
-                        return Err(raw);
+                        // The configuration service has no data for a desktop that
+                        // was installed a moment ago and never started ("can't not
+                        // get dbus handler for appid=…", live Deepin install,
+                        // 29.11.2026): there is nothing to keep — like an xfconf
+                        // channel without a file. Not a failure of the copy.
+                        crate::log_info!(
+                            "backup",
+                            "dde-dconfig {appid}/{resource} {key}: nothing to keep ({})",
+                            raw.trim().lines().last().unwrap_or_default()
+                        );
+                        continue;
                     }
                     let (_, default) =
                         io.run(&crate::dde::dconfig_is_default_argv(appid, resource, &key));
@@ -2049,6 +2067,9 @@ pub fn panel_copy_save(
                             "default": default.trim() == "true",
                         }),
                     );
+                }
+                if values.is_empty() {
+                    continue;
                 }
                 let file = format!("dde-{i}.json");
                 let body =

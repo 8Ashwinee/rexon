@@ -1,0 +1,93 @@
+# The desktop operation window: the steps on top, the programs' output under
+# a "Details" fold. The stand's pkexec is a stub that fails, so the install
+# fails at its privileged step — exactly the case where "Details" must open by
+# itself. Then the fold is closed and opened again by hand.
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "desktop-install-details"
+description = """
+Desktops → GNOME → Install (Check / Repair if installed) → Yes: the operation window has a "Details" fold;
+the install fails on the stand (pkexec is a stub), "Details" opens by itself,
+and it closes and opens again on a press."""
+branch = "ui/readable-operation-log"
+language = "en"
+allow = ["Install", "Check / Repair", "Yes"]
+settle = 1.5
+
+[stand]
+offline = true
+# The privileged step calls pkexec: on the stand the stub writes the call down
+# and fails it, nothing is installed.
+expect_blocked = true
+
+[[step]]
+do = "open"
+section = "Desktops"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "choose GNOME"
+name = "GNOME"
+role = "push button"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "Install (or Check / Repair when GNOME is installed)"
+name = ["Install", "Check / Repair"]
+role = "push button"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "answer Yes"
+name = "Yes"
+window = "main"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the Details fold is there"
+name = "Details"
+window = "main"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the install has ended (Close is enabled)"
+name = "Close"
+window = "main"
+timeout = 300
+
+[[step]]
+do = "assert"
+label = "Details opened by itself after the failure"
+name = "Details"
+window = "main"
+state = ["checked"]
+
+[[step]]
+do = "press"
+label = "close Details"
+name = "Details"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "Details is closed"
+name = "Details"
+window = "main"
+state = ["!checked"]
+
+[[step]]
+do = "press"
+label = "open Details again"
+name = "Details"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "Details is open"
+name = "Details"
+window = "main"
+state = ["checked"]

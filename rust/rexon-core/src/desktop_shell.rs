@@ -124,9 +124,10 @@ impl ShellHome {
         dir.join("settings.toml")
     }
 
-    /// DankMaterialShell settings (`StandardPaths.ConfigLocation`).
+    /// DMS settings (`StandardPaths.ConfigLocation`): `dms/` since 2.0,
+    /// `DankMaterialShell/` before (see [`crate::shell_palette::dms_dir`]).
     pub fn dms_settings_file(&self) -> PathBuf {
-        self.config_home().join("DankMaterialShell/settings.json")
+        crate::shell_palette::dms_dir(&self.config_home()).join("settings.json")
     }
 
     /// The file Rexon edits for this shell.

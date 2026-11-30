@@ -52,15 +52,16 @@ fn packages_by_shell_compositor_and_family() {
     }
     assert_eq!(
         sb::packages(DankMaterialShell, "niri", PkgFamily::Arch),
-        Ok(vec!["dms-shell", "dms-shell-niri"])
+        Ok(vec!["dux-shell"])
     );
     assert_eq!(
         sb::packages(DankMaterialShell, "hyprland", PkgFamily::Arch),
-        Ok(vec!["dms-shell", "dms-shell-hyprland"])
+        Ok(vec!["dux-shell"])
     );
+    // Dux Shell 2.x runs on sway too (one package for every compositor).
     assert_eq!(
         sb::packages(DankMaterialShell, "sway", PkgFamily::Arch),
-        Err(Unavailable::NotPackagedForWm)
+        Ok(vec!["dux-shell"])
     );
     assert_eq!(
         sb::packages(DankMaterialShell, "niri", PkgFamily::Fedora),
@@ -108,13 +109,10 @@ fn remove_keeps_what_another_compositor_needs() {
     assert!(sb::packages_to_remove(Noctalia, "niri", a, &["sway"]).is_empty());
     assert_eq!(
         sb::packages_to_remove(DankMaterialShell, "niri", a, &[]),
-        vec!["dms-shell-niri", "dms-shell"]
+        vec!["dux-shell"]
     );
-    // DMS stays in Hyprland: only its own niri part goes away.
-    assert_eq!(
-        sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]),
-        vec!["dms-shell-niri"]
-    );
+    // DMS stays in Hyprland: one package for every compositor, it stays.
+    assert!(sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]).is_empty());
 }
 
 // ── Autostart lines ─────────────────────────────────────────────────────
@@ -481,7 +479,7 @@ fn install_is_disabled_until_the_desktop_is_installed() {
 }
 
 #[test]
-fn dms_in_sway_card_is_disabled_with_reason() {
+fn dms_in_sway_card_is_active() {
     let _lang = en();
     let r = rows(
         "sway",
@@ -491,13 +489,9 @@ fn dms_in_sway_card_is_disabled_with_reason() {
         },
         None,
     );
+    // Dux Shell 2.x runs on sway: the button is active like Noctalia's.
     let dms = r.iter().find(|r| r.shell == "dms").unwrap();
-    assert_eq!(kinds(dms), vec![("shell_install", false)]);
-    assert!(
-        dms.hint.contains("only together with niri or Hyprland"),
-        "{}",
-        dms.hint
-    );
+    assert_eq!(kinds(dms), vec![("shell_install", true)]);
     let noc = r.iter().find(|r| r.shell == "noctalia").unwrap();
     assert_eq!(kinds(noc), vec![("shell_install", true)]);
 }
@@ -571,13 +565,13 @@ fn install_confirmation_names_packages_and_warnings() {
     let t = qd::shell_install_texts(
         DesktopShell::DankMaterialShell,
         "hyprland",
-        &["dms-shell", "dms-shell-hyprland"],
+        &["dux-shell"],
         &sb::install_warnings(DesktopShell::DankMaterialShell, "hyprland", true, true),
     );
     assert!(t
         .confirm_html
-        .contains("Install <b>DankMaterialShell</b> for <b>Hyprland</b>?"));
-    assert!(t.confirm_html.contains("dms-shell, dms-shell-hyprland"));
+        .contains("Install <b>Dux Shell (DMS)</b> for <b>Hyprland</b>?"));
+    assert!(t.confirm_html.contains("dux-shell"));
     assert!(t.confirm_html.contains(".dms-backups"));
     assert!(t.confirm_html.contains("administrator password"));
     let t = qd::shell_install_texts(DesktopShell::Noctalia, "niri", &[], &[]);

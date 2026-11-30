@@ -1651,3 +1651,31 @@ fn login_moves_misnamed_cinnamon_list() {
         .content(&format!("{CFG}/x-cinnamon-mimeapps.list"))
         .is_none());
 }
+
+/// Installing a desktop switches the defaults to it while the person is still
+/// in another session: the "Show in Folder" bus name of the RUNNING session is
+/// not touched (no "close caja's windows and run this again" on every install,
+/// 29.11.2026). Switching the running desktop's own defaults still checks it.
+#[test]
+fn switch_to_another_desktop_leaves_the_running_bus_name_alone() {
+    let busctl = "busctl --user --no-pager status org.freedesktop.FileManager1";
+    let io = FakeIo::new()
+        .desktop("nemo.desktop")
+        .desktop("org.gnome.Terminal.desktop");
+    let mut logs = Vec::new();
+    DeAppSwitcher::new(&io, env_for("KDE")).on_switch_de("cinnamon-mint", &mut logs);
+    assert!(
+        !io.commands().iter().any(|c| c == busctl),
+        "{:?}",
+        io.commands()
+    );
+
+    let io = kde_io();
+    let mut logs = Vec::new();
+    DeAppSwitcher::new(&io, env_for("KDE")).on_switch_de("kde", &mut logs);
+    assert!(
+        io.commands().iter().any(|c| c == busctl),
+        "{:?}",
+        io.commands()
+    );
+}

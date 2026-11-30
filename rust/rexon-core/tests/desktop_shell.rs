@@ -266,6 +266,8 @@ fn collected_variable_names_match_table() {
         .collect();
     let mut collected: Vec<&str> = SHELL_ENV_NAMES.to_vec();
     from_table.sort();
+    // One variable may be listed with several values (QS_APP_ID of DMS 1.x and 2.x).
+    from_table.dedup();
     collected.sort();
     assert_eq!(from_table, collected);
 }
@@ -528,7 +530,7 @@ fn ids_and_names() {
     assert_eq!(DesktopShell::Noctalia.as_str(), "noctalia");
     assert_eq!(DesktopShell::DankMaterialShell.as_str(), "dms");
     assert_eq!(DesktopShell::Noctalia.label(), "Noctalia");
-    assert_eq!(DesktopShell::DankMaterialShell.label(), "DankMaterialShell");
+    assert_eq!(DesktopShell::DankMaterialShell.label(), "Dux Shell (DMS)");
     assert_eq!(DesktopShell::all().len(), 2);
     assert_eq!(
         serde_json::to_string(&DesktopShell::DankMaterialShell).unwrap(),
@@ -1004,7 +1006,8 @@ fn on_disk_dms_before_after_back_bitwise_and_symlink_intact() {
     let _lang = i18n_pin::en();
     let h = PrivateHome::new("dms");
     let file = h.home.dms_settings_file();
-    assert!(file.ends_with(".config/DankMaterialShell/settings.json"));
+    // A fresh home: the Dux Shell 2.x folder (the old name only when it is there).
+    assert!(file.ends_with(".config/dms/settings.json"));
     // The settings live in a "store" and are linked in with a symlink.
     let real = h.root.join("dotfiles/dms.json");
     put(&real, DMS_PRETTY);
@@ -1201,4 +1204,22 @@ fn on_disk_two_shells_notes_do_not_interfere() {
         !h.home.handover_file().exists(),
         "пустой файл памяток не убран"
     );
+}
+
+/// The DMS folder: `dms` since Dux Shell 2.0, the old `DankMaterialShell`
+/// only while it is the one there (2.0 moves it and leaves a link).
+#[test]
+fn dms_dir_prefers_the_dux_shell_name() {
+    let root = std::env::temp_dir().join(format!("rexon-dms-dir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    assert_eq!(rexon_core::shell_palette::dms_dir(&root), root.join("dms"));
+    std::fs::create_dir_all(root.join("DankMaterialShell")).unwrap();
+    assert_eq!(
+        rexon_core::shell_palette::dms_dir(&root),
+        root.join("DankMaterialShell")
+    );
+    std::fs::create_dir_all(root.join("dms")).unwrap();
+    assert_eq!(rexon_core::shell_palette::dms_dir(&root), root.join("dms"));
+    let _ = std::fs::remove_dir_all(&root);
 }
