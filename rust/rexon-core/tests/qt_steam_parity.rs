@@ -208,6 +208,72 @@ fn group_chips_match_python() {
     assert!(chips.last().unwrap().checked);
 }
 
+/// Wehrwolfmann 29.11.2026: bought, game and own clips first, Valve's
+/// built-in ones after them — both in the grid and in the filter chips. The
+/// scan order itself (default choice, rotation) is not reordered.
+#[test]
+fn showcase_puts_owned_clips_before_builtin_ones() {
+    let mut legacy_builtin = movie("/steam/deck.webm", "Deck", "", "", 0);
+    legacy_builtin
+        .as_object_mut()
+        .unwrap()
+        .insert("builtin".into(), json!(true));
+    let items = vec![
+        movie("/steam/bp.webm", "Big Picture", "", ss::ORIGIN_BUILTIN, 0),
+        movie("/steam/os.webm", "SteamOS", "", ss::ORIGIN_BUILTIN, 0),
+        movie("/shop/a.webm", "Winter", "", ss::ORIGIN_SHOP, 0),
+        legacy_builtin,
+        movie(
+            "/shop/dg.webm",
+            "Days Gone",
+            "Days Gone",
+            ss::ORIGIN_SHOP,
+            7,
+        ),
+        movie("/own/mine.webm", "Mine", "", ss::ORIGIN_CUSTOM, 0),
+    ];
+    assert_eq!(qs::showcase_order(&items), vec![2, 4, 5, 0, 1, 3]);
+
+    let meta = meta_with_event(7, "Летняя распродажа", "Видеозаставка из Days Gone");
+    let shown: Vec<&str> = qs::sv_shown(&items, "", "", &[], &meta)
+        .iter()
+        .map(|m| m["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        shown,
+        vec![
+            "/shop/a.webm",
+            "/shop/dg.webm",
+            "/own/mine.webm",
+            "/steam/bp.webm",
+            "/steam/os.webm",
+            "/steam/deck.webm"
+        ]
+    );
+    // A filter keeps the same order inside the group.
+    let builtin_key = ss::origin_label(ss::ORIGIN_BUILTIN);
+    assert_eq!(
+        qs::sv_shown_indices(&items, "", &builtin_key, &[], &meta),
+        vec![0, 1]
+    );
+
+    // Chips: the built-in group goes after the bought/own ones.
+    let keys = qs::group_keys(&items, &meta);
+    let pos = |k: &str| keys.iter().position(|x| x == k).unwrap();
+    assert!(pos("Летняя распродажа") < pos(&builtin_key), "{keys:?}");
+    assert!(
+        pos(&ss::origin_label(ss::ORIGIN_SHOP)) < pos(&builtin_key),
+        "{keys:?}"
+    );
+    assert!(
+        pos(&ss::origin_label(ss::ORIGIN_CUSTOM)) < pos(&builtin_key),
+        "{keys:?}"
+    );
+    let chips = qs::group_chips(&items, &[], &meta, "");
+    assert_eq!(chips[0].key, "", "«All» stays first");
+    assert_eq!(chips.last().unwrap().key, builtin_key);
+}
+
 /// The selected group vanished — we silently go back to «All».
 #[test]
 fn vanished_group_falls_back_to_all() {

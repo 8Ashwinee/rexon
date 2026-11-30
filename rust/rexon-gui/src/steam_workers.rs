@@ -1075,7 +1075,17 @@ async fn preview_frame(env: SteamEnv, video: String) -> Option<String> {
     let ffmpeg = which("ffmpeg")?;
     tokio::fs::create_dir_all(&cache_dir).await.ok()?;
 
-    let seek = video_duration(&video).await * ss::PREVIEW_AT;
+    // The moment is chosen by the core from a dozen sampled miniatures (one
+    // short decode); here it is only run. Without a duration or with a failed
+    // decode the core falls back to the fixed moment.
+    let duration = video_duration(&video).await;
+    let seek = match ss::preview_probe_argv(&ffmpeg, &video, duration) {
+        Some(argv) => match run_argv_raw(&argv, ss::FFMPEG_TIMEOUT_SEC).await {
+            Some((0, raw)) => ss::pick_preview_moment(&raw, duration),
+            _ => duration * ss::PREVIEW_AT,
+        },
+        None => duration * ss::PREVIEW_AT,
+    };
     let tmp = format!("{out}{}", ss::PREVIEW_TMP_SUFFIX);
     let ok = run_argv(
         &ss::preview_ffmpeg_argv(&ffmpeg, &video, &tmp, seek),
@@ -1125,6 +1135,12 @@ async fn video_duration(path: &str) -> f64 {
 /// and standard output. `None` means it did not start or did not fit into
 /// the timeout.
 async fn run_argv(argv: &[String], timeout: f64) -> Option<(i32, String)> {
+    let (rc, stdout) = run_argv_raw(argv, timeout).await?;
+    Some((rc, String::from_utf8_lossy(&stdout).into_owned()))
+}
+
+/// [`run_argv`] with the standard output as bytes (raw video frames).
+async fn run_argv_raw(argv: &[String], timeout: f64) -> Option<(i32, Vec<u8>)> {
     let (exe, args) = argv.split_first()?;
     // `kill_on_drop`: the frame order is cancelled on every showcase update,
     // and the timeout drops the future — without this ffmpeg stayed alive as an
@@ -1139,10 +1155,7 @@ async fn run_argv(argv: &[String], timeout: f64) -> Option<(i32, String)> {
         .await
         .ok()?
         .ok()?;
-    Some((
-        out.status.code().unwrap_or(-1),
-        String::from_utf8_lossy(&out.stdout).into_owned(),
-    ))
+    Some((out.status.code().unwrap_or(-1), out.stdout))
 }
 
 /// `shutil.which` — the first executable file with this name in `$PATH`.

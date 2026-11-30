@@ -76,6 +76,14 @@ pub trait LookIo {
     fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
         self.read(path).map(String::into_bytes)
     }
+    /// This process's environment, in the `/proc/<pid>/environ` form (`KEY=value`
+    /// separated by NUL) — what the programs it starts inherit. It tells which
+    /// processes belong to the same session ([`crate::conky_procs::Session`]).
+    /// By default — the file `/proc/self/environ` through [`LookIo::read_bytes`],
+    /// so a fake answers with that path.
+    fn own_environ(&self) -> Option<Vec<u8>> {
+        self.read_bytes("/proc/self/environ")
+    }
     /// Write a whole file (directories are created).
     fn write(&self, path: &str, text: &str) -> bool;
     /// Names in a directory (empty — no directory).
@@ -175,6 +183,20 @@ impl LookIo for SystemIo {
 
     fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
         std::fs::read(path).ok()
+    }
+
+    fn own_environ(&self) -> Option<Vec<u8>> {
+        // The current environment, not `/proc/self/environ`: that file keeps the
+        // one at exec time, and the children get the current one.
+        use std::os::unix::ffi::OsStrExt;
+        let mut out = Vec::new();
+        for (k, v) in std::env::vars_os() {
+            out.extend_from_slice(k.as_bytes());
+            out.push(b'=');
+            out.extend_from_slice(v.as_bytes());
+            out.push(0);
+        }
+        Some(out)
     }
 
     fn write(&self, path: &str, text: &str) -> bool {

@@ -182,6 +182,7 @@ pub const LATIN_NAMES: &[&str] = &[
     "Patreon",
     "PayPal",
     "Liberapay",
+    "Launchpad",
 ];
 
 /// Names that are never an English word, so they are names in ANY case:
@@ -227,6 +228,10 @@ pub const LATIN_ANY_CASE: &[&str] = &[
     "Solaar",
     "Lutris",
     "RegataOS",
+    // A widget engine: «screenlet» became «скриншот», «скринлет»,
+    // «скринрей» in one text (OCS 1006310, 29.11.2026).
+    "Screenlets",
+    "Screenlet",
 ];
 
 /// Whether `found` is a one-word [`LATIN_NAMES`] entry: as written, ALL
@@ -1220,7 +1225,164 @@ pub const SEGMENT_GLOSSARY: &[(&str, &str)] = &[
     ("requires", "Требуется"),
     ("required", "Требуется"),
     ("note", "Примечание"),
+    // Quality pass 29.11.2026: «Font Sources:» → «Источники:» (the engine
+    // echoed «источники шрифта Источники»), «DISCLAIMER:» → «ОБ ОТКАЗ ОТ
+    // ОТВЕТСТВЕННОСТИ», a lone «or» between two links stayed English.
+    ("font source", "Источник шрифтов"),
+    ("font sources", "Источники шрифтов"),
+    ("fonts source", "Источники шрифтов"),
+    ("fonts sources", "Источники шрифтов"),
+    ("fonts", "Шрифты"),
+    ("font", "Шрифт"),
+    ("fonts used", "Используемые шрифты"),
+    ("used fonts", "Используемые шрифты"),
+    ("disclaimer", "Отказ от ответственности"),
+    ("warning", "Предупреждение"),
+    ("important", "Важно"),
+    ("download", "Скачать"),
+    ("included skins", "Темы в комплекте"),
+    ("included themes", "Темы в комплекте"),
+    ("supported players", "Поддерживаемые плееры"),
+    ("known bugs", "Известные ошибки"),
+    ("or", "или"),
+    ("and", "и"),
 ];
+
+/// Connectives that stand alone between two inline elements — «<i>a.sh</i>
+/// or <i>b.sh</i>», «<b>PayPal</b> or <b>Buy me a coffee</b>» (OCS 1869486,
+/// 29.11.2026: the «or» stayed English, it is too short for prose).
+pub const LONE_CONNECTIVES: &[&str] = &["or", "and"];
+
+/// Whether a text segment is a lone connective ([`LONE_CONNECTIVES`]).
+pub fn is_lone_connective(text: &str) -> bool {
+    LONE_CONNECTIVES.contains(&text.trim().to_lowercase().as_str())
+}
+
+/// The label a sentence starts with — «DISCLAIMER: this theme was made…»,
+/// «Note: run it once» — when the glossary knows it: (the label's ready
+/// Russian form with the colon and the space after it, the rest of the
+/// sentence). The engine left «DISCLAIMER:» English (Ridge V2,
+/// 29.11.2026); the rest goes to the engine without it.
+pub fn leading_label<'a>(src: &str, tgt: &str, core: &'a str) -> Option<(String, &'a str)> {
+    let colon = core.find(':')?;
+    let label = &core[..colon];
+    if label.split_whitespace().count() > 3 || label.trim().is_empty() {
+        return None;
+    }
+    let rest = &core[colon + 1..];
+    let gap = rest.len() - rest.trim_start().len();
+    let body = rest.trim_start();
+    if gap == 0 || !body.chars().any(char::is_alphabetic) {
+        return None;
+    }
+    let ready = glossary_segment(src, tgt, &format!("{}:", label.trim_end()))?;
+    Some((format!("{ready}{}", &rest[..gap]), body))
+}
+
+/// Names of desktop settings sections and their Russian names in MATE,
+/// Cinnamon, GNOME and Xfce. The engine translated them by halves:
+/// «Create an entry in "Startup aplications"» → «в "Startup приложения"»
+/// (OCS 1115388, 29.11.2026). Spellings are lower case; authors' typos
+/// that occur in live descriptions are listed as spellings too.
+pub const SETTINGS_SECTIONS: &[(&[&str], &str)] = &[
+    (
+        &[
+            "startup applications",
+            "startup aplications",
+            "startup apps",
+            "startup programs",
+        ],
+        "Автозапуск",
+    ),
+    (&["session and startup"], "Сеансы и запуск"),
+];
+
+/// Settings section names found in `text`, as written (to be guarded as
+/// names and replaced by [`settings_sections`] afterwards).
+pub fn settings_section_names(text: &str) -> Vec<&str> {
+    let lower = text.to_lowercase();
+    let mut out = Vec::new();
+    // Lower-casing keeps byte offsets only when it keeps the length.
+    if lower.len() != text.len() {
+        return out;
+    }
+    for (spellings, _) in SETTINGS_SECTIONS {
+        for sp in spellings.iter() {
+            let mut from = 0;
+            while let Some(at) = lower[from..].find(sp).map(|i| from + i) {
+                let end = at + sp.len();
+                let free = lower[..at]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric())
+                    && lower[end..]
+                        .chars()
+                        .next()
+                        .is_none_or(|c| !c.is_alphanumeric());
+                if free {
+                    out.push(&text[at..end]);
+                }
+                from = end;
+            }
+        }
+    }
+    out
+}
+
+/// A settings section name the translation kept in Latin → its Russian
+/// name ([`SETTINGS_SECTIONS`]).
+pub fn settings_sections(src: &str, tgt: &str, source: &str, translated: &str) -> String {
+    if src != "en" || tgt != "ru" {
+        return translated.to_string();
+    }
+    let mut out = translated.to_string();
+    for found in settings_section_names(source) {
+        let low = found.to_lowercase();
+        if let Some((_, ru)) = SETTINGS_SECTIONS
+            .iter()
+            .find(|(sp, _)| sp.contains(&low.as_str()))
+        {
+            out = out.replace(found, ru);
+        }
+    }
+    out
+}
+
+/// Informal abbreviations the model leaves in Latin: «…и степенью temp»
+/// for «temp degree» (OCS 1961175, 29.11.2026). The engine is asked with
+/// the full word; the source itself is not changed.
+const INFORMAL_ABBREVIATIONS: &[(&str, &str)] = &[
+    ("temp", "temperature"),
+    ("temps", "temperatures"),
+    ("pic", "picture"),
+    ("pics", "pictures"),
+    ("pls", "please"),
+    ("plz", "please"),
+    ("thx", "thanks"),
+];
+
+/// The text the engine is asked with: informal abbreviations
+/// ([`INFORMAL_ABBREVIATIONS`]) written out in full. A word glued to `/`,
+/// `.`, `_`, `-` or a placeholder is technical text and stays.
+pub fn expand_informal_abbreviations(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (s, e) in latin_runs(text) {
+        let w = &text[s..e];
+        let Some((_, full)) = INFORMAL_ABBREVIATIONS.iter().find(|(a, _)| *a == w) else {
+            continue;
+        };
+        let glued = |c: Option<char>| c.is_some_and(|c| "/._-@".contains(c));
+        if glued(text[..s].chars().next_back()) || glued(text[e..].chars().next()) {
+            continue;
+        }
+        out.push_str(&text[copied..s]);
+        out.push_str(full);
+        copied = e;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
 
 /// The imperative an instruction starts with: the engine often answers
 /// «Open X and look…» with an infinitive («Открыть X и взгляните»). The
@@ -1730,8 +1892,55 @@ fn is_capitalized(word: &str) -> bool {
         .skip(1)
         .any(|part| part.chars().next().is_some_and(|c| c.is_ascii_lowercase()));
     !compound
+        && !is_acronym_plural(word)
         && word.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && word.chars().any(|c| c.is_ascii_lowercase())
+}
+
+/// The plural of an acronym: `PNGs`, `DEs`, `CPUs`, `SVGs` — not a
+/// Capitalized name. Guarded as a name it came back as «без PNGs», «Для
+/// других DEs» (OCS 1869486, 29.11.2026); the engine itself writes «PNG».
+pub fn is_acronym_plural(word: &str) -> bool {
+    word.strip_suffix('s').is_some_and(|stem| {
+        stem.chars().count() >= 2
+            && stem
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            && stem.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+    })
+}
+
+/// «…(без PNGs)», «Для других DEs»: an acronym plural the translation kept
+/// verbatim loses its English `s` — Russian does not inflect a Latin
+/// acronym. Only plurals of the source are touched.
+pub fn acronym_plurals(source: &str, translated: &str) -> String {
+    let mut out = translated.to_string();
+    for (s, e) in latin_runs(source) {
+        let w = &source[s..e];
+        if !is_acronym_plural(w) {
+            continue;
+        }
+        let stem = &w[..w.len() - 1];
+        let mut from = 0;
+        while let Some(at) = out[from..].find(w).map(|i| from + i) {
+            let end = at + w.len();
+            let free_before = out[..at]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !c.is_alphanumeric());
+            let free_after = out[end..]
+                .chars()
+                .next()
+                .is_none_or(|c| !c.is_alphanumeric());
+            if free_before && free_after {
+                out.replace_range(at..end, stem);
+                from = at + stem.len();
+            } else {
+                from = end;
+            }
+        }
+    }
+    out
 }
 
 fn is_not_name(word: &str) -> bool {
@@ -1748,8 +1957,25 @@ const WORD_ENDINGS: &[&str] = &[
 
 fn has_word_ending(word: &str) -> bool {
     let lower = word.to_ascii_lowercase();
-    lower.len() > 5 && WORD_ENDINGS.iter().any(|e| lower.ends_with(e))
+    // The plural counts too: «Visual Elements» of the heading «New Visual
+    // Elements» is not a name (OCS 1869486, 29.11.2026: «Новый Visual
+    // Elements»).
+    let singular = lower.strip_suffix('s').unwrap_or(&lower);
+    [lower.as_str(), singular]
+        .iter()
+        .any(|w| w.len() > 5 && WORD_ENDINGS.iter().any(|e| w.ends_with(e)))
 }
+
+/// Verbs an instruction or an offer starts with: a Capitalized first word
+/// of a sentence that is not part of the name after it. «Purchase Alterf
+/// Pro on Ko-fi Shop» was guarded whole as a name and stayed English
+/// (OCS 1961175, 29.11.2026); «Get Conky Studio Here» likewise.
+const OPENER_VERBS: &[&str] = &[
+    "purchase", "buy", "get", "grab", "download", "install", "check", "try", "use", "visit",
+    "support", "donate", "see", "read", "join", "follow", "enjoy", "open", "click", "select",
+    "choose", "add", "remove", "make", "run", "copy", "move", "edit", "change", "set", "restart",
+    "extract", "unzip", "create", "put", "place", "rename", "replace", "apply", "go",
+];
 
 /// Name-like Latin chains in a piece of English prose, to be guarded in
 /// Latin: what Russian users would see in Latin too.
@@ -1782,7 +2008,7 @@ pub fn latin_names_in(text: &str) -> Vec<String> {
     let mut multi: Vec<&str> = LATIN_NAMES
         .iter()
         .copied()
-        .filter(|n| n.contains(' '))
+        .filter(|n| n.contains(' ') || n.contains('-'))
         .collect();
     multi.sort_by_key(|n| std::cmp::Reverse(n.len()));
     for name in multi {
@@ -1884,7 +2110,9 @@ pub fn latin_names_in(text: &str) -> Vec<String> {
     let mut k = 0usize;
     while k < words.len() {
         let w = word(k);
-        if !is_capitalized(w) {
+        if !is_capitalized(w)
+            || (starts_sentence(k) && OPENER_VERBS.contains(&w.to_ascii_lowercase().as_str()))
+        {
             k += 1;
             continue;
         }
@@ -1950,7 +2178,47 @@ pub fn latin_names_in(text: &str) -> Vec<String> {
     for name in quoted_after_naming(text) {
         push(name, &mut out);
     }
+    if let Some(name) = name_after_version_dash(text) {
+        push(name, &mut out);
+    }
+    // A settings section is kept as written by the engine and gets its
+    // Russian name afterwards ([`settings_sections`]); the chain guess of
+    // the same words gives way to it.
+    for name in settings_section_names(text) {
+        out.retain(|n| !name.contains(n.as_str()));
+        push(name, &mut out);
+    }
     out
+}
+
+/// The name after a version and a dash: «last tested with v0.3.4.2 -
+/// Banshee», «… v0.3.4.2 - Songbird (needs MPRIS Addon)», «… - qmmp (with
+/// MPRIS Plugin enabled)» (OCS 1006310, 29.11.2026: «Банши», «Слушать»,
+/// «Певчая птица», «Абрака»). One to three Latin words after the last
+/// « - », a trailing parenthesis aside, when a version stands before it.
+fn name_after_version_dash(text: &str) -> Option<&str> {
+    let at = text.rfind(" - ")?;
+    let (before, after) = (&text[..at], &text[at + 3..]);
+    let versioned = before.split_whitespace().any(|t| {
+        crate::translator::is_version_or_resolution_token(t)
+            || t.strip_prefix(['v', 'V'])
+                .is_some_and(|r| r.chars().next().is_some_and(|c| c.is_ascii_digit()))
+    });
+    if !versioned {
+        return None;
+    }
+    let body = after.split('(').next().unwrap_or("").trim_end();
+    let lead = after.len() - after.trim_start().len();
+    let body = body.trim_start();
+    let words: Vec<&str> = body.split_whitespace().collect();
+    let ok = (1..=3).contains(&words.len())
+        && words.iter().all(|w| {
+            w.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c))
+                && !NOT_NAMES.contains(&w.to_ascii_lowercase().as_str())
+        })
+        && words[0].chars().any(|c| c.is_ascii_alphabetic());
+    ok.then(|| &after[lead..lead + body.len()])
 }
 
 /// One quoted token right after «named» / «called»: `named 'dolls'`,
@@ -2098,6 +2366,314 @@ pub fn requirement_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
     out
 }
 
+// ── Console output in comments ───────────────────────────────────────────
+
+/// A shell prompt line: `$ cd fut*`, `[user@host dir]$ ls`, `user@host:~$ ls`.
+fn is_prompt_line(line: &str) -> bool {
+    let t = line.trim_start();
+    if t.starts_with("$ ") || t == "$" {
+        return true;
+    }
+    let Some(at) = t.find("$ ") else {
+        return false;
+    };
+    let head = &t[..at];
+    !head.contains(char::is_whitespace) && head.contains('@')
+        || (head.starts_with('[') && head.ends_with(']') && head.contains('@'))
+}
+
+/// The first token of a line when it is a label with a colon (`Conky:`,
+/// `./start_conky.sh:`, `timed_thread.c:125:`), without the colon.
+fn colon_prefix(line: &str) -> Option<&str> {
+    let first = line.split_whitespace().next()?;
+    let core = first.strip_suffix(':')?;
+    (!core.is_empty()).then_some(core)
+}
+
+/// A line a program printed: `Conky: llua_do_call: function … failed`,
+/// `conky: timed_thread.c:125: … Assertion … failed.`, `./start_conky.sh:
+/// line 5: 13597 Aborted …`. The label is technical text (a path, a file
+/// with a line number), a program name in lower case, or it is followed by
+/// a second label that is an identifier.
+fn is_log_line(line: &str) -> bool {
+    let Some(core) = colon_prefix(line) else {
+        return false;
+    };
+    let technical = crate::translator::is_technical_token(core)
+        || core
+            .split(':')
+            .next()
+            .is_some_and(|f| f.contains('.') && core.contains(':'));
+    let program = core
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || "-_".contains(c))
+        && (is_latin_word(core) || crate::translator::is_product_name_token(core));
+    let second_label = line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|t| t.strip_suffix(':'))
+        .is_some_and(|t| {
+            crate::translator::is_snake_case(t) || crate::translator::is_technical_token(t)
+        });
+    technical || program || second_label
+}
+
+/// Which text segments are console output pasted into a comment — they stay
+/// as written, while the prose around them is translated.
+///
+/// ⭐ WHY (OCS 1115388 «Future Blue Conky» comments, 29.11.2026): a comment
+/// of prose and program messages either stayed English whole, or the
+/// messages were translated («Conky: настольное окно (1800003) - это
+/// подwindow корневого окна», «$ ls конфигурация шрифтов pix scripts»).
+/// A console block starts at a prompt line (`$ …`) or a program message
+/// ([`is_log_line`]) and lasts to an empty line; inside it every line is
+/// console. A line with the same `Label:` as a program message anywhere in
+/// the text is a message of the same program (`Conky: drawing to desktop
+/// window`).
+pub fn console_lines(segments: &[crate::translator::Segment]) -> Vec<bool> {
+    use crate::translator::Segment;
+    let mut out = vec![false; segments.len()];
+    let lines: Vec<(usize, &str)> = segments
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| match s {
+            Segment::Text { stripped, .. } if !stripped.trim().is_empty() => {
+                Some((i, stripped.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let labels: Vec<&str> = lines
+        .iter()
+        .filter(|(_, l)| is_log_line(l))
+        .filter_map(|(_, l)| colon_prefix(l))
+        .collect();
+    let mut in_block = false;
+    let mut breaks = 0usize;
+    for (i, seg) in segments.iter().enumerate() {
+        match seg {
+            Segment::Text { stripped, .. } => {
+                let line = stripped.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                breaks = 0;
+                let same_program = colon_prefix(line).is_some_and(|p| labels.contains(&p));
+                if is_prompt_line(line) || is_log_line(line) || same_program {
+                    in_block = true;
+                    out[i] = true;
+                } else if in_block {
+                    out[i] = true;
+                }
+            }
+            Segment::Literal { text } => {
+                let low = text.to_ascii_lowercase();
+                if low.starts_with("<br") {
+                    breaks += 1;
+                    if breaks >= 2 {
+                        in_block = false;
+                    }
+                } else if [
+                    "<p", "</p", "<hr", "<h", "</h", "<ul", "</ul", "<ol", "</ol",
+                ]
+                .iter()
+                .any(|t| low.starts_with(t))
+                {
+                    in_block = false;
+                }
+            }
+        }
+    }
+    out
+}
+
+// ── Font lists, variant names, item titles ───────────────────────────────
+
+/// Headings that open a list of fonts: every line under them is a font name.
+const FONT_HEADINGS: &[&str] = &[
+    "font",
+    "fonts",
+    "font source",
+    "font sources",
+    "fonts source",
+    "fonts sources",
+    "fonts used",
+    "used fonts",
+    "font used",
+];
+
+/// Which text segments are font names of a font list: the lines after a
+/// «Font Source(s):» / «Fonts:» heading up to an empty line or the end of
+/// the block. A line is a name when it is one to four Capitalized Latin
+/// words (`Scout`, `Bebas Neue`, `Manjari`).
+///
+/// ⭐ WHY (OCS 1961175 «Alterf», 1869486 «Mimosa Dark», 29.11.2026): «Font
+/// Source :» followed by lines Scout, Manjari, Oswald, Abel, Inter came out
+/// as «Скаут», «Манджари», «Освальд», «Абель», «Интер». A font is a name the
+/// person has to find as written. Linked names are kept by
+/// [`crate::translator::is_name_link`] (font pages); this rule covers a list
+/// written without links.
+pub fn font_list_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
+    use crate::translator::Segment;
+    let mut out = vec![false; segments.len()];
+    let mut in_list = false;
+    let mut breaks = 0usize;
+    for (i, seg) in segments.iter().enumerate() {
+        match seg {
+            Segment::Text { stripped, .. } => {
+                let key = stripped.trim().trim_end_matches(':').trim().to_lowercase();
+                if key.is_empty() {
+                    continue;
+                }
+                if FONT_HEADINGS.contains(&key.as_str()) {
+                    in_list = true;
+                    breaks = 0;
+                    continue;
+                }
+                if in_list && is_font_name_line(stripped) {
+                    out[i] = true;
+                    breaks = 0;
+                } else {
+                    in_list = false;
+                }
+            }
+            Segment::Literal { text } => {
+                let low = text.to_ascii_lowercase();
+                if low.starts_with("<br") {
+                    breaks += 1;
+                    if breaks >= 2 {
+                        in_list = false;
+                    }
+                } else if ["<p", "</p", "<hr", "<h", "</h", "<pre", "</ul", "</ol"]
+                    .iter()
+                    .any(|t| low.starts_with(t))
+                {
+                    in_list = false;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One to four words, each Capitalized or a digit run (`Bebas Neue`, `Font
+/// Awesome 6`), Latin letters only, no English function word.
+fn is_font_name_line(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (1..=4).contains(&words.len())
+        && words.iter().all(|w| {
+            w.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c))
+                && (w.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                    || w.chars().all(|c| c.is_ascii_digit()))
+                && !NOT_NAMES.contains(&w.to_ascii_lowercase().as_str())
+        })
+}
+
+/// Which text segments are variant names: a bold label right before a dash
+/// that starts a line or a list item — «<li><b>Amethyst</b> – featuring
+/// elegant purplish tones», «<b>Verdant</b> – a bold mix…» (OCS 1869486,
+/// 29.11.2026: «Аметист», «Вердант», while the files are
+/// `Mimosa-Amethyst…`). The label is one to three Capitalized Latin words,
+/// not a heading the glossary knows and not a function or label word.
+pub fn variant_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
+    use crate::translator::Segment;
+    let mut out = vec![false; segments.len()];
+    let tag = |seg: Option<&Segment>, names: &[&str]| -> bool {
+        matches!(seg, Some(Segment::Literal { text })
+            if names.iter().any(|n| text.to_ascii_lowercase().starts_with(n)))
+    };
+    for i in 1..segments.len() {
+        let Segment::Text { stripped, .. } = &segments[i] else {
+            continue;
+        };
+        if !tag(segments.get(i - 1), &["<b>", "<b ", "<strong"])
+            || !tag(segments.get(i + 1), &["</b", "</strong"])
+        {
+            continue;
+        }
+        // The line starts with the bold label.
+        let line_start = i < 2
+            || tag(
+                segments.get(i - 2),
+                &["<li", "<br", "<p", "</h", "<ul", "<ol"],
+            );
+        let dash_after = matches!(segments.get(i + 2), Some(Segment::Text { stripped, .. })
+            if stripped.trim_start().starts_with(['–', '—', '-']));
+        let words: Vec<&str> = stripped.split_whitespace().collect();
+        let name_shaped = (1..=3).contains(&words.len())
+            && words.iter().all(|w| {
+                is_capitalized(w)
+                    && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+                    && !is_not_name(w)
+            })
+            && glossary_segment("en", "ru", stripped).is_none();
+        if line_start && dash_after && name_shaped {
+            out[i] = true;
+        }
+    }
+    out
+}
+
+/// Words of an item TYPE in a title «Name - Conky themes pack».
+const ITEM_TYPE_WORDS: &[&str] = &[
+    "theme",
+    "themes",
+    "pack",
+    "icon",
+    "icons",
+    "cursor",
+    "cursors",
+    "font",
+    "fonts",
+    "widget",
+    "widgets",
+    "applet",
+    "applets",
+    "desklet",
+    "desklets",
+    "skin",
+    "skins",
+    "wallpaper",
+    "wallpapers",
+    "collection",
+    "set",
+    "suite",
+    "edition",
+    "series",
+];
+
+/// A title of a store item or a series, written as plain text: «Draco -
+/// Conky themes pack», «Leonis - Conky themes pack» (OCS 1869486/1961175,
+/// 29.11.2026: «Драко - Conky тематический пакет»). A name of one to four
+/// Capitalized words, a dash, and words of an item type with product names.
+/// The same titles as links stay as written ([`crate::translator::is_name_link`]),
+/// so a plain one does too.
+pub fn is_item_title(text: &str) -> bool {
+    let t = text.trim();
+    let Some((head, tail)) = t
+        .split_once(" - ")
+        .or_else(|| t.split_once(" – "))
+        .or_else(|| t.split_once(" — "))
+    else {
+        return false;
+    };
+    let head_words: Vec<&str> = head.split_whitespace().collect();
+    let tail_words: Vec<&str> = tail.split_whitespace().collect();
+    let type_word = |w: &&str| ITEM_TYPE_WORDS.contains(&w.to_lowercase().as_str());
+    (1..=4).contains(&head_words.len())
+        && head_words.iter().all(|w| {
+            w.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                && w.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_.()[]".contains(c))
+        })
+        && (1..=4).contains(&tail_words.len())
+        && tail_words.iter().any(type_word)
+        && tail_words
+            .iter()
+            .all(|w| type_word(w) || crate::translator::is_product_name_token(w))
+}
+
 /// One to three Latin words (letters, digits, `-_.+`), none of them an
 /// English function word.
 fn is_package_item(text: &str) -> bool {
@@ -2156,7 +2732,11 @@ pub fn credit_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
             if (colon || by) && is_nickname(stripped) {
                 out[i] = true;
                 let label = p.trim_end_matches(':').trim();
-                if colon && is_package_item(label) {
+                // A heading is not a credited piece: «Requires:» before a
+                // list of packages stayed English (Ridge V2, 29.11.2026).
+                let heading = glossary_segment("en", "ru", label).is_some()
+                    || REQUIREMENT_HEADINGS.contains(&label.to_lowercase().as_str());
+                if colon && is_package_item(label) && !heading {
                     out[at] = true;
                 }
             }
@@ -2274,7 +2854,7 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
             "que", "não", "seu", "sua", "ao", "por", "mais", "você", "também", "está", "são",
             "simples", "arquivo", "pasta", "alguns", "precisem", "adicione", "copie", "atual",
             "bom", "pra", "vc", "como", "queria", "saber", "muito", "obrigado", "mas", "eu", "tem",
-            "ícones", "tema", "isso",
+            "ícones", "tema", "isso", "olá", "ola", "obrigada", "valeu", "qual", "comando",
         ],
         "ãõç",
     ),
@@ -2282,7 +2862,8 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
         "es",
         &[
             "el", "los", "las", "del", "para", "con", "en", "una", "que", "es", "por", "su", "tu",
-            "y", "se", "al", "más", "archivo", "carpeta", "este", "esta", "tema",
+            "y", "se", "al", "más", "archivo", "carpeta", "este", "esta", "tema", "gracias",
+            "hola", "muy", "bonito",
         ],
         "ñ¿¡",
     ),
@@ -2290,7 +2871,8 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
         "fr",
         &[
             "le", "les", "des", "du", "pour", "avec", "une", "est", "et", "sur", "dans", "pas",
-            "vous", "votre", "ce", "cette", "il", "ne", "fichier", "dossier",
+            "vous", "votre", "ce", "cette", "il", "ne", "fichier", "dossier", "merci", "beau",
+            "belle", "très", "bonjour", "salut", "je", "mon", "ma",
         ],
         "çèêàù",
     ),
@@ -2298,7 +2880,8 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
         "de",
         &[
             "der", "die", "das", "und", "ist", "mit", "für", "ein", "eine", "nicht", "auf", "den",
-            "dem", "zu", "von", "sie", "ich", "auch", "wird", "datei", "ordner",
+            "dem", "zu", "von", "sie", "ich", "auch", "wird", "datei", "ordner", "danke", "schön",
+            "sehr",
         ],
         "äöüß",
     ),
@@ -2306,7 +2889,7 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
         "it",
         &[
             "il", "lo", "gli", "di", "della", "per", "con", "un", "che", "non", "sono", "questo",
-            "questa", "del", "nel", "anche", "cartella",
+            "questa", "del", "nel", "anche", "cartella", "grazie", "ciao", "bello",
         ],
         "àèìòù",
     ),
@@ -2362,8 +2945,11 @@ pub fn latin_language(text: &str) -> Option<&'static str> {
         .map(|(code, list, letters)| (*code, score(list, letters)))
         .max_by_key(|(_, s)| *s)?;
     // Another language wins only clearly: at least three signs and half again
-    // as many as English has.
-    if best.1 >= 3 && best.1 * 2 > en * 3 {
+    // as many as English has. A short comment without a single English
+    // function word needs two: «Merci pour ce beau conky» went to the
+    // English model as «Мерси налых се beau conky» (OCS 1115388 comments,
+    // 29.11.2026).
+    if (best.1 >= 3 && best.1 * 2 > en * 3) || (en == 0 && best.1 >= 2) {
         Some(best.0)
     } else {
         Some("en")

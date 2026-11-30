@@ -690,18 +690,62 @@ fn live_probe_sentences() {
         std::env::set_var(te::MODEL_DIR_ENV, "/usr/lib/rexon/rexon/translate/enru");
     }
     let engine = te::LiveEngine::new();
-    for s in [
+    // `REXON_PROBE=<file>`: probe the file's lines (one sentence per line)
+    // instead of the built-in ones.
+    let from_file: Vec<String> = std::env::var("REXON_PROBE")
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|t| {
+            t.lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    let built_in = [
         "DISCLAIMER: this theme was made on Gnome and as such, some functions use Gnome commands (for example, the Home widget launches the Home directory on Nautilus, the power widgets use gnome-session-quit, etc).",
         "And in the future (maybe) will not get any updates, unless there is a change in the syntax of conky. and in general each theme will come with a Celcius variant with playerctl as an application to get media player information.",
         "and in general each theme will come with a Celcius variant with playerctl as an application to get media player information.",
         "Setting",
-    ] {
+    ];
+    let sentences: Vec<&str> = if from_file.is_empty() {
+        built_in.to_vec()
+    } else {
+        from_file.iter().map(String::as_str).collect()
+    };
+    let home = TempHome::new("probe");
+    let mut cache = LiveCache::open(&home.0);
+    for s in sentences {
+        let spans: Vec<&str> = rexon_core::translator::technical_spans(s)
+            .into_iter()
+            .map(|(a, b)| &s[a..b])
+            .collect();
+        println!(
+            "PROSE {} SPANS {spans:?}",
+            rexon_core::translator::is_prose_segment(s)
+        );
+        let full = te::translate_live_guarded(s, "ru_RU.UTF-8", &engine, &mut cache, &[]);
+        println!("FULL ({}) {}", full.was_translated, full.text);
         let bare = engine.translate_block("en", "ru", &[s]);
         println!("SRC  {s}\nBARE {bare:?}\nGUESS {:?}", g::latin_names_in(s));
-        let masked = rexon_core::translator::mask_names_exact(s, &[], &g::latin_names_in(s).iter().map(String::as_str).collect::<Vec<_>>());
-        println!("MASK {:?}\nMANS {:?}", masked, engine.translate_block("en", "ru", &[masked.text.as_str()]));
+        let masked = rexon_core::translator::mask_names_exact(
+            s,
+            &[],
+            &g::latin_names_in(s)
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+        );
+        println!(
+            "MASK {:?}\nMANS {:?}",
+            masked,
+            engine.translate_block("en", "ru", &[masked.text.as_str()])
+        );
         if let Some(b) = bare.first() {
-            println!("INVENTED {:?}", rexon_core::translator::invented_latin_word(s, b));
+            println!(
+                "INVENTED {:?}",
+                rexon_core::translator::invented_latin_word(s, b)
+            );
         }
     }
 }
@@ -1145,4 +1189,544 @@ fn a_quoted_folder_name_stays_as_written() {
     assert!(names.iter().any(|n| n == "photos"), "{names:?}");
     let names = g::latin_names_in("A theme named 'Dark and Calm' for the desktop.");
     assert!(!names.iter().any(|n| n.contains("Dark")), "{names:?}");
+}
+
+// ── Quality pass 29.11.2026: a wider sample of real store descriptions ───
+
+/// Descriptions from the store cache (29.11.2026), one or more per section:
+/// Conky, fonts, icons, cursors, GTK/Kvantum/Plasma themes, Plymouth, SDDM,
+/// window decorations, global themes, widgets, KWin scripts, splash screens.
+/// Each entry is (title, author, description).
+const QUALITY_SAMPLES: &[(&str, &str, &str)] = &[
+    ("Mimosa Dark - Conky theme", "closebox73x", MIMOSA),
+    ("Alterf - Conky theme", "closebox73x", ALTERF),
+    ("Conky-amp-restored2026", "MarkUlrich", CONKY_AMP),
+    (
+        "Giauzar - Conky theme",
+        "closebox73x",
+        include_str!("data/store_descriptions/ocs_1832454_giauzar.html"),
+    ),
+    (
+        "conky_grey",
+        "hardball",
+        include_str!("data/store_descriptions/ocs_1115395_conky_grey.html"),
+    ),
+    (
+        "Conky-grapes",
+        "dmz51",
+        include_str!("data/store_descriptions/ocs_1296257_conky_grapes.html"),
+    ),
+    (
+        "Revolutionary Clock ( Conky )",
+        "abuyahya",
+        include_str!("data/store_descriptions/ocs_1006556_revolutionary_clock.html"),
+    ),
+    (
+        "conky_calendar",
+        "nhianho",
+        include_str!("data/store_descriptions/ocs_1115067_conky_calendar.html"),
+    ),
+    (
+        "Orore Clock rings - for Conky Manage",
+        "lxromar",
+        include_str!("data/store_descriptions/ocs_1006546_orore_clock_rings.html"),
+    ),
+    (
+        "Automatik Nvidia and AMD Radeon",
+        "fabienhenon",
+        include_str!("data/store_descriptions/ocs_1170490_automatik_nvidia_amd.html"),
+    ),
+    (
+        "Eras",
+        "legacymedia",
+        include_str!("data/store_descriptions/ocs_2077562_eras_font.html"),
+    ),
+    (
+        "IRIX System Font",
+        "deepspacewhine",
+        include_str!("data/store_descriptions/ocs_2360555_irix_system_font.html"),
+    ),
+    (
+        "The Ultimate Oldschool PC Font Pack - int10h.org",
+        "Blackcrack",
+        include_str!("data/store_descriptions/ocs_1350041_oldschool_pc_font_pack.html"),
+    ),
+    (
+        "Frost - frosted-glass icon theme",
+        "thissayantan",
+        include_str!("data/store_descriptions/ocs_2372226_frost_icons.html"),
+    ),
+    (
+        "Nuvola icons for plasma 6",
+        "nzoomed",
+        include_str!("data/store_descriptions/ocs_2379187_nuvola_icons.html"),
+    ),
+    (
+        "Cyberpunk-Neon Cursors",
+        "nottyy-tota",
+        include_str!("data/store_descriptions/ocs_2372076_cyberpunk_neon_cursors.html"),
+    ),
+    (
+        "Radioactive-nord",
+        "alvatip",
+        include_str!("data/store_descriptions/ocs_1677966_radioactive_nord_cursors.html"),
+    ),
+    (
+        "Nextwaita",
+        "paulxfce",
+        include_str!("data/store_descriptions/ocs_1289376_nextwaita.html"),
+    ),
+    (
+        "Malice and Spite Kvantum",
+        "doncsugar",
+        include_str!("data/store_descriptions/ocs_1473003_malice_and_spite_kvantum.html"),
+    ),
+    (
+        "Plasmorphism",
+        "ppnd1364",
+        include_str!("data/store_descriptions/ocs_2365676_plasmorphism.html"),
+    ),
+    (
+        "Kreelista",
+        "oficsu",
+        include_str!("data/store_descriptions/ocs_1653503_kreelista_plymouth.html"),
+    ),
+    (
+        "Elegant Manjaro Linux SDDM Theme",
+        "sniper1720",
+        include_str!("data/store_descriptions/ocs_2345088_elegant_manjaro_sddm.html"),
+    ),
+    (
+        "Kokoro Aurora - Window Decoration",
+        "UniCone-dev",
+        include_str!("data/store_descriptions/ocs_2383001_kokoro_aurora_decoration.html"),
+    ),
+    (
+        "Crimson Glass - Plasma 6 Global Theme",
+        "SirFork1988",
+        include_str!("data/store_descriptions/ocs_2377917_crimson_glass_global.html"),
+    ),
+    (
+        "Tesla Monitor",
+        "moseph333",
+        include_str!("data/store_descriptions/ocs_2381821_tesla_monitor_widget.html"),
+    ),
+    (
+        "WindTrail - Animated Mouse Cursor Trail for KDE Plasma",
+        "wesleyyach",
+        include_str!("data/store_descriptions/ocs_2367273_windtrail_kwin.html"),
+    ),
+    (
+        "Game Dim",
+        "geodro",
+        include_str!("data/store_descriptions/ocs_2368747_game_dim_kwin.html"),
+    ),
+    (
+        "fastfetch splash",
+        "herzane-tr",
+        include_str!("data/store_descriptions/ocs_2381265_fastfetch_splash.html"),
+    ),
+    (
+        "Bright AppearEd Metacity theme",
+        "Markospoko",
+        include_str!("data/store_descriptions/ocs_1945677_bright_appeared_metacity.html"),
+    ),
+    ("Ridge V2", "darmstadtium", RIDGE),
+    ("Core Pulse", "bobbycomet", CORE_PULSE),
+    ("Mulleca Conky", "aeohipo", MULLECA),
+    ("Future Blue Conky (updated)", "mucas", FUTURE_BLUE),
+    ("NowPlaying (improved)", "brucelee", NOWPLAYING),
+];
+
+/// OCS 1006310 «NowPlaying (improved)» (brucelee): a list of players
+/// «last tested with v0.3.4.2 - Banshee», Screenlets, «Included skins:».
+const NOWPLAYING: &str = include_str!("data/store_descriptions/ocs_1006310_nowplaying.html");
+
+/// OCS 1115388 «Future Blue Conky (updated)» (mucas): a quoted settings
+/// section «Startup aplications» (sic); comments with console output.
+const FUTURE_BLUE: &str =
+    include_str!("data/store_descriptions/ocs_1115388_future_blue_conky.html");
+const FUTURE_BLUE_COMMENTS: &str =
+    include_str!("data/store_descriptions/ocs_1115388_future_blue_conky_comments.json");
+
+/// OCS 1869486 «Mimosa Dark - Conky theme» (closebox73x): font names in a
+/// «Font Sources:» link list, variant names, a «Ko-fi Shop» link, config
+/// values `true`/`false` in prose.
+const MIMOSA: &str = include_str!("data/store_descriptions/ocs_1869486_mimosa_dark.html");
+/// OCS 1961175 «Alterf - Conky theme» (closebox73x): «Font Source :» links,
+/// the «Leonis - Conky themes pack» series name.
+const ALTERF: &str = include_str!("data/store_descriptions/ocs_1961175_alterf.html");
+/// OCS 2361879 «Conky-amp-restored2026» (MarkUlrich): `--` comment lines,
+/// «requires: sudo apt install conky-all».
+const CONKY_AMP: &str = include_str!("data/store_descriptions/ocs_2361879_conky_amp.html");
+/// Comments of Mimosa Dark: long ones with config paths.
+const MIMOSA_COMMENTS: &str =
+    include_str!("data/store_descriptions/ocs_1869486_mimosa_dark_comments.json");
+
+/// The live model over the whole quality sample: prints every translation.
+/// `REXON_SAMPLE=<part of a title>` narrows the run to matching entries.
+#[test]
+#[ignore = "needs the Firefox en→ru model (REXON_TRANSLATE_MODEL_DIR)"]
+fn live_quality_samples() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, "/usr/lib/rexon/rexon/translate/enru");
+    }
+    let engine = te::LiveEngine::new();
+    assert!(engine.available("en", "ru"), "no model");
+    let only = std::env::var("REXON_SAMPLE").unwrap_or_default();
+    let home = TempHome::new("live-quality");
+    let mut cache = LiveCache::open(&home.0);
+    for (name, author, text) in QUALITY_SAMPLES {
+        if !only.is_empty() && !name.contains(only.as_str()) {
+            continue;
+        }
+        let markup = store_description_html(text);
+        let done = te::translate_live_guarded(
+            &markup,
+            "ru_RU.UTF-8",
+            &engine,
+            &mut cache,
+            &[name, author],
+        );
+        println!("===== {name} ({}):\n{}\n", done.was_translated, done.text);
+    }
+    if only.is_empty() || "Mimosa comments".contains(only.as_str()) {
+        let comments = comments_of(MIMOSA_COMMENTS);
+        let texts: Vec<&str> = comments.iter().map(String::as_str).collect();
+        let guarded = ["Mimosa Dark - Conky theme", "closebox73x"];
+        for c in
+            te::translate_live_batch_guarded(&texts, "ru_RU.UTF-8", &engine, &mut cache, &guarded)
+        {
+            println!("MIMOSA COMMENT ({}): {}", c.was_translated, c.text);
+        }
+    }
+    if only.is_empty() || "Future comments".contains(only.as_str()) {
+        let comments = comments_of(FUTURE_BLUE_COMMENTS);
+        let texts: Vec<&str> = comments.iter().map(String::as_str).collect();
+        let guarded = ["Future Blue Conky (updated)", "mucas"];
+        for c in
+            te::translate_live_batch_guarded(&texts, "ru_RU.UTF-8", &engine, &mut cache, &guarded)
+        {
+            println!("FUTURE COMMENT ({}): {}", c.was_translated, c.text);
+        }
+    }
+}
+
+// ── Quality pass 29.11.2026: deterministic rules by kind ────────────────
+
+/// The whole description through the fake engine: (output, sentences the
+/// engine saw).
+fn mangle(text: &str, name: &str, author: &str) -> (String, Vec<String>) {
+    let engine = Mangler::new();
+    let home = TempHome::new("quality");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(text);
+    let done =
+        te::translate_live_guarded(&markup, "ru_RU.UTF-8", &engine, &mut cache, &[name, author]);
+    (done.text, engine.seen())
+}
+
+/// Kind 1: font names under «Font Source(s):», linked to font sites or not,
+/// never reach the engine («Скаут», «Манджари», «Освальд», «Абель»,
+/// «Интер»); the heading itself gets its ready form.
+#[test]
+fn font_names_are_never_translated() {
+    use rexon_core::translator::{is_font_page_url, is_name_link, segment_html};
+    assert!(is_name_link(
+        "Oswald",
+        "https://fonts.google.com/specimen/Oswald"
+    ));
+    assert!(is_name_link(
+        "Scout",
+        "https://www.dafontfree.io/scout-font-family/"
+    ));
+    assert!(!is_font_page_url("https://fonts.google.com/"));
+    assert!(!is_name_link(
+        "download here",
+        "https://fonts.google.com/specimen/Oswald"
+    ));
+    // A list without links: every line after the heading up to an empty line.
+    let segs = segment_html("<p>Fonts:<br>Scout<br>Bebas Neue<br><br>Lua script from</p>");
+    let names = g::font_list_names(&segs);
+    let kept: Vec<String> = segs
+        .iter()
+        .zip(names)
+        .filter_map(|(s, n)| match s {
+            rexon_core::translator::Segment::Text { stripped, .. } if n => Some(stripped.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kept, ["Scout", "Bebas Neue"]);
+    for (text, name, fonts) in [
+        (
+            ALTERF,
+            "Alterf - Conky theme",
+            &["Scout", "Manjari", "Oswald", "Bebas Neue"][..],
+        ),
+        (
+            MIMOSA,
+            "Mimosa Dark - Conky theme",
+            &["Abel", "Inter", "Bebas Neue"][..],
+        ),
+    ] {
+        let (out, seen) = mangle(text, name, "closebox73x");
+        for font in fonts {
+            assert!(out.contains(&format!(">{font}<")), "{font}: {out}");
+            assert!(!seen.iter().any(|s| s == font), "{font} went to the engine");
+        }
+        assert!(out.contains("Источник"), "{out}");
+    }
+    assert_eq!(
+        g::glossary_segment("en", "ru", "Font Sources:").as_deref(),
+        Some("Источники шрифтов:")
+    );
+}
+
+/// Kind 2: series titles, variant labels, services and acronym plurals.
+#[test]
+fn titles_variants_and_services_keep_their_names() {
+    assert!(g::is_item_title("Draco - Conky themes pack"));
+    assert!(g::is_item_title("Leonis - Conky themes pack"));
+    assert!(g::is_item_title("Shelyak - Conky theme"));
+    assert!(!g::is_item_title("Note - this is a dark theme"));
+    assert!(!g::is_item_title(
+        "Mimosa Pro includes fully Lua-rendered components"
+    ));
+    let (out, seen) = mangle(MIMOSA, "Mimosa Dark - Conky theme", "closebox73x");
+    for name in ["Amethyst", "Verdant", "Draco - Conky themes pack"] {
+        assert!(out.contains(name), "{name}: {out}");
+        assert!(!seen.iter().any(|s| s == name), "{name} went to the engine");
+    }
+    // The rest of the variant line is translated.
+    assert!(seen
+        .iter()
+        .any(|s| s.contains("featuring elegant purplish tones")));
+    let names = g::latin_names_in("Purchase Alterf Pro on Ko-fi Shop");
+    assert!(names.iter().any(|n| n == "Ko-fi"), "{names:?}");
+    assert!(names.iter().any(|n| n == "Alterf Pro"), "{names:?}");
+    assert!(!names.iter().any(|n| n.contains("Purchase")), "{names:?}");
+    assert!(g::latin_names_in("New Visual Elements").is_empty());
+    assert!(g::latin_names_in("fully Lua-rendered components (no PNGs)")
+        .iter()
+        .all(|n| n != "PNGs"));
+    assert!(g::is_acronym_plural("PNGs") && g::is_acronym_plural("DEs"));
+    assert!(!g::is_acronym_plural("Pins") && !g::is_acronym_plural("Ss"));
+    assert_eq!(
+        g::acronym_plurals(
+            "For other DEs or Linux distros (no PNGs)",
+            "Для других DEs или дистрибутивов Linux (без PNGs)"
+        ),
+        "Для других DE или дистрибутивов Linux (без PNG)"
+    );
+    // An identifier item name does not guard its parts as words.
+    let masked = rexon_core::translator::mask_names(
+        "This conky displays calendar and quotes",
+        &["conky_calendar"],
+    );
+    assert!(
+        !masked.names.contains(&"calendar".to_string()),
+        "{masked:?}"
+    );
+}
+
+/// Kind 3: a command inside prose is technical text — after a colon or in
+/// quotes, with or without a switch; «Note: make sure…» is prose.
+#[test]
+fn commands_inside_prose_are_kept() {
+    use rexon_core::translator::{is_prose_segment, is_technical_token, technical_spans};
+    let spans = |s: &'static str| -> Vec<&'static str> {
+        technical_spans(s)
+            .into_iter()
+            .map(|(a, b)| &s[a..b])
+            .collect()
+    };
+    assert_eq!(
+        spans("-- requires: sudo apt install conky-all"),
+        ["sudo apt install conky-all"]
+    );
+    assert_eq!(
+        spans("type this in terminal \"sudo apt-get install fortune\""),
+        ["sudo apt-get install fortune"]
+    );
+    assert_eq!(spans("Then run: make install."), ["make install"]);
+    assert!(spans("Note: make sure the folder exists.").is_empty());
+    assert!(is_prose_segment("-- requires: sudo apt install conky-all"));
+    assert!(is_technical_token("lm_sensors"));
+    assert!(is_technical_token("require('cairo_xlib')"));
+    assert!(is_technical_token("main()"));
+    assert!(!is_technical_token("file(s)"));
+    assert!(is_technical_token("gnome-session-quit") && is_technical_token("conky-all"));
+    assert!(!is_technical_token("up-to-date") && !is_technical_token("Gnome-based"));
+    assert!(!is_technical_token("well-known"));
+    let (out, _) = mangle(CONKY_AMP, "Conky-amp-restored2026", "MarkUlrich");
+    assert!(out.contains("sudo apt install conky-all"), "{out}");
+}
+
+/// Kind 4: lone connectives, a leading label, informal abbreviations,
+/// desktop settings sections, the «Requires:» heading before a list.
+#[test]
+fn english_leftovers_get_their_russian_form() {
+    assert_eq!(
+        g::glossary_segment("en", "ru", "or").as_deref(),
+        Some("или")
+    );
+    assert!(g::is_lone_connective(" or "));
+    let (out, _) = mangle(MIMOSA, "Mimosa Dark - Conky theme", "closebox73x");
+    assert!(out.contains("</i> или <i>"), "{out}");
+    assert_eq!(
+        g::leading_label("en", "ru", "DISCLAIMER: this theme was made on Gnome"),
+        Some((
+            "ОТКАЗ ОТ ОТВЕТСТВЕННОСТИ: ".to_string(),
+            "this theme was made on Gnome"
+        ))
+    );
+    assert_eq!(g::leading_label("en", "ru", "Purchase: now"), None);
+    assert_eq!(g::leading_label("en", "ru", "Note:"), None);
+    let (out, seen) = mangle(RIDGE, "Ridge V2", "darmstadtium");
+    assert!(out.contains("Требуется:"), "{out}");
+    assert!(out.contains("ОТКАЗ ОТ ОТВЕТСТВЕННОСТИ: «рус»"), "{out}");
+    assert!(
+        !seen.iter().any(|s| s.starts_with("DISCLAIMER")),
+        "{seen:?}"
+    );
+    assert_eq!(
+        g::expand_informal_abbreviations("media player status and temp degree"),
+        "media player status and temperature degree"
+    );
+    assert_eq!(
+        g::expand_informal_abbreviations("see /tmp/temp.txt and temp-dir"),
+        "see /tmp/temp.txt and temp-dir"
+    );
+    let src = "Create an entry in \"Startup aplications\" pointing to the file.";
+    assert!(g::latin_names_in(src)
+        .iter()
+        .any(|n| n == "Startup aplications"));
+    assert_eq!(
+        g::settings_sections(
+            "en",
+            "ru",
+            src,
+            "Создайте запись в \"Startup aplications\"."
+        ),
+        "Создайте запись в \"Автозапуск\"."
+    );
+}
+
+/// Kind 5: a sentence whose placeholder answer had a stub `@` is taken; a
+/// mention is prose; console output stays, the prose around it does not;
+/// a short French comment is not English.
+#[test]
+fn code_is_cut_off_and_prose_is_translated() {
+    use rexon_core::translator::{is_prose_segment, mentions_survive, unmask_tech_names};
+    let names = vec!["Conky".to_string(), "Conky".to_string()];
+    assert_eq!(
+        unmask_tech_names("если вдруг @0@ не появится, перезапустите @1@ @", &names).as_deref(),
+        Some("если вдруг Conky не появится, перезапустите Conky")
+    );
+    // A stub in place of an eaten placeholder is still refused.
+    assert_eq!(unmask_tech_names("@0@ @ тема", &names), None);
+    let s =
+        "I could fix \"bars\" problem (thank you @closebox73x for your help) but not lua rings...";
+    assert!(is_prose_segment(s));
+    assert!(!is_prose_segment(
+        "Write to me at user@example.org about it"
+    ));
+    assert!(mentions_survive(s, "спасибо @closebox73x за помощь"));
+    assert!(!mentions_survive(s, "спасибо за помощь"));
+    let comments = comments_of(FUTURE_BLUE_COMMENTS);
+    let console = |c: &str| -> (Vec<String>, Vec<String>) {
+        let segs = rexon_core::translator::segment_html(&g::decode_punctuation_entities(c));
+        let flags = g::console_lines(&segs);
+        let mut kept = Vec::new();
+        let mut prose = Vec::new();
+        for (s, f) in segs.iter().zip(flags) {
+            if let rexon_core::translator::Segment::Text { stripped, .. } = s {
+                if stripped.trim().is_empty() {
+                    continue;
+                }
+                if f {
+                    kept.push(stripped.trim().to_string());
+                } else {
+                    prose.push(stripped.trim().to_string());
+                }
+            }
+        }
+        (kept, prose)
+    };
+    let gauges = comments
+        .iter()
+        .find(|c| c.contains("no gauges"))
+        .expect("comment");
+    let (kept, prose) = console(gauges);
+    assert_eq!(kept.len(), 5, "{kept:?}");
+    assert!(
+        prose.iter().any(|p| p.starts_with("Any suggestion")),
+        "{prose:?}"
+    );
+    assert!(
+        prose.iter().any(|p| p.starts_with("I get no gauges")),
+        "{prose:?}"
+    );
+    let found = comments
+        .iter()
+        .find(|c| c.contains("what I found"))
+        .expect("comment");
+    let (kept, prose) = console(found);
+    assert!(
+        prose.iter().any(|p| p.starts_with("Here's what I found")),
+        "{prose:?}"
+    );
+    assert!(
+        prose.iter().any(|p| p.starts_with("Ideas on correcting")),
+        "{prose:?}"
+    );
+    assert!(
+        !prose
+            .iter()
+            .any(|p| p.contains("Conky:") || p.starts_with('$')),
+        "{prose:?}"
+    );
+    assert!(
+        kept.iter().any(|k| k.starts_with("config  font")),
+        "{kept:?}"
+    );
+    assert!(
+        kept.iter().any(|k| k.starts_with("Conky: desktop window")),
+        "{kept:?}"
+    );
+    assert_eq!(g::latin_language("Merci pour ce beau conky"), Some("fr"));
+    assert_eq!(g::latin_language("Thanks for sharing mate"), Some("en"));
+    assert_eq!(g::latin_language("Nice simple theme bro"), Some("en"));
+}
+
+/// Kind 2: a player after «tested with vX - » is a name; Screenlets is a
+/// program; the section headings get their ready forms (OCS 1006310).
+#[test]
+fn players_after_a_version_are_names() {
+    for (line, name) in [
+        ("last tested with v0.3.4.2 - Banshee", "Banshee"),
+        ("last tested with v0.3.4.2 - Listen", "Listen"),
+        (
+            "last tested with v0.3.4.2 - Songbird              (needs MPRIS Addon)",
+            "Songbird",
+        ),
+        ("last tested with v0.3.3.9 - Amarok 2", "Amarok 2"),
+        (
+            "last tested with v0.3.4.2 - qmmp                  (with MPRIS Plugin enabled)",
+            "qmmp",
+        ),
+    ] {
+        let names = g::latin_names_in(line);
+        assert!(names.iter().any(|n| n == name), "{line}: {names:?}");
+    }
+    assert!(g::latin_names_in("Tested on XFCE - works fine for me")
+        .iter()
+        .all(|n| n != "works fine for me"));
+    assert!(g::is_latin_word("screenlet") && g::is_latin_word("Screenlets"));
+    let (out, seen) = mangle(NOWPLAYING, "NowPlaying (improved)", "brucelee");
+    for name in ["Banshee", "Listen", "Songbird", "Abraca"] {
+        assert!(out.contains(name), "{name}: {out}");
+    }
+    assert!(out.contains("Темы в комплекте:"), "{out}");
+    assert!(!seen.iter().any(|s| s.contains("sudo apt-get")), "{seen:?}");
 }

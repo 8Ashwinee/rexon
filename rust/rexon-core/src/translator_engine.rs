@@ -637,9 +637,27 @@ pub fn translate_live_batch_guarded(
         // ([`crate::translator_glossary::requirement_names`]).
         let requirement = crate::translator_glossary::requirement_names(&segments);
         let credits = crate::translator_glossary::credit_names(&segments);
-        for ((flag, name), nick) in flags.iter_mut().zip(requirement).zip(credits) {
-            if name || nick {
+        // Font lists and variant labels are names too (29.11.2026).
+        let fonts = crate::translator_glossary::font_list_names(&segments);
+        let variants = crate::translator_glossary::variant_names(&segments);
+        // Console output pasted into a comment stays as written.
+        let console = crate::translator_glossary::console_lines(&segments);
+        for (i, flag) in flags.iter_mut().enumerate() {
+            let Segment::Text { stripped, .. } = &segments[i] else {
+                continue;
+            };
+            if requirement[i]
+                || credits[i]
+                || fonts[i]
+                || variants[i]
+                || console[i]
+                || crate::translator_glossary::is_item_title(stripped)
+            {
                 *flag = false;
+            } else if crate::translator_glossary::is_lone_connective(stripped) {
+                // «<i>a.sh</i> or <i>b.sh</i>»: too short for prose, but it
+                // has a ready translation ([`glossary_segment`]).
+                *flag = true;
             }
         }
 
@@ -926,9 +944,23 @@ fn translate_misses(
     // label, emoji at the end) are not shown to the engine at all and come
     // back byte for byte ([`split_sentence_edges`]). Everything below is about
     // the middle.
-    let edges: Vec<(&str, &str, &str)> = flat.iter().map(|s| split_sentence_edges(s)).collect();
+    let mut edges: Vec<(&str, &str, &str)> = flat.iter().map(|s| split_sentence_edges(s)).collect();
+    // A leading label the glossary knows («DISCLAIMER: this theme…») gets
+    // its ready form; only the rest of the sentence goes to the engine
+    // ([`crate::translator_glossary::leading_label`]).
+    let mut label: Vec<String> = vec![String::new(); flat.len()];
+    for i in 0..flat.len() {
+        if crate::translator_glossary::glossary_segment(src, tgt, edges[i].1).is_some() {
+            continue;
+        }
+        if let Some((ready, body)) = crate::translator_glossary::leading_label(src, tgt, edges[i].1)
+        {
+            label[i] = ready;
+            edges[i].1 = body;
+        }
+    }
     let core = |i: usize| edges[i].1;
-    let wrap = |i: usize, t: String| format!("{}{t}{}", edges[i].0, edges[i].2);
+    let wrap = |i: usize, t: String| format!("{}{}{t}{}", edges[i].0, label[i], edges[i].2);
 
     let mut done: Vec<String> = vec![String::new(); flat.len()];
     // The «placeholders did not match» mark: this sentence's translation is corrupted.
@@ -938,6 +970,13 @@ fn translate_misses(
     // the engine at all ([`crate::translator_glossary::glossary_segment`]).
     let mut ready_label: Vec<bool> = vec![false; flat.len()];
     for i in 0..flat.len() {
+        // A label before technical text («requires: sudo apt install
+        // conky-all»): the label is translated, the rest stays as written.
+        if !label[i].is_empty() && !is_prose_segment(core(i)) {
+            done[i] = wrap(i, core(i).to_string());
+            ready_label[i] = true;
+            continue;
+        }
         if let Some(label) = crate::translator_glossary::glossary_segment(src, tgt, core(i)) {
             done[i] = wrap(i, label);
             ready_label[i] = true;
@@ -948,7 +987,11 @@ fn translate_misses(
         // add words of its own («Импульс CorePulse», OCS 2367501).
         let masked = mask_names_exact(core(i), guarded, exact);
         if !masked.names.is_empty() && !masked.text.chars().any(char::is_alphabetic) {
-            done[i] = flat[i].to_string();
+            done[i] = if label[i].is_empty() {
+                flat[i].to_string()
+            } else {
+                wrap(i, core(i).to_string())
+            };
             ready_label[i] = true;
         }
     }
@@ -957,7 +1000,13 @@ fn translate_misses(
     let bare: Vec<usize> = (0..flat.len())
         .filter(|i| !ready_label[*i] && prose[*i] && core(*i).chars().any(char::is_alphabetic))
         .collect();
-    let asked: Vec<&str> = bare.iter().map(|i| core(*i)).collect();
+    // Informal abbreviations are written out for the engine («temp» →
+    // «temperature», [`crate::translator_glossary::expand_informal_abbreviations`]).
+    let expanded: Vec<String> = bare
+        .iter()
+        .map(|i| crate::translator_glossary::expand_informal_abbreviations(core(*i)))
+        .collect();
+    let asked: Vec<&str> = expanded.iter().map(String::as_str).collect();
     // ⚠️ Names (technologies — by the core's list, item and author — from the
     // caller) are hidden HERE, i.e. AFTER splitting into sentences, not
     // before. The order matters: the crate itself computes sentence
@@ -1007,7 +1056,11 @@ fn translate_misses(
         .iter()
         .map(|(_, masked, lost, _)| mask_only(masked, lost))
         .collect();
-    let asked: Vec<&str> = hidden.iter().map(|m| m.text.as_str()).collect();
+    let expanded: Vec<String> = hidden
+        .iter()
+        .map(|m| crate::translator_glossary::expand_informal_abbreviations(&m.text))
+        .collect();
+    let asked: Vec<&str> = expanded.iter().map(String::as_str).collect();
     let second = translate_blocks(engine, src, tgt, &asked);
     for (((i, masked, lost, first), only), answer) in retry.iter().zip(hidden.iter()).zip(second) {
         let source = core(*i);
@@ -1152,11 +1205,16 @@ fn translate_blocks(
 /// must stand in the answer twice. «…if suddenly Conky doesn't appear…
 /// restart Conky» came back as «…если вдруг Конки не появляется… перезапустите
 /// Conky» — one verbatim copy was enough for the old check (OCS 2200954).
+///
+/// A name INSIDE a longer name of the same sentence counts there too:
+/// «conky equilizer / conky amp» masks as «conky» and «conky amp», and the
+/// answer «конки-равноправие / conky amp» has «conky» once — inside «conky
+/// amp» — while the source needs it twice (OCS 2361879, 29.11.2026).
 fn lost_names(names: &[String], answer: &str) -> Vec<bool> {
     names
         .iter()
         .map(|n| {
-            let wanted = names.iter().filter(|m| *m == n).count();
+            let wanted: usize = names.iter().map(|m| verbatim_count(m, n)).sum();
             verbatim_count(answer, n) < wanted
         })
         .collect()
@@ -1204,7 +1262,9 @@ fn verbatim_count(answer: &str, name: &str) -> usize {
 /// «распакуйте»). Here and not earlier: the translation already has names and
 /// paths returned, and the invented Latin sieve has already been passed.
 fn take_if_clean(src: &str, tgt: &str, source: &str, translated: &str) -> Option<String> {
-    if invented_latin_word(source, translated).is_some() {
+    if invented_latin_word(source, translated).is_some()
+        || !crate::translator::mentions_survive(source, translated)
+    {
         return None;
     }
     let fixed = crate::translator::apply_term_fixes(src, tgt, source, translated);
@@ -1222,6 +1282,8 @@ fn take_if_clean(src: &str, tgt: &str, source: &str, translated: &str) -> Option
     let fixed = crate::translator_glossary::imperative_start(source, &fixed);
     let fixed = crate::translator_glossary::fix_abbreviations(source, &fixed);
     let fixed = crate::translator_glossary::drop_stray_article(src, tgt, &fixed);
+    let fixed = crate::translator_glossary::acronym_plurals(source, &fixed);
+    let fixed = crate::translator_glossary::settings_sections(src, tgt, source, &fixed);
     Some(lift_first_letter(source, &fixed))
 }
 

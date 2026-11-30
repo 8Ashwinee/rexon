@@ -1621,6 +1621,10 @@ mod tests {
                 &format!("conky\0-c\0{conf}\0"),
             );
             self.put(&format!("/proc/{pid}/comm"), "conky\n");
+            self.put(
+                &format!("/proc/{pid}/environ"),
+                crate::conky_procs::TEST_ENVIRON,
+            );
         }
     }
 
@@ -1634,6 +1638,9 @@ mod tests {
         }
         fn read(&self, path: &str) -> Option<String> {
             self.files.borrow().get(path).cloned()
+        }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
         }
         fn write(&self, path: &str, text: &str) -> bool {
             self.put(path, text);

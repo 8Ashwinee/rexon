@@ -8,7 +8,8 @@ description = """
 Appearance → Conky Widgets: a local widget and one installed from the store
 (seeded install log and catalog cache, no network). Start turns the button
 into Stop, Stop back into Start: on the installed tile, on the store tile
-and on the store item's details. conky really runs on the stand's X server."""
+and on the store item's details. conky really runs on the stand's X server.
+A conky of the live desktop is not shown on the stand (another session)."""
 branch = "master (regression of 29.11.2026 in the store item's button)"
 language = "en"
 allow = []
@@ -75,6 +76,23 @@ label = "the RobotLocal tile"
 name = "RobotLocal"
 role = "list item"
 timeout = 60
+
+# The stand starts nothing by itself, so "On the desktop now" is empty: a
+# conky running on the live desktop (another HOME and display) is not this
+# window's (`conky_procs::same_session`). Without the guard the strip showed
+# it, and "Stop all" here would have stopped it.
+[[step]]
+do = "sleep"
+label = "the strip has been read"
+seconds = 2
+only = "stand"
+
+[[step]]
+do = "assert"
+label = "no live-desktop conky in «On the desktop now»"
+name = "On the desktop now"
+gone = true
+only = "stand"
 
 [[step]]
 do = "press"

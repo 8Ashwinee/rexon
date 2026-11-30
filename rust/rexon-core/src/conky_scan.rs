@@ -1514,13 +1514,16 @@ mod tests {
                 let (pid, what) = rest.split_once('/')?;
                 let procs = self.procs.borrow();
                 let (_, cmd) = procs.iter().find(|(x, _)| x == pid)?;
-                return Some(if what == "comm" {
-                    "conky\n".to_string()
-                } else {
-                    cmd.clone()
+                return Some(match what {
+                    "comm" => "conky\n".to_string(),
+                    "environ" => crate::conky_procs::TEST_ENVIRON.to_string(),
+                    _ => cmd.clone(),
                 });
             }
             SystemIo.read(p)
+        }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
         }
         fn write(&self, p: &str, t: &str) -> bool {
             SystemIo.write(p, t)

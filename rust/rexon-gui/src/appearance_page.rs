@@ -6130,7 +6130,7 @@ impl qobject::AppearanceModel {
             (me.action_kind.clone(), me.action_item.clone())
         };
         if ap::restate_item_after_action(&kind, ok) && !item_id.is_empty() {
-            self.as_mut().mark_action_item_installed(&item_id);
+            self.as_mut().mark_action_item_installed(&item_id, &kind);
         }
         {
             let mut me = self.as_mut().rust_mut();
@@ -6158,12 +6158,12 @@ impl qobject::AppearanceModel {
         self.as_mut().detail_status_changed();
     }
 
-    /// Put the outcome of a successful installation onto the item's tile and
-    /// details panel.
+    /// Put the outcome of a successful action `kind` (installation, applying,
+    /// start/stop, removal) onto the item's tile and details panel.
     ///
-    /// The state is computed by the core (`mark_installed_live`): the journal is
+    /// The state is computed by the core (`restate_live`): the journal is
     /// read once, the map of active themes — only if the kind has "applied".
-    fn mark_action_item_installed(mut self: Pin<&mut Self>, item_id: &str) {
+    fn mark_action_item_installed(mut self: Pin<&mut Self>, item_id: &str, kind: &str) {
         let home = self.rust().home.to_string_lossy().to_string();
         let (row, mut items) = {
             let me = self.rust();
@@ -6184,7 +6184,7 @@ impl qobject::AppearanceModel {
         if items.is_empty() {
             return;
         }
-        ap::mark_installed_live(&home, &mut items, true);
+        ap::restate_live(&home, &mut items, kind, true);
         let (installed, applied) = (items[0].installed, items[0].applied);
         let (card_touched, detail_touched) = {
             let mut me = self.as_mut().rust_mut();

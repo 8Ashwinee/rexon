@@ -529,6 +529,23 @@ const ARROW_USERS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "SteamMediaCard.qml",
+        &[
+            (
+                "RexonArrows{mirrored:card.LayoutMirroring.enabled}",
+                "свой RexonArrows у карточки витрины",
+            ),
+            (
+                "Keys.onRightPressed:card.focusNeighbour(card.arrows.rightStep>0)",
+                "клавиша → — к соседней карточке",
+            ),
+            (
+                "Keys.onLeftPressed:card.focusNeighbour(card.arrows.leftStep>0)",
+                "клавиша ← — к соседней карточке",
+            ),
+        ],
+    ),
+    (
         "DesktopsPage.qml",
         &[
             (

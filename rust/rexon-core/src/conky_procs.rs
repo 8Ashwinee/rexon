@@ -27,6 +27,112 @@ pub struct ConkyProc {
     pub widget: Option<String>,
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+//  Whose process: the session check
+// ════════════════════════════════════════════════════════════════════════════
+//
+// `/proc` shows every process of the machine. A Rexon window in another
+// session of the same person — a second login, a nested or test display with
+// its own HOME (the accessibility robot's stand) — must not list, count or
+// stop the widgets of the desktop it is not on. A process is ours only when
+// it runs in the window's session: the same HOME and the same display (X11
+// `DISPLAY` or `WAYLAND_DISPLAY`). An environment that cannot be read (a
+// process of another user, a process that has just exited) is not ours.
+
+/// What tells one session from another in a process environment.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Session {
+    /// `HOME` without a trailing slash; empty means not set.
+    pub home: String,
+    /// `DISPLAY` without the screen number (`:0.0` is `:0`).
+    pub display: Option<String>,
+    /// `WAYLAND_DISPLAY` as a full socket path (a bare name is under
+    /// `XDG_RUNTIME_DIR`).
+    pub wayland: Option<String>,
+}
+
+impl Session {
+    /// The session of an environment in the `/proc/<pid>/environ` form.
+    pub fn of_environ(environ: &[u8]) -> Self {
+        let mut home = String::new();
+        let mut display = None;
+        let mut wayland = None;
+        let mut runtime = None;
+        for entry in environ.split(|b| *b == 0) {
+            let Some(eq) = entry.iter().position(|b| *b == b'=') else {
+                continue;
+            };
+            let value = String::from_utf8_lossy(&entry[eq + 1..]).trim().to_string();
+            if value.is_empty() {
+                continue;
+            }
+            match &entry[..eq] {
+                b"HOME" => home = value,
+                b"DISPLAY" => display = Some(value),
+                b"WAYLAND_DISPLAY" => wayland = Some(value),
+                b"XDG_RUNTIME_DIR" => runtime = Some(value),
+                _ => {}
+            }
+        }
+        let home = match home.trim_end_matches('/') {
+            "" if !home.is_empty() => "/".to_string(),
+            h => h.to_string(),
+        };
+        Session {
+            home,
+            display: display.map(|d| display_without_screen(&d)),
+            wayland: wayland.map(|w| match runtime.as_deref() {
+                Some(rt) if !w.starts_with('/') => format!("{}/{w}", rt.trim_end_matches('/')),
+                _ => w,
+            }),
+        }
+    }
+}
+
+/// `host:display.screen` → `host:display`: one X server, any screen.
+fn display_without_screen(d: &str) -> String {
+    if let Some(colon) = d.rfind(':') {
+        if let Some((head, screen)) = d[colon..].rsplit_once('.') {
+            if !screen.is_empty() && screen.bytes().all(|b| b.is_ascii_digit()) {
+                return format!("{}{head}", &d[..colon]);
+            }
+        }
+    }
+    d.to_string()
+}
+
+/// Whether a process of session `other` belongs to the window of session
+/// `own`: the same HOME and the same X11 or Wayland display. Without any
+/// display (a check run from a terminal with no desktop) only processes
+/// without a display too are its.
+pub fn same_session(own: &Session, other: &Session) -> bool {
+    if own.home.is_empty() || own.home != other.home {
+        return false;
+    }
+    if own.display.is_none() && own.wayland.is_none() {
+        return other.display.is_none() && other.wayland.is_none();
+    }
+    let x11 = own.display.is_some() && own.display == other.display;
+    let wayland = own.wayland.is_some() && own.wayland == other.wayland;
+    x11 || wayland
+}
+
+/// The session of this process (the window); `None` means it cannot be told,
+/// and then no process is ours.
+pub fn own_session(io: &dyn LookIo) -> Option<Session> {
+    io.own_environ().map(|e| Session::of_environ(&e))
+}
+
+/// Whether process `pid` runs in session `own`. An unreadable environment
+/// means it does not.
+pub fn in_session(io: &dyn LookIo, own: Option<&Session>, pid: &str) -> bool {
+    let Some(own) = own else {
+        return false;
+    };
+    io.read_bytes(&format!("/proc/{pid}/environ"))
+        .is_some_and(|e| same_session(own, &Session::of_environ(&e)))
+}
+
 /// Whether this is conky: the program `conky` in the command line, and `conky`
 /// as the kernel's process name.
 fn is_conky(cmdline: &str, comm: Option<&str>) -> bool {
@@ -34,10 +140,15 @@ fn is_conky(cmdline: &str, comm: Option<&str>) -> bool {
     prog.rsplit('/').next() == Some("conky") && comm.map(str::trim) == Some("conky")
 }
 
-fn proc_of(io: &dyn LookIo, pid: &str) -> Option<ConkyProc> {
+fn proc_of(io: &dyn LookIo, own: Option<&Session>, pid: &str) -> Option<ConkyProc> {
     let cmd = io.read(&format!("/proc/{pid}/cmdline"))?;
     let comm = io.read(&format!("/proc/{pid}/comm"));
     if !is_conky(&cmd, comm.as_deref()) {
+        return None;
+    }
+    // A conky of another session (another display or HOME) is not a widget of
+    // this desktop: not listed, not counted, never stopped from here.
+    if !in_session(io, own, pid) {
         return None;
     }
     // A copy of a widget on the invisible snapshot screen (`conky_preview`) is
@@ -55,8 +166,10 @@ fn proc_of(io: &dyn LookIo, pid: &str) -> Option<ConkyProc> {
     })
 }
 
-/// All conky processes right now, in ascending PID order.
+/// All conky processes of this session right now ([`same_session`]), in
+/// ascending PID order.
 pub fn all(io: &dyn LookIo) -> Vec<ConkyProc> {
+    let own = own_session(io);
     let mut pids: Vec<u64> = io
         .list_dir("/proc")
         .iter()
@@ -64,7 +177,7 @@ pub fn all(io: &dyn LookIo) -> Vec<ConkyProc> {
         .collect();
     pids.sort_unstable();
     pids.into_iter()
-        .filter_map(|p| proc_of(io, &p.to_string()))
+        .filter_map(|p| proc_of(io, own.as_ref(), &p.to_string()))
         .collect()
 }
 
@@ -128,9 +241,10 @@ pub fn stop_all_question(
 /// have moved to another program while the person was reading the question).
 /// Returns `(succeeded, message)`.
 pub fn stop_all(io: &dyn LookIo, pids: &[String]) -> (bool, String) {
+    let own = own_session(io);
     let alive: Vec<String> = pids
         .iter()
-        .filter(|p| proc_of(io, p).is_some())
+        .filter(|p| proc_of(io, own.as_ref(), p).is_some())
         .cloned()
         .collect();
     if alive.is_empty() {
@@ -467,7 +581,10 @@ pub struct Part {
 
 /// A part's name for the person: the file name without the folder and the
 /// settings extension, with `-`/`_` as spaces. Files with no extension
-/// (`conkyrc`) and names that would be empty keep the file name.
+/// (`conkyrc`) and names that would be empty keep the file name. A name that
+/// says nothing but a number (`conkyrc1` … `conkyrc4` in Future Blue Conky)
+/// becomes "Part 1 (conkyrc1)"; `conkyexaile` loses the `conky` in front and
+/// is "exaile".
 pub fn part_title(label: &str) -> String {
     let file = label.rsplit('/').next().unwrap_or(label);
     let stem = ["conf", "conkyrc", "rc", "lua", "cfg"]
@@ -479,6 +596,26 @@ pub fn part_title(label: &str) -> String {
     } else {
         stem
     };
+    let lower = stem.to_lowercase();
+    let generic = ["conkyrc", "conky", "config", "conf", "rc", "part", "widget"]
+        .iter()
+        .find_map(|g| lower.strip_prefix(g));
+    if let Some(rest) = generic {
+        let number = rest.trim_start_matches(['-', '_', ' ', '.']);
+        if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
+            // TRANSLATORS: %1 is the number of a widget part, %2 its file name.
+            return trf("Part %1 (%2)", &[&number, &file]);
+        }
+    }
+    let stem = match lower.strip_prefix("conky") {
+        Some(rest)
+            if !lower.starts_with("conkyrc")
+                && rest.chars().next().is_some_and(|c| c.is_alphabetic()) =>
+        {
+            &stem["conky".len()..]
+        }
+        _ => stem,
+    };
     let words: Vec<&str> = stem
         .split(['-', '_', '.'])
         .filter(|w| !w.is_empty())
@@ -489,15 +626,48 @@ pub fn part_title(label: &str) -> String {
     words.join(" ")
 }
 
-/// The parts of widget `name` (the tile name): the main one first.
+/// The main file of widget `name` given the running files `running`: the
+/// first of its files that conky runs now, otherwise the main file on disk
+/// ([`crate::conky_theme::main_conf`]: for a theme with a script, the file the
+/// script starts). A theme folder may hold several files (ShelyakDark_Modified:
+/// `ShelyakDark_Modified.conf` and `Shelyak-Dark-Original.conf`); when one of
+/// them runs, the card's settings, map and autostart are about that one, not
+/// about the first file by name (the owner's check of 29.11.2026).
+fn primary_conf(io: &dyn LookIo, ctx: &Ctx, name: &str, running: &[String]) -> Option<String> {
+    let on_disk = crate::conky_theme::main_conf(io, ctx, name);
+    crate::conky_scan::widget_confs(io, ctx, name, on_disk.clone())
+        .into_iter()
+        .find(|c| running.contains(c))
+        .or(on_disk)
+}
+
+/// The file the card of widget `name` works with: the running one if any of
+/// its files runs, otherwise the main file ([`primary_conf`]).
+pub fn card_conf(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<String> {
+    primary_conf(io, ctx, name, &running_confs(io, ctx))
+}
+
+/// The name of file `conf` of widget `name` for the person: the widget's name,
+/// and for a widget of several files also the part
+/// (“ShelyakDark_Modified — Shelyak Dark Original”), so that two windows of one
+/// theme on the screen map and in its warnings can be told apart.
+pub fn conf_title(io: &dyn LookIo, ctx: &Ctx, name: &str, conf: &str) -> String {
+    let title = crate::conky_scan::widget_display_title(io, ctx, name);
+    let confs = crate::conky_scan::widget_confs(io, ctx, name, primary_conf(io, ctx, name, &[]));
+    if confs.len() < 2 || !confs.iter().any(|c| c == conf) {
+        return title;
+    }
+    let base = crate::conky_scan::widget_path(ctx, name);
+    let label = conf.strip_prefix(&format!("{base}/")).unwrap_or(conf);
+    format!("{title} — {}", part_title(label))
+}
+
+/// The parts of widget `name` (the tile name): the main one first — the
+/// running one, if any ([`primary_conf`]).
 pub fn parts(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Vec<Part> {
-    let primary = if crate::conky_scan::is_found_name(name) {
-        None
-    } else {
-        crate::de_apply::conky_conf(io, ctx, name)
-    };
     let base = crate::conky_scan::widget_path(ctx, name);
     let running = running_confs(io, ctx);
+    let primary = primary_conf(io, ctx, name, &running);
     crate::conky_scan::widget_confs(io, ctx, name, primary)
         .into_iter()
         .map(|conf| {
@@ -695,6 +865,11 @@ pub fn stop_confs(io: &dyn LookIo, ctx: &Ctx, title: &str, confs: &[String]) -> 
     )
 }
 
+/// The environment of the window and of its processes in the checks of the
+/// conky modules: one session (HOME `/h`, display `:0`).
+#[cfg(test)]
+pub(crate) const TEST_ENVIRON: &str = "HOME=/h\0DISPLAY=:0\0LANG=C\0";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,6 +890,15 @@ mod tests {
         assert_eq!(part_title("conkyrc"), "conkyrc");
         assert_eq!(part_title(".conkyrc"), "conkyrc");
         assert_eq!(part_title("---.conf"), "---.conf");
+        // Future Blue Conky (updated): `config/conkyrc1` … `conkyrc4`, `conkyexaile`.
+        crate::i18n::set_language(Some("en"));
+        assert_eq!(part_title("config/conkyrc1"), "Part 1 (conkyrc1)");
+        assert_eq!(part_title("config/conkyrc4"), "Part 4 (conkyrc4)");
+        assert_eq!(part_title("conky_2.conf"), "Part 2 (conky_2.conf)");
+        assert_eq!(part_title("config/conkyexaile"), "exaile");
+        assert_eq!(part_title("conky.conf"), "conky");
+        assert_eq!(part_title("conky_weather.conf"), "conky weather");
+        assert_eq!(part_title("rings2.conf"), "rings2");
     }
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -734,6 +918,9 @@ mod tests {
         }
         fn read(&self, path: &str) -> Option<String> {
             self.files.get(path).cloned()
+        }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(TEST_ENVIRON.as_bytes().to_vec())
         }
         fn write(&self, _: &str, _: &str) -> bool {
             false
@@ -761,6 +948,7 @@ mod tests {
     fn proc(files: &mut HashMap<String, String>, pid: u32, cmd: &[&str], comm: &str) {
         files.insert(format!("/proc/{pid}/cmdline"), cmd.join("\0") + "\0");
         files.insert(format!("/proc/{pid}/comm"), format!("{comm}\n"));
+        files.insert(format!("/proc/{pid}/environ"), TEST_ENVIRON.into());
     }
 
     fn ctx() -> Ctx {
@@ -865,6 +1053,119 @@ mod tests {
             "{text}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The session rule itself: the same HOME and the same display; screens of
+    /// one X server and a bare Wayland name are the same; anything else, or
+    /// an unreadable environment, is another session.
+    #[test]
+    fn session_needs_same_home_and_display() {
+        let s = |e: &str| Session::of_environ(e.replace(';', "\0").as_bytes());
+        let own =
+            s("HOME=/home/a;DISPLAY=:0;XDG_RUNTIME_DIR=/run/user/1000;WAYLAND_DISPLAY=wayland-0");
+        assert_eq!(own.wayland.as_deref(), Some("/run/user/1000/wayland-0"));
+        // The live desktop: the same session in other spellings.
+        assert!(same_session(&own, &s("HOME=/home/a/;DISPLAY=:0.0")));
+        assert!(same_session(
+            &own,
+            &s("HOME=/home/a;WAYLAND_DISPLAY=/run/user/1000/wayland-0")
+        ));
+        // A test stand: own HOME and own X server.
+        assert!(!same_session(&own, &s("HOME=/tmp/stand/home;DISPLAY=:99")));
+        // The same HOME on another display, another HOME on the same display.
+        assert!(!same_session(&own, &s("HOME=/home/a;DISPLAY=:1")));
+        assert!(!same_session(&own, &s("HOME=/tmp/stand/home;DISPLAY=:0")));
+        assert!(!same_session(&own, &s("DISPLAY=:0")));
+        assert!(!same_session(&own, &s("")));
+        // A Wayland window and an X11-only process of another compositor.
+        let wl = s("HOME=/home/a;WAYLAND_DISPLAY=wayland-1;XDG_RUNTIME_DIR=/run/user/1000");
+        assert!(!same_session(&wl, &s("HOME=/home/a;DISPLAY=:0")));
+        assert_eq!(display_without_screen("host:10.2"), "host:10");
+        assert_eq!(display_without_screen(":1"), ":1");
+        // No display at all: only processes without one either.
+        let tty = s("HOME=/home/a");
+        assert!(same_session(&tty, &s("HOME=/home/a")));
+        assert!(!same_session(&tty, &s("HOME=/home/a;DISPLAY=:0")));
+        // A window with no HOME owns nothing.
+        assert!(!same_session(&s("DISPLAY=:0"), &s("DISPLAY=:0")));
+    }
+
+    /// The stand case (29.11.2026): conky of the live desktop (another HOME and
+    /// display) and a conky whose environment cannot be read are not listed,
+    /// not in the strip and not stopped by "Stop all" — every path that
+    /// enumerates conky drops them.
+    #[test]
+    fn other_session_conky_is_never_ours() {
+        let mut io = fixture();
+        let live = "HOME=/home/owner\0DISPLAY=:0\0";
+        proc(
+            &mut io.files,
+            500,
+            &["conky", "-c", "/h/.config/conky/Live/live.conf"],
+            "conky",
+        );
+        io.files.insert("/proc/500/environ".into(), live.into());
+        proc(
+            &mut io.files,
+            501,
+            &["conky", "-c", "/h/.config/conky/Hidden/x.conf"],
+            "conky",
+        );
+        io.files.remove("/proc/501/environ");
+        let pids: Vec<String> = all(&io).into_iter().map(|p| p.pid).collect();
+        assert_eq!(pids, ["99", "120", "300"]);
+        let strip: Vec<String> = ribbon(&io, &ctx(), &[])
+            .into_iter()
+            .map(|r| r.item_id)
+            .collect();
+        assert!(
+            !strip
+                .iter()
+                .any(|i| i.contains("Live") || i.contains("Hidden")),
+            "{strip:?}"
+        );
+        assert!(!running_confs(&io, &ctx())
+            .iter()
+            .any(|c| c.contains("Live")));
+        assert!(pids_where(&io, &ctx(), &|_| true)
+            .iter()
+            .all(|p| p != "500" && p != "501"));
+        assert!(!crate::de_apply::conky_processes(&io)
+            .iter()
+            .any(|(p, _)| p == "500" || p == "501"));
+        assert!(!crate::de_apply::conky_running_ids(&io, &ctx()).contains(&"Live".to_string()));
+        assert!(
+            crate::conky_overlay::processes_of(&io, "/h/.config/conky/Live/live.conf").is_empty()
+        );
+        // "Stop all" with a stale list that has the foreign PIDs: they are not killed.
+        let (ok, _) = stop_all(&io, &["500".into(), "501".into(), "120".into()]);
+        assert!(ok);
+        let ran = io.ran.borrow();
+        assert_eq!(ran.len(), 1);
+        assert!(!ran[0].iter().any(|a| a == "500" || a == "501"), "{ran:?}");
+        // The window's own environment cannot be read: nothing is ours.
+        struct Blind(FakeProc);
+        impl LookIo for Blind {
+            fn run(&self, a: &[String]) -> (bool, String) {
+                self.0.run(a)
+            }
+            fn have(&self, t: &str) -> bool {
+                self.0.have(t)
+            }
+            fn read(&self, p: &str) -> Option<String> {
+                self.0.read(p)
+            }
+            fn own_environ(&self) -> Option<Vec<u8>> {
+                None
+            }
+            fn write(&self, p: &str, t: &str) -> bool {
+                self.0.write(p, t)
+            }
+            fn list_dir(&self, p: &str) -> Vec<String> {
+                self.0.list_dir(p)
+            }
+        }
+        assert!(all(&Blind(fixture())).is_empty());
     }
 
     #[test]
@@ -991,6 +1292,229 @@ mod tests {
                 "--".to_string(),
                 "120".to_string()
             ]]
+        );
+    }
+
+    /// A file tree: a directory lists the first names under it.
+    struct FakeFs(HashMap<String, String>);
+
+    impl LookIo for FakeFs {
+        fn run(&self, _: &[String]) -> (bool, String) {
+            (false, String::new())
+        }
+        fn have(&self, _: &str) -> bool {
+            true
+        }
+        fn read(&self, path: &str) -> Option<String> {
+            self.0.get(path).cloned()
+        }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(TEST_ENVIRON.as_bytes().to_vec())
+        }
+        fn write(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn list_dir(&self, path: &str) -> Vec<String> {
+            let prefix = format!("{}/", path.trim_end_matches('/'));
+            let mut v: Vec<String> = self
+                .0
+                .keys()
+                .filter_map(|k| k.strip_prefix(&prefix)?.split('/').next().map(String::from))
+                .collect();
+            v.sort();
+            v.dedup();
+            v
+        }
+    }
+
+    const SHELYAK: &str = "/h/.config/conky/ShelyakDark_Modified";
+    const MODIFIED: &str = "/h/.config/conky/ShelyakDark_Modified/ShelyakDark_Modified.conf";
+    const ORIGINAL: &str = "/h/.config/conky/ShelyakDark_Modified/Shelyak-Dark-Original.conf";
+
+    /// The ShelyakDark_Modified theme (OCS 2347645): two settings files in one
+    /// folder, both made for a bigger screen; `running` are the files conky runs.
+    fn shelyak(running: &[&str]) -> FakeFs {
+        let far = "conky.config = {\n  alignment = 'top_left',\n  gap_x = 5000,\n  gap_y = 10,\n  \
+                   minimum_width = 300,\n  minimum_height = 200,\n}\nconky.text = [[x]]\n";
+        let mut f = HashMap::new();
+        f.insert(MODIFIED.to_string(), far.to_string());
+        f.insert(ORIGINAL.to_string(), far.to_string());
+        f.insert(format!("{SHELYAK}/fonts/x.ttf"), String::new());
+        f.insert(
+            "/h/.config/conky/Jhalak/Jhalak.conf".to_string(),
+            far.to_string(),
+        );
+        for (i, conf) in running.iter().enumerate() {
+            proc(&mut f, 200 + i as u32, &["conky", "-c", conf], "conky");
+        }
+        FakeFs(f)
+    }
+
+    fn screen() -> Vec<crate::conky_layout::Area> {
+        vec![crate::conky_layout::Area {
+            head: Some(0),
+            name: "A".into(),
+            rect: crate::conky_layout::Rect {
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080,
+            },
+            primary: true,
+        }]
+    }
+
+    fn map(io: &FakeFs, focus: &str) -> crate::conky_layout::MapView {
+        let ctx = ctx();
+        let (running, focus) =
+            crate::conky_layout::map_entries(io, &ctx, "ShelyakDark_Modified", focus);
+        crate::conky_layout::map_view(io, &ctx, screen(), 1.0, &running, focus, &|_, _| None)
+    }
+
+    /// The owner's check of 29.11.2026: `ShelyakDark_Modified.conf` runs, and the
+    /// card opened `Shelyak-Dark-Original.conf`, the first file by name; the map
+    /// showed two widgets under one name with two identical warnings.
+    #[test]
+    fn the_card_of_a_running_theme_is_about_the_running_file() {
+        crate::i18n::set_language(Some("en"));
+        let io = shelyak(&[MODIFIED]);
+        let c = ctx();
+        assert_eq!(
+            card_conf(&io, &c, "ShelyakDark_Modified").as_deref(),
+            Some(MODIFIED)
+        );
+        let ps = parts(&io, &c, "ShelyakDark_Modified");
+        assert_eq!(
+            ps.iter().map(|p| p.conf.as_str()).collect::<Vec<_>>(),
+            [MODIFIED, ORIGINAL]
+        );
+        assert!(ps[0].running && !ps[1].running);
+        // The card's map: one window, the running one, named with its part.
+        let v = map(&io, &card_conf(&io, &c, "ShelyakDark_Modified").unwrap());
+        assert_eq!(v.widgets.len(), 1, "{:?}", v.widgets);
+        let w = &v.widgets[0];
+        assert_eq!(w.conf, MODIFIED);
+        assert!(w.running && w.focus);
+        assert_eq!(w.title, "ShelyakDark_Modified — ShelyakDark Modified");
+        assert!(
+            w.fit.as_ref().is_some_and(|n| n
+                .text
+                .contains("“ShelyakDark_Modified — ShelyakDark Modified”")),
+            "{:?}",
+            w.fit
+        );
+        // Autostart enabled now starts the file on the desktop; an existing entry keeps its file.
+        assert_eq!(
+            crate::de_apply::conky_autostart_conf(&io, &c, "ShelyakDark_Modified", None).as_deref(),
+            Some(MODIFIED)
+        );
+        let entry = crate::ext_manager::conky_desktop_entry("ShelyakDark_Modified", ORIGINAL);
+        assert_eq!(
+            crate::de_apply::conky_autostart_conf(&io, &c, "ShelyakDark_Modified", Some(&entry))
+                .as_deref(),
+            Some(ORIGINAL)
+        );
+    }
+
+    /// Nothing runs: the card is about the main file on disk, as before.
+    #[test]
+    fn the_card_of_a_stopped_theme_keeps_the_main_file() {
+        let io = shelyak(&[]);
+        let c = ctx();
+        let main = crate::de_apply::conky_conf(&io, &c, "ShelyakDark_Modified");
+        assert_eq!(main.as_deref(), Some(ORIGINAL));
+        assert_eq!(card_conf(&io, &c, "ShelyakDark_Modified"), main);
+        assert_eq!(parts(&io, &c, "ShelyakDark_Modified")[0].conf, ORIGINAL);
+        assert_eq!(
+            crate::de_apply::conky_autostart_conf(&io, &c, "ShelyakDark_Modified", None),
+            main
+        );
+        // Another widget runs: it does not change this card.
+        let mut io = shelyak(&[]);
+        proc(
+            &mut io.0,
+            300,
+            &["conky", "-c", "/h/.config/conky/Jhalak/Jhalak.conf"],
+            "conky",
+        );
+        assert_eq!(card_conf(&io, &c, "ShelyakDark_Modified"), main);
+    }
+
+    /// The theme's own `start.sh` (as in ShelyakDark_Modified) starts
+    /// `ShelyakDark_Modified.conf`: that is the main file even when nothing runs,
+    /// and the theme's windows are listed under it.
+    #[test]
+    fn the_main_file_of_a_script_theme_is_the_one_it_starts() {
+        let mut io = shelyak(&[]);
+        io.0.insert(
+            format!("{SHELYAK}/start.sh"),
+            "#!/bin/bash\n# conky -c Shelyak-Dark-Original.conf\nkillall conky\n\
+             conky -c $HOME/.config/conky/ShelyakDark_Modified/ShelyakDark_Modified.conf &> /dev/null &\n"
+                .to_string(),
+        );
+        let c = ctx();
+        assert_eq!(
+            crate::conky_theme::main_conf(&io, &c, "ShelyakDark_Modified").as_deref(),
+            Some(MODIFIED)
+        );
+        assert_eq!(
+            card_conf(&io, &c, "ShelyakDark_Modified").as_deref(),
+            Some(MODIFIED)
+        );
+        assert_eq!(parts(&io, &c, "ShelyakDark_Modified")[0].conf, MODIFIED);
+        assert_eq!(
+            crate::conky_theme::unit_conf(&io, &c, &[], ORIGINAL, Some(SHELYAK)),
+            MODIFIED
+        );
+        // A script that names no settings file keeps the first file.
+        io.0.insert(
+            format!("{SHELYAK}/start.sh"),
+            "#!/bin/sh\nconky -c \"$1\"\n".into(),
+        );
+        assert_eq!(
+            crate::conky_theme::main_conf(&io, &c, "ShelyakDark_Modified").as_deref(),
+            Some(ORIGINAL)
+        );
+    }
+
+    /// Both windows of the theme on the map (one runs, the card shows the other,
+    /// or both run): two widgets with names that differ; no window twice; a
+    /// single-file widget keeps its plain name.
+    #[test]
+    fn two_files_of_one_theme_have_names_that_differ() {
+        crate::i18n::set_language(Some("en"));
+        let io = shelyak(&[MODIFIED]);
+        let v = map(&io, ORIGINAL);
+        let titles: Vec<&str> = v.widgets.iter().map(|w| w.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "ShelyakDark_Modified — ShelyakDark Modified",
+                "ShelyakDark_Modified — Shelyak Dark Original"
+            ]
+        );
+        let notes: Vec<&str> = v
+            .widgets
+            .iter()
+            .filter_map(|w| w.fit.as_ref().map(|n| n.text.as_str()))
+            .collect();
+        assert_eq!(notes.len(), 2);
+        assert_ne!(notes[0], notes[1]);
+        // Both run, the card shows one of them: two windows, not three.
+        let io = shelyak(&[MODIFIED, ORIGINAL]);
+        let v = map(&io, MODIFIED);
+        assert_eq!(
+            v.widgets
+                .iter()
+                .map(|w| w.conf.as_str())
+                .collect::<Vec<_>>(),
+            [MODIFIED, ORIGINAL]
+        );
+        assert!(v.widgets[0].focus && !v.widgets[1].focus);
+        let c = ctx();
+        assert_eq!(
+            conf_title(&io, &c, "Jhalak", "/h/.config/conky/Jhalak/Jhalak.conf"),
+            "Jhalak"
         );
     }
 }

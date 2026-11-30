@@ -209,6 +209,13 @@ pub mod qobject {
         // show ONE clip, and they always change together.
         #[qproperty(QString, preview_source, cxx_name = "previewSource",
                     READ = preview_source, NOTIFY = preview_source_changed)]
+        // What must play inside the hovered/focused showcase card: `file://…`
+        // or "" — and the card's path, to find it. When it is set,
+        // `previewSource` is empty: one clip plays in one place.
+        #[qproperty(QString, tile_preview_source, cxx_name = "tilePreviewSource",
+                    READ = tile_preview_source, NOTIFY = preview_source_changed)]
+        #[qproperty(QString, tile_preview_path, cxx_name = "tilePreviewPath",
+                    READ = tile_preview_path, NOTIFY = preview_source_changed)]
         // The status chip: {text, background, border, color}.
         #[qproperty(QMap_QString_QVariant, state_chip, cxx_name = "stateChip",
                     READ = state_chip, NOTIFY = hero_changed)]
@@ -495,6 +502,10 @@ pub mod qobject {
         fn hero(self: &SteamModel) -> QMap_QString_QVariant;
         #[cxx_name = "previewSource"]
         fn preview_source(self: &SteamModel) -> QString;
+        #[cxx_name = "tilePreviewSource"]
+        fn tile_preview_source(self: &SteamModel) -> QString;
+        #[cxx_name = "tilePreviewPath"]
+        fn tile_preview_path(self: &SteamModel) -> QString;
         #[cxx_name = "stateChip"]
         fn state_chip(self: &SteamModel) -> QMap_QString_QVariant;
 
@@ -641,6 +652,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setPreviewShown"]
         fn set_preview_shown(self: Pin<&mut SteamModel>, on: bool);
+
+        /// Whether the large card itself is in view (not scrolled past the
+        /// strip's edge). Only the large card's own preview depends on it: a
+        /// hovered showcase card plays in itself.
+        #[qinvokable]
+        #[cxx_name = "setHeroInView"]
+        fn set_hero_in_view(self: Pin<&mut SteamModel>, on: bool);
 
         /// The player could not handle the clip it was playing (a broken file, an
         /// unknown codec). We do not try it again: otherwise the once-a-second poll
@@ -1012,6 +1030,10 @@ pub struct SteamModelRust {
     /// opinion: the decision is computed by `preview_path`, and we store it so
     /// that the once-a-second poll stays silent while nothing has changed.
     preview_playing: String,
+    /// The playing clip plays inside its showcase card, not in the large one.
+    preview_in_tile: bool,
+    /// The large card is scrolled past the strip's edge (set by the markup).
+    hero_scrolled_away: bool,
 
     // ── Background grid ──
     bg_all: Vec<ProfileBackgroundItem>,
@@ -1077,15 +1099,14 @@ impl SteamModelRust {
         self.sv_group =
             qs::normalize_group_key(&self.sv_group, &self.movies, &self.favorites, &self.meta);
         let needle = self.sv_search.trim().to_lowercase();
-        self.visible = self
-            .movies
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| {
-                qs::sv_matches(m, &needle, &self.sv_group, &self.favorites, &self.meta)
-            })
-            .map(|(i, _)| i)
-            .collect();
+        // Bought and own clips first, built-in ones after (the core's order).
+        self.visible = qs::sv_shown_indices(
+            &self.movies,
+            &needle,
+            &self.sv_group,
+            &self.favorites,
+            &self.meta,
+        );
     }
 
     /// Clips selected by the search and the filter.
@@ -1110,31 +1131,39 @@ impl SteamModelRust {
         self.current_item()
     }
 
-    /// What MUST play in the large card right now ("" — nothing).
+    /// What MUST play right now ("" — nothing) and whether it plays inside its
+    /// showcase card.
     ///
     /// A port of the original's `_sv_preview_target` + `_sv_preview_allowed` as
-    /// one decision: the markup only has to say whether the card is visible. We
-    /// play exactly the clip the card shows — that is, the hovered one, and if
-    /// there is no hover, the chosen one.
-    fn preview_path(&self) -> &str {
-        if !self.preview_shown || self.section != qs::SEG_SPLASH {
-            return "";
+    /// one decision: the markup only says what is in view. The clip is the
+    /// one the large card shows — the hovered one, and if there is no hover,
+    /// the chosen one; the place is the core's `qs::preview_place`: the
+    /// hovered/focused card plays in itself, without hover the chosen clip
+    /// plays in the large card.
+    fn preview_decision(&self) -> (&str, bool) {
+        if self.section != qs::SEG_SPLASH {
+            return ("", false);
         }
         if matches!(self.preview_paused_until, Some(t) if Instant::now() < t) {
-            return "";
+            return ("", false);
         }
         let Some(item) = self.shown_item() else {
-            return "";
+            return ("", false);
         };
         let path = s(item, "path");
+        let hovered = !self.hovered_path.is_empty() && path == self.hovered_path;
+        let place = qs::preview_place(self.preview_shown, hovered, !self.hero_scrolled_away);
+        if place == qs::PreviewPlace::Nowhere {
+            return ("", false);
+        }
         // A broken clip and a vanished file are no reason to poke the player.
         if path.is_empty()
             || self.preview_broken.contains(path)
             || !std::path::Path::new(path).is_file()
         {
-            return "";
+            return ("", false);
         }
-        path
+        (path, place == qs::PreviewPlace::Tile)
     }
 
     /// The clip that will play at the next login.
@@ -1674,7 +1703,27 @@ impl qobject::SteamModel {
     }
 
     pub fn preview_source(&self) -> QString {
-        QString::from(&file_url(&self.rust().preview_playing))
+        let me = self.rust();
+        if me.preview_in_tile {
+            return QString::default();
+        }
+        QString::from(&file_url(&me.preview_playing))
+    }
+
+    pub fn tile_preview_source(&self) -> QString {
+        let me = self.rust();
+        if !me.preview_in_tile {
+            return QString::default();
+        }
+        QString::from(&file_url(&me.preview_playing))
+    }
+
+    pub fn tile_preview_path(&self) -> QString {
+        let me = self.rust();
+        if !me.preview_in_tile {
+            return QString::default();
+        }
+        QString::from(&me.preview_playing)
     }
 
     pub fn state_chip(&self) -> QMap<QMapPair_QString_QVariant> {
@@ -2185,6 +2234,14 @@ impl qobject::SteamModel {
         self.hero_and_preview();
     }
 
+    pub fn set_hero_in_view(mut self: Pin<&mut Self>, on: bool) {
+        if self.rust().hero_scrolled_away == !on {
+            return;
+        }
+        self.as_mut().rust_mut().hero_scrolled_away = !on;
+        self.hero_and_preview();
+    }
+
     pub fn mark_preview_broken(mut self: Pin<&mut Self>) {
         let path = self.rust().preview_playing.clone();
         if path.is_empty() {
@@ -2217,7 +2274,12 @@ impl qobject::SteamModel {
         // We stay silent while the decision is the same: otherwise the large card
         // would be rebuilt once a second simply because nobody did anything outside
         // the window.
-        if self.rust().preview_path() != self.rust().preview_playing.as_str() {
+        let stale = {
+            let me = self.rust();
+            let (path, in_tile) = me.preview_decision();
+            path != me.preview_playing.as_str() || in_tile != me.preview_in_tile
+        };
+        if stale {
             self.hero_and_preview();
         }
     }
@@ -2730,9 +2792,13 @@ impl qobject::SteamModel {
     /// ONE and the same clip. A port of the original's `_sv_update_hero` +
     /// `_sv_sync_preview` pair — there it was also called as a pair.
     fn hero_and_preview(mut self: Pin<&mut Self>) {
-        let want = self.rust().preview_path().to_string();
-        let changed = self.rust().preview_playing != want;
+        let (want, in_tile) = {
+            let (p, t) = self.rust().preview_decision();
+            (p.to_string(), t)
+        };
+        let changed = self.rust().preview_playing != want || self.rust().preview_in_tile != in_tile;
         self.as_mut().rust_mut().preview_playing = want;
+        self.as_mut().rust_mut().preview_in_tile = in_tile;
         // The clip signal — only on a real change: it brings up the player, and
         // there is no reason to poke it on every mouse movement.
         if changed {

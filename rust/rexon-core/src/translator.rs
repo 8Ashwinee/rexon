@@ -108,7 +108,19 @@ use serde::Serialize;
 /// more «аппетит», «кожа»),
 /// quoted names after «named»/«called» kept, screen sizes no longer make a
 /// sentence technical.
-pub const TRANSLATOR_VERSION: u32 = 10;
+///
+/// `11` — QUALITY PASS (29.11, 36 store descriptions and two comment pages):
+/// font lists and font-site links keep their names («Скаут», «Освальд»),
+/// series titles, variant labels and players after a version stay Latin
+/// («Драко», «Аметист», «Банши»), commands after a colon or in quotes and
+/// quoted code are technical text, acronym plurals lose the `s` («PNGs»),
+/// glossary labels lead a sentence («DISCLAIMER:», «Requires:»), lone
+/// «or»/«and», informal «temp», settings sections («Автозапуск»), console
+/// output in comments stays as written while the prose around it is
+/// translated, mentions `@nick` are prose, short French comments are
+/// French. Without the bump «Purchase Alterf Pro на Ко-фи Shop» would live
+/// in the cache until the TTL ended.
+pub const TRANSLATOR_VERSION: u32 = 11;
 
 // ── src_hash (translation cache key) ───────────────────────────────────────
 
@@ -826,6 +838,9 @@ pub fn is_technical_token(tok: &str) -> bool {
         || tok.contains('$')
         || tok.contains('@')
         || is_plus_joined(tok)
+        || is_snake_case(trim_token_punct(tok))
+        || is_function_call(tok)
+        || is_kebab_command(trim_token_punct(tok))
     {
         return true;
     }
@@ -836,6 +851,201 @@ pub fn is_technical_token(tok: &str) -> bool {
     FILE_EXTENSIONS
         .iter()
         .any(|ext| lower.ends_with(ext) || base.ends_with(ext))
+}
+
+/// A mention of a person: `@nick` (edge punctuation trimmed), one `@` at the
+/// start, then letters, digits, `_`, `-` — no dot, so not an email.
+pub fn is_mention(tok: &str) -> bool {
+    let t = tok
+        .trim_start_matches(|c: char| "([{\"'«“‘".contains(c))
+        .trim_end_matches(|c: char| ".,;:!?)]}\"'»”’".contains(c));
+    t.strip_prefix(NAME_PLACEHOLDER_MARK).is_some_and(|nick| {
+        !nick.is_empty()
+            && nick.chars().any(|c| c.is_ascii_alphabetic())
+            && nick
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    })
+}
+
+/// Every mention of the source stands in the translation verbatim. Text with
+/// an `@` is never masked ([`mask_names_exact`]), so this is the sieve that
+/// keeps `@closebox73x` from becoming «@клоузбокс».
+pub fn mentions_survive(source: &str, translated: &str) -> bool {
+    source
+        .split_whitespace()
+        .filter(|w| is_mention(w))
+        .all(|w| {
+            let t = w
+                .trim_start_matches(|c: char| "([{\"'«“‘".contains(c))
+                .trim_end_matches(|c: char| ".,;:!?)]}\"'»”’".contains(c));
+            translated.contains(t)
+        })
+}
+
+/// An identifier with an underscore between letters or digits: `lm_sensors`,
+/// `api_key`, `own_window_transparent`, `conky_lua`. English prose has no
+/// such words; the model split them («lm_сенсоры», OCS 1170490, 29.11.2026).
+pub fn is_snake_case(tok: &str) -> bool {
+    let chars: Vec<char> = tok.chars().collect();
+    !tok.contains(char::is_whitespace)
+        && chars.iter().any(|c| c.is_ascii_alphabetic())
+        && chars
+            .windows(3)
+            .any(|w| w[0].is_ascii_alphanumeric() && w[1] == '_' && w[2].is_ascii_alphanumeric())
+}
+
+/// A program or package name in lower case made of a product name and more
+/// parts through hyphens: `gnome-session-quit`, `conky-all`, `xfce4-panel`.
+/// The engine broke such a name around the product part («гном-сессию-выкв»,
+/// Ridge V2, 29.11.2026), and masking the product part alone left
+/// «@3@-session-quit» to the decoder.
+fn is_kebab_command(tok: &str) -> bool {
+    let mut parts = tok.split('-');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    let rest: Vec<&str> = parts.collect();
+    let head = first.trim_end_matches(|c: char| c.is_ascii_digit());
+    !rest.is_empty()
+        && rest.iter().all(|p| !p.is_empty())
+        && tok
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && head.len() >= 3
+        && (PRODUCT_NAMES.iter().any(|n| n.eq_ignore_ascii_case(head))
+            || crate::translator_glossary::is_latin_word(head))
+}
+
+/// A function call written in prose: `require('cairo_xlib')`, `main()`,
+/// `setup("dark")` — a name glued to `(`, the token closing with `)`. The
+/// model turned `require(…)` into «must(…)» and the whole comment stayed
+/// English (OCS 1869486 comments, 29.11.2026). A plural mark `file(s)` is
+/// prose: the parentheses must be empty or hold a quote, a digit, `_` or `.`.
+fn is_function_call(tok: &str) -> bool {
+    let t = tok.trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+    let t = t.trim_start_matches(|c: char| "\"'«“‘".contains(c));
+    let Some(open) = t.find('(') else {
+        return false;
+    };
+    let (name, args) = t.split_at(open);
+    let Some(inner) = args.strip_prefix('(').and_then(|a| a.strip_suffix(')')) else {
+        return false;
+    };
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && (inner.is_empty()
+            || inner.starts_with(['\'', '"'])
+            || inner.chars().next().is_some_and(|c| c.is_ascii_digit())
+            || inner.contains(['_', '.']))
+}
+
+/// Words that follow a command head on a command line: a subcommand, not
+/// English prose («make install» is a command, «make sure» is not).
+const COMMAND_SUBWORDS: &[&str] = &[
+    "install",
+    "update",
+    "upgrade",
+    "remove",
+    "purge",
+    "clone",
+    "add",
+    "search",
+    "reinstall",
+];
+
+/// A command written INSIDE a phrase, without a switch next to the head:
+/// «-- requires: sudo apt install conky-all» (OCS 2361879, 29.11.2026:
+/// «требует: sudo apt установить conky-all»), «type this in terminal "sudo
+/// apt-get install fortune"» (OCS 1115067: the «install» was eaten). A run
+/// starts at a lower-case command head that opens a quote or follows a colon,
+/// and the head is `sudo` or is followed by another head, a subcommand, a
+/// switch or technical text. The run ends at the closing quote or at the end
+/// of the line (the final period stays prose). (start, end) in bytes.
+fn command_runs(text: &str, tokens: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    const OPEN_QUOTES: &str = "\"'«“‘";
+    let mut out = Vec::new();
+    for (t, &(s, e)) in tokens.iter().enumerate() {
+        let tok = &text[s..e];
+        let quote = tok.chars().next().filter(|c| OPEN_QUOTES.contains(*c));
+        let head_from = s + quote.map_or(0, char::len_utf8);
+        let head = text[head_from..e].trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+        if !COMMAND_HEADS.contains(&head) {
+            continue;
+        }
+        let after_colon = t > 0 && text[tokens[t - 1].0..tokens[t - 1].1].ends_with(':');
+        if quote.is_none() && !after_colon {
+            continue;
+        }
+        let Some(&(ns, ne)) = tokens.get(t + 1) else {
+            continue;
+        };
+        let next = text[ns..ne].trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+        let commandish = head == "sudo"
+            || COMMAND_HEADS.contains(&next)
+            || COMMAND_SUBWORDS.contains(&next)
+            || is_command_flag(next)
+            || is_technical_token(next);
+        if !commandish {
+            continue;
+        }
+        let end = match quote {
+            Some(q) => {
+                let close = match q {
+                    '«' => '»',
+                    '“' => '”',
+                    '‘' => '’',
+                    other => other,
+                };
+                match text[head_from..].find(close) {
+                    Some(at) => head_from + at,
+                    None => continue,
+                }
+            }
+            None => {
+                let body = text[head_from..].trim_end();
+                head_from + body.trim_end_matches(['.', '!', '?', ';', ',']).len()
+            }
+        };
+        if end > head_from {
+            out.push((head_from, end));
+        }
+    }
+    out
+}
+
+/// A piece of code in double quotes: «I replaced line "lua_draw_hook_pre =
+/// 'ring_stats'," with "lua_draw_hook_post = 'ring_stats',"» (OCS 1869486
+/// comments, 29.11.2026). Hidden token by token, the line had five
+/// placeholders, the engine broke them and the comment stayed English;
+/// the quoted code is ONE piece. The content is code when it has `=` or a
+/// technical token, and is not longer than ten tokens.
+fn quoted_code_runs(text: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (open, close) in [('"', '"'), ('“', '”')] {
+        let mut from = 0;
+        while let Some(a) = text[from..].find(open).map(|i| from + i + open.len_utf8()) {
+            let Some(len) = text[a..].find(close) else {
+                break;
+            };
+            let b = a + len;
+            from = b + close.len_utf8();
+            let body = &text[a..b];
+            let tokens: Vec<&str> = body.split_whitespace().collect();
+            let code = !tokens.is_empty()
+                && tokens.len() <= 10
+                && !body.contains(NAME_PLACEHOLDER_MARK)
+                && (tokens.contains(&"=") || tokens.iter().any(|t| is_technical_token(t)));
+            if code {
+                let lead = body.len() - body.trim_start().len();
+                out.push((a + lead, a + body.trim_end().len()));
+            }
+        }
+    }
+    out
 }
 
 /// Words joined by `+` without spaces — a value written for a config file
@@ -966,8 +1176,18 @@ pub fn technical_spans(text: &str) -> Vec<(usize, usize)> {
         tokens.push((s, text.len()));
     }
     let mut found: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in command_runs(text, &tokens)
+        .into_iter()
+        .chain(quoted_code_runs(text))
+    {
+        if !in_ticks(a, b) && !found.iter().any(|(s, e)| a < *e && b > *s) {
+            found.push((a, b));
+        }
+    }
+    let in_found =
+        |s: usize, e: usize, found: &[(usize, usize)]| found.iter().any(|(a, b)| s < *b && e > *a);
     for (s, e) in tokens {
-        if in_ticks(s, e) {
+        if in_ticks(s, e) || in_found(s, e, &found) {
             continue;
         }
         let tok = &text[s..e];
@@ -1057,7 +1277,14 @@ pub fn is_prose_segment(text: &str) -> bool {
         return false;
     }
     // (4) technical text inside the line — under a placeholder, the rest decides.
-    if words.iter().any(|w| w.contains(NAME_PLACEHOLDER_MARK)) {
+    // A mention `@closebox73x` is not an email: «I could fix "bars" problem
+    // (thank you @closebox73x for your help)…» stayed English (OCS 1869486
+    // comments, 29.11.2026). It must survive the translation verbatim
+    // ([`mentions_survive`]).
+    if words
+        .iter()
+        .any(|w| w.contains(NAME_PLACEHOLDER_MARK) && !is_mention(w))
+    {
         return false;
     }
     let spans = technical_spans(trimmed);
@@ -1390,6 +1617,13 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
     let Some(words) = guarded_name_words(name) else {
         return Vec::new();
     };
+    // An identifier name (`conky_calendar`, `conky_grey`) is one token: its
+    // parts are ordinary words of the description («displays calendar and
+    // quotes» kept «calendar» in Latin, OCS 1115067, 29.11.2026), and the
+    // identifier itself is technical text, guarded whole anyway.
+    if is_snake_case(name.trim()) {
+        return vec![words];
+    }
     let mut out: Vec<Vec<String>> = vec![words.clone()];
     let mut group: Vec<String> = Vec::new();
     let mut groups: Vec<Vec<String>> = Vec::new();
@@ -1657,12 +1891,41 @@ pub fn unmask_tech_names(translated: &str, names: &[String]) -> Option<String> {
         if out.matches(&placeholder).count() != 1 {
             return None;
         }
+        out = drop_stub_after(&out, &placeholder);
         out = out.replace(&placeholder, name);
     }
     if out.contains(NAME_PLACEHOLDER_MARK) {
         return None;
     }
     Some(out)
+}
+
+/// A lone `@` right after a WHOLE placeholder (only spaces between, a space,
+/// punctuation or the line end after it) is decoder stutter of that
+/// placeholder's tail: «…просто отмените и перезапустите @1@ @» (OCS
+/// 1961175, 29.11.2026 — the sentence and its paragraph stayed English).
+/// The same kind as the glued repeat ([`collapse_adjacent_repeat`]): every
+/// placeholder is already found exactly once, so nothing is lost by removing
+/// the stub. A stub in place of an EATEN placeholder («@0@ @ тема» with `@1@`
+/// missing) is still refused — the count check comes first.
+fn drop_stub_after(text: &str, placeholder: &str) -> String {
+    let Some(at) = text.find(placeholder) else {
+        return text.to_string();
+    };
+    let after = at + placeholder.len();
+    let rest = &text[after..];
+    let gap = rest.len() - rest.trim_start_matches([' ', '\u{a0}']).len();
+    let Some(tail) = rest[gap..].strip_prefix(NAME_PLACEHOLDER_MARK) else {
+        return text.to_string();
+    };
+    let free = tail
+        .chars()
+        .next()
+        .is_none_or(|c| !c.is_alphanumeric() && c != NAME_PLACEHOLDER_MARK);
+    if gap == 0 || !free {
+        return text.to_string();
+    }
+    format!("{}{}", &text[..after], tail)
 }
 
 /// Collapse GLUED placeholder repeats: `@1@ @1@` → `@1@`.
@@ -3174,7 +3437,39 @@ fn is_name_shaped_link_text(text: &str) -> bool {
 /// The link is a proper name: the text looks like a name and leads to an item
 /// or repository page. Such text is never translated.
 pub fn is_name_link(text: &str, href: &str) -> bool {
-    (is_name_shaped_link_text(text) || is_store_item_title(text, href)) && is_product_page_url(href)
+    (is_name_shaped_link_text(text) || is_store_item_title(text, href))
+        && (is_product_page_url(href) || is_font_page_url(href))
+}
+
+/// Hosts of font pages: a link there with a name-shaped text is the font's
+/// name — «<a href=…/specimen/Oswald>Oswald</a>» (OCS 1961175, 29.11.2026:
+/// «Освальд», «Манджари», «Скаут»).
+const FONT_HOSTS: &[&str] = &[
+    "fonts.google.com",
+    "dafont.com",
+    "dafontfree.io",
+    "dafontfree.net",
+    "fontsquirrel.com",
+    "fontlibrary.org",
+    "1001fonts.com",
+    "fontspace.com",
+    "fonts.adobe.com",
+    "nerdfonts.com",
+];
+
+/// The link leads to a font page on a font site ([`FONT_HOSTS`]), not to the
+/// site's front page.
+pub fn is_font_page_url(href: &str) -> bool {
+    let lower = href.trim().to_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    FONT_HOSTS.contains(&host) && path.split(['?', '#']).next().is_some_and(|p| p.len() > 1)
 }
 
 /// A link to an item page of a STORE whose text starts with a capital is

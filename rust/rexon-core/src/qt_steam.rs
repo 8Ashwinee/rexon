@@ -178,6 +178,37 @@ pub fn bg_group_desc() -> String {
 /// Pause before switching the movie on hover: when the mouse is moved across
 /// the whole grid, the player must not twitch on every card.
 pub const SV_HOVER_DELAY_MS: u32 = 220;
+/// Where the live clip preview plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreviewPlace {
+    /// Nowhere: nobody is looking.
+    Nowhere,
+    /// In the large card (the chosen clip).
+    Hero,
+    /// In the showcase card under the cursor or with keyboard/gamepad focus.
+    Tile,
+}
+
+/// Where the clip the page shows must play. `page_watched` — the sub-tab,
+/// the window tab and the window itself are on screen; `card_hovered` — a
+/// showcase card is under the cursor or has the focus (Steam Deck rule: focus
+/// is the gamepad's hover); `hero_in_view` — the large card is not scrolled
+/// away. The hovered card plays in ITSELF, the large card then keeps its
+/// still frame: one decoder at a time, never two copies of one clip. The
+/// hovered card is under the cursor or the focus frame, so it is in view by
+/// definition — the large card's scroll position does not stop it.
+pub fn preview_place(page_watched: bool, card_hovered: bool, hero_in_view: bool) -> PreviewPlace {
+    if !page_watched {
+        PreviewPlace::Nowhere
+    } else if card_hovered {
+        PreviewPlace::Tile
+    } else if hero_in_view {
+        PreviewPlace::Hero
+    } else {
+        PreviewPlace::Nowhere
+    }
+}
+
 /// Internal key of the «★ Favorites» chip (the other chips are group names).
 pub const SV_GROUP_FAV: &str = "\u{0}favs";
 /// For this long the preview freezes while the movie is shown full screen
@@ -519,10 +550,30 @@ pub fn source_text(item: &Value, meta: &MetaMap) -> String {
     }
 }
 
-/// Groups the movies actually have (in order of appearance).
+/// Whether the movie is one of Valve's built-in ones (not bought, not the
+/// person's own).
+fn is_builtin_movie(item: &Value) -> bool {
+    s(item, "origin") == session_splash::ORIGIN_BUILTIN
+        || item.get("builtin").and_then(Value::as_bool) == Some(true)
+}
+
+/// Showcase order as indices into `items`: what the person bought in the
+/// Points Shop, got with a game and added themselves comes first, Valve's
+/// built-in clips after them — they are on every machine, the person's own
+/// ones are what they came for. Stable: inside each part the scan order
+/// stays. The scan order itself is untouched — the default choice and the
+/// rotation keep reading it.
+pub fn showcase_order(items: &[Value]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by_key(|i| is_builtin_movie(&items[*i]));
+    order
+}
+
+/// Groups the movies actually have, in showcase order ([`showcase_order`]):
+/// the chips of bought and own clips before «Built into Steam».
 pub fn group_keys(items: &[Value], meta: &MetaMap) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
-    for it in items {
+    for it in showcase_order(items).into_iter().map(|i| &items[i]) {
         let k = badge_text(it, meta);
         if !k.is_empty() && !keys.contains(&k) {
             keys.push(k);
@@ -644,7 +695,22 @@ pub fn sv_matches(item: &Value, needle: &str, key: &str, favs: &[String], meta: 
     hay.contains(needle)
 }
 
-/// Movies selected by search and filter (in the order of the source list).
+/// Indices of the movies selected by search and filter, in showcase order
+/// ([`showcase_order`]).
+pub fn sv_shown_indices(
+    items: &[Value],
+    needle: &str,
+    key: &str,
+    favs: &[String],
+    meta: &MetaMap,
+) -> Vec<usize> {
+    showcase_order(items)
+        .into_iter()
+        .filter(|i| sv_matches(&items[*i], needle, key, favs, meta))
+        .collect()
+}
+
+/// Movies selected by search and filter, in showcase order.
 pub fn sv_shown<'a>(
     items: &'a [Value],
     needle: &str,
@@ -652,9 +718,9 @@ pub fn sv_shown<'a>(
     favs: &[String],
     meta: &MetaMap,
 ) -> Vec<&'a Value> {
-    items
-        .iter()
-        .filter(|it| sv_matches(it, needle, key, favs, meta))
+    sv_shown_indices(items, needle, key, favs, meta)
+        .into_iter()
+        .map(|i| &items[i])
         .collect()
 }
 
@@ -2194,6 +2260,21 @@ fn url_quote(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_plays_in_the_hovered_card_else_in_the_large_one() {
+        use PreviewPlace::*;
+        // Nobody looks — nothing plays, wherever the cursor is.
+        assert_eq!(preview_place(false, true, true), Nowhere);
+        assert_eq!(preview_place(false, false, true), Nowhere);
+        // A hovered/focused card plays in itself, even with the large card
+        // scrolled away.
+        assert_eq!(preview_place(true, true, true), Tile);
+        assert_eq!(preview_place(true, true, false), Tile);
+        // No hover — the chosen clip in the large card, if it is in view.
+        assert_eq!(preview_place(true, false, true), Hero);
+        assert_eq!(preview_place(true, false, false), Nowhere);
+    }
 
     fn movie(path: &str, title: &str, game: &str, origin: &str, appid: i64) -> Value {
         serde_json::json!({
