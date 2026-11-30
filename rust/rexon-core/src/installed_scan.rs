@@ -2273,8 +2273,14 @@ fn mk_item(
     // environment takes the home one, and the section shows one card — this
     // one. Say so, otherwise the system copy seems to have vanished, and
     // «Remove» would look like removing the add-on altogether.
+    // The note is ours: it goes into the card's facts, not into the theme's
+    // own description (the translator's input, `ThemeItem::facts`).
+    let mut facts = Vec::new();
     let badge = if shadows_system_copy(env.fs, t, base_dir, name) {
-        description = join_sentences(&tr(OVER_SYSTEM_COPY_NOTE), &description);
+        facts.push(crate::models::ItemFact::new(
+            String::new(),
+            tr(OVER_SYSTEM_COPY_NOTE),
+        ));
         if active {
             badge
         } else {
@@ -2295,6 +2301,7 @@ fn mk_item(
         preview_big,
         local_kind: active_kind(active),
         source_name,
+        facts,
         ..Default::default()
     }
 }
@@ -2302,7 +2309,7 @@ fn mk_item(
 /// Badge of a home copy that hides a system one of the same name ([`mk_item`]).
 pub const OVER_SYSTEM_COPY_LABEL: &str = n_("🏠 Over the system copy");
 
-/// Description line of such a copy: which one works and what «Remove» does.
+/// Fact line of such a copy: which one works and what «Remove» does.
 pub const OVER_SYSTEM_COPY_NOTE: &str = n_(
     "Your copy in the home folder is used instead of the system copy of the same name. \
     Removing it brings the system copy back.",
@@ -2316,15 +2323,6 @@ fn shadows_system_copy(fs: &FsSnapshot, t: &ScanType, base_dir: &str, name: &str
         && !t.sys_dir.is_empty()
         && t.sys_dir != t.user_dir
         && fs.scandir(&t.sys_dir).iter().any(|n| n == name)
-}
-
-/// `first` then `rest` as one paragraph (either may be empty).
-fn join_sentences(first: &str, rest: &str) -> String {
-    match (first.is_empty(), rest.trim().is_empty()) {
-        (_, true) => first.to_string(),
-        (true, false) => rest.to_string(),
-        _ => format!("{first} {}", rest.trim()),
-    }
 }
 
 // The signature mirrors the kwargs of Python `_mk_local_item` 1-to-1 (see parity).
@@ -5365,15 +5363,17 @@ mod tests {
             items[2].preview_local,
             format!("{h}/.conky/Gotham/Gotham.jpg")
         );
-        let d = &items[2].description;
-        assert!(
-            d.contains(
-                "<a href=\"http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419\">"
-            ),
-            "{d}"
+        // Our labels are facts, out of the description (the translator's input).
+        let f = &items[2].facts;
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert!(f[0].link, "{f:?}");
+        assert_eq!(
+            f[0].value,
+            "http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419"
         );
-        assert!(d.contains("psyjunta &lt;3"), "{d}");
-        assert!(items[1].description.is_empty());
+        assert_eq!(f[1].value, "psyjunta <3");
+        assert!(items[2].description.is_empty());
+        assert!(items[1].facts.is_empty());
     }
 
     /// Sound themes are visible in «Downloaded» and «Active»; an archive wrapper
@@ -5838,8 +5838,8 @@ mod tests {
             "{}",
             items[0].author
         );
-        assert!(items[0].description.starts_with(&tr(OVER_SYSTEM_COPY_NOTE)));
-        // Enabled: the badge says «enabled», the note stays in the description.
+        assert_eq!(items[0].facts[0].value, tr(OVER_SYSTEM_COPY_NOTE));
+        // Enabled: the badge says «enabled», the note stays in the facts.
         let active = HashMap::from([("cinnamonext".to_string(), id.to_string())]);
         let roots: Vec<String> = types
             .iter()
@@ -5862,7 +5862,7 @@ mod tests {
         let items = scan_section(&env, &types, &active);
         assert_eq!(items.len(), 1, "{items:?}");
         assert_eq!(items[0].local_kind.as_deref(), Some("active"));
-        assert!(items[0].description.starts_with(&tr(OVER_SYSTEM_COPY_NOTE)));
+        assert_eq!(items[0].facts[0].value, tr(OVER_SYSTEM_COPY_NOTE));
         let _ = std::fs::remove_dir_all(&base);
     }
 

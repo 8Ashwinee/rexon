@@ -1292,6 +1292,12 @@ msgid "Couldn't save a copy of the panel, so nothing was changed: %1"
 msgstr "Не удалось сохранить копию панели, поэтому ничего не изменено: %1"
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr "Не удалось запомнить текущее меню (файл %1 не записан), поэтому ничего не изменено: «Вернуть прежнее меню» было бы не к чему возвращать."
+
+#: rust/rexon-core/src/app_menu.rs
 msgid "Couldn't change the application menu: %1"
 msgstr "Не удалось сменить меню приложений: %1"
 
@@ -1307,6 +1313,10 @@ msgstr "Оно появится при следующем входе в %1."
 msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
 msgstr "Возвращать нечего: Rexon не менял меню этого рабочего стола."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "✅ Every panel has its previous menu back."
+msgstr "✅ На каждую панель вернулось её прежнее меню."
 
 #: rust/rexon-core/src/app_menu.rs
 msgid "✅ The previous menu is back: “%1”."
@@ -3476,7 +3486,9 @@ msgstr "база пакетов занята другой установкой"
 msgid ""
 "the list of packages on this computer is out of date (the servers already "
 "have newer versions)"
-msgstr "список пакетов на этом компьютере устарел (на серверах уже лежат более новые версии)"
+msgstr ""
+"список пакетов на этом компьютере устарел (на серверах уже лежат более новые "
+"версии)"
 
 #: rust/rexon-core/src/aur_install.rs
 msgid "there isn't enough free disk space"
@@ -3570,7 +3582,9 @@ msgstr "Дождитесь конца другой установки и наж�
 #: rust/rexon-core/src/aur_install.rs
 msgid ""
 "Update the system with your distribution's update tool, then press “Retry”."
-msgstr "Обновите систему средством обновления вашего дистрибутива, затем нажмите «Повторить»."
+msgstr ""
+"Обновите систему средством обновления вашего дистрибутива, затем нажмите "
+"«Повторить»."
 
 #: rust/rexon-core/src/aur_install.rs
 msgid "Free up some disk space and press “Retry”."
@@ -6933,6 +6947,12 @@ msgstr "запускает программы: %1"
 msgid "runs a command it puts together while working (see the details)"
 msgstr "запускает команду, которую собирает во время работы (см. подробности)"
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr "выполняет код, собранный на ходу: что именно, заранее не узнать"
+
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
 #: rust/rexon-core/src/conky_safety.rs
 msgid "writes files %1"
@@ -7245,12 +7265,12 @@ msgstr ""
 "будет вернуть."
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
-msgstr "Источник: %1"
+msgid "Source"
+msgstr "Источник"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
-msgstr "Авторы: %1"
+msgid "Credits"
+msgstr "Авторы"
 
 #: rust/rexon-core/src/conky_sets.rs
 msgid "wallpaper only"
@@ -9310,9 +9330,9 @@ msgid ""
 "%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press "
 "“%2” in Color Schemes after applying: they take the colours of this look"
 msgstr ""
-"у %1 нет своей темы оболочки. Если вы пользуетесь Noctalia или "
-"Dux Shell, после применения нажмите «%2» в разделе «Цветовые схемы» "
-"— они возьмут цвета этого оформления"
+"у %1 нет своей темы оболочки. Если вы пользуетесь Noctalia или Dux Shell, "
+"после применения нажмите «%2» в разделе «Цветовые схемы» — они возьмут цвета "
+"этого оформления"
 
 #: rust/rexon-core/src/distro_looks.rs rust/rexon-core/src/themes.rs
 msgid ""
@@ -13932,7 +13952,8 @@ msgid ""
 "is out of date, and the servers already have newer versions of them.\n"
 "Nothing was changed. To continue, the system has to be updated first."
 msgstr ""
-"Не удалось скачать пакеты: список пакетов на этом компьютере устарел, а на серверах уже лежат их более новые версии.\n"
+"Не удалось скачать пакеты: список пакетов на этом компьютере устарел, а на "
+"серверах уже лежат их более новые версии.\n"
 "Ничего не изменено. Чтобы продолжить, сначала нужно обновить систему."
 
 #: rust/rexon-core/src/pkg_recovery.rs
@@ -13941,7 +13962,8 @@ msgid ""
 "may be out of date.\n"
 "Nothing was changed. Updating the system may bring the package."
 msgstr ""
-"Пакет не найден в списке пакетов на этом компьютере. Возможно, список устарел.\n"
+"Пакет не найден в списке пакетов на этом компьютере. Возможно, список "
+"устарел.\n"
 "Ничего не изменено. После обновления системы пакет может появиться."
 
 #: rust/rexon-core/src/pkg_recovery.rs
@@ -13949,14 +13971,20 @@ msgid ""
 "Rexon can update the whole system now (all installed programs get their "
 "latest versions — this can take a while) and then continue the installation "
 "by itself. You'll only need to enter your password."
-msgstr "Rexon может сейчас обновить всю систему (все установленные программы получат свежие версии — это может занять время) и сам продолжит установку. От вас нужен только пароль."
+msgstr ""
+"Rexon может сейчас обновить всю систему (все установленные программы получат "
+"свежие версии — это может занять время) и сам продолжит установку. От вас "
+"нужен только пароль."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "The servers still don't have the files after the update. Rexon can refresh "
 "the list of servers with your distribution's own tool, update the system "
 "once more and continue the installation."
-msgstr "После обновления нужных файлов на серверах всё ещё нет. Rexon может обновить список серверов штатным средством вашего дистрибутива, ещё раз обновить систему и продолжить установку."
+msgstr ""
+"После обновления нужных файлов на серверах всё ещё нет. Rexon может обновить "
+"список серверов штатным средством вашего дистрибутива, ещё раз обновить "
+"систему и продолжить установку."
 
 #. TRANSLATORS: button; updates the system, then retries the installation.
 #: rust/rexon-core/src/pkg_recovery.rs
@@ -13995,25 +14023,35 @@ msgid ""
 "parts of %1 that don't fit together, and the computer might not start "
 "properly. Wait a day or two until your distribution publishes the rest, then "
 "try again."
-msgstr "Rexon не стал обновлять систему: доступное сейчас обновление поставило бы несовместимые между собой части %1, и компьютер мог бы не запуститься как следует. Подождите день-два, пока дистрибутив выложит остальное, и попробуйте снова."
+msgstr ""
+"Rexon не стал обновлять систему: доступное сейчас обновление поставило бы "
+"несовместимые между собой части %1, и компьютер мог бы не запуститься как "
+"следует. Подождите день-два, пока дистрибутив выложит остальное, и "
+"попробуйте снова."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "The system wasn't updated: the administrator password wasn't confirmed. Try "
 "again and enter the password in the window that opens."
-msgstr "Система не обновлена: пароль администратора не подтверждён. Попробуйте ещё раз и введите пароль в открывшемся окне."
+msgstr ""
+"Система не обновлена: пароль администратора не подтверждён. Попробуйте ещё "
+"раз и введите пароль в открывшемся окне."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "Rexon can't update this system by itself. Update it with your distribution's "
 "update tool, then try again."
-msgstr "Rexon не умеет сам обновлять эту систему. Обновите её средством обновления вашего дистрибутива и попробуйте снова."
+msgstr ""
+"Rexon не умеет сам обновлять эту систему. Обновите её средством обновления "
+"вашего дистрибутива и попробуйте снова."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "The servers still don't have the files Rexon needs. This usually fixes "
 "itself within a few hours, when the servers catch up. Try again later."
-msgstr "На серверах всё ещё нет нужных Rexon файлов. Обычно это проходит само за несколько часов, когда серверы догонят. Попробуйте позже."
+msgstr ""
+"На серверах всё ещё нет нужных Rexon файлов. Обычно это проходит само за "
+"несколько часов, когда серверы догонят. Попробуйте позже."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid "There is no tool for refreshing the list of servers on this computer."
@@ -14023,25 +14061,33 @@ msgstr "На этом компьютере нет средства для обн
 msgid ""
 "The package database is busy with another installation (perhaps a background "
 "update). Wait until it finishes and try again."
-msgstr "База пакетов занята другой установкой (возможно, фоновым обновлением). Дождитесь её окончания и попробуйте снова."
+msgstr ""
+"База пакетов занята другой установкой (возможно, фоновым обновлением). "
+"Дождитесь её окончания и попробуйте снова."
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "the list of packages on this computer is out of date — update the system, "
 "then try again"
-msgstr "список пакетов на этом компьютере устарел — обновите систему и попробуйте снова"
+msgstr ""
+"список пакетов на этом компьютере устарел — обновите систему и попробуйте "
+"снова"
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "the package isn't in the list of packages on this computer — the list may be "
 "out of date, update the system and try again"
-msgstr "пакета нет в списке пакетов на этом компьютере — возможно, список устарел; обновите систему и попробуйте снова"
+msgstr ""
+"пакета нет в списке пакетов на этом компьютере — возможно, список устарел; "
+"обновите систему и попробуйте снова"
 
 #: rust/rexon-core/src/pkg_recovery.rs
 msgid ""
 "the package servers didn't respond — check the internet connection and try "
 "again"
-msgstr "серверы пакетов не ответили — проверьте подключение к интернету и попробуйте снова"
+msgstr ""
+"серверы пакетов не ответили — проверьте подключение к интернету и попробуйте "
+"снова"
 
 #: rust/rexon-core/src/plasma_login.rs
 msgid "Plasma Login Manager's helper couldn't make the change."
@@ -16088,9 +16134,8 @@ msgid ""
 "You have both hyprland.lua and hyprland.conf. Each time Dux Shell starts, it "
 "moves hyprland.conf (and the files in hypr/dms) into the .dms-backups folder."
 msgstr ""
-"У вас есть и hyprland.lua, и hyprland.conf. При каждом запуске "
-"Dux Shell переносит hyprland.conf (и файлы из hypr/dms) в папку .dms-"
-"backups."
+"У вас есть и hyprland.lua, и hyprland.conf. При каждом запуске Dux Shell "
+"переносит hyprland.conf (и файлы из hypr/dms) в папку .dms-backups."
 
 #. TRANSLATORS: %1 is a desktop shell, %2 a compositor.
 #: rust/rexon-core/src/qt_desktops.rs
@@ -20212,7 +20257,7 @@ msgstr "Показано %1 из %2"
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr "Метки: %1"
 
@@ -23279,8 +23324,8 @@ msgid ""
 "Dux Shell has not saved its colors to a file: it needs the matugen package "
 "for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"Dux Shell не сохранил свои цвета в файл: для этого ему нужен пакет "
-"matugen. Установите matugen и один раз смените тему в оболочке."
+"Dux Shell не сохранил свои цвета в файл: для этого ему нужен пакет matugen. "
+"Установите matugen и один раз смените тему в оболочке."
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
 #: rust/rexon-core/src/shell_palette.rs
@@ -23403,8 +23448,7 @@ msgstr ""
 #: rust/rexon-core/src/shell_palette.rs
 msgid ""
 "No running desktop shell (Noctalia, Dux Shell) was found in this session."
-msgstr ""
-"В этом сеансе не найдено запущенной оболочки (Noctalia, Dux Shell)."
+msgstr "В этом сеансе не найдено запущенной оболочки (Noctalia, Dux Shell)."
 
 #. TRANSLATORS: %1 is the name of a color scheme.
 #: rust/rexon-core/src/shell_palette.rs
@@ -27930,6 +27974,13 @@ msgstr "набор значков «%1»"
 msgid "the cursor “%1”"
 msgstr "курсор «%1»"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr "%1 — загружается в домашнюю папку; если загрузка не удастся — пакет %2 из AUR (собирается из исходников сообщества)"
+
 #. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 msgid "%1 — downloaded into your home folder"
@@ -27974,6 +28025,17 @@ msgid ""
 msgstr ""
 "сборщик пакетов AUR — пакет %1 из репозиториев вашей системы (нужен, чтобы "
 "собрать части ниже)"
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
+msgstr "Чтобы тема «%1» работала полностью, Rexon установит и то, на что она рассчитана. Это загружается в домашнюю папку; если загрузка не удастся, Rexon соберёт тот же набор из AUR — это пакеты сообщества, ваш дистрибутив их не проверяет; сборка может занять несколько минут и попросит пароль администратора. Установить всё? Если отменить, тема не установится."
 
 #. TRANSLATORS: %1 the theme name. The parts are listed below the text.
 #: rust/rexon-core/src/themes.rs
@@ -28988,16 +29050,20 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr "Принадлежит автору — см. страницу на wallhaven.cc"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
-msgstr "Категория: %1"
+msgid "Category"
+msgstr "Категория"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
-msgstr "Первоисточник: %1"
+msgid "Tags"
+msgstr "Метки"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
-msgstr "Страница на Wallhaven: %1"
+msgid "Original source"
+msgstr "Первоисточник"
+
+#: rust/rexon-core/src/wallhaven.rs
+msgid "Page on Wallhaven"
+msgstr "Страница на Wallhaven"
 
 #: rust/rexon-core/src/wallhaven.rs
 msgid "Favorites and views on wallhaven.cc"
@@ -31729,6 +31795,10 @@ msgid "(current)"
 msgstr "(сейчас)"
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml
+msgid "Large view: %1"
+msgstr "Крупный просмотр: %1"
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
 msgid "Exit full screen (F)"
 msgstr "Выйти из полноэкранного режима (F)"
 
@@ -32195,40 +32265,6 @@ msgstr ""
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "Размер рамки окна:"
-
-#: rust/rexon-core/src/app_menu.rs
-msgid ""
-"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
-"was changed: “Restore previous menu” would have nothing to go back to."
-msgstr "Не удалось запомнить текущее меню (файл %1 не записан), поэтому ничего не изменено: «Вернуть прежнее меню» было бы не к чему возвращать."
-
-#: rust/rexon-core/src/app_menu.rs
-msgid "✅ Every panel has its previous menu back."
-msgstr "✅ На каждую панель вернулось её прежнее меню."
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"runs code it puts together while working: what exactly cannot be known in "
-"advance"
-msgstr "выполняет код, собранный на ходу: что именно, заранее не узнать"
-
-#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"%1 — downloaded into your home folder; if the download fails, package %2 "
-"from the AUR (built from community sources)"
-msgstr "%1 — загружается в домашнюю папку; если загрузка не удастся — пакет %2 из AUR (собирается из исходников сообщества)"
-
-#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"For the theme “%1” to work fully, Rexon also has to install what it is made "
-"for. It is downloaded into your home folder; if a download fails, Rexon "
-"builds the same set from the AUR instead — packages made by the community, "
-"not checked by your distribution, which may take a few minutes and asks for "
-"the administrator password. Install everything? If you cancel, the theme "
-"isn't installed."
-msgstr "Чтобы тема «%1» работала полностью, Rexon установит и то, на что она рассчитана. Это загружается в домашнюю папку; если загрузка не удастся, Rexon соберёт тот же набор из AUR — это пакеты сообщества, ваш дистрибутив их не проверяет; сборка может занять несколько минут и попросит пароль администратора. Установить всё? Если отменить, тема не установится."
 
 #~ msgid ""
 #~ "This theme was made in Conky Studio, a visual editor for Conky widgets. "

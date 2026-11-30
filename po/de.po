@@ -1360,6 +1360,12 @@ msgstr ""
 "gespeichert werden, daher wurde nichts geändert: %1"
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
 #, fuzzy
 #| msgid "Couldn't change the login screen: %1"
 msgid "Couldn't change the application menu: %1"
@@ -1383,6 +1389,12 @@ msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
 msgstr ""
 "Nichts zurückzuholen: Rexon hat für diesen Bereich keine gesicherte Kopie."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "Ein Set „%1“ gibt es nicht"
 
 #: rust/rexon-core/src/app_menu.rs
 #, fuzzy
@@ -7210,6 +7222,12 @@ msgstr "Programm installieren"
 msgid "runs a command it puts together while working (see the details)"
 msgstr ""
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr ""
+
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
 #: rust/rexon-core/src/conky_safety.rs
 #, fuzzy
@@ -7565,11 +7583,15 @@ msgstr ""
 "Papierkorb – Sie können ihn von dort zurückholen."
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
+#, fuzzy
+#| msgid "Source: %1"
+msgid "Source"
 msgstr "Quelle: %1"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
+#, fuzzy
+#| msgid "Credits: %1"
+msgid "Credits"
 msgstr "Autoren: %1"
 
 #: rust/rexon-core/src/conky_sets.rs
@@ -16843,8 +16865,8 @@ msgid ""
 "moves hyprland.conf (and the files in hypr/dms) into the .dms-backups folder."
 msgstr ""
 "Sie haben sowohl hyprland.lua als auch hyprland.conf. Bei jedem Start "
-"verschiebt Dux Shell hyprland.conf (und die Dateien in hypr/dms) in "
-"den Ordner .dms-backups."
+"verschiebt Dux Shell hyprland.conf (und die Dateien in hypr/dms) in den "
+"Ordner .dms-backups."
 
 #. TRANSLATORS: %1 is a desktop shell, %2 a compositor.
 #: rust/rexon-core/src/qt_desktops.rs
@@ -21036,7 +21058,7 @@ msgstr "%1 von %2 angezeigt"
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr "Tags: %1"
 
@@ -24227,9 +24249,9 @@ msgid ""
 "Dux Shell has not saved its colors to a file: it needs the matugen package "
 "for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"Dux Shell hat seine Farben nicht in eine Datei gespeichert: Dafür "
-"braucht es das Paket matugen. Installieren Sie matugen und wechseln Sie "
-"einmal das Design in der Shell."
+"Dux Shell hat seine Farben nicht in eine Datei gespeichert: Dafür braucht es "
+"das Paket matugen. Installieren Sie matugen und wechseln Sie einmal das "
+"Design in der Shell."
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
 #: rust/rexon-core/src/shell_palette.rs
@@ -24357,8 +24379,7 @@ msgstr ""
 msgid ""
 "No running desktop shell (Noctalia, Dux Shell) was found in this session."
 msgstr ""
-"In dieser Sitzung wurde keine laufende Shell (Noctalia, Dux Shell) "
-"gefunden."
+"In dieser Sitzung wurde keine laufende Shell (Noctalia, Dux Shell) gefunden."
 
 #. TRANSLATORS: %1 is the name of a color scheme.
 #: rust/rexon-core/src/shell_palette.rs
@@ -29137,6 +29158,15 @@ msgstr "Symbolset „%1“"
 msgid "the cursor “%1”"
 msgstr "Mauszeiger „%1“"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "%1 (package %2 from the AUR)"
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr "%1 (Paket %2 aus dem AUR)"
+
 #. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
@@ -29183,6 +29213,17 @@ msgstr ""
 msgid ""
 "the AUR package builder — package %1 from your system's repositories (needed "
 "to build the parts below)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
 msgstr ""
 
 #. TRANSLATORS: %1 the theme name. The parts are listed below the text.
@@ -30281,15 +30322,28 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr "Gehört dem Urheber – siehe die Seite auf wallhaven.cc"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
+#, fuzzy
+#| msgid "Category: %1"
+msgid "Category"
 msgstr "Kategorie: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
+#, fuzzy
+#| msgctxt "Razer Axon"
+#| msgid "Tags"
+msgid "Tags"
+msgstr "Tags"
+
+#: rust/rexon-core/src/wallhaven.rs
+#, fuzzy
+#| msgid "Original source: %1"
+msgid "Original source"
 msgstr "Originalquelle: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
+#, fuzzy
+#| msgid "Page on Wallhaven: %1"
+msgid "Page on Wallhaven"
 msgstr "Seite auf Wallhaven: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
@@ -33141,6 +33195,12 @@ msgid "(current)"
 msgstr "(aktuell)"
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml
+#, fuzzy
+#| msgid "Preview:"
+msgid "Large view: %1"
+msgstr "Anhören:"
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
 msgid "Exit full screen (F)"
 msgstr "Vollbild beenden (F)"
 
@@ -33634,44 +33694,6 @@ msgstr ""
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "Größe der Fensterumrandung:"
-
-#: rust/rexon-core/src/app_menu.rs
-msgid ""
-"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
-"was changed: “Restore previous menu” would have nothing to go back to."
-msgstr ""
-
-#: rust/rexon-core/src/app_menu.rs
-#, fuzzy
-#| msgid "There's no set “%1”"
-msgid "✅ Every panel has its previous menu back."
-msgstr "Ein Set „%1“ gibt es nicht"
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"runs code it puts together while working: what exactly cannot be known in "
-"advance"
-msgstr ""
-
-#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
-#: rust/rexon-core/src/themes.rs
-#, fuzzy
-#| msgid "%1 (package %2 from the AUR)"
-msgid ""
-"%1 — downloaded into your home folder; if the download fails, package %2 "
-"from the AUR (built from community sources)"
-msgstr "%1 (Paket %2 aus dem AUR)"
-
-#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"For the theme “%1” to work fully, Rexon also has to install what it is made "
-"for. It is downloaded into your home folder; if a download fails, Rexon "
-"builds the same set from the AUR instead — packages made by the community, "
-"not checked by your distribution, which may take a few minutes and asks for "
-"the administrator password. Install everything? If you cancel, the theme "
-"isn't installed."
-msgstr ""
 
 #, fuzzy
 #~| msgid ""

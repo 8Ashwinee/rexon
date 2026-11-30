@@ -464,6 +464,11 @@ pub mod qobject {
                     READ = detail_preview, NOTIFY = detail_frame_changed)]
         #[qproperty(QString, detail_preview_text, cxx_name = "detailPreviewText",
                     READ = detail_preview_text, NOTIFY = detail_frame_changed)]
+        // The frame is the tile's picture standing in for the card's own one that
+        // is still on its way (`appearance_page::frame_is_stand_in`): the page
+        // fits it to the frame instead of showing a small picture at its size.
+        #[qproperty(bool, detail_preview_stand_in, cxx_name = "detailPreviewStandIn",
+                    READ = detail_preview_stand_in, NOTIFY = detail_frame_changed)]
         #[qproperty(QString, detail_item_id, cxx_name = "detailItemId",
                     READ = detail_item_id, NOTIFY = detail_changed)]
         // ── Screenshot gallery ──────────────────────────────────────────
@@ -545,9 +550,11 @@ pub mod qobject {
         // Where the opened item comes from: `store` | `local` | `aur`.
         #[qproperty(QString, detail_source, cxx_name = "detailSource",
                     READ = detail_source, NOTIFY = detail_changed)]
-        // Package information: [{label, value, html, warn}].
-        #[qproperty(QList_QVariant, aur_facts, cxx_name = "aurFacts",
-                    READ = aur_facts, NOTIFY = detail_changed)]
+        // The card's facts: [{label, value, html, warn}] — the AUR passport, or
+        // the item's own lines (`ThemeItem::facts`: Wallhaven category and
+        // tags, a Spices caveat). Ours, never translated.
+        #[qproperty(QList_QVariant, detail_facts, cxx_name = "detailFacts",
+                    READ = detail_facts, NOTIFY = detail_changed)]
         // The package page was not given — the comments are only on the site.
         #[qproperty(bool, comments_blocked, cxx_name = "commentsBlocked",
                     READ = comments_blocked, NOTIFY = comments_changed)]
@@ -1123,6 +1130,8 @@ pub mod qobject {
         fn detail_preview(self: &AppearanceModel) -> QString;
         #[cxx_name = "detailPreviewText"]
         fn detail_preview_text(self: &AppearanceModel) -> QString;
+        #[cxx_name = "detailPreviewStandIn"]
+        fn detail_preview_stand_in(self: &AppearanceModel) -> bool;
         #[cxx_name = "detailItemId"]
         fn detail_item_id(self: &AppearanceModel) -> QString;
         #[cxx_name = "galleryCounter"]
@@ -1167,8 +1176,8 @@ pub mod qobject {
         fn install_percent(self: &AppearanceModel) -> i32;
         #[cxx_name = "detailSource"]
         fn detail_source(self: &AppearanceModel) -> QString;
-        #[cxx_name = "aurFacts"]
-        fn aur_facts(self: &AppearanceModel) -> QList_QVariant;
+        #[cxx_name = "detailFacts"]
+        fn detail_facts(self: &AppearanceModel) -> QList_QVariant;
         #[cxx_name = "commentsBlocked"]
         fn comments_blocked(self: &AppearanceModel) -> bool;
         #[cxx_name = "commentsBlockedText"]
@@ -2212,7 +2221,8 @@ impl Card {
     fn gallery_urls(&self) -> Vec<String> {
         match self {
             Card::Theme(it) => ap::gallery_urls(&it.preview_urls, &it.preview_url),
-            // An AUR package has no carousel at all: one OpenGraph card.
+            // An AUR package's frames come with its card (`load_aur_detail`): a
+            // wallpaper set's gallery is resolved from its repository there.
             Card::Aur(_) => Vec::new(),
         }
     }
@@ -5433,6 +5443,9 @@ impl qobject::AppearanceModel {
         let Some(item) = me.detail.as_ref() else {
             return QString::default();
         };
+        if !ap::description_block_shown(item) {
+            return QString::default();
+        }
         let was_translated = !item.description_translated.is_empty();
         let accent = ui_base::active_skin_colors()
             .get("accent")
@@ -5724,6 +5737,11 @@ impl qobject::AppearanceModel {
         QString::from(&self.rust().detail_frame_text)
     }
 
+    fn detail_preview_stand_in(&self) -> bool {
+        let me = self.rust();
+        ap::frame_is_stand_in(&me.detail_frame, &me.gallery_loaded, me.gallery_finished)
+    }
+
     fn detail_item_id(&self) -> QString {
         match self.rust().detail.as_ref() {
             Some(it) => QString::from(&it.id),
@@ -5939,7 +5957,9 @@ impl qobject::AppearanceModel {
             let aur_icon = me
                 .aur_detail
                 .as_ref()
-                .filter(|d| rexon_core::aur::detail_image_sources(&d.pkg.upstream_url).is_empty())
+                .filter(|d| {
+                    rexon_core::aur::detail_picture_sources(&d.pkg, &d.pkg.upstream_url).is_empty()
+                })
                 .map(|d| d.pkg.icon().to_string());
             // A local theme does not go to the store for a picture: if there is no
             // file on disk, there will be no preview at all, and there is no reason to
@@ -6201,6 +6221,10 @@ impl qobject::AppearanceModel {
                 return;
             };
             if source.is_some_and(|s| s != open.description) {
+                rexon_core::log_info!(
+                    "translate",
+                    "description of {id}: the answer is for another text, dropped"
+                );
                 return;
             }
             if let Some(pending) = pending {
@@ -8681,9 +8705,16 @@ impl qobject::AppearanceModel {
         QString::from(source)
     }
 
-    fn aur_facts(&self) -> QList<QVariant> {
+    fn detail_facts(&self) -> QList<QVariant> {
         let mut out = QList::<QVariant>::default();
-        let Some(d) = self.rust().aur_detail.as_ref() else {
+        let me = self.rust();
+        let Some(d) = me.aur_detail.as_ref() else {
+            // A store or local item: its own fact lines, if any.
+            if let Some(item) = me.detail.as_ref() {
+                for f in &item.facts {
+                    out.append(fact_row(f));
+                }
+            }
             return out;
         };
         // Before the RPC answer — what is known from the tile; if there will be no
@@ -8708,24 +8739,7 @@ impl qobject::AppearanceModel {
             ])));
         }
         for f in rexon_core::aur::info_facts(&info, &d.comaintainers) {
-            let html = if f.link {
-                let url = rexon_core::translator::html_escape(&f.value);
-                // The link colour is in the text itself: the style sheet does not paint a
-                // fragment inside a label (like the translation toggle).
-                let accent = ui_base::active_skin_colors()
-                    .get("accent")
-                    .cloned()
-                    .unwrap_or_default();
-                format!("<a href=\"{url}\" style=\"color:{accent};text-decoration:none\">{url}</a>")
-            } else {
-                String::new()
-            };
-            out.append(QVariant::from(&vmap(vec![
-                ("label", qstr(&f.label)),
-                ("value", qstr(&f.value)),
-                ("html", qstr(&html)),
-                ("warn", QVariant::from(&f.warn)),
-            ])));
+            out.append(fact_row(&f));
         }
         out
     }
@@ -8990,4 +9004,26 @@ fn spawn_detached(argv: &[String]) -> Result<std::process::Child, String> {
         .process_group(0)
         .spawn()
         .map_err(|e| rexon_core::i18n::trf("Couldn't start %1: %2", &[&program, &e]))
+}
+
+/// One row of the card's facts block for the page: `{label, value, html, warn}`.
+fn fact_row(f: &rexon_core::models::ItemFact) -> QVariant {
+    let html = if f.link {
+        let url = rexon_core::translator::html_escape(&f.value);
+        // The link colour is in the text itself: the style sheet does not paint a
+        // fragment inside a label (like the translation toggle).
+        let accent = ui_base::active_skin_colors()
+            .get("accent")
+            .cloned()
+            .unwrap_or_default();
+        format!("<a href=\"{url}\" style=\"color:{accent};text-decoration:none\">{url}</a>")
+    } else {
+        String::new()
+    };
+    QVariant::from(&vmap(vec![
+        ("label", qstr(&f.label)),
+        ("value", qstr(&f.value)),
+        ("html", qstr(&html)),
+        ("warn", QVariant::from(&f.warn)),
+    ]))
 }

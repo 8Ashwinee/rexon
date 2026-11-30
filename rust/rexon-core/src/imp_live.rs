@@ -806,6 +806,8 @@ fn download_realesrgan_impl() -> Option<String> {
                 }
             }
         }
+        // The whole body arrived: the file goes in place under its name.
+        net.commit_file();
         net.close_file();
         net.close();
         true

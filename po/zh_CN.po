@@ -1249,6 +1249,12 @@ msgid "Couldn't save a copy of the panel, so nothing was changed: %1"
 msgstr "无法保存 LXQt 桌面设置的备份副本，因此未做任何更改：%1"
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
 #, fuzzy
 #| msgid "Couldn't change the login screen: %1"
 msgid "Couldn't change the application menu: %1"
@@ -1271,6 +1277,12 @@ msgstr "下次登录 GNOME 时生效"
 msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
 msgstr "无需还原：Rexon 没有此部分的已保存副本。"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "没有组合“%1”"
 
 #: rust/rexon-core/src/app_menu.rs
 #, fuzzy
@@ -6634,6 +6646,12 @@ msgstr ""
 msgid "runs a command it puts together while working (see the details)"
 msgstr ""
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr ""
+
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
 #: rust/rexon-core/src/conky_safety.rs
 #, fuzzy
@@ -6945,11 +6963,15 @@ msgstr ""
 "小部件“%1”正在运行。停止并移除它？文件夹将移至回收站——你可以从那里恢复。"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
+#, fuzzy
+#| msgid "Source: %1"
+msgid "Source"
 msgstr "来源：%1"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
+#, fuzzy
+#| msgid "Credits: %1"
+msgid "Credits"
 msgstr "作者：%1"
 
 #: rust/rexon-core/src/conky_sets.rs
@@ -8897,8 +8919,8 @@ msgid ""
 "%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press "
 "“%2” in Color Schemes after applying: they take the colours of this look"
 msgstr ""
-"%1 没有自己的外壳主题。如果你使用 Noctalia 或 Dux Shell，请在应用后于"
-"“配色方案”中点击“%2”：它们会采用此外观的颜色"
+"%1 没有自己的外壳主题。如果你使用 Noctalia 或 Dux Shell，请在应用后于“配色方"
+"案”中点击“%2”：它们会采用此外观的颜色"
 
 #: rust/rexon-core/src/distro_looks.rs rust/rexon-core/src/themes.rs
 msgid ""
@@ -19451,7 +19473,7 @@ msgstr "显示 %1 / %2"
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr "标签：%1"
 
@@ -22380,8 +22402,8 @@ msgid ""
 "Dux Shell has not saved its colors to a file: it needs the matugen package "
 "for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"Dux Shell 尚未将其颜色保存到文件：这需要 matugen 软件包。请安装 "
-"matugen，并在外壳中更换一次主题。"
+"Dux Shell 尚未将其颜色保存到文件：这需要 matugen 软件包。请安装 matugen，并在"
+"外壳中更换一次主题。"
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
 #: rust/rexon-core/src/shell_palette.rs
@@ -26881,6 +26903,13 @@ msgstr "图标集“%1”"
 msgid "the cursor “%1”"
 msgstr "光标“%1”"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr ""
+
 #. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
@@ -26925,6 +26954,17 @@ msgstr ""
 msgid ""
 "the AUR package builder — package %1 from your system's repositories (needed "
 "to build the parts below)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
 msgstr ""
 
 #. TRANSLATORS: %1 the theme name. The parts are listed below the text.
@@ -27937,15 +27977,28 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr "归作者所有——请查看 wallhaven.cc 上的页面"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
+#, fuzzy
+#| msgid "Category: %1"
+msgid "Category"
 msgstr "分类：%1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
+#, fuzzy
+#| msgctxt "Razer Axon"
+#| msgid "Tags"
+msgid "Tags"
+msgstr "标签"
+
+#: rust/rexon-core/src/wallhaven.rs
+#, fuzzy
+#| msgid "Original source: %1"
+msgid "Original source"
 msgstr "原始来源：%1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
+#, fuzzy
+#| msgid "Page on Wallhaven: %1"
+msgid "Page on Wallhaven"
 msgstr "Wallhaven 页面：%1"
 
 #: rust/rexon-core/src/wallhaven.rs
@@ -30555,6 +30608,12 @@ msgid "(current)"
 msgstr "（当前）"
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml
+#, fuzzy
+#| msgid "Preview:"
+msgid "Large view: %1"
+msgstr "试听："
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
 msgid "Exit full screen (F)"
 msgstr "退出全屏（F）"
 
@@ -31018,42 +31077,6 @@ msgstr "当前使用的是自定义布局（%1）；在此更改按钮会将其�
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "窗口边框大小："
-
-#: rust/rexon-core/src/app_menu.rs
-msgid ""
-"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
-"was changed: “Restore previous menu” would have nothing to go back to."
-msgstr ""
-
-#: rust/rexon-core/src/app_menu.rs
-#, fuzzy
-#| msgid "There's no set “%1”"
-msgid "✅ Every panel has its previous menu back."
-msgstr "没有组合“%1”"
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"runs code it puts together while working: what exactly cannot be known in "
-"advance"
-msgstr ""
-
-#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"%1 — downloaded into your home folder; if the download fails, package %2 "
-"from the AUR (built from community sources)"
-msgstr ""
-
-#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"For the theme “%1” to work fully, Rexon also has to install what it is made "
-"for. It is downloaded into your home folder; if a download fails, Rexon "
-"builds the same set from the AUR instead — packages made by the community, "
-"not checked by your distribution, which may take a few minutes and asks for "
-"the administrator password. Install everything? If you cancel, the theme "
-"isn't installed."
-msgstr ""
 
 #, fuzzy
 #~| msgid ""

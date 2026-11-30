@@ -6601,7 +6601,9 @@ pub fn part_missing_message(name: &str, section: &str) -> String {
 /// `de`: the section number in `category_id` — "Apply" will find its path by it
 /// (a GTK theme, xfwm4 frames, Marco frames, the GNOME shell — the shared
 /// apply mechanism), in
-/// the description at the top — the [`part_note`] caveat and the theme contents.
+/// the card's facts — the [`part_note`] caveat and the theme contents. They are
+/// ours and stay out of `description`: that is the author's text, the one the
+/// translator gets ([`crate::models::ThemeItem::facts`]).
 pub fn section_theme_item(
     s: &Spice,
     lang: &str,
@@ -6618,18 +6620,18 @@ pub fn section_theme_item(
         it.category_id = c.id;
     }
     let summary = parts_summary(&has_in(parts));
-    let mut head: Vec<String> = part_note(section, de).into_iter().collect();
+    let mut head: Vec<crate::models::ItemFact> = part_note(section, de)
+        .into_iter()
+        .map(|note| crate::models::ItemFact::new(String::new(), note))
+        .collect();
     if !summary.is_empty() {
-        head.push(trf("Included in the theme: %1.", &[&summary.join(", ")]));
+        head.push(crate::models::ItemFact::new(
+            String::new(),
+            trf("Included in the theme: %1.", &[&summary.join(", ")]),
+        ));
     }
-    if !head.is_empty() {
-        let body = std::mem::take(&mut it.description);
-        it.description = if body.trim().is_empty() {
-            head.join("\n")
-        } else {
-            format!("{}\n\n{body}", head.join("\n"))
-        };
-    }
+    head.append(&mut it.facts);
+    it.facts = head;
     it
 }
 
@@ -6841,20 +6843,20 @@ mod part_tests {
             );
             assert_eq!(part_section_of(&it), Some(section));
             let note = part_note(section, "mate").unwrap();
-            assert!(it.description.starts_with(&note), "{}", it.description);
+            // Ours — in the facts; the author's text alone in the description
+            // (the translator's input).
+            assert_eq!(it.description, "Desc");
+            assert_eq!(it.facts[0].value, note, "{:?}", it.facts);
             assert!(
-                it.description.contains("GTK 3, Metacity/Marco")
-                    && it.description.ends_with("\n\nDesc"),
-                "{}",
-                it.description
+                it.facts[1].value.contains("GTK 3, Metacity/Marco"),
+                "{:?}",
+                it.facts
             );
         }
         // In Cinnamon there is no caveat, the contents stay.
         let it = section_theme_item(&s, "ru_RU", "gtk", "cinnamon", &p["CBlack"]);
-        assert!(
-            it.description.contains("Cinnamon, GTK 2")
-                && !it.description.contains(&part_note("gtk", "kde").unwrap())
-        );
+        assert_eq!(it.facts.len(), 1, "{:?}", it.facts);
+        assert!(it.facts[0].value.contains("Cinnamon, GTK 2"));
         // The Cinnamon section card does not go by contents.
         let t = type_for_key("theme").unwrap();
         assert_eq!(part_section_of(&theme_item(t, &s, "ru_RU")), None);

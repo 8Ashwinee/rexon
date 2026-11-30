@@ -8,7 +8,8 @@ description = """
 MATE on the stand (with the network: the Cinnamon Spices catalog). Caja
 Actions lists Clone Git Repo, one of the twelve actions hidden before
 d17f3e91; Global Themes and Boot Splash show their tiles (the screenshots are
-for a person: the robot can't judge a picture); Settings keeps combo boxes
+for a person) and the Menta card and the Settings window match their golden
+pictures (tools/robot-scenarios/golden/release-0.1.3-mate); Settings keeps combo boxes
 within 420 px and check box rows within 800 px on a wide window."""
 branch = "master 9384be27 (release 0.1.3)"
 language = "en"
@@ -53,6 +54,15 @@ seconds = 8
 do = "shot"
 label = "Global Themes previews (a small desktop each)"
 
+# The pixels of one card (its preview, title, buttons) against the golden
+# picture taken on the stand: a preview drawn black or a card that changed
+# size fails here, not only in a person's eyes.
+[[step]]
+do = "compare"
+label = "the Menta card looks as before"
+golden = "tools/robot-scenarios/golden/release-0.1.3-mate/global-themes-menta.png"
+region = { name = "Menta", role = "list item" }
+
 [[step]]
 do = "open"
 section = "Appearance"
@@ -72,6 +82,15 @@ label = "Boot Splash tiles"
 do = "open"
 section = "Settings"
 timeout = 30
+
+# The whole window on the Settings page: the layout of the form at a glance.
+# The section tabs are masked: one stand run in two left a keyboard focus ring
+# on the Desktops tab (the robot's own focus moves, not the page's look).
+[[step]]
+do = "compare"
+label = "the Settings window looks as before"
+golden = "tools/robot-scenarios/golden/release-0.1.3-mate/settings-window.png"
+mask = [ { x = 0, y = 30, w = 1920, h = 46 } ]
 
 [[step]]
 do = "assert"

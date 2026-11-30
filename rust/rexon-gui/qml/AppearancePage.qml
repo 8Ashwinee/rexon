@@ -3964,10 +3964,28 @@ Item {
                                 id: detailImage
                                 anchors.fill: parent
                                 source: parent.previewAnimated ? "" : page.detailPreview
+                                // A small picture keeps its size, unless it only stands in
+                                // for the card's own frame still on its way (the core's
+                                // `frame_is_stand_in`): that one fills the frame.
                                 fillMode: root.keepsNativeSize(detailImage)
+                                          && !page.detailPreviewStandIn
                                           ? Image.Pad : Image.PreserveAspectFit
                                 asynchronous: true
                                 visible: source !== ""
+                            }
+
+                            // The picture as drawn (`paintedWidth` × `paintedHeight`, centred
+                            // like the picture itself): an image named by the card for a
+                            // screen reader and for the accessibility robot, which measures
+                            // the picture's real size on screen (`min_width` of an assert).
+                            Item {
+                                anchors.centerIn: parent
+                                width: detailImage.paintedWidth
+                                height: detailImage.paintedHeight
+                                visible: detailImage.visible
+                                         && detailImage.status === Image.Ready
+                                Accessible.role: Accessible.Graphic
+                                Accessible.name: page.detailName
                             }
 
                             AnimatedImage {
@@ -5173,22 +5191,24 @@ Item {
                             tone: root.toneSecondary
                         }
 
-                        // ── AUR package details ────────────────────────
+                        // ── The card's facts ───────────────────────────
                         //
-                        // The RPC record: maintainers, votes, dates, licence, dependencies,
-                        // conflicts. Labels and the order of rows come from the core
-                        // (`aur::info_facts`).
+                        // Our own label/value rows, never translated: the AUR RPC record
+                        // (maintainers, votes, dates, licence, dependencies), the Wallhaven
+                        // category, tags and links, a Spices caveat. Labels and the order of
+                        // rows come from the core (`aur::info_facts`, `ThemeItem::facts`).
                         ColumnLayout {
-                            objectName: "aurFacts"
+                            objectName: "detailFacts"
                             Layout.fillWidth: true
                             Layout.leftMargin: 16
                             Layout.rightMargin: 16
                             Layout.topMargin: 6
-                            visible: page.detailSource === "aur"
+                            visible: factsRepeater.count > 0
                             spacing: 4
 
                             Repeater {
-                                model: page.detailSource === "aur" ? page.aurFacts : []
+                                id: factsRepeater
+                                model: page.detailFacts
 
                                 delegate: RowLayout {
                                     id: factRow

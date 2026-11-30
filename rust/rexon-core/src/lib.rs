@@ -144,6 +144,8 @@ pub mod qt_settings;
 pub mod qt_steam;
 pub mod remote_l10n;
 pub mod renderer_watch;
+/// Real pictures of an AUR package from its source repository (hosting APIs, the pick, the cache).
+pub mod repo_pictures;
 /// An Arch package waiting to be rebuilt against a new library: the sign and the build from official sources.
 pub mod repo_rebuild;
 pub mod rexon_bridge;
@@ -205,6 +207,7 @@ pub mod update_guard;
 pub mod upscaler;
 pub mod user_props;
 pub mod utils;
+pub mod visual_compare;
 pub mod wallhaven;
 pub mod wallpaper;
 pub mod wallpaper_audio;

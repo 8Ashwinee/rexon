@@ -95,6 +95,62 @@ pub struct ThemeItem {
     /// travels as a separate `previewFlaw` key.
     #[serde(skip)]
     pub preview_flaw: crate::local_preview::PreviewFlaw,
+
+    /// Rexon's OWN lines about the item, already in the interface language:
+    /// "Category: Anime", "Tags: …", a link to the item's page, a warning.
+    /// They are shown under the description as label/value rows and NEVER go
+    /// to the description translator: `description` holds only what the
+    /// store's author wrote. Until 29.11.2026 Wallhaven glued these lines into
+    /// `description`, and the machine translator turned «Категория:» into
+    /// nonsense and took the English tag list for Polish or German.
+    /// Not written when empty, so the files that store items
+    /// (`favorites.json`) keep their byte layout.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<ItemFact>,
+}
+
+/// One row of an item's facts ([`ThemeItem::facts`]): our label, the value
+/// and how to show it. The AUR passport rows are of the same kind
+/// (`aur::AurFact`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ItemFact {
+    /// The label in the interface language; empty — the value fills the row
+    /// (a warning line).
+    pub label: String,
+    /// The value: text from the store as is (tags, a category name) or ours.
+    pub value: String,
+    /// Paint as a warning.
+    pub warn: bool,
+    /// The value is an address that can be followed.
+    pub link: bool,
+}
+
+impl ItemFact {
+    /// A plain row.
+    pub fn new(label: impl Into<String>, value: impl Into<String>) -> Self {
+        ItemFact {
+            label: label.into(),
+            value: value.into(),
+            ..ItemFact::default()
+        }
+    }
+
+    /// A row whose value is an address.
+    pub fn link(label: impl Into<String>, url: impl Into<String>) -> Self {
+        ItemFact {
+            link: true,
+            ..ItemFact::new(label, url)
+        }
+    }
+
+    /// A warning line without a label.
+    pub fn warning(text: impl Into<String>) -> Self {
+        ItemFact {
+            warn: true,
+            ..ItemFact::new(String::new(), text)
+        }
+    }
 }
 
 impl ThemeItem {
