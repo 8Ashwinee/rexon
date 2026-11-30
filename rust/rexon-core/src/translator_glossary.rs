@@ -1,0 +1,2287 @@
+//! The glossary of description translation: how a NAME or a TERM is written
+//! in Russian, decided by one yardstick — **how Russian users write it**.
+//!
+//! Not «every Latin word stays Latin», and not «translate everything». Each
+//! entry answers the question «what would a Russian text about Linux looks,
+//! a Russian film or game write here?», and the answer puts it into one of
+//! the categories below:
+//!
+//! 1. **Latin in Russian** ([`LATIN_NAMES`]) — technologies, programs,
+//!    brands, fonts, desktop components that Russian texts write in Latin:
+//!    Steam, Vulkan, KWin, Wayland, Lua, Cairo, Share Tech Mono, Orbitron.
+//!    They go under a placeholder and come back byte for byte; a spelling
+//!    with lost inner capitals (`Kwin`) comes back canonical (`KWin`).
+//! 2. **An established Russian name** ([`ESTABLISHED_NAMES`]) — characters
+//!    and fictional places as Russian dubbing, books and game localizations
+//!    call them: «Мистер Фриз», «Готэм», «Харли Квинн», «Женщина-кошка».
+//!    The engine translates them (it declines them properly), and the
+//!    glossary fixes what it gets wrong: a literal translation («Мистер
+//!    Заморозка»), a transcription of its own («Куинн»), a lower-case
+//!    letter («пингвин»), or a name left in Latin.
+//! 3. **A Cyrillic term** ([`GLOSSARY_TERM_FIXES`]) — loanwords and terms that
+//!    live in Russian in Cyrillic: композитор (compositor), разрешение экрана
+//!    (resolution), драйвер (driver), расположение (layout). The engine's
+//!    wrong word is replaced by the right one in the same grammatical form
+//!    (the [`crate::translator::TermFix`] mechanism).
+//! 4. **Ready labels** ([`SEGMENT_GLOSSARY`]) — whole short headings and
+//!    labels that the engine translates out of context («Requirements» →
+//!    «Требования к требованиям», «Moon phases» → «Инопланетные фазы»).
+//!    Such a segment does not go to the engine at all.
+//!
+//! Next to the lists lives the guess for names that cannot be in any list
+//! ([`latin_names_in`]): a chain of Capitalized words in the middle of
+//! English prose («Threat Level», «Gotham Watch» — labels of the widget the
+//! person will see in Latin on the screen) is a name, not prose.
+//!
+//! Where this lives and why: the decisions about names were already in
+//! [`crate::translator`] (the placeholder trick, the term fix mechanism),
+//! and this module only holds the DATA by the yardstick above plus the guess.
+//! Adding an entry: pick the category by the yardstick, add the entry and a
+//! line to `tests/store_description_translation.rs`.
+
+use crate::translator::{TermFix, TermForm};
+
+// i18n-exempt-begin: translation glossary data — target-language words the
+// machine translation is checked and fixed against, not interface text.
+
+// ── 1. Latin in Russian ────────────────────────────────────────────────────
+
+/// Names Russian texts write in Latin — beyond the core's lists
+/// (`translator::PRODUCT_NAMES`, desktops, distributions), which follow the
+/// same rule. The spelling is CANONICAL: it is what comes back for a
+/// spelling with lost inner capitals.
+///
+/// Multi-word entries (fonts mostly) are guarded as a whole chain.
+pub const LATIN_NAMES: &[&str] = &[
+    // Programming languages, libraries, graphics and sound stacks.
+    "Lua",
+    "Cairo",
+    "Python",
+    "Bash",
+    "Zsh",
+    "Rust",
+    "OpenGL",
+    "Vulkan",
+    "Mesa",
+    "Xorg",
+    "X11",
+    "XWayland",
+    "PipeWire",
+    "PulseAudio",
+    "ALSA",
+    "systemd",
+    "sysfs",
+    "procfs",
+    "D-Bus",
+    "Flatpak",
+    "AppImage",
+    // Window managers, compositors, desktop components (KDE, GNOME and others).
+    "KWin",
+    "Mutter",
+    "Muffin",
+    "Picom",
+    "Compiz",
+    "Openbox",
+    "Fluxbox",
+    "i3",
+    "Sway",
+    "Hyprland",
+    "Conky",
+    "Kirigami",
+    "KRunner",
+    "Breeze",
+    "Adwaita",
+    "Kvantum",
+    "Latte",
+    "Polybar",
+    "Waybar",
+    "Rofi",
+    "Neofetch",
+    "Fastfetch",
+    "Alacritty",
+    "Kitty",
+    "Plank",
+    "Docky",
+    "Cairo-Dock",
+    // Games Russian localizations keep in Latin.
+    "Skyrim",
+    "Oblivion",
+    "Morrowind",
+    "Fallout",
+    "Minecraft",
+    "Steam Deck",
+    // Distribution editions and distributions written in Latin.
+    "Workstation",
+    "Silverblue",
+    "Kinoite",
+    "Regata OS",
+    "RegataOS",
+    "Solaar",
+    "Lutris",
+    // Developer jargon Russian texts keep in Latin.
+    "TODO",
+    "TODOs",
+    "FIXME",
+    // Services and programs.
+    "Gmail",
+    "Zotero",
+    "Calcurse",
+    "Thunar",
+    "Nemo",
+    "Caja",
+    "Rhythmbox",
+    "Clementine",
+    "Strawberry",
+    // Brands and hardware.
+    "NVIDIA",
+    "AMD",
+    "Intel",
+    "Radeon",
+    "GeForce",
+    "Ryzen",
+    "Raspberry",
+    // Fonts.
+    "Orbitron",
+    "Roboto",
+    "Cantarell",
+    "Iosevka",
+    "Noto",
+    "Montserrat",
+    "Lato",
+    "DejaVu",
+    "Share Tech Mono",
+    "Share Tech",
+    "JetBrains Mono",
+    "Fira Code",
+    "Fira Sans",
+    "Fira Mono",
+    "Source Code Pro",
+    "Source Sans Pro",
+    "Font Awesome",
+    "Nerd Fonts",
+    "Nerd Font",
+    "Noto Sans",
+    "Noto Serif",
+    "Noto Color Emoji",
+    "Ubuntu Mono",
+    "DejaVu Sans",
+    "DejaVu Sans Mono",
+    "Liberation Sans",
+    "Liberation Mono",
+    "Roboto Mono",
+    "Hack Nerd Font",
+    "Open Sans",
+    // Services written in Latin in Russian texts (the case of the author's
+    // spelling does not matter for multi-word entries).
+    "Conky Studio",
+    "Conky Manager",
+    "Buy Me a Coffee",
+    "OpenWeatherMap",
+    "OpenWeather",
+    "Ko-fi",
+    "Patreon",
+    "PayPal",
+    "Liberapay",
+];
+
+/// Names that are never an English word, so they are names in ANY case:
+/// authors write «a conky widget», «the github repo», «tested on kwin».
+/// The live model turned «a conky widget» into «бонрекидный виджет» and
+/// «github repo» into «гитуб репо» (OCS 2347645, 28.11). A word that IS
+/// English (`Mate`, `Unity`, `Breeze`, `Kitty`, `Rust`) must not be here.
+/// The canonical spelling comes back in the translation (`conky` → `Conky`).
+pub const LATIN_ANY_CASE: &[&str] = &[
+    "Conky",
+    "KWin",
+    "Picom",
+    "Compiz",
+    "PipeWire",
+    "PulseAudio",
+    "systemd",
+    "sysfs",
+    "Neofetch",
+    "Fastfetch",
+    "Flatpak",
+    "Calcurse",
+    "Zotero",
+    "playerctl",
+    "xmlstarlet",
+    "Polybar",
+    "Waybar",
+    "Hyprland",
+    "GitHub",
+    "GitLab",
+    "Kvantum",
+    "Plasmoid",
+    "KDE",
+    "GNOME",
+    "XFCE",
+    "Wayland",
+    "Xorg",
+    "Vulkan",
+    "OpenGL",
+    "NVIDIA",
+    "OpenWeatherMap",
+    "OpenWeather",
+    "Gmail",
+    "Solaar",
+    "Lutris",
+    "RegataOS",
+];
+
+/// Whether `found` is a one-word [`LATIN_NAMES`] entry: as written, ALL
+/// CAPS, or Capitalized (the core's case rule, `name_casing_matches`); an
+/// entry of [`LATIN_ANY_CASE`] — in any case.
+pub fn is_latin_word(found: &str) -> bool {
+    LATIN_ANY_CASE.iter().any(|n| n.eq_ignore_ascii_case(found))
+        || LATIN_NAMES.iter().filter(|n| !n.contains(' ')).any(|n| {
+            crate::translator::name_casing_matches(n, found)
+                || n.eq_ignore_ascii_case(found) && has_inner_capital(n)
+        })
+}
+
+/// `KWin`, `PipeWire`, `OpenGL` — a capital after the first letter.
+fn has_inner_capital(name: &str) -> bool {
+    name.chars().skip(1).any(char::is_uppercase)
+}
+
+/// The canonical spelling of a [`LATIN_NAMES`] word whose inner capitals
+/// were lost (`Kwin` → `KWin`, `Pipewire` → `PipeWire`), or `None`.
+pub fn canonical_latin_word(found: &str) -> Option<&'static str> {
+    LATIN_ANY_CASE
+        .iter()
+        .chain(LATIN_NAMES.iter())
+        .find(|n| {
+            // Only a camel-case spelling is restored (`KWin`, `GitHub`,
+            // `PipeWire`): an author's `Gnome`/`kde` stays as written — the
+            // acronyms are recognized in any case, and the author's text is
+            // returned verbatim.
+            !n.contains(' ')
+                && has_inner_capital(n)
+                && n.chars().any(char::is_lowercase)
+                && n.eq_ignore_ascii_case(found)
+                && **n != found
+        })
+        .copied()
+}
+
+/// Restore canonical spellings of Latin names in a translation (`Kwin` →
+/// `KWin`). Technical text (paths, code) is not touched.
+pub fn canonical_spelling(translated: &str) -> String {
+    let tech = crate::translator::technical_spans(translated);
+    let mut out = String::with_capacity(translated.len());
+    let mut copied = 0usize;
+    for (s, e) in latin_runs(translated) {
+        if tech.iter().any(|(a, b)| s < *b && e > *a) {
+            continue;
+        }
+        // A piece of a compound token (`gnome-session-quit`, `kwin_x11`,
+        // `org.kde.kwin`) is a command or an id, not the name.
+        let glued = |c: Option<char>| c.is_some_and(|c| "-_./".contains(c));
+        if glued(translated[..s].chars().next_back()) || glued(translated[e..].chars().next()) {
+            continue;
+        }
+        if let Some(canonical) = canonical_latin_word(&translated[s..e]) {
+            out.push_str(&translated[copied..s]);
+            out.push_str(canonical);
+            copied = e;
+        }
+    }
+    out.push_str(&translated[copied..]);
+    out
+}
+
+// ── 2. Established Russian names ───────────────────────────────────────────
+
+/// A name with an established Russian form.
+#[derive(Debug, Clone, Copy)]
+pub struct EstablishedName {
+    /// The English spelling, case-sensitive («Penguin», not «penguin» —
+    /// the lower-case word is a bird and is translated as a word).
+    pub en: &'static str,
+    /// The Russian name in the nominative — what replaces a name the engine
+    /// left in Latin.
+    pub ru: &'static str,
+    /// The genitive — for a compound the engine left in Latin
+    /// («Batman-themed» → «в стиле Бэтмена»).
+    pub genitive: &'static str,
+    /// The engine's wrong forms → the right ones (same case and number).
+    /// A lower-case spelling of the right form is listed too: a name is
+    /// written with a capital.
+    pub forms: &'static [TermForm],
+}
+
+/// Characters and places by the Russian dubbing of the films and the
+/// Russian localization of the games (Batman: Arkham, 1C-SoftClub;
+/// Warner Bros. film releases): the forms Russian fans know.
+pub const ESTABLISHED_NAMES: &[EstablishedName] = &[
+    EstablishedName {
+        en: "Batman",
+        ru: "Бэтмен",
+        genitive: "Бэтмена",
+        forms: &[
+            TermForm::Word("бэтмен", "Бэтмен"),
+            TermForm::Word("бэтмена", "Бэтмена"),
+            TermForm::Word("бэтмену", "Бэтмену"),
+            TermForm::Word("бэтменом", "Бэтменом"),
+            TermForm::Word("бэтмене", "Бэтмене"),
+            TermForm::Word("бэтман", "Бэтмен"),
+            TermForm::Word("бэтмана", "Бэтмена"),
+            TermForm::Word("бэтману", "Бэтмену"),
+            TermForm::Word("бэтманом", "Бэтменом"),
+            TermForm::Word("бэтмане", "Бэтмене"),
+            TermForm::Word("бетмен", "Бэтмен"),
+            TermForm::Word("бетмена", "Бэтмена"),
+        ],
+    },
+    EstablishedName {
+        en: "Joker",
+        ru: "Джокер",
+        genitive: "Джокера",
+        forms: &[
+            TermForm::Word("джокер", "Джокер"),
+            TermForm::Word("джокера", "Джокера"),
+            TermForm::Word("джокеру", "Джокеру"),
+            TermForm::Word("джокером", "Джокером"),
+            TermForm::Word("джокере", "Джокере"),
+        ],
+    },
+    EstablishedName {
+        en: "Harley Quinn",
+        ru: "Харли Квинн",
+        genitive: "Харли Квинн",
+        forms: &[
+            TermForm::Word("куинн", "Квинн"),
+            TermForm::Word("квинн", "Квинн"),
+            TermForm::Word("куин", "Квинн"),
+            TermForm::Word("харли", "Харли"),
+        ],
+    },
+    EstablishedName {
+        en: "Bane",
+        ru: "Бэйн",
+        genitive: "Бэйна",
+        forms: &[
+            TermForm::Word("бэйн", "Бэйн"),
+            TermForm::Word("бэйна", "Бэйна"),
+            TermForm::Word("бэйну", "Бэйну"),
+            TermForm::Word("бэйном", "Бэйном"),
+            TermForm::Word("бейн", "Бэйн"),
+            TermForm::Word("бейна", "Бэйна"),
+            TermForm::Word("бейну", "Бэйну"),
+            TermForm::Word("бейном", "Бэйном"),
+        ],
+    },
+    EstablishedName {
+        en: "Mr. Freeze",
+        ru: "Мистер Фриз",
+        genitive: "Мистера Фриза",
+        forms: &[
+            TermForm::Phrase("мистер заморозка", "Мистер Фриз"),
+            TermForm::Phrase("мистера заморозки", "Мистера Фриза"),
+            TermForm::Phrase("мистера заморозка", "Мистера Фриза"),
+            TermForm::Phrase("мистер замораживание", "Мистер Фриз"),
+            TermForm::Phrase("мистера замораживания", "Мистера Фриза"),
+            TermForm::Phrase("мистер мороз", "Мистер Фриз"),
+            TermForm::Phrase("мистера мороза", "Мистера Фриза"),
+            TermForm::Phrase("мистер фриз", "Мистер Фриз"),
+            TermForm::Phrase("мистера фриза", "Мистера Фриза"),
+            TermForm::Phrase("г-н заморозка", "Мистер Фриз"),
+            TermForm::Phrase("господин заморозка", "Мистер Фриз"),
+        ],
+    },
+    EstablishedName {
+        en: "Penguin",
+        ru: "Пингвин",
+        genitive: "Пингвина",
+        forms: &[
+            TermForm::Word("пингвин", "Пингвин"),
+            TermForm::Word("пингвина", "Пингвина"),
+            TermForm::Word("пингвину", "Пингвину"),
+            TermForm::Word("пингвином", "Пингвином"),
+            TermForm::Word("пингвине", "Пингвине"),
+        ],
+    },
+    EstablishedName {
+        en: "Riddler",
+        ru: "Загадочник",
+        genitive: "Загадочника",
+        forms: &[
+            TermForm::Word("загадочник", "Загадочник"),
+            TermForm::Word("загадочника", "Загадочника"),
+            TermForm::Word("загадочнику", "Загадочнику"),
+            TermForm::Word("загадочником", "Загадочником"),
+            TermForm::Word("риддлер", "Загадочник"),
+            TermForm::Word("риддлера", "Загадочника"),
+        ],
+    },
+    EstablishedName {
+        en: "Poison Ivy",
+        ru: "Ядовитый Плющ",
+        genitive: "Ядовитого Плюща",
+        forms: &[
+            TermForm::Phrase("ядовитый плющ", "Ядовитый Плющ"),
+            TermForm::Phrase("ядовитого плюща", "Ядовитого Плюща"),
+            TermForm::Phrase("ядовитому плющу", "Ядовитому Плющу"),
+            TermForm::Phrase("ядовитым плющом", "Ядовитым Плющом"),
+        ],
+    },
+    EstablishedName {
+        en: "Catwoman",
+        ru: "Женщина-кошка",
+        genitive: "Женщины-кошки",
+        forms: &[
+            // `-кошка` is a separate letter run; its case is already right.
+            TermForm::Word("женщина", "Женщина"),
+            TermForm::Word("женщины", "Женщины"),
+            TermForm::Word("женщине", "Женщине"),
+            TermForm::Word("женщину", "Женщину"),
+            TermForm::Word("женщиной", "Женщиной"),
+        ],
+    },
+    EstablishedName {
+        en: "Gotham",
+        ru: "Готэм",
+        genitive: "Готэма",
+        forms: &[
+            TermForm::Word("готэм", "Готэм"),
+            TermForm::Word("готэма", "Готэма"),
+            TermForm::Word("готэму", "Готэму"),
+            TermForm::Word("готэмом", "Готэмом"),
+            TermForm::Word("готэме", "Готэме"),
+            TermForm::Word("готам", "Готэм"),
+            TermForm::Word("готама", "Готэма"),
+            TermForm::Word("готем", "Готэм"),
+            TermForm::Word("готема", "Готэма"),
+        ],
+    },
+    EstablishedName {
+        en: "Iron Man",
+        ru: "Железный человек",
+        genitive: "Железного человека",
+        forms: &[
+            TermForm::Phrase("железный человек", "Железный человек"),
+            TermForm::Phrase("железного человека", "Железного человека"),
+            TermForm::Phrase("железному человеку", "Железному человеку"),
+            TermForm::Phrase("железным человеком", "Железным человеком"),
+        ],
+    },
+    EstablishedName {
+        en: "Superman",
+        ru: "Супермен",
+        genitive: "Супермена",
+        forms: &[
+            TermForm::Word("супермен", "Супермен"),
+            TermForm::Word("супермена", "Супермена"),
+            TermForm::Word("супермену", "Супермену"),
+            TermForm::Word("суперменом", "Суперменом"),
+        ],
+    },
+    EstablishedName {
+        en: "Spider-Man",
+        ru: "Человек-паук",
+        genitive: "Человека-паука",
+        forms: &[
+            TermForm::Word("человек", "Человек"),
+            TermForm::Word("человека", "Человека"),
+            TermForm::Word("человеку", "Человеку"),
+            TermForm::Word("человеком", "Человеком"),
+        ],
+    },
+    EstablishedName {
+        en: "Two-Face",
+        ru: "Двуликий",
+        genitive: "Двуликого",
+        forms: &[
+            TermForm::Word("двуликий", "Двуликий"),
+            TermForm::Word("двуликого", "Двуликого"),
+            TermForm::Word("двуликому", "Двуликому"),
+            TermForm::Word("двуличный", "Двуликий"),
+        ],
+    },
+    EstablishedName {
+        en: "Scarecrow",
+        ru: "Пугало",
+        genitive: "Пугала",
+        forms: &[
+            TermForm::Word("пугало", "Пугало"),
+            TermForm::Word("пугала", "Пугала"),
+            TermForm::Word("чучело", "Пугало"),
+            TermForm::Word("чучела", "Пугала"),
+        ],
+    },
+    // The Elder Scrolls V: Skyrim, Russian localization (1C-SoftClub).
+    EstablishedName {
+        en: "Dovahkiin",
+        ru: "Довакин",
+        genitive: "Довакина",
+        forms: &[
+            TermForm::Word("довакин", "Довакин"),
+            TermForm::Word("довакина", "Довакина"),
+            TermForm::Word("довакину", "Довакину"),
+            TermForm::Word("довакином", "Довакином"),
+            TermForm::Word("довахкин", "Довакин"),
+            TermForm::Word("довахкиин", "Довакин"),
+        ],
+    },
+    EstablishedName {
+        en: "Arkham",
+        ru: "Аркхем",
+        genitive: "Аркхема",
+        forms: &[
+            TermForm::Word("аркхем", "Аркхем"),
+            TermForm::Word("аркхема", "Аркхема"),
+            TermForm::Word("аркхэм", "Аркхем"),
+            TermForm::Word("аркхам", "Аркхем"),
+            TermForm::Word("аркхама", "Аркхема"),
+        ],
+    },
+];
+
+/// The established entry for `name` (exact English spelling), if any.
+pub fn established_name(name: &str) -> Option<&'static EstablishedName> {
+    ESTABLISHED_NAMES.iter().find(|n| n.en == name)
+}
+
+/// Whether `word` is one word of an established name («Batman», «Joker»,
+/// «Harley»): such a word must not be guarded in Latin, even when it is
+/// part of the item name («Batman conky theme»).
+pub fn is_established_word(word: &str) -> bool {
+    ESTABLISHED_NAMES.iter().any(|n| {
+        n.en == word
+            || n.en
+                .split([' ', '.'])
+                .filter(|w| !w.is_empty())
+                .any(|w| w == word && w.len() >= 3 && w != "Man")
+    })
+}
+
+/// Whether the source sentence has `name` as a whole word (case-sensitive),
+/// outside technical text (a path `~/.config/conky/Batman/` is not a name).
+fn source_has_name(source: &str, name: &str) -> bool {
+    !free_occurrences(source, name).is_empty()
+}
+
+/// Positions of `name` in `text` as a whole word, outside technical spans.
+fn free_occurrences(text: &str, name: &str) -> Vec<usize> {
+    let tech = crate::translator::technical_spans(text);
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(rel) = text[from..].find(name) {
+        let at = from + rel;
+        let end = at + name.len();
+        let before = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let after = text[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
+        if before && after && !tech.iter().any(|(a, b)| at < *b && end > *a) {
+            out.push(at);
+        }
+        from = at + name.chars().next().map_or(1, char::len_utf8);
+    }
+    out
+}
+
+/// Fix established names in a translation: for every name of
+/// [`ESTABLISHED_NAMES`] the source sentence has, the engine's wrong forms
+/// become the established ones, and a name left in Latin becomes the
+/// Russian nominative.
+pub fn apply_established_names(src: &str, tgt: &str, source: &str, translated: &str) -> String {
+    if src != "en" || tgt != "ru" {
+        return translated.to_string();
+    }
+    let mut out = translated.to_string();
+    for name in ESTABLISHED_NAMES
+        .iter()
+        .filter(|n| source_has_name(source, n.en))
+    {
+        let fix = TermFix {
+            src: "en",
+            tgt: "ru",
+            source_words: &[],
+            gate: |_| true,
+            forms: name.forms,
+            collapse_repeats: false,
+        };
+        out = crate::translator::apply_term_fix(&fix, &out);
+        // A name the engine left in Latin. Not inside a longer Latin chain
+        // («Gotham Watch» is a widget label guarded as a whole), and a
+        // compound («Batman-themed») becomes «в стиле Бэтмена».
+        let left = free_occurrences(&out, name.en);
+        for at in left.into_iter().rev() {
+            let end = at + name.en.len();
+            let next_latin = out[end..]
+                .strip_prefix(' ')
+                .and_then(|r| r.chars().next())
+                .is_some_and(|c| c.is_ascii_uppercase());
+            let prev_latin = out[..at]
+                .strip_suffix(' ')
+                .and_then(|r| r.chars().next_back())
+                .is_some_and(|c| c.is_ascii_alphabetic());
+            if next_latin || prev_latin {
+                continue;
+            }
+            let compound = STYLE_SUFFIXES
+                .iter()
+                .find(|suf| out[end..].starts_with(*suf));
+            match compound {
+                Some(suf) => {
+                    out.replace_range(at..end + suf.len(), &format!("в стиле {}", name.genitive))
+                }
+                None => out.replace_range(at..end, name.ru),
+            }
+        }
+    }
+    out
+}
+
+/// English compound endings «in the style of X».
+const STYLE_SUFFIXES: &[&str] = &[
+    "-themed",
+    "-style",
+    "-styled",
+    "-inspired",
+    "-flavored",
+    "-flavoured",
+];
+
+// ── 3. Cyrillic terms ──────────────────────────────────────────────────────
+
+fn compositor_gate(_: &str) -> bool {
+    true
+}
+
+/// `resolution` is the screen resolution unless the sentence is about
+/// solving something.
+fn screen_resolution(source: &str) -> bool {
+    // Word starts, not substrings: «resolution» itself contains «solution».
+    !source.split(|c: char| !c.is_alphanumeric()).any(|w| {
+        ["issue", "conflict", "solution", "solve", "dispute", "bug"]
+            .iter()
+            .any(|p| w.starts_with(p))
+    })
+}
+
+/// `driver` of a video card or the kernel, not a person driving.
+fn device_driver(source: &str) -> bool {
+    [
+        "gpu", "nvidia", "amd", "intel", "graphic", "video", "kernel", "mesa", "vulkan", "card",
+        "install",
+    ]
+    .iter()
+    .any(|w| source.contains(w))
+}
+
+fn keyboard_layout(source: &str) -> bool {
+    source.contains("layout") && source.contains("keyboard")
+}
+
+fn screen_layout(source: &str) -> bool {
+    source.contains("layout") && !source.contains("keyboard")
+}
+
+/// Cyrillic terms of the «Linux looks» field — the engine's wrong word →
+/// the word Russian users write. Applied after the engine together with
+/// [`crate::translator::TERM_FIXES`] (one mechanism, one order).
+pub const GLOSSARY_TERM_FIXES: &[TermFix] = &[
+    // compositor — «композитор» (how Russian Linux texts call KWin, picom,
+    // compton). The engine writes «составитель», «компоновщик».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["compositor", "compositing"],
+        gate: compositor_gate,
+        forms: &[
+            TermForm::Word("составитель", "композитор"),
+            TermForm::Word("составителя", "композитора"),
+            TermForm::Word("составителю", "композитору"),
+            TermForm::Word("составителем", "композитором"),
+            TermForm::Word("составителе", "композиторе"),
+            TermForm::Word("составители", "композиторы"),
+            TermForm::Word("составителей", "композиторов"),
+            TermForm::Word("компоновщик", "композитор"),
+            TermForm::Word("компоновщика", "композитора"),
+            TermForm::Word("компоновщику", "композитору"),
+            TermForm::Word("компоновщиком", "композитором"),
+            TermForm::Word("наборщик", "композитор"),
+            TermForm::Word("наборщика", "композитора"),
+        ],
+        collapse_repeats: false,
+    },
+    // resolution — «разрешение экрана». The engine: «решение».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["resolution"],
+        gate: screen_resolution,
+        forms: &[
+            TermForm::Word("решение", "разрешение экрана"),
+            TermForm::Word("решения", "разрешения экрана"),
+            TermForm::Word("решению", "разрешению экрана"),
+            TermForm::Word("решением", "разрешением экрана"),
+            TermForm::Word("решении", "разрешении экрана"),
+            TermForm::Word("решений", "разрешений экрана"),
+            TermForm::Word("резолюция", "разрешение экрана"),
+            TermForm::Word("резолюции", "разрешения экрана"),
+        ],
+        collapse_repeats: false,
+    },
+    // driver — «драйвер». The engine: «водитель».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["driver"],
+        gate: device_driver,
+        forms: &[
+            TermForm::Word("водитель", "драйвер"),
+            TermForm::Word("водителя", "драйвера"),
+            TermForm::Word("водителю", "драйверу"),
+            TermForm::Word("водителем", "драйвером"),
+            TermForm::Word("водители", "драйверы"),
+            TermForm::Word("водителей", "драйверов"),
+        ],
+        collapse_repeats: false,
+    },
+    // keyboard layout — «раскладка» (same gender and declension as the
+    // engine's «планировка», so agreeing words stay right).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["layout"],
+        gate: keyboard_layout,
+        forms: &[
+            TermForm::Word("планировка", "раскладка"),
+            TermForm::Word("планировки", "раскладки"),
+            TermForm::Word("планировку", "раскладку"),
+            TermForm::Word("планировкой", "раскладкой"),
+            TermForm::Word("планировке", "раскладке"),
+        ],
+        collapse_repeats: false,
+    },
+    // layout of a widget or a screen — «расположение». The gender differs
+    // («планировка» feminine, «расположение» neuter), so only where nothing
+    // agrees with the noun: before «по умолчанию» and after a preposition.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["layout"],
+        gate: screen_layout,
+        forms: &[
+            TermForm::Phrase("планировка по умолчанию", "расположение по умолчанию"),
+            TermForm::Phrase("планировки по умолчанию", "расположения по умолчанию"),
+            TermForm::Phrase("макет по умолчанию", "расположение по умолчанию"),
+            TermForm::Phrase("макета по умолчанию", "расположения по умолчанию"),
+            TermForm::AfterPreposition("планировки", "расположения"),
+            TermForm::AfterPreposition("планировке", "расположении"),
+            TermForm::AfterPreposition("планировкой", "расположением"),
+            TermForm::AfterPreposition("макета", "расположения"),
+            TermForm::AfterPreposition("макете", "расположении"),
+        ],
+        collapse_repeats: false,
+    },
+    // Moon phases — «фазы Луны».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["moon"],
+        gate: |s| {
+            s.contains("moon phase")
+                || s.contains("lunar phase")
+                || s.contains("phases of the moon")
+        },
+        forms: &[
+            TermForm::Phrase("инопланетные фазы", "фазы Луны"),
+            TermForm::Phrase("лунные фазы", "фазы Луны"),
+            TermForm::Phrase("фазы луны", "фазы Луны"),
+        ],
+        collapse_repeats: false,
+    },
+    // script — «скрипт» (how Russian users call a shell script). The engine:
+    // «сценарий». «сценарии» is both plural and prepositional — only after
+    // a preposition.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["script"],
+        gate: |s| !s.contains("film") && !s.contains("movie"),
+        forms: &[
+            TermForm::Word("сценарий", "скрипт"),
+            TermForm::Word("сценария", "скрипта"),
+            TermForm::Word("сценарию", "скрипту"),
+            TermForm::Word("сценарием", "скриптом"),
+            TermForm::Word("сценариев", "скриптов"),
+            TermForm::Word("сценариям", "скриптам"),
+            TermForm::Word("сценариями", "скриптами"),
+            TermForm::AfterPreposition("сценарии", "скрипте"),
+            TermForm::Word("сценарии", "скрипты"),
+        ],
+        collapse_repeats: false,
+    },
+    // optional — «необязательный». The engine: «альтернативный».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["optional"],
+        gate: |_| true,
+        forms: &[
+            TermForm::ParticipleStem("альтернативн", "необязательн"),
+            TermForm::Word("альтернативно", "необязательно"),
+        ],
+        collapse_repeats: false,
+    },
+    // repo — «репозиторий»: «github repo» → «репозиторий на GitHub». The
+    // engine leaves the slang «репо» and puts it after the name.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["repo"],
+        gate: |_| true,
+        forms: &[
+            TermForm::Phrase("github репо", "репозиторий на GitHub"),
+            TermForm::Phrase("репо github", "репозиторий на GitHub"),
+            TermForm::Phrase("gitlab репо", "репозиторий на GitLab"),
+            TermForm::Phrase("репо gitlab", "репозиторий на GitLab"),
+            TermForm::Word("репо", "репозиторий"),
+            TermForm::Word("репозиторий", "репозиторий"),
+        ],
+        collapse_repeats: false,
+    },
+    // guide — «инструкция» (a how-to), not «гид» (a person). The genders
+    // differ, so after a preposition the oblique form, the rest by case.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["guide"],
+        gate: |_| true,
+        forms: &[
+            TermForm::AfterPreposition("гида", "инструкции"),
+            TermForm::AfterPreposition("гиде", "инструкции"),
+            TermForm::AfterPreposition("гиду", "инструкции"),
+            TermForm::AfterPreposition("гидом", "инструкцией"),
+            TermForm::Word("гид", "инструкция"),
+            TermForm::Word("гида", "инструкцию"),
+            TermForm::Word("гидом", "инструкцией"),
+            TermForm::Word("гиды", "инструкции"),
+            TermForm::Word("гидов", "инструкций"),
+        ],
+        collapse_repeats: false,
+    },
+    // launcher — «кнопка запуска» (of a panel or a widget). The engine:
+    // «пусковая установка» (a rocket launcher).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["launcher"],
+        gate: |_| true,
+        forms: &[
+            TermForm::Phrase("пусковые установки", "кнопки запуска"),
+            TermForm::Phrase("пусковых установок", "кнопок запуска"),
+            TermForm::Phrase("пусковая установка", "кнопка запуска"),
+            TermForm::Phrase("пусковой установки", "кнопки запуска"),
+            TermForm::Phrase("пусковую установку", "кнопку запуска"),
+            TermForm::Phrase("пусковыми установками", "кнопками запуска"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Conky built with mouse events» — a program built with support of
+    // mouse events, not «построен с мышиными событиями».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["mouse"],
+        gate: |s| s.contains("mouse event"),
+        forms: &[
+            TermForm::Phrase(
+                "построен с мышиными событиями",
+                "собранный с поддержкой событий мыши",
+            ),
+            TermForm::Phrase(
+                "построенный с мышиными событиями",
+                "собранный с поддержкой событий мыши",
+            ),
+            TermForm::Phrase(
+                "собран с мышиными событиями",
+                "собранный с поддержкой событий мыши",
+            ),
+            TermForm::Phrase("с мышиными событиями", "с поддержкой событий мыши"),
+            TermForm::Phrase("мышиные события", "события мыши"),
+            TermForm::Phrase("мышиных событий", "событий мыши"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Gmail support» — «поддержка Gmail», not «служба поддержки Gmail» (a
+    // help desk). Only for a short feature line.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["support"],
+        gate: |s| {
+            s.split_whitespace().count() <= 4
+                && !["team", "contact", "customer", "desk"]
+                    .iter()
+                    .any(|w| s.contains(w))
+        },
+        forms: &[
+            TermForm::Phrase("служба поддержки", "поддержка"),
+            TermForm::Phrase("службы поддержки", "поддержки"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Use a + for spaces» — the engine copies the article as a Cyrillic
+    // «а» and makes «spaces» outer space («для пространств»).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["space"],
+        gate: |s| s.contains("for spaces") || s.contains("for space"),
+        forms: &[
+            TermForm::Phrase("используйте а", "используйте знак"),
+            TermForm::Phrase("для пространств", "вместо пробелов"),
+            TermForm::Phrase("для пространства", "вместо пробела"),
+            TermForm::Phrase("для пробелов", "вместо пробелов"),
+        ],
+        collapse_repeats: false,
+    },
+    // «the look of X» — «облик», not «взгляд» (a glance).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["look"],
+        gate: |s| s.contains("the look of") || s.contains("look and feel"),
+        forms: &[
+            TermForm::Word("взгляд", "облик"),
+            TermForm::Word("взгляда", "облика"),
+            TermForm::Word("взгляду", "облику"),
+            TermForm::Word("взглядом", "обликом"),
+        ],
+        collapse_repeats: false,
+    },
+    // drop a folder into … — «положите», not «опустите»/«бросьте».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["drop"],
+        // Not «drag and drop» — that is «перетащите» (TERM_FIXES).
+        gate: |s| {
+            !s.contains("drag")
+                && ["folder", "into", "directory", "~/"]
+                    .iter()
+                    .any(|w| s.contains(w))
+        },
+        forms: &[
+            TermForm::Word("опустите", "положите"),
+            TermForm::Word("бросьте", "положите"),
+            TermForm::Word("опустить", "положить"),
+            TermForm::Word("бросить", "положить"),
+            TermForm::Word("сбросьте", "положите"),
+        ],
+        collapse_repeats: false,
+    },
+    // «… and launch `start.sh`» — an instruction; the engine gives the noun «запуск».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["launch", "run"],
+        gate: |s| {
+            s.trim_end().ends_with("and launch")
+                || s.trim_end().ends_with("and run")
+                || s.contains("and launch ")
+                || s.contains("and run ")
+        },
+        forms: &[
+            TermForm::Phrase("и запуск", "и запустите"),
+            TermForm::Phrase("и запустить", "и запустите"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Extract X.tar.gz» — «Выписка из них …» (OCS 2287070): the engine read
+    // `extract` as a noun («выписка»). Only for an archive in the sentence.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["extract"],
+        gate: |s| {
+            [".tar", ".zip", ".7z", ".rar", "archive"]
+                .iter()
+                .any(|a| s.contains(a))
+        },
+        forms: &[
+            TermForm::Phrase("выписка из них", "распакуйте"),
+            TermForm::Phrase("выписка из", "распакуйте"),
+            TermForm::Word("выписка", "распакуйте"),
+            TermForm::Word("выдержка", "распакуйте"),
+        ],
+        collapse_repeats: false,
+    },
+    // «X11/Wayland cursor theme» — the engine left «cursor» in Latin and
+    // translated only «theme» (AUR skyrim-cursor-theme).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["cursor"],
+        gate: |s| s.contains("cursor theme"),
+        forms: &[
+            TermForm::Phrase("cursor тема", "тема курсоров"),
+            TermForm::Phrase("cursor темы", "темы курсоров"),
+            TermForm::Phrase("cursor тему", "тему курсоров"),
+        ],
+        collapse_repeats: false,
+    },
+    // «now playing» — the media player's «сейчас играет», not «теперь играть сейчас».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["now"],
+        gate: |s| s.contains("now playing"),
+        forms: &[
+            TermForm::Phrase("теперь играть сейчас", "сейчас играет"),
+            TermForm::Phrase("теперь играет", "сейчас играет"),
+            TermForm::Phrase("теперь играть", "сейчас играет"),
+            TermForm::Phrase("сейчас играть", "сейчас играет"),
+            TermForm::Phrase("сейчас играющий", "сейчас играет"),
+        ],
+        collapse_repeats: false,
+    },
+    // «bitcoin current price» — «текущий курс биткойна».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["bitcoin"],
+        gate: |s| s.contains("price"),
+        forms: &[
+            TermForm::Phrase("биткойн текущая цена bitcoin", "текущий курс биткойна"),
+            TermForm::Phrase("биткойн текущая цена", "текущий курс биткойна"),
+            TermForm::Phrase("текущая цена биткойна", "текущий курс биткойна"),
+            TermForm::Phrase("текущая цена bitcoin", "текущий курс биткойна"),
+            TermForm::Phrase("bitcoin текущая цена", "текущий курс биткойна"),
+        ],
+        collapse_repeats: false,
+    },
+    // «storage usage» — «занятость хранилища», not «использование хранения».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["storage"],
+        gate: |s| s.contains("storage usage"),
+        forms: &[
+            TermForm::Phrase("использование хранения", "занятость хранилища"),
+            TermForm::Phrase("использования хранения", "занятости хранилища"),
+        ],
+        collapse_repeats: false,
+    },
+    // crash — «падать» (a program), not «разбиваться» (a car).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["crash"],
+        gate: |_| true,
+        forms: &[
+            TermForm::Word("разбивался", "падал"),
+            TermForm::Word("разбивалась", "падала"),
+            TermForm::Word("разбивается", "падает"),
+            TermForm::Word("разбиваются", "падают"),
+            TermForm::Word("разбился", "упал"),
+            TermForm::Word("разбилась", "упала"),
+            TermForm::Word("разбиться", "упасть"),
+            TermForm::Word("разбиваться", "падать"),
+            TermForm::Word("разбиваясь", "падая"),
+            TermForm::Word("аварию", "падение"),
+            TermForm::Word("аварии", "падения"),
+            TermForm::Word("авария", "падение"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Heads up» — «внимание», not «головы».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["heads"],
+        gate: |s| s.contains("heads up") || s.contains("heads-up"),
+        forms: &[
+            TermForm::Phrase("головы для всех", "внимание всем"),
+            TermForm::Phrase("головы вверх", "внимание"),
+            TermForm::Phrase("головы до", "внимание"),
+        ],
+        collapse_repeats: false,
+    },
+    // «Inspired by» — the engine invents «инспрудирован».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["inspired"],
+        gate: |_| true,
+        forms: &[
+            TermForm::Word("инспрудирован", "вдохновлён"),
+            TermForm::Word("инспрудирована", "вдохновлена"),
+            TermForm::ParticipleStem("инспрудированн", "вдохновлённ"),
+            TermForm::Word("инспирирован", "вдохновлён"),
+        ],
+        collapse_repeats: false,
+    },
+    // requirements — the engine's echo «требования к требованиям».
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["requirement"],
+        gate: |_| true,
+        forms: &[
+            TermForm::Phrase("требования к требованиям", "требования"),
+            TermForm::Phrase("требование к требованиям", "требования"),
+        ],
+        collapse_repeats: false,
+    },
+];
+
+// ── 4. Ready labels ────────────────────────────────────────────────────────
+
+/// Whole headings and labels (case-insensitive, without the trailing
+/// colon) → their Russian form. The engine sees such a word without any
+/// context and guesses: «Requirements» → «Требования к требованиям»,
+/// «Install» → «Установить» (a heading is a noun: «Установка»).
+pub const SEGMENT_GLOSSARY: &[(&str, &str)] = &[
+    ("requirements", "Требования"),
+    ("requirement", "Требование"),
+    ("dependencies", "Зависимости"),
+    ("install", "Установка"),
+    ("installation", "Установка"),
+    ("installing", "Установка"),
+    ("how to install", "Как установить"),
+    ("uninstall", "Удаление"),
+    ("launch", "Запуск"),
+    ("usage", "Использование"),
+    ("features", "Возможности"),
+    ("configuration", "Настройка"),
+    ("customization", "Настройка"),
+    ("customisation", "Настройка"),
+    ("quick customization", "Быстрая настройка"),
+    ("screenshots", "Снимки экрана"),
+    ("screen size", "Размер экрана"),
+    ("changelog", "Список изменений"),
+    ("credits", "Благодарности"),
+    ("license", "Лицензия"),
+    ("notes", "Примечания"),
+    ("troubleshooting", "Решение проблем"),
+    ("known issues", "Известные проблемы"),
+    ("moon phases", "Фазы Луны"),
+    ("lunar phases", "Фазы Луны"),
+    ("moon phase", "Фаза Луны"),
+    ("run", "Запустите"),
+    ("what it shows", "Что показывает"),
+    ("vitals", "Основные показатели"),
+    ("optional", "Необязательно"),
+    ("music controls", "Управление музыкой"),
+    ("music cover art display", "Показ обложки альбома"),
+    ("cover art", "Обложка альбома"),
+    ("weather and forecast", "Погода и прогноз"),
+    ("calendar", "Календарь"),
+    ("requires", "Требуется"),
+    ("required", "Требуется"),
+    ("note", "Примечание"),
+];
+
+/// The imperative an instruction starts with: the engine often answers
+/// «Open X and look…» with an infinitive («Открыть X и взгляните»). The
+/// English verb → (the engine's infinitives, the imperative).
+const IMPERATIVE_OPENERS: &[(&str, &[&str], &str)] = &[
+    ("open", &["открыть"], "откройте"),
+    (
+        "edit",
+        &["править", "редактировать", "изменить", "отредактировать"],
+        "измените",
+    ),
+    ("change", &["изменить", "сменить"], "измените"),
+    ("use", &["использовать"], "используйте"),
+    ("run", &["запустить", "выполнить"], "запустите"),
+    ("copy", &["копировать", "скопировать"], "скопируйте"),
+    ("install", &["установить"], "установите"),
+    ("download", &["скачать", "загрузить"], "скачайте"),
+    ("click", &["нажать", "щелкнуть", "щёлкнуть"], "нажмите"),
+    ("select", &["выбрать"], "выберите"),
+    ("choose", &["выбрать"], "выберите"),
+    ("restart", &["перезапустить"], "перезапустите"),
+    (
+        "bring",
+        &["привнести", "принести", "привести"],
+        "перенесите",
+    ),
+    ("set", &["установить", "задать"], "задайте"),
+    ("add", &["добавить"], "добавьте"),
+    ("remove", &["удалить"], "удалите"),
+    ("make", &["сделать"], "сделайте"),
+];
+
+/// An instruction sentence (starting with an English imperative) translated with an infinitive → the imperative. A heading
+/// («Install») is not an instruction and is not touched.
+pub fn imperative_start(source: &str, translated: &str) -> String {
+    let words: Vec<&str> = source.split_whitespace().collect();
+    let Some(first) = words.first() else {
+        return translated.to_string();
+    };
+    let first = first
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    // A lone verb is a fragment before inline code («Edit `WIDTH` and…»
+    // reaches the engine as «Edit») — only for verbs that are never a heading.
+    const FRAGMENT_VERBS: &[&str] = &[
+        "open", "edit", "change", "copy", "run", "click", "select", "choose", "set",
+    ];
+    if words.len() < 2 && !FRAGMENT_VERBS.contains(&first.as_str()) {
+        return translated.to_string();
+    }
+    let Some((_, infinitives, imperative)) =
+        IMPERATIVE_OPENERS.iter().find(|(en, _, _)| *en == first)
+    else {
+        return translated.to_string();
+    };
+    let Some((s, e)) = cyrillic_runs(translated).first().copied() else {
+        return translated.to_string();
+    };
+    if !translated[..s].trim().is_empty() {
+        return translated.to_string();
+    }
+    let found = &translated[s..e];
+    let key = found.to_lowercase().replace('ё', "е");
+    if !infinitives.iter().any(|i| i.replace('ё', "е") == key) {
+        return translated.to_string();
+    }
+    let upper = found.chars().next().is_some_and(char::is_uppercase);
+    let mut rep: String = imperative.to_string();
+    if upper {
+        let mut c = rep.chars();
+        rep = c
+            .next()
+            .map(|f| f.to_uppercase().chain(c).collect())
+            .unwrap_or_default();
+    }
+    format!("{}{rep}{}", &translated[..s], &translated[e..])
+}
+
+/// «и т. Д.) Поступает…» — the engine writes the abbreviation of «etc.»
+/// with a capital and starts a new sentence after it. The abbreviation is
+/// lowered, and so is the next word when the source continues in lower case.
+pub fn fix_abbreviations(source: &str, translated: &str) -> String {
+    let mut out = translated
+        .replace("т. Д.", "т. д.")
+        .replace("т. Е.", "т. е.")
+        .replace("т. П.", "т. п.");
+    let continues_lower = source
+        .find("etc.")
+        .map(|at| source[at + 4..].trim_start_matches([')', ',', ' ']))
+        .and_then(|r| r.chars().next())
+        .is_some_and(char::is_lowercase);
+    if continues_lower {
+        for marker in ["т. д.) ", "т. д. ", "т. д., "] {
+            if let Some(at) = out.find(marker) {
+                let from = at + marker.len();
+                if let Some(c) = out[from..].chars().next().filter(|c| c.is_uppercase()) {
+                    let lower: String = c.to_lowercase().collect();
+                    out.replace_range(from..from + c.len_utf8(), &lower);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A ready translation of a whole short segment, or `None`. The case
+/// follows the source: `INSTALL` → `УСТАНОВКА`; the trailing colon stays.
+pub fn glossary_segment(src: &str, tgt: &str, core: &str) -> Option<String> {
+    if src != "en" || tgt != "ru" {
+        return None;
+    }
+    let trimmed = core.trim();
+    let (body, colon) = match trimmed.strip_suffix(':') {
+        Some(b) => (b.trim_end(), ":"),
+        None => (trimmed, ""),
+    };
+    let lower = body.to_lowercase();
+    let (_, ru) = SEGMENT_GLOSSARY.iter().find(|(en, _)| *en == lower)?;
+    let caps = body.chars().any(char::is_alphabetic) && body.chars().all(|c| !c.is_lowercase());
+    let ru = if caps {
+        ru.to_uppercase()
+    } else {
+        (*ru).to_string()
+    };
+    Some(format!("{ru}{colon}"))
+}
+
+// ── Echo: the engine repeats the source word ──────────────────────────────
+
+/// «Требования к требованиям» for «Requirements»: the engine answers a short
+/// source with the same Russian stem twice. For a source of up to three
+/// words without a repeat of its own, the translation is cut after the
+/// first word of the echo (the trailing punctuation stays).
+pub fn drop_echo(source: &str, translated: &str) -> String {
+    let words: Vec<String> = source
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let repeated = words
+        .iter()
+        .enumerate()
+        .any(|(i, w)| words[i + 1..].contains(w));
+    if words.is_empty() || words.len() > 3 || repeated {
+        return translated.to_string();
+    }
+    let runs = cyrillic_runs(translated);
+    let stem = |r: (usize, usize)| {
+        translated[r.0..r.1]
+            .to_lowercase()
+            .chars()
+            .take(6)
+            .collect::<String>()
+    };
+    for (i, a) in runs.iter().enumerate() {
+        if translated[a.0..a.1].chars().count() < 6 {
+            continue;
+        }
+        if runs[i + 1..].iter().any(|b| stem(*b) == stem(*a)) {
+            let tail: String = translated
+                .trim_end()
+                .chars()
+                .rev()
+                .take_while(|c| !c.is_alphanumeric())
+                .collect();
+            let tail: String = tail.chars().rev().collect();
+            return format!("{}{tail}", &translated[..a.1]);
+        }
+    }
+    translated.to_string()
+}
+
+fn cyrillic_runs(text: &str) -> Vec<(usize, usize)> {
+    runs_by(text, |c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+}
+
+/// Latin word runs: letters, digits, and inner `'`/`-`.
+fn latin_runs(text: &str) -> Vec<(usize, usize)> {
+    runs_by(text, |c| c.is_ascii_alphanumeric())
+}
+
+fn runs_by(text: &str, is_word: impl Fn(char) -> bool) -> Vec<(usize, usize)> {
+    let mut runs = Vec::new();
+    let mut start: Option<usize> = None;
+    for (i, c) in text.char_indices() {
+        if is_word(c) {
+            if start.is_none() {
+                start = Some(i);
+            }
+        } else if let Some(s) = start.take() {
+            runs.push((s, i));
+        }
+    }
+    if let Some(s) = start {
+        runs.push((s, text.len()));
+    }
+    runs
+}
+
+// ── The guess: names that cannot be in any list ──────────────────────────
+
+/// Words that are Capitalized in English prose without being names:
+/// function words, sentence openers, months, days, languages.
+const NOT_NAMES: &[&str] = &[
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "but",
+    "nor",
+    "of",
+    "for",
+    "to",
+    "with",
+    "in",
+    "on",
+    "at",
+    "by",
+    "from",
+    "as",
+    "if",
+    "so",
+    "it",
+    "its",
+    "this",
+    "that",
+    "these",
+    "those",
+    "my",
+    "your",
+    "our",
+    "their",
+    "his",
+    "her",
+    "we",
+    "you",
+    "they",
+    "he",
+    "she",
+    "all",
+    "only",
+    "also",
+    "just",
+    "not",
+    "no",
+    "yes",
+    "then",
+    "there",
+    "here",
+    "when",
+    "while",
+    "after",
+    "before",
+    "because",
+    "since",
+    "please",
+    "see",
+    "open",
+    "edit",
+    "run",
+    "use",
+    "click",
+    "go",
+    "get",
+    "set",
+    "make",
+    "add",
+    "check",
+    "select",
+    "choose",
+    "press",
+    "copy",
+    "enjoy",
+    "thanks",
+    "thank",
+    "made",
+    "built",
+    "based",
+    "new",
+    "old",
+    "version",
+    "optional",
+    "default",
+    "always",
+    "never",
+    "some",
+    "any",
+    "every",
+    "each",
+    "one",
+    "two",
+    "three",
+    "is",
+    "are",
+    "was",
+    "be",
+    "do",
+    "does",
+    "can",
+    "will",
+    "should",
+    "must",
+    "may",
+    "now",
+    "how",
+    "what",
+    "why",
+    "where",
+    "who",
+    "which",
+    "january",
+    "february",
+    "march",
+    "april",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "english",
+    "russian",
+    "german",
+    "french",
+    "spanish",
+    "chinese",
+    "japanese",
+    "ukrainian",
+    "polish",
+    "italian",
+    "portuguese",
+    "dutch",
+    "turkish",
+    "korean",
+    "mr",
+    "mrs",
+    "ms",
+    "dr",
+];
+
+/// Heading and interface words: a chain with one of them is a label the
+/// engine should translate («Quick Customization», «System Settings»).
+const LABEL_WORDS: &[&str] = &[
+    "features",
+    "feature",
+    "installation",
+    "install",
+    "usage",
+    "requirements",
+    "requirement",
+    "dependencies",
+    "notes",
+    "note",
+    "changelog",
+    "changes",
+    "credits",
+    "license",
+    "licence",
+    "screenshots",
+    "screenshot",
+    "configuration",
+    "config",
+    "settings",
+    "setting",
+    "customization",
+    "customisation",
+    "options",
+    "option",
+    "support",
+    "about",
+    "description",
+    "preview",
+    "getting",
+    "started",
+    "known",
+    "issues",
+    "update",
+    "updates",
+    "instructions",
+    "guide",
+    "tips",
+    "faq",
+    "quick",
+    "help",
+    "overview",
+    "introduction",
+    "system",
+    "appearance",
+    "apply",
+    "cancel",
+    "desktop",
+    "panel",
+    "widget",
+    "widgets",
+    "theme",
+    "themes",
+    "icons",
+    "icon",
+    "colors",
+    "colours",
+    "color",
+    "colour",
+    "fonts",
+    "font",
+    "cursor",
+    "cursors",
+    "window",
+    "global",
+    "mode",
+    "file",
+    "files",
+    "folder",
+    "menu",
+    "screen",
+    "size",
+    "layout",
+    "launch",
+    "uninstall",
+    "troubleshooting",
+    "contact",
+    "donate",
+    "sponsor",
+    "links",
+    "link",
+    "source",
+    "code",
+    "purpose",
+    "warning",
+    "important",
+    "bug",
+    "bugs",
+    "manager",
+    "dark",
+    "light",
+    "style",
+    "styles",
+    "pack",
+    "edition",
+    "plugin",
+    "plugins",
+    "extension",
+    "extensions",
+    // Interface element words: «Category View», «System Properties», «Task
+    // Manager» are UI labels the Russian interface translates.
+    "view",
+    "properties",
+    "property",
+    "dialog",
+    "task",
+    "control",
+    "center",
+    "centre",
+    "toolbar",
+    "taskbar",
+    "tray",
+    "button",
+    "buttons",
+    "tab",
+    "tabs",
+    "page",
+    "dock",
+    "switcher",
+    "notification",
+    "notifications",
+    "wallpaper",
+    "wallpapers",
+    "background",
+    "login",
+    "lock",
+    "power",
+    "volume",
+    "network",
+    "battery",
+    "search",
+    "start",
+    "home",
+    "explorer",
+    "preferences",
+    "nice",
+    "great",
+    "really",
+    "awesome",
+    "beautiful",
+    "excellent",
+];
+
+/// Honorifics glued to the next name through «. » (`Mr. Freeze`).
+const HONORIFICS: &[&str] = &["Mr", "Mrs", "Ms", "Dr", "St"];
+
+/// Capitalized: an upper-case first letter and a lower-case letter later
+/// (ALL CAPS — `CPU`, `WIDTH` — is an acronym or a variable, not this).
+///
+/// A compound adjective (`Batman-themed`, `Gotham-flavored`, `Bat-signal`:
+/// a lower-case part after a hyphen) is prose, not a name.
+fn is_capitalized(word: &str) -> bool {
+    let compound = word
+        .split('-')
+        .skip(1)
+        .any(|part| part.chars().next().is_some_and(|c| c.is_ascii_lowercase()));
+    !compound
+        && word.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        && word.chars().any(|c| c.is_ascii_lowercase())
+}
+
+fn is_not_name(word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    NOT_NAMES.contains(&lower.as_str()) || LABEL_WORDS.contains(&lower.as_str())
+}
+
+/// English adjective and noun endings: a Capitalized «Clickable» or
+/// «Amazing» in the middle of a phrase is emphasis, not a name.
+const WORD_ENDINGS: &[&str] = &[
+    "able", "ible", "ful", "less", "ive", "ing", "ed", "ly", "tion", "sion", "ness", "ment", "ous",
+    "ical",
+];
+
+fn has_word_ending(word: &str) -> bool {
+    let lower = word.to_ascii_lowercase();
+    lower.len() > 5 && WORD_ENDINGS.iter().any(|e| lower.ends_with(e))
+}
+
+/// Name-like Latin chains in a piece of English prose, to be guarded in
+/// Latin: what Russian users would see in Latin too.
+///
+/// The rules, in order:
+///   * multi-word [`LATIN_NAMES`] entries present in the text (fonts);
+///   * a chain of two or more Capitalized words through single spaces
+///     («Threat Level», «Gotham Watch», «Conky Studio»), anywhere — unless a
+///     word of it is a function or label word ([`NOT_NAMES`],
+///     [`LABEL_WORDS`]) or the chain is an established name («Iron Man»,
+///     «Harley Quinn» — those get their Russian form instead);
+///   * one Capitalized word in the MIDDLE of a sentence («on Kwin», «from
+///     Fooland») — not at a sentence start, not a compound adjective
+///     («Gotham-flavored», «Batman-themed»), not when the whole piece is in
+///     Title Case (a heading), not an established name or a known name of
+///     the core's lists (those are handled by them).
+///
+/// A wrong guess costs one Latin word in the translation, never a broken
+/// sentence: guarded names first go to the engine bare, and only a lost
+/// one is put under a placeholder (`translator_engine::translate_misses`).
+pub fn latin_names_in(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let push = |name: &str, out: &mut Vec<String>| {
+        if !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    };
+    // Longest first, and an entry inside an already found one is skipped
+    // («Share Tech» of «Share Tech Mono»).
+    let mut multi: Vec<&str> = LATIN_NAMES
+        .iter()
+        .copied()
+        .filter(|n| n.contains(' '))
+        .collect();
+    multi.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    for name in multi {
+        // Case-insensitive: authors write «Buy me a coffee», «share tech mono».
+        let lower = text.to_lowercase();
+        if let Some(at) = lower.find(&name.to_lowercase()) {
+            let found = &text[at..at + name.len()];
+            let free = text[..at]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !c.is_alphanumeric())
+                && text[at + name.len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| !c.is_alphanumeric());
+            if free && !out.iter().any(|n| n.contains(found)) {
+                push(found, &mut out);
+            }
+        }
+    }
+    let tech = crate::translator::technical_spans(text);
+    let words: Vec<(usize, usize)> = word_tokens(text)
+        .into_iter()
+        .filter(|(s, e)| !tech.iter().any(|(a, b)| s < b && e > a))
+        .collect();
+    let gap = |i: usize| -> &str {
+        let from = if i == 0 { 0 } else { words[i - 1].1 };
+        &text[from..words[i].0]
+    };
+    let word = |i: usize| &text[words[i].0..words[i].1];
+    let starts_sentence = |i: usize| {
+        i == 0 || {
+            let g = gap(i);
+            (g.contains(['.', '!', '?', ':', ';', '\n', '•', '—', '–', '('])
+                && !HONORIFICS.contains(&word(i - 1)))
+                || g.trim() == "-"
+        }
+    };
+    let title_case_piece = words
+        .iter()
+        .map(|(s, e)| &text[*s..*e])
+        .filter(|w| w.chars().count() >= 3 && !is_not_name(w))
+        .all(is_capitalized);
+
+    // A CamelCase word (`CorePulse`, `ArkhamOS`, `ThemeHub`) is a name
+    // anywhere, a heading included: English prose has no such words.
+    for i in 0..words.len() {
+        let w = word(i);
+        // `regataOS`, `iPhone` start lower-case and are names all the same.
+        let camel = w
+            .chars()
+            .zip(w.chars().skip(1))
+            .any(|(a, b)| a.is_ascii_lowercase() && b.is_ascii_uppercase())
+            && !w.contains('-');
+        if camel && !is_latin_word(w) && !crate::translator::is_product_name_token(w) {
+            push(w, &mut out);
+        }
+    }
+    // One Latin word in quotes in the middle of prose is a name or a term the
+    // author marked as such: «breaks "solaar" in Arch» (OCS 2112373 → «ломает
+    // «солаар»»).
+    for i in 0..words.len() {
+        let (s, e) = words[i];
+        let quote = |c: Option<char>| c.is_some_and(|c| "\"“”«»".contains(c));
+        let w = word(i);
+        if quote(text[..s].chars().next_back())
+            && quote(text[e..].chars().next())
+            && w.len() >= 3
+            && !is_not_name(w)
+        {
+            push(w, &mut out);
+        }
+    }
+    // A product name written in lower case is still the name next to a
+    // version or after «kde»: «with kde plasma 6.2.2» (OCS 2112373), while
+    // «a plasma ball» stays a word.
+    for i in 0..words.len() {
+        let w = word(i);
+        if w.chars().any(|c| c.is_ascii_uppercase()) || !crate::translator::is_product_name_token(w)
+        {
+            continue;
+        }
+        let after = &text[words[i].1..];
+        let version_next = after
+            .trim_start()
+            .split_whitespace()
+            .next()
+            .is_some_and(|t| {
+                t.trim_end_matches(|c: char| !c.is_ascii_digit())
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_digit())
+            });
+        let kde_before = i > 0 && word(i - 1).eq_ignore_ascii_case("kde");
+        if version_next || kde_before {
+            push(w, &mut out);
+        }
+    }
+    let mut k = 0usize;
+    while k < words.len() {
+        let w = word(k);
+        if !is_capitalized(w) {
+            k += 1;
+            continue;
+        }
+        // A label word opens a label: the whole capitalized run after it is
+        // part of it («Desktop Environment's», «System Settings»).
+        if is_not_name(w) && !HONORIFICS.contains(&w) {
+            k += 1;
+            if LABEL_WORDS.contains(&w.to_ascii_lowercase().as_str()) {
+                while k < words.len() && gap(k) == " " && is_capitalized(word(k)) {
+                    k += 1;
+                }
+            }
+            continue;
+        }
+        let mut j = k;
+        while j + 1 < words.len() {
+            let next = word(j + 1);
+            let g = gap(j + 1);
+            let glued = g == " " || (g == ". " && HONORIFICS.contains(&word(j)));
+            // A label word continues the chain (and spoils it): «Villain
+            // Case File» is one label, not «Villain Case» + «File».
+            if !glued
+                || !is_capitalized(next)
+                || (is_not_name(next) && !LABEL_WORDS.contains(&next.to_ascii_lowercase().as_str()))
+            {
+                break;
+            }
+            j += 1;
+        }
+        let chain = &text[words[k].0..words[j].1];
+        let has_label = (k..=j).any(|i| {
+            (is_not_name(word(i)) && !HONORIFICS.contains(&word(i))) || has_word_ending(word(i))
+        });
+        let known = established_name(chain).is_some()
+            || (k..=j).all(|i| {
+                is_latin_word(word(i)) || crate::translator::is_product_name_token(word(i))
+            });
+        // «Full Windows XP…»: a sentence opener before a known name is an
+        // ordinary word, not part of the name.
+        let known_word =
+            |i: usize| is_latin_word(word(i)) || crate::translator::is_product_name_token(word(i));
+        let opener_before_known = starts_sentence(k) && (k + 1..=j).all(known_word);
+        if j > k {
+            if !has_label && !known && !opener_before_known {
+                push(chain, &mut out);
+            }
+        } else if !starts_sentence(k)
+            && !title_case_piece
+            && !w.contains('-')
+            && w.chars().count() >= 3
+            && !HONORIFICS.contains(&w)
+            && !has_word_ending(w)
+            && !is_established_word(w)
+            && !known
+        {
+            push(chain, &mut out);
+        }
+        k = j + 1;
+    }
+    out
+}
+
+/// Word tokens: a Latin letter, then letters, digits and inner `-`/`'`;
+/// a possessive `'s` is not part of the name.
+fn word_tokens(text: &str) -> Vec<(usize, usize)> {
+    let b = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        if !b[i].is_ascii_alphabetic()
+            || (i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] >= 0x80))
+        {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let mut end = i;
+        while end < b.len() {
+            let c = b[end];
+            let inner = (c == b'-' || c == b'\'')
+                && end + 1 < b.len()
+                && b[end + 1].is_ascii_alphanumeric();
+            if c.is_ascii_alphanumeric() || inner {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        // A Latin piece glued to non-ASCII letters (`Batman-тематическая`) is not a word here.
+        if end < b.len()
+            && b[end] >= 0x80
+            && text[end..].chars().next().is_some_and(char::is_alphabetic)
+        {
+            i = end;
+            continue;
+        }
+        let mut e = end;
+        if text[start..e].ends_with("'s") {
+            e -= 2;
+        }
+        out.push((start, e));
+        i = end;
+    }
+    out
+}
+
+// ── Requirement lists: package and program names ─────────────────────────
+
+/// Headings that open a list of packages and programs.
+const REQUIREMENT_HEADINGS: &[&str] = &[
+    "requires",
+    "required",
+    "requirements",
+    "requirement",
+    "dependencies",
+    "dependency",
+    "depends",
+    "depends on",
+    "prerequisites",
+    "needs",
+    "you need",
+    "you will need",
+    "install",
+];
+
+/// Which text segments are package or program names of a requirements
+/// list — they do not go to the engine at all.
+///
+/// ⭐ WHY (OCS 2328802 «Ridge V2», 28.11): «Requires: -jq -xmlstarlet
+/// -playerctl -Zotero Flatpak -Spotify flatpak -lua -Calcurse» came out as
+/// «-игрока», «-Зотеро Флатпак», «Луа -луа», «Калькурс». An item of such a
+/// list that is one to three Latin words without an English function word
+/// is a name (`jq`, `Spotify flatpak`); an item with one («An email
+/// client», «Conky built with mouse events») is prose and is translated.
+pub fn requirement_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
+    use crate::translator::Segment;
+    let mut out = vec![false; segments.len()];
+    let mut in_list = false;
+    let mut armed = false;
+    for (i, seg) in segments.iter().enumerate() {
+        match seg {
+            Segment::Text { stripped, .. } => {
+                let key = stripped.trim().trim_end_matches(':').trim().to_lowercase();
+                if REQUIREMENT_HEADINGS.contains(&key.as_str()) {
+                    armed = true;
+                    continue;
+                }
+                if in_list && is_package_item(stripped) {
+                    out[i] = true;
+                } else if !in_list {
+                    armed = false;
+                }
+            }
+            Segment::Literal { text } => {
+                let low = text.to_ascii_lowercase();
+                if armed && (low.starts_with("<ul") || low.starts_with("<ol")) {
+                    in_list = true;
+                } else if in_list && (low.starts_with("</ul") || low.starts_with("</ol")) {
+                    in_list = false;
+                    armed = false;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One to three Latin words (letters, digits, `-_.+`), none of them an
+/// English function word.
+fn is_package_item(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (1..=3).contains(&words.len())
+        && words.iter().all(|w| {
+            w.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c))
+                && w.chars().any(|c| c.is_ascii_alphabetic())
+                && !NOT_NAMES.contains(&w.to_ascii_lowercase().as_str())
+        })
+}
+
+/// «a Conky виджет…»: the engine left the source's English article at the
+/// start of a Russian translation (the name after it was under a
+/// placeholder). Russian has no articles — the stray one goes.
+pub fn drop_stray_article(src: &str, tgt: &str, translated: &str) -> String {
+    if src != "en" || tgt != "ru" {
+        return translated.to_string();
+    }
+    let lead = translated.len() - translated.trim_start().len();
+    for art in ["a ", "an ", "the ", "A ", "An ", "The "] {
+        if let Some(rest) = translated[lead..].strip_prefix(art) {
+            if rest.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я')) {
+                return format!("{}{rest}", &translated[..lead]);
+            }
+        }
+    }
+    translated.to_string()
+}
+
+// ── Credits: nicknames after a label ─────────────────────────────────────
+
+/// Which text segments are a person's nickname in a credits line:
+/// «Bargraph : <b>wlourf</b>», «Mini Clock : <b>easysid</b>» (OCS 2200954,
+/// 28.11: «влёрф», «легкосид»). A segment of ONE token right after a text
+/// ending with «:» or «by» (tags between them do not count) is a nickname,
+/// and a nickname is never translated.
+///
+/// In a «Label : nickname» line the label is the NAME of the credited piece
+/// («Ringsmeter», «Bargraph», «Mini Clock» — Lua scripts; the engine made
+/// «Кольцевой метры», «Та часть бара» of them): a label of one to three
+/// Latin words is kept too.
+pub fn credit_names(segments: &[crate::translator::Segment]) -> Vec<bool> {
+    use crate::translator::Segment;
+    let mut out = vec![false; segments.len()];
+    let mut prev: Option<(usize, &str)> = None;
+    for (i, seg) in segments.iter().enumerate() {
+        let Segment::Text { stripped, .. } = seg else {
+            continue;
+        };
+        if let Some((at, p)) = prev {
+            let p = p.trim_end();
+            let colon = p.ends_with(':');
+            let by = p.to_lowercase().ends_with(" by") || p.eq_ignore_ascii_case("by");
+            if (colon || by) && is_nickname(stripped) {
+                out[i] = true;
+                let label = p.trim_end_matches(':').trim();
+                if colon && is_package_item(label) {
+                    out[at] = true;
+                }
+            }
+        }
+        prev = Some((i, stripped.as_str()));
+    }
+    out
+}
+
+/// One token of Latin letters, digits, `_`, `-`, `.` with at least one
+/// letter, written the way logins are: starting lower-case (`wlourf`) or
+/// with a digit or `_` inside (`londonali1010`). A Capitalized word after a
+/// colon («…the CFG table at the top: | Setting |») is a heading, not a login.
+fn is_nickname(text: &str) -> bool {
+    let t = text.trim();
+    !t.is_empty()
+        && !t.contains(char::is_whitespace)
+        && t.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c))
+        && t.chars().any(|c| c.is_ascii_alphabetic())
+        && (t.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+            || t.chars().any(|c| c.is_ascii_digit() || c == '_'))
+}
+
+/// A nickname at the end of a credits line inside ONE text node
+/// («Theme by eliverlara», «Bargraph : wlourf»): the last token after «:»
+/// or «by», to be guarded.
+pub fn trailing_nickname(text: &str) -> Option<String> {
+    let t = text.trim_end();
+    let (head, tail) = t.rsplit_once(char::is_whitespace)?;
+    let head = head.trim_end();
+    let label = head.ends_with(':')
+        || head.to_lowercase().ends_with(" by")
+        || head.eq_ignore_ascii_case("by");
+    (label && is_nickname(tail) && tail.len() >= 3).then(|| tail.to_string())
+}
+
+/// Entities of plain punctuation in a text → the characters themselves.
+///
+/// ⭐ WHY (OCS 2200954 comments, 28.11). The comment path escapes `'` as
+/// `&#x27;`, and the segmenter keeps every character reference as its own
+/// node: «I&#x27;m using it…» reached the engine as «I», «m using it…»,
+/// «doesn» + «t appear» — and came back as «Дон&#x27;не знаю», «Конки», half
+/// the sentences in English. Quotes, apostrophes, dashes and the
+/// non-breaking space carry no markup, so they are decoded before the
+/// translation; `&lt;`, `&gt;` and `&amp;` stay, they do.
+pub fn decode_punctuation_entities(text: &str) -> String {
+    const PLAIN: &[(&str, &str)] = &[
+        ("&#x27;", "'"),
+        ("&#39;", "'"),
+        ("&#039;", "'"),
+        ("&apos;", "'"),
+        ("&rsquo;", "’"),
+        ("&lsquo;", "‘"),
+        ("&#8217;", "’"),
+        ("&#x2019;", "’"),
+        ("&quot;", "\""),
+        ("&#34;", "\""),
+        ("&#x22;", "\""),
+        ("&ldquo;", "“"),
+        ("&rdquo;", "”"),
+        ("&laquo;", "«"),
+        ("&raquo;", "»"),
+        ("&mdash;", "—"),
+        ("&ndash;", "–"),
+        ("&hellip;", "…"),
+        ("&nbsp;", "\u{a0}"),
+        ("&times;", "×"),
+    ];
+    if !text.contains('&') {
+        return text.to_string();
+    }
+    // Only in text between tags: inside a tag (`href="…&quot;…"`) the
+    // entity is part of the attribute syntax.
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let tag_at = rest.find('<').unwrap_or(rest.len());
+        let mut chunk = rest[..tag_at].to_string();
+        for (entity, ch) in PLAIN {
+            if chunk.contains(entity) {
+                chunk = chunk.replace(entity, ch);
+            }
+        }
+        out.push_str(&chunk);
+        rest = &rest[tag_at..];
+        if rest.is_empty() {
+            break;
+        }
+        let tag_end = rest.find('>').map_or(rest.len(), |e| e + 1);
+        out.push_str(&rest[..tag_end]);
+        rest = &rest[tag_end..];
+    }
+    out
+}
+// ── The source language of Latin-script text ──────────────────────────────
+
+/// Frequent function words and telltale letters of Latin-script languages.
+/// Words shared by several languages count for each of them; the letters
+/// (`ã`, `ç`, `ñ`, `ß`…) weigh double.
+const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
+    (
+        "en",
+        &[
+            "the", "and", "of", "to", "is", "with", "for", "this", "that", "it", "you", "your",
+            "are", "be", "from", "by", "will", "can", "if", "not", "on", "in", "my", "have", "has",
+            "was", "all",
+        ],
+        "",
+    ),
+    (
+        "pt",
+        &[
+            "o", "os", "da", "do", "das", "dos", "para", "com", "em", "no", "na", "um", "uma",
+            "que", "não", "seu", "sua", "ao", "por", "mais", "você", "também", "está", "são",
+            "simples", "arquivo", "pasta", "alguns", "precisem", "adicione", "copie", "atual",
+            "bom", "pra", "vc", "como", "queria", "saber", "muito", "obrigado", "mas", "eu", "tem",
+            "ícones", "tema", "isso",
+        ],
+        "ãõç",
+    ),
+    (
+        "es",
+        &[
+            "el", "los", "las", "del", "para", "con", "en", "una", "que", "es", "por", "su", "tu",
+            "y", "se", "al", "más", "archivo", "carpeta", "este", "esta", "tema",
+        ],
+        "ñ¿¡",
+    ),
+    (
+        "fr",
+        &[
+            "le", "les", "des", "du", "pour", "avec", "une", "est", "et", "sur", "dans", "pas",
+            "vous", "votre", "ce", "cette", "il", "ne", "fichier", "dossier",
+        ],
+        "çèêàù",
+    ),
+    (
+        "de",
+        &[
+            "der", "die", "das", "und", "ist", "mit", "für", "ein", "eine", "nicht", "auf", "den",
+            "dem", "zu", "von", "sie", "ich", "auch", "wird", "datei", "ordner",
+        ],
+        "äöüß",
+    ),
+    (
+        "it",
+        &[
+            "il", "lo", "gli", "di", "della", "per", "con", "un", "che", "non", "sono", "questo",
+            "questa", "del", "nel", "anche", "cartella",
+        ],
+        "àèìòù",
+    ),
+    (
+        "nl",
+        &[
+            "het", "een", "en", "van", "voor", "met", "niet", "op", "te", "dat", "ook", "deze",
+            "bestand", "map",
+        ],
+        "",
+    ),
+    (
+        "pl",
+        &[
+            "i", "w", "z", "na", "nie", "się", "jest", "że", "dla", "jak", "oraz", "plik", "folder",
+        ],
+        "ąęłńśźż",
+    ),
+    (
+        "tr",
+        &[
+            "ve", "bir", "bu", "için", "ile", "da", "de", "değil", "olarak", "dosya", "klasör",
+        ],
+        "ğış",
+    ),
+];
+
+/// The language of a Latin-script text: `en` unless another language's
+/// function words clearly win, or `None` without any words to judge by.
+///
+/// ⭐ WHY (OCS 2132097 «Karen», 28.11). The core's script heuristic calls
+/// any Latin text English, and with no `pt→ru` model the decision fell back
+/// to `en`: the Portuguese description went to the English model and came
+/// back as «Копия пасты Karen para ~/…» — half Russian, half Portuguese.
+/// Now the source language is judged by the text; a language without a
+/// model is not translated at all.
+pub fn latin_language(text: &str) -> Option<&'static str> {
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words.is_empty() {
+        return None;
+    }
+    let score = |list: &[&str], letters: &str| -> usize {
+        words.iter().filter(|w| list.contains(w)).count()
+            + 2 * lower.chars().filter(|c| letters.contains(*c)).count()
+    };
+    let en = score(LATIN_LANGUAGES[0].1, LATIN_LANGUAGES[0].2);
+    let best = LATIN_LANGUAGES[1..]
+        .iter()
+        .map(|(code, list, letters)| (*code, score(list, letters)))
+        .max_by_key(|(_, s)| *s)?;
+    // Another language wins only clearly: at least three signs and half again
+    // as many as English has.
+    if best.1 >= 3 && best.1 * 2 > en * 3 {
+        Some(best.0)
+    } else {
+        Some("en")
+    }
+}
+// i18n-exempt-end

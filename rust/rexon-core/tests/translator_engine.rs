@@ -257,7 +257,8 @@ fn the_engine_only_ever_sees_prose_sentences() {
             // itself throws off the decoder, and there is no point spending it needlessly.
             "This global theme brings a warm, muted palette to the whole desktop.".to_string(),
             "It ships matching Plasma, Aurorae and Kvantum styles.".to_string(),
-            "Installation:".to_string(),
+            // «Installation:» is a ready label of the glossary since 28.11 and
+            // does not reach the engine.
             // Since 03.10 also phrases with a path and a link inside (the command in `<pre>`
             // is still not visible to the engine at all).
             "Copy the folder to ~/.themes and pick it in Settings.".to_string(),
@@ -270,9 +271,9 @@ fn the_engine_only_ever_sees_prose_sentences() {
         ],
         "движку досталось не то"
     );
-    // The first pass is ONE block for all five sentences (the batch path, not
+    // The first pass is ONE block for all four sentences (the batch path, not
     // one by one), the second is a block of the two damaged ones.
-    assert_eq!(engine.block_sizes(), vec![5, 2]);
+    assert_eq!(engine.block_sizes(), vec![4, 2]);
 }
 
 /// ⭐ THE MAIN THING ABOUT NAMES: the engine lost (multiplied, nibbled) a placeholder — the
@@ -1542,16 +1543,18 @@ fn live_acceptance_defects_of_24_09_are_fixed() {
     );
     assert!(supporter.contains("KDE"), "имя KDE потерялось: {supporter}");
 
-    // D2: the engine's made-up word did not get into the output — the line stayed the original.
+    // D2: the engine's made-up word did not get into the output. Since 28.11
+    // the sentence is asked again with the mangled source word under a
+    // placeholder, so it is translated with `tooltips` verbatim (before —
+    // the honest original).
     let tooltips = &out[3];
     assert!(
         !tooltips.contains("toolbep"),
         "каша движка уехала покупателю: {tooltips}"
     );
-    assert_eq!(
-        tooltips.trim(),
-        "graphical item support - tooltips, bars",
-        "ожидался честный оригинал: {tooltips}"
+    assert!(
+        tooltips.contains("tooltips"),
+        "слово потерялось: {tooltips}"
     );
 }
 
@@ -1753,8 +1756,9 @@ fn xp_product_names_from_core_tables_stay_latin() {
         "{}",
         out.text
     );
+    // The engine's «т. Д.» is lowered by the glossary.
     assert!(
-        out.text.contains("(Discord, Steam и т. Д.)"),
+        out.text.contains("(Discord, Steam и т. д.)"),
         "{}",
         out.text
     );
@@ -1786,7 +1790,8 @@ fn xp_pictographs_survive_byte_for_byte() {
         _ => None,
     });
     let out = xp_translate("<p>### ✨ Features:<br />Enjoy the ✨ look</p>", &engine);
-    assert!(out.text.contains("### ✨ Особенности:"), "{}", out.text);
+    // «Features:» is a ready label of the glossary (KDE ru: «Возможности»).
+    assert!(out.text.contains("### ✨ Возможности:"), "{}", out.text);
     assert!(out.text.contains("Наслаждайтесь ✨ видом"), "{}", out.text);
     assert!(!out.text.contains('👍'), "знак подменён: {}", out.text);
     assert!(

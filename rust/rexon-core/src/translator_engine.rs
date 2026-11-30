@@ -60,8 +60,8 @@ use std::sync::{Mutex, OnceLock};
 use crate::appearance_cache::LiveCache;
 use crate::translator::{
     detect_lang_heuristic, drop_invented_repeats, fold_name_links, invented_latin_word,
-    is_prose_segment, is_soft_guarded_name, mask_names, mask_only, plan_translate_text, probe_text,
-    render_folded, segment_html, split_sentence_edges, translatable_flags_with_links,
+    is_prose_segment, is_soft_guarded_name, mask_names_exact, mask_only, plan_translate_text,
+    probe_text, render_folded, segment_html, split_sentence_edges, translatable_flags_with_links,
     translation_cache_key, unmask_tech_names, user_lang_from_locale, MaskedNames, NameLinkRun,
     Segment, TranslatePlan,
 };
@@ -568,10 +568,20 @@ pub fn translate_live_batch_guarded(
     let mut wanted: Vec<Vec<String>> = Vec::new();
     // Names from the name links of the whole batch ([`fold_name_links`]).
     let mut link_names: Vec<String> = Vec::new();
+    // Name-like Latin chains the core guessed from the prose itself
+    // ([`crate::translator_glossary::latin_names_in`]) — guarded as whole chains.
+    let mut auto_names: Vec<String> = Vec::new();
 
-    for text in texts {
+    // Punctuation entities split a sentence into nodes; they are decoded first
+    // ([`crate::translator_glossary::decode_punctuation_entities`]). A text
+    // that is not translated in the end comes back as given.
+    let decoded: Vec<String> = texts
+        .iter()
+        .map(|t| crate::translator_glossary::decode_punctuation_entities(t))
+        .collect();
+    for text in decoded.iter().map(String::as_str) {
         let probe = probe_text(text);
-        let detected = detect_lang_heuristic(&probe);
+        let detected = source_language(&probe);
         // The source candidate — the same the decision will choose: detected or `en`.
         let candidate = detected
             .as_deref()
@@ -584,6 +594,18 @@ pub fn translate_live_batch_guarded(
         let pair_ready = pair_available(engine, &mut availability, candidate, &target);
         let any_ready = pair_ready || pair_available(engine, &mut availability, "en", &target);
 
+        // ⛔ No fallback to the English model for another language: a
+        // Portuguese text through `en→ru` comes back as a mix of both
+        // (OCS 2132097). Without a model for the detected language the text
+        // stays the original, whole.
+        if detected
+            .as_deref()
+            .is_some_and(|d| d != "en" && d != target)
+            && !pair_ready
+        {
+            prepared.push(None);
+            continue;
+        }
         let plan = plan_translate_text(text, &target, detected.as_deref(), any_ready, pair_ready);
         let TranslatePlan::Translate { src, tgt, .. } = plan else {
             prepared.push(None);
@@ -610,7 +632,16 @@ pub fn translate_live_batch_guarded(
         // goes to the engine with: the node «hddtemp shows only the first
         // digit. here is a screenshot http://…» is neither given whole nor
         // rejected whole.
-        let flags = translatable_flags_with_links(&segments, &sentence_texts);
+        let mut flags = translatable_flags_with_links(&segments, &sentence_texts);
+        // Package and program names of a requirements list are not prose
+        // ([`crate::translator_glossary::requirement_names`]).
+        let requirement = crate::translator_glossary::requirement_names(&segments);
+        let credits = crate::translator_glossary::credit_names(&segments);
+        for ((flag, name), nick) in flags.iter_mut().zip(requirement).zip(credits) {
+            if name || nick {
+                *flag = false;
+            }
+        }
 
         let pair = match pairs.iter().position(|(s, t)| *s == src && *t == tgt) {
             Some(at) => at,
@@ -622,6 +653,15 @@ pub fn translate_live_batch_guarded(
         };
         for (seg, allow) in segments.iter().zip(flags.iter()) {
             if let (Segment::Text { stripped, .. }, true) = (seg, *allow) {
+                let nick = crate::translator_glossary::trailing_nickname(stripped);
+                for name in crate::translator_glossary::latin_names_in(stripped)
+                    .into_iter()
+                    .chain(nick)
+                {
+                    if !auto_names.contains(&name) {
+                        auto_names.push(name);
+                    }
+                }
                 if !wanted[pair].contains(stripped) {
                     wanted[pair].push(stripped.clone());
                 }
@@ -643,6 +683,7 @@ pub fn translate_live_batch_guarded(
         .chain(link_names.iter().map(String::as_str))
         .collect();
     let guarded = guarded_all.as_slice();
+    let exact: Vec<&str> = auto_names.iter().map(String::as_str).collect();
 
     // The cache comes BEFORE the engine; the engine on the rest, and the cache WRITE right after it.
     let mut ready: Vec<HashMap<String, String>> = vec![HashMap::new(); pairs.len()];
@@ -667,7 +708,7 @@ pub fn translate_live_batch_guarded(
         // lose its point.
         for (w, translated) in misses
             .iter()
-            .zip(translate_misses(&misses, src, tgt, engine, guarded))
+            .zip(translate_misses(&misses, src, tgt, engine, guarded, &exact))
         {
             let Some(translated) = translated else {
                 continue;
@@ -678,7 +719,7 @@ pub fn translate_live_batch_guarded(
     }
 
     let mut out: Vec<LiveTranslation> = Vec::with_capacity(texts.len());
-    for (text, prep) in texts.iter().zip(prepared.iter()) {
+    for ((text, prep), decoded) in texts.iter().zip(prepared.iter()).zip(decoded.iter()) {
         let Some(prep) = prep else {
             out.push(LiveTranslation::untouched(text));
             continue;
@@ -687,9 +728,15 @@ pub fn translate_live_batch_guarded(
         let rendered = render_folded(&prep.segments, &prep.flags, &prep.runs, |s| {
             done.get(s).cloned().unwrap_or_default()
         });
+        let was_translated = rendered.trim() != decoded.trim();
         out.push(LiveTranslation {
-            was_translated: rendered.trim() != text.trim(),
-            text: rendered,
+            // Nothing translated → the text exactly as given, entities included.
+            text: if was_translated {
+                rendered
+            } else {
+                text.to_string()
+            },
+            was_translated,
         });
     }
     out
@@ -706,10 +753,35 @@ pub fn translate_live_batch_guarded(
 /// question means finding and loading 43 MB).
 pub fn translation_may_follow(text: &str, locale: &str) -> bool {
     let target = user_lang_from_locale(locale);
-    let detected = detect_lang_heuristic(&probe_text(text));
+    let detected = source_language(&probe_text(text));
+    // Another source language: a translation follows only if its model is
+    // in the delivery (looking for the files does not load the model).
+    if let Some(d) = detected
+        .as_deref()
+        .filter(|d| *d != "en" && *d != target.as_str())
+    {
+        if pick_model_live(d, &target).is_none() {
+            return false;
+        }
+    }
     matches!(
         plan_translate_text(text, &target, detected.as_deref(), true, true),
         TranslatePlan::Translate { .. }
+    )
+}
+
+/// The source language of a text: the core's script heuristic, and for Latin
+/// script — the function-word judgement of the glossary
+/// ([`crate::translator_glossary::latin_language`]).
+fn source_language(probe: &str) -> Option<String> {
+    let by_script = detect_lang_heuristic(probe)?;
+    if by_script != "en" {
+        return Some(by_script);
+    }
+    Some(
+        crate::translator_glossary::latin_language(probe)
+            .unwrap_or("en")
+            .to_string(),
     )
 }
 
@@ -732,12 +804,44 @@ struct Prepared {
 /// itself uses. ONE truth about boundaries for the whole module: both prose
 /// selection and filling engine blocks go by it.
 fn sentence_texts(text: &str) -> Vec<String> {
-    use fxtranslate::segment::{BasicSegmenter, Segmenter};
-    BasicSegmenter
-        .sentences(text)
+    description_sentences(text)
         .iter()
         .map(|s| s.of(text).to_string())
         .collect()
+}
+
+/// Abbreviations a sentence does not end at: the crate's splitter breaks
+/// after any `.` before a space, and «revolving profiles of Joker, Bane,
+/// Mr. Freeze, Penguin…» went to the engine as two sentences («…Мистера.
+/// Заморозка, пингвин…»), «(CPU, GPU, RAM, etc.) comes from…» — as «т. Д.)
+/// Поступает…» (OCS 2366693, 28.11).
+const NO_BREAK_ABBREVIATIONS: &[&str] = &[
+    "Mr.", "Mrs.", "Ms.", "Dr.", "St.", "Jr.", "Sr.", "vs.", "etc.", "e.g.", "i.e.", "approx.",
+    "incl.", "No.", "ca.", "cf.", "Fig.", "v.",
+];
+
+/// Sentence boundaries of a description: the crate's splitter
+/// ([`fxtranslate::segment::BasicSegmenter`], ONE truth for the module),
+/// with the sentences glued back where the «end» was an abbreviation
+/// ([`NO_BREAK_ABBREVIATIONS`]). An `etc.)` followed by a lower-case word
+/// and an `etc.` at the end of a phrase stay as the author wrote them.
+fn description_sentences(text: &str) -> Vec<fxtranslate::segment::Span> {
+    use fxtranslate::segment::{BasicSegmenter, Segmenter, Span};
+    let raw = BasicSegmenter.sentences(text);
+    let mut out: Vec<Span> = Vec::with_capacity(raw.len());
+    for span in raw {
+        if let Some(last) = out.last_mut() {
+            let prev = &text[last.start..last.end];
+            let word = prev.rsplit(char::is_whitespace).next().unwrap_or(prev);
+            let word = word.trim_start_matches(|c: char| "([{\"'«".contains(c));
+            if NO_BREAK_ABBREVIATIONS.contains(&word) {
+                last.end = span.end;
+                continue;
+            }
+        }
+        out.push(span);
+    }
+    out
 }
 
 /// Whether the `src`→`tgt` pair is ready, remembering what was already asked.
@@ -790,14 +894,15 @@ fn translate_misses(
     tgt: &str,
     engine: &dyn TranslateEngine,
     guarded: &[&str],
+    exact: &[&str],
 ) -> Vec<Option<String>> {
-    use fxtranslate::segment::{BasicSegmenter, Segmenter, Span};
+    use fxtranslate::segment::Span;
 
     // ⚠️ Sentences, not whole nodes: the engine's batch path feeds each line
     // to the decoder WHOLE, and a paragraph longer than the model window (127
     // tokens) is silently cut — the decoder emits EOS before the end. The
     // boundaries come from the same splitter the crate itself uses.
-    let spans: Vec<Vec<Span>> = misses.iter().map(|t| BasicSegmenter.sentences(t)).collect();
+    let spans: Vec<Vec<Span>> = misses.iter().map(|t| description_sentences(t)).collect();
 
     // A flat list of sentences of all texts — so the block is filled ACROSS
     // nodes: otherwise a one-sentence paragraph would go to the engine alone.
@@ -829,9 +934,28 @@ fn translate_misses(
     // The «placeholders did not match» mark: this sentence's translation is corrupted.
     let mut spoiled: Vec<bool> = vec![false; flat.len()];
 
+    // ── pass 0: ready labels («Requirements» → «Требования») do not go to
+    // the engine at all ([`crate::translator_glossary::glossary_segment`]).
+    let mut ready_label: Vec<bool> = vec![false; flat.len()];
+    for i in 0..flat.len() {
+        if let Some(label) = crate::translator_glossary::glossary_segment(src, tgt, core(i)) {
+            done[i] = wrap(i, label);
+            ready_label[i] = true;
+            continue;
+        }
+        // A sentence that is ONLY names (a heading «CorePulse», a label
+        // «Share Tech Mono») has nothing to translate: the engine could only
+        // add words of its own («Импульс CorePulse», OCS 2367501).
+        let masked = mask_names_exact(core(i), guarded, exact);
+        if !masked.names.is_empty() && !masked.text.chars().any(char::is_alphabetic) {
+            done[i] = flat[i].to_string();
+            ready_label[i] = true;
+        }
+    }
+
     // ── pass 1: bare sentences, without placeholders.
     let bare: Vec<usize> = (0..flat.len())
-        .filter(|i| prose[*i] && core(*i).chars().any(char::is_alphabetic))
+        .filter(|i| !ready_label[*i] && prose[*i] && core(*i).chars().any(char::is_alphabetic))
         .collect();
     let asked: Vec<&str> = bare.iter().map(|i| core(*i)).collect();
     // ⚠️ Names (technologies — by the core's list, item and author — from the
@@ -847,18 +971,32 @@ fn translate_misses(
             // The engine could not — the output will keep the sentence's original.
             continue;
         }
-        let masked = mask_names(source, guarded);
-        let lost: Vec<bool> = masked
-            .names
-            .iter()
-            .map(|n| !name_stands_verbatim(&answer, n))
-            .collect();
+        let masked = mask_names_exact(source, guarded, exact);
+        let lost = lost_names(&masked.names, &answer);
         if lost.iter().any(|l| *l) {
             retry.push((*i, masked, lost, answer));
             continue;
         }
         if let Some(text) = take_if_clean(src, tgt, source, &answer) {
             done[*i] = wrap(*i, text);
+            continue;
+        }
+        // The bare answer has an invented Latin word: the engine mangled a
+        // name it does not know (`playerctl` → «optl», `gnome-session-quit`
+        // → «gnome-session-tit», OCS 2200954/2328802, 28.11). The source
+        // words it came from go under placeholders, together with the
+        // guarded names, and the sentence is asked again.
+        if let Some(invented) = invented_latin_word(source, &answer) {
+            let suspects = mangled_sources(source, &invented);
+            if !suspects.is_empty() {
+                let mut all: Vec<&str> = exact.to_vec();
+                all.extend(suspects.iter().map(String::as_str));
+                let masked = mask_names_exact(source, guarded, &all);
+                let lost = vec![true; masked.names.len()];
+                if !masked.names.is_empty() {
+                    retry.push((*i, masked, lost, answer));
+                }
+            }
         }
     }
 
@@ -877,7 +1015,7 @@ fn translate_misses(
         let restored = (!answer.is_empty())
             .then(|| unmask_tech_names(&answer, &only.names))
             .flatten()
-            .filter(|r| masked.names.iter().all(|n| name_stands_verbatim(r, n)));
+            .filter(|r| !lost_names(&masked.names, r).iter().any(|l| *l));
         if let Some(restored) = restored {
             if let Some(text) = take_if_clean(src, tgt, source, &restored) {
                 done[*i] = wrap(*i, text);
@@ -905,6 +1043,16 @@ fn translate_misses(
         // The placeholders did not match — the sentence is empty, and the whole
         // segment is marked corrupted (below).
         spoiled[*i] = true;
+    }
+
+    // ⭐ A paragraph is translated WHOLE or stays the original whole: a prose
+    // sentence the engine could not give cleanly (an invented word, an empty
+    // answer) spoils its segment. Half a paragraph in English in the middle
+    // of a Russian text reads as a defect (OCS 2200954, 28.11).
+    for i in &bare {
+        if done[*i].is_empty() {
+            spoiled[*i] = true;
+        }
     }
 
     let mut out: Vec<Option<String>> = Vec::with_capacity(misses.len());
@@ -941,6 +1089,42 @@ fn translate_misses(
     out
 }
 
+/// Source words an invented Latin word of the answer came from: a Latin
+/// token of the source that shares its first three or its last two letters
+/// with the invented word (`optl` ← `playerctl`, `tit` ← `gnome-session-quit`,
+/// `toolbep` ← `tooltips`). Whole tokens with their hyphens, so the name
+/// comes back verbatim.
+fn mangled_sources(source: &str, invented: &str) -> Vec<String> {
+    let inv = invented.to_lowercase();
+    let head: String = inv.chars().take(3).collect();
+    let tail: String = inv
+        .chars()
+        .rev()
+        .take(2)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    for tok in source.split_whitespace() {
+        let core = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        if core.len() < 3
+            || !core
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        {
+            continue;
+        }
+        let low = core.to_lowercase();
+        let by_head = head.chars().count() == 3 && low.starts_with(&head);
+        let by_tail = tail.chars().count() == 2 && low.ends_with(&tail);
+        if (by_head || by_tail) && low != inv && !out.iter().any(|o| o == core) {
+            out.push(core.to_string());
+        }
+    }
+    out
+}
+
 /// Give sentences to the engine in blocks of [`MAX_BLOCK_SENTENCES`]. The
 /// answer is one line per sentence and in the same order; an empty line means
 /// «the engine could not, take the original».
@@ -964,14 +1148,27 @@ fn translate_blocks(
     out
 }
 
-/// Whether the name stands in the engine's answer VERBATIM and as a separate word.
+/// Which names of the source the answer lost: a name the source has twice
+/// must stand in the answer twice. «…if suddenly Conky doesn't appear…
+/// restart Conky» came back as «…если вдруг Конки не появляется… перезапустите
+/// Conky» — one verbatim copy was enough for the old check (OCS 2200954).
+fn lost_names(names: &[String], answer: &str) -> Vec<bool> {
+    names
+        .iter()
+        .map(|n| {
+            let wanted = names.iter().filter(|m| *m == n).count();
+            verbatim_count(answer, n) < wanted
+        })
+        .collect()
+}
+
+/// How many times the name stands in the answer verbatim as a separate word.
 ///
-/// ⚠️ A substring occurrence is not enough, and this is not nitpicking: `Nord`
-/// is found inside `Nordic`, so the answer «также тема Nordic Kvantum основана
-/// на палитре Севера.» would pass as intact — although the word `Nord` itself
-/// is translated in it («Севера»), and that is exactly what we guard. Any
+/// ⚠️ A substring occurrence is not enough: `Nord` is found inside `Nordic`,
+/// and «…основана на палитре Севера» would pass as intact. Any
 /// non-alphanumeric character or the line edge counts as a boundary.
-fn name_stands_verbatim(answer: &str, name: &str) -> bool {
+fn verbatim_count(answer: &str, name: &str) -> usize {
+    let mut count = 0usize;
     let mut from = 0usize;
     while let Some(at) = answer[from..].find(name) {
         let start = from + at;
@@ -985,11 +1182,11 @@ fn name_stands_verbatim(answer: &str, name: &str) -> bool {
             .next()
             .is_none_or(|c| !c.is_alphanumeric());
         if free_before && free_after {
-            return true;
+            count += 1;
         }
         from = start + name.chars().next().map_or(1, char::len_utf8);
     }
-    false
+    count
 }
 
 /// Take a sentence's translation, raising the first letter, or `None` — it
@@ -1016,6 +1213,15 @@ fn take_if_clean(src: &str, tgt: &str, source: &str, translated: &str) -> Option
     // fixes (the dictionary has its own collapses) and before raising the
     // letter (the conjunction could be the first word).
     let fixed = drop_invented_repeats(src, tgt, source, &fixed);
+    // The glossary «as written in Russian»: established names («Мистер
+    // Фриз», «Готэм»), the echo of a short source («Требования к
+    // требованиям»), canonical Latin spellings (`Kwin` → `KWin`).
+    let fixed = crate::translator_glossary::apply_established_names(src, tgt, source, &fixed);
+    let fixed = crate::translator_glossary::drop_echo(source, &fixed);
+    let fixed = crate::translator_glossary::canonical_spelling(&fixed);
+    let fixed = crate::translator_glossary::imperative_start(source, &fixed);
+    let fixed = crate::translator_glossary::fix_abbreviations(source, &fixed);
+    let fixed = crate::translator_glossary::drop_stray_article(src, tgt, &fixed);
     Some(lift_first_letter(source, &fixed))
 }
 

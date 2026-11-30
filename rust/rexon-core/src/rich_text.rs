@@ -270,10 +270,15 @@ fn sanitize(tokens: Vec<Tok>) -> Vec<Tok> {
                     out.push(Tok::Text(escape_text(&raw)));
                     continue;
                 }
+                // Every heading level the author wrote is shown as one of
+                // TWO page levels ([`shown_heading`]): a description must
+                // never outgrow the item name above it.
+                let name = shown_heading(&name).map(str::to_string).unwrap_or(name);
                 let clean = if close {
                     format!("</{name}>")
                 } else {
                     match name.as_str() {
+                        "table" => table_open_tag(&raw),
                         "a" => match attr(&raw, "href").and_then(|h| safe_href(&h)) {
                             Some(h) => format!("<a href=\"{}\">", escape_attr(&h)),
                             None => "<a>".to_string(),
@@ -294,6 +299,239 @@ fn sanitize(tokens: Vec<Tok>) -> Vec<Tok> {
                 });
             }
         }
+    }
+    out
+}
+
+/// The page level a heading tag is shown at, or `None` for a non-heading.
+///
+/// ⭐ WHY TWO LEVELS. Qt's rich text sizes headings relative to the body
+/// (`h1` = 2×, `h2` = 1.5×, `h3` = 1.2×, `h4` = 1×, `h5` = 0.8×, `h6` = 0.7×),
+/// while the item name above the description is a fixed 15 pt. Authors pick
+/// levels freely: «Batman conky theme» (OCS 2366693) puts its title in `<h1>`
+/// — larger than the item name — and the old one-step-down mapping turned
+/// `### Features` into `h5`, SMALLER than the body text. So: the top three
+/// levels are a section heading (`h3`, a little larger than the body), the
+/// rest a sub-heading (`h4`, body size, bold).
+pub fn shown_heading(name: &str) -> Option<&'static str> {
+    match name {
+        "h1" | "h2" | "h3" => Some("h3"),
+        "h4" | "h5" | "h6" => Some("h4"),
+        _ => None,
+    }
+}
+
+/// The markup of a table the description renders ([`md_table`]): thin
+/// collapsed borders and some padding. The sanitizer keeps exactly these
+/// attributes ([`table_open_tag`]), so rendering stays idempotent.
+pub const TABLE_OPEN: &str =
+    "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">";
+
+/// `<table …>` from a description: only the layout attributes Qt honours,
+/// and only harmless values (numbers; the one collapse style).
+fn table_open_tag(raw: &str) -> String {
+    let mut out = String::from("<table");
+    for key in ["border", "cellspacing", "cellpadding"] {
+        if let Some(v) = attr(raw, key)
+            .filter(|v| !v.is_empty() && v.len() <= 2 && v.chars().all(|c| c.is_ascii_digit()))
+        {
+            out.push_str(&format!(" {key}=\"{v}\""));
+        }
+    }
+    if attr(raw, "style").is_some_and(|v| v.replace(' ', "") == "border-collapse:collapse") {
+        out.push_str(" style=\"border-collapse:collapse\"");
+    }
+    out.push('>');
+    out
+}
+
+/// Words a fenced code block may start with to name its language
+/// (```` ```bash ````). The OCS editor turns such a block into
+/// `<code>bash&lt;br&gt;…</code>`, so the word ends up as the first code line.
+const CODE_LANGUAGE_HINTS: &[&str] = &[
+    "bash",
+    "sh",
+    "shell",
+    "console",
+    "zsh",
+    "fish",
+    "lua",
+    "ini",
+    "conf",
+    "toml",
+    "yaml",
+    "yml",
+    "json",
+    "python",
+    "py",
+    "text",
+    "txt",
+    "plaintext",
+    "qml",
+    "js",
+    "javascript",
+    "css",
+    "xml",
+    "diff",
+    "rust",
+];
+
+/// Block fixes over sanitized tokens, before the Markdown pass:
+///
+/// * a heading tag that holds line breaks is closed at the first one. Store
+///   authors wrap WHOLE descriptions in a heading («Batman conky theme»,
+///   «Candy icons»: everything inside one `<h1>`/`<h2>`), and Qt then draws
+///   all the text — lists, paragraphs — huge and bold. The first line stays
+///   the heading, the rest becomes body text; the stray closing tag goes;
+/// * inline `<code>` that holds line breaks is a code block written by the
+///   store's editor (```` ``` ```` → `<code>…&lt;br&gt;…</code>`): it becomes
+///   `<pre>` with real line ends, without empty edge lines and without the
+///   language word ([`CODE_LANGUAGE_HINTS`]).
+/// The OCS editor turns a Markdown `* item` list into emphasis: «<br><em>
+/// CPU…<br></em> Weather…<br><em> Moon phases» (OCS 2287070, 28.11) — the
+/// whole description came out italic, without list markers. A line that
+/// STARTS with an `<em>`/`</em>` (or `<i>`) followed by a space is such a
+/// bullet; when there are at least two of them, the tags at line starts go
+/// and the lines become `- item`.
+fn emphasis_bullets(tokens: Vec<Tok>) -> Vec<Tok> {
+    let is_em = |t: &Tok| matches!(t, Tok::Tag { name, .. } if name == "em" || name == "i");
+    let is_break = |t: &Tok| matches!(t, Tok::Tag { name, .. } if name == "br" || name == "p" || name == "h1" || name == "h2" || name == "h3" || name == "h4");
+    let starts: Vec<usize> = (0..tokens.len())
+        .filter(|&i| {
+            is_em(&tokens[i])
+                && (i == 0 || is_break(&tokens[i - 1]))
+                && matches!(tokens.get(i + 1), Some(Tok::Text(s)) if s.starts_with(' ') && s.trim_start().chars().next().is_some_and(|c| c.is_alphanumeric()))
+        })
+        .collect();
+    if starts.len() < 2 {
+        return tokens;
+    }
+    let mut out = Vec::with_capacity(tokens.len());
+    for (i, t) in tokens.into_iter().enumerate() {
+        if starts.contains(&i) {
+            continue;
+        }
+        if i > 0 && starts.contains(&(i - 1)) {
+            if let Tok::Text(s) = &t {
+                out.push(Tok::Text(format!("- {}", s.trim_start())));
+                continue;
+            }
+        }
+        // A stray emphasis tag left at a line end (`…<br></em>`) belongs to the
+        // same broken list.
+        if is_em(&t) {
+            continue;
+        }
+        out.push(t);
+    }
+    out
+}
+
+fn fix_blocks(tokens: Vec<Tok>) -> Vec<Tok> {
+    let tokens = emphasis_bullets(tokens);
+    let is_br = |t: &Tok| matches!(t, Tok::Tag { name, .. } if name == "br");
+    let mut out: Vec<Tok> = Vec::with_capacity(tokens.len());
+    // An open heading (its name), and closings to drop later.
+    let mut heading: Option<String> = None;
+    let mut stray_closings: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        match t {
+            Tok::Tag {
+                name, close: false, ..
+            } if shown_heading(name).is_some() => {
+                heading = Some(name.clone());
+                out.push(t.clone());
+            }
+            Tok::Tag {
+                name, close: true, ..
+            } if shown_heading(name).is_some() => {
+                if heading.as_deref() == Some(name.as_str()) {
+                    heading = None;
+                    out.push(t.clone());
+                } else if let Some(at) = stray_closings.iter().position(|n| n == name) {
+                    stray_closings.remove(at);
+                } else {
+                    out.push(t.clone());
+                }
+            }
+            Tok::Tag {
+                name, close: false, ..
+            } if name == "br" && heading.is_some() => {
+                // An empty heading so far (`<h1><br>`): keep waiting for text.
+                let has_text = out
+                    .iter()
+                    .rev()
+                    .take_while(|t| !matches!(t, Tok::Tag { name, close: false, .. } if shown_heading(name).is_some()))
+                    .any(|t| matches!(t, Tok::Text(s) if !s.trim().is_empty()));
+                if has_text {
+                    let name = heading.take().unwrap_or_default();
+                    out.push(Tok::Tag {
+                        raw: format!("</{name}>"),
+                        name: name.clone(),
+                        close: true,
+                    });
+                    stray_closings.push(name);
+                }
+                out.push(t.clone());
+            }
+            Tok::Tag {
+                name, close: false, ..
+            } if name == "code" => {
+                let end = tokens[i + 1..]
+                    .iter()
+                    .position(|t| matches!(t, Tok::Tag { name, close: true, .. } if name == "code"))
+                    .map(|rel| i + 1 + rel);
+                let inner = end.map(|e| &tokens[i + 1..e]);
+                let block = inner.is_some_and(|inner| {
+                    inner.iter().any(is_br)
+                        && inner.iter().all(|t| is_br(t) || matches!(t, Tok::Text(_)))
+                });
+                let (Some(end), true) = (end, block) else {
+                    out.push(t.clone());
+                    i += 1;
+                    continue;
+                };
+                let mut lines: Vec<String> = vec![String::new()];
+                for t in &tokens[i + 1..end] {
+                    match t {
+                        Tok::Text(s) => {
+                            if let Some(line) = lines.last_mut() {
+                                line.push_str(s);
+                            }
+                        }
+                        _ => lines.push(String::new()),
+                    }
+                }
+                while lines.first().is_some_and(|l| l.trim().is_empty()) {
+                    lines.remove(0);
+                }
+                while lines.last().is_some_and(|l| l.trim().is_empty()) {
+                    lines.pop();
+                }
+                if lines.len() > 1
+                    && CODE_LANGUAGE_HINTS.contains(&lines[0].trim().to_ascii_lowercase().as_str())
+                {
+                    lines.remove(0);
+                }
+                out.push(Tok::Tag {
+                    raw: "<pre>".into(),
+                    name: "pre".into(),
+                    close: false,
+                });
+                out.push(Tok::Text(lines.join("\n")));
+                out.push(Tok::Tag {
+                    raw: "</pre>".into(),
+                    name: "pre".into(),
+                    close: true,
+                });
+                i = end + 1;
+                continue;
+            }
+            _ => out.push(t.clone()),
+        }
+        i += 1;
     }
     out
 }
@@ -572,14 +810,43 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
             out.push_str(&format!("</{l}>"));
         }
     };
-    for line in lines {
+    let mut lines = lines.into_iter().peekable();
+    while let Some(line) = lines.next() {
+        // A Markdown table: a `| a | b |` row followed by a `|---|---|` one.
+        if !fence && pre_depth == 0 {
+            if let Some(header) = table_row(&line) {
+                if lines
+                    .peek()
+                    .and_then(table_row)
+                    .is_some_and(|sep| is_table_separator(&sep))
+                {
+                    lines.next();
+                    close_list(&mut out, &mut list);
+                    let mut rows = vec![header];
+                    let mut last_end = None;
+                    while let Some(row) = lines.peek().and_then(table_row) {
+                        rows.push(row);
+                        last_end = lines
+                            .next()
+                            .and_then(|l| (!l.soft).then_some(l.end).flatten());
+                    }
+                    trim_breaks(&mut out);
+                    out.push_str(&md_table(&rows, &mut code));
+                    if let Some(Tok::Tag { raw, .. }) = last_end {
+                        out.push_str(&raw);
+                    }
+                    after_block = true;
+                    continue;
+                }
+            }
+        }
         let first_text = line.toks.iter().find_map(|t| match t {
             Tok::Text(s) if !s.trim().is_empty() => Some(s.clone()),
             Tok::Text(_) => None,
             Tok::Tag { .. } => Some(String::new()),
         });
         let in_pre = pre_depth > 0;
-        let (kind, cut) = if in_pre {
+        let (mut kind, mut cut) = if in_pre {
             (LineKind::Plain, 0)
         } else {
             first_text
@@ -587,6 +854,23 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
                 .map(line_kind)
                 .unwrap_or((LineKind::Plain, 0))
         };
+        // A tight dash list («-jq<br>-xmlstarlet<br>-playerctl», OCS 2328802
+        // «Ridge V2»): no space after the dash. A lone `-word` line could be a
+        // command switch, so it is a list item only next to another one.
+        if kind == LineKind::Plain && !in_pre {
+            if let Some(lead) = first_text.as_deref().and_then(tight_dash) {
+                let next_tight = lines
+                    .peek()
+                    .and_then(|l| line_first_text(l))
+                    .as_deref()
+                    .and_then(tight_dash)
+                    .is_some();
+                if list == Some("ul") || next_tight {
+                    kind = LineKind::Bullet;
+                    cut = lead;
+                }
+            }
+        }
         let end_raw = line.end.as_ref().map(|t| match t {
             Tok::Tag { raw, .. } => raw.clone(),
             Tok::Text(s) => s.clone(),
@@ -602,6 +886,9 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
         }
         if kind == LineKind::Fence {
             close_list(&mut out, &mut list);
+            if !fence {
+                trim_breaks(&mut out);
+            }
             out.push_str(if fence { "</pre>" } else { "<pre>" });
             fence = !fence;
             after_block = true;
@@ -631,9 +918,10 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
         match kind {
             LineKind::Heading(level) => {
                 close_list(&mut out, &mut list);
-                // One step smaller than written, as for BBCode: `#` must not crush the panel.
-                let h = (level + 2).min(6);
-                out.push_str(&format!("<h{h}>{}</h{h}>", body.trim()));
+                trim_breaks(&mut out);
+                // Two page levels for any Markdown level ([`shown_heading`]).
+                let h = if level <= 3 { "h3" } else { "h4" };
+                out.push_str(&format!("<{h}>{}</{h}>", body.trim()));
                 if !line.soft {
                     out.push_str(&end_raw.unwrap_or_default());
                 }
@@ -642,6 +930,7 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
                 let want = if kind == LineKind::Bullet { "ul" } else { "ol" };
                 if list != Some(want) {
                     close_list(&mut out, &mut list);
+                    trim_breaks(&mut out);
                     out.push_str(&format!("<{want}>"));
                     list = Some(want);
                 }
@@ -675,6 +964,13 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
                 if empty && line.soft && after_block {
                     continue;
                 }
+                // Blank lines before a block (a heading, code, a table) are
+                // spacing the block already has.
+                if empty
+                    && matches!(&line.end, Some(Tok::Tag { name, close: false, .. }) if BLOCK_STARTS.contains(&name.as_str()))
+                {
+                    trim_breaks(&mut out);
+                }
                 out.push_str(&body);
                 out.push_str(&end_raw.unwrap_or_default());
                 after_block = (empty && !line.soft) || (!line.soft && line.end.is_some());
@@ -687,6 +983,171 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
     if fence {
         out.push_str("</pre>");
     }
+    out
+}
+
+/// Block tags that bring their own spacing.
+const BLOCK_STARTS: &[&str] = &[
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "pre",
+    "table",
+    "ul",
+    "ol",
+    "blockquote",
+    "hr",
+];
+
+/// Drop the line breaks the output ends with: they are spacing before a
+/// block, and Qt adds the block's own margin on top (a «Batman conky theme»
+/// heading stood under three empty lines).
+fn trim_breaks(out: &mut String) {
+    loop {
+        let t = out.trim_end_matches([' ', '\n']);
+        match t.strip_suffix("<br>") {
+            Some(rest) => {
+                let keep = rest.len();
+                out.truncate(keep);
+            }
+            None => {
+                let keep = t.len();
+                out.truncate(keep);
+                return;
+            }
+        }
+    }
+}
+
+/// A tight dash item `-word`: the bytes to cut (leading space + dash), or `None`.
+fn tight_dash(first: &str) -> Option<usize> {
+    let lead = first.len() - first.trim_start().len();
+    let rest = first[lead..].strip_prefix('-')?;
+    rest.chars()
+        .next()
+        .filter(|c| c.is_alphanumeric())
+        .map(|_| lead + 1)
+}
+
+/// The first text of a line, the way the Markdown pass sees it.
+fn line_first_text(line: &Line) -> Option<String> {
+    line.toks.iter().find_map(|t| match t {
+        Tok::Text(s) if !s.trim().is_empty() => Some(s.clone()),
+        Tok::Text(_) => None,
+        Tok::Tag { .. } => Some(String::new()),
+    })
+}
+
+/// The cells of a Markdown table row (`| a | b |`), or `None`: the line's
+/// text starts and ends with `|`. A `|` inside `<code>` does not split.
+fn table_row(line: &Line) -> Option<Vec<Vec<Tok>>> {
+    let texts: Vec<&str> = line
+        .toks
+        .iter()
+        .filter_map(|t| match t {
+            Tok::Text(s) if !s.trim().is_empty() => Some(s.as_str()),
+            _ => None,
+        })
+        .collect();
+    let starts = line
+        .toks
+        .iter()
+        .find(|t| !matches!(t, Tok::Text(s) if s.trim().is_empty()));
+    let ends = line
+        .toks
+        .iter()
+        .rev()
+        .find(|t| !matches!(t, Tok::Text(s) if s.trim().is_empty()));
+    let edge_ok = |t: Option<&Tok>, first: bool| match t {
+        Some(Tok::Text(s)) => {
+            let s = s.trim();
+            if first {
+                s.starts_with('|')
+            } else {
+                s.ends_with('|')
+            }
+        }
+        _ => false,
+    };
+    if texts.is_empty() || !edge_ok(starts, true) || !edge_ok(ends, false) {
+        return None;
+    }
+    let mut cells: Vec<Vec<Tok>> = Vec::new();
+    let mut cur: Vec<Tok> = Vec::new();
+    let mut code = 0usize;
+    let mut opened = false;
+    for t in &line.toks {
+        match t {
+            Tok::Tag { name, close, .. } => {
+                if name == "code" || name == "tt" || name == "kbd" {
+                    code = if *close {
+                        code.saturating_sub(1)
+                    } else {
+                        code + 1
+                    };
+                }
+                cur.push(t.clone());
+            }
+            Tok::Text(s) if code == 0 => {
+                let mut parts = s.split('|');
+                if let Some(first) = parts.next() {
+                    if !first.is_empty() {
+                        cur.push(Tok::Text(first.to_string()));
+                    }
+                }
+                for part in parts {
+                    if opened {
+                        cells.push(std::mem::take(&mut cur));
+                    } else {
+                        // Whatever stood before the opening `|` is only spacing.
+                        cur.clear();
+                        opened = true;
+                    }
+                    if !part.is_empty() {
+                        cur.push(Tok::Text(part.to_string()));
+                    }
+                }
+            }
+            Tok::Text(_) => cur.push(t.clone()),
+        }
+    }
+    (cells.len() >= 1 && opened).then_some(cells)
+}
+
+/// `|---|:---:|` — the line under a table header.
+fn is_table_separator(cells: &[Vec<Tok>]) -> bool {
+    !cells.is_empty()
+        && cells.iter().all(|cell| {
+            let text: String = cell
+                .iter()
+                .map(|t| match t {
+                    Tok::Text(s) => s.as_str(),
+                    Tok::Tag { .. } => "x",
+                })
+                .collect();
+            let t = text.trim().trim_start_matches(':').trim_end_matches(':');
+            t.len() >= 3 && t.chars().all(|c| c == '-')
+        })
+}
+
+/// A Markdown table → a Qt rich text table: the first row is the header.
+fn md_table(rows: &[Vec<Vec<Tok>>], code: &mut usize) -> String {
+    let mut out = String::from(TABLE_OPEN);
+    for (r, row) in rows.iter().enumerate() {
+        let cell_tag = if r == 0 { "th" } else { "td" };
+        out.push_str("<tr>");
+        for cell in row {
+            out.push_str(&format!(
+                "<{cell_tag}>{}</{cell_tag}>",
+                render(cell, code, true).trim()
+            ));
+        }
+        out.push_str("</tr>");
+    }
+    out.push_str("</table>");
     out
 }
 
@@ -751,7 +1212,7 @@ pub fn store_description_html(src: &str) -> String {
     if looks_like_bbcode(&s) {
         s = crate::we_util::bbcode_markup(&s);
     }
-    let tokens = sanitize(tokenize(&s));
+    let tokens = fix_blocks(sanitize(tokenize(&s)));
     // Who breaks lines with `<br>` does not mean anything by `\n`; otherwise
     // (Markdown, plain text, a README with some HTML at the top) `\n` is a line.
     let newlines = !has_breaks(&tokens);
@@ -779,11 +1240,120 @@ mod tests {
         pin();
         let src = "<p>Authentic <strong>Windows XP</strong> suite!<br /><br />### ✨ Features:<br />- <strong>Start Menu (<code>nl.steelhull.xpstart</code>)</strong>: Green button.<br />- <strong>Tray</strong>: blue.<br /><br />### 🚀 1-Command Install:<br />Run it.</p>";
         let out = store_description_html(src);
-        assert!(out.contains("<h5>✨ Features:</h5>"), "{out}");
-        assert!(out.contains("<h5>🚀 1-Command Install:</h5>"), "{out}");
+        assert!(out.contains("<h3>✨ Features:</h3>"), "{out}");
+        assert!(out.contains("<h3>🚀 1-Command Install:</h3>"), "{out}");
         assert!(out.contains("<ul><li><strong>Start Menu (<code>nl.steelhull.xpstart</code>)</strong>: Green button.</li><li><strong>Tray</strong>: blue.</li></ul>"), "{out}");
         assert!(!out.contains("###") && !out.contains("- <strong>"), "{out}");
         assert!(out.contains("Run it."), "{out}");
+    }
+
+    /// Heading levels: whatever the author wrote, a description has two page
+    /// levels, `h3` (a little larger than the body) and `h4` (body size,
+    /// bold) — never larger than the item name, never smaller than the body.
+    #[test]
+    fn headings_have_two_page_levels() {
+        pin();
+        let out = store_description_html("# A\n## B\n### C\n#### D\n###### E");
+        assert_eq!(out, "<h3>A</h3><h3>B</h3><h3>C</h3><h4>D</h4><h4>E</h4>");
+        let raw = store_description_html("<h1>A</h1><h2>B</h2><h5>C</h5><h6>D</h6>");
+        assert_eq!(raw, "<h3>A</h3><h3>B</h3><h4>C</h4><h4>D</h4>");
+    }
+
+    /// A whole description wrapped in one heading (OCS «Batman conky theme»,
+    /// «Candy icons»): only the first line stays the heading.
+    #[test]
+    fn a_heading_wrapping_the_whole_description_keeps_only_its_first_line() {
+        pin();
+        let out = store_description_html("<h1>Title<br /><br />Body text.<br />- item</h1>");
+        assert_eq!(out, "<h3>Title</h3>Body text.<ul><li>item</li></ul>");
+        // A heading with an empty first line waits for its text.
+        let out = store_description_html("<h2><br />Title<br />Body</h2>");
+        assert!(
+            out.starts_with("<h3><br>Title</h3>") || out.starts_with("<h3>Title</h3>"),
+            "{out}"
+        );
+        assert!(out.ends_with("Body"), "{out}");
+    }
+
+    /// A code block the OCS editor wrote as `<code>bash&lt;br&gt;…</code>`
+    /// becomes `<pre>` without the language word and edge lines.
+    #[test]
+    fn multi_line_inline_code_becomes_a_block() {
+        pin();
+        let out = store_description_html(
+            "<code>bash&lt;br&gt;~/a/start.sh&lt;br&gt;</code> and <code>x</code>",
+        );
+        assert_eq!(out, "<pre>~/a/start.sh</pre> and <code>x</code>");
+        let out = store_description_html(
+            "<code>&lt;br&gt;mkdir -p ~/a&lt;br&gt;cp -r B ~/a/B&lt;br&gt;</code>",
+        );
+        assert_eq!(out, "<pre>mkdir -p ~/a\ncp -r B ~/a/B</pre>");
+    }
+
+    /// A Markdown table → a real table; `|` inside code does not split cells.
+    #[test]
+    fn markdown_tables_become_tables() {
+        pin();
+        let out = store_description_html(
+            "Look:<br /><br />| Setting | Purpose |<br />|---------|:---:|<br />| <code>A|B</code> | One |<br />| <code>C</code> | Two |",
+        );
+        assert!(out.contains(&format!("{TABLE_OPEN}<tr><th>Setting</th><th>Purpose</th></tr><tr><td><code>A|B</code></td><td>One</td></tr><tr><td><code>C</code></td><td>Two</td></tr></table>")), "{out}");
+        assert!(!out.contains("---"), "{out}");
+        // Plain newline Markdown too.
+        let out = store_description_html("| a | b |\n|---|---|\n| 1 | 2 |\n\nafter");
+        assert!(
+            out.starts_with(&format!(
+                "{TABLE_OPEN}<tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
+            )),
+            "{out}"
+        );
+        assert!(out.ends_with("after"), "{out}");
+        // A lone row with pipes is not a table.
+        let out = store_description_html("| just | text |");
+        assert!(!out.contains("<table"), "{out}");
+        assert_eq!(
+            store_description_html(&format!("{TABLE_OPEN}<tr><td>x</td></tr></table>")),
+            format!("{TABLE_OPEN}<tr><td>x</td></tr></table>")
+        );
+        // Foreign table attributes are dropped.
+        assert_eq!(
+            store_description_html(
+                "<table onclick=\"x\" border=\"2\" width=\"100%\"><tr><td>x</td></tr></table>"
+            ),
+            "<table border=\"2\"><tr><td>x</td></tr></table>"
+        );
+    }
+
+    /// A tight dash list (no space after the dash) is a list; a lone
+    /// `-word` line (a command switch) is not.
+    #[test]
+    fn tight_dash_lists() {
+        pin();
+        let out = store_description_html("<p>Requires:<br />-jq<br />-xmlstarlet<br />-lua <br /><br />FEATURES<br />-Calendar</p>");
+        assert!(
+            out.contains("<ul><li>jq</li><li>xmlstarlet</li><li>lua</li></ul>"),
+            "{out}"
+        );
+        assert!(out.contains("FEATURES"), "{out}");
+        let lone = store_description_html("Run it with<br />-v<br />to see more");
+        assert!(!lone.contains("<li>"), "{lone}");
+    }
+
+    /// `* item` lists the OCS editor turned into emphasis become a list.
+    #[test]
+    fn emphasis_bullets_become_a_list() {
+        pin();
+        let out = store_description_html("Includes:<br /><br /><em> CPU usage<br /></em> Weather<br /><em> Moon phases<br /><br />End.");
+        assert!(
+            out.contains("<ul><li>CPU usage</li><li>Weather</li><li>Moon phases</li></ul>"),
+            "{out}"
+        );
+        assert!(!out.contains("<em>") && !out.contains("</em>"), "{out}");
+        // A real emphasis stays.
+        assert_eq!(
+            store_description_html("A <em>very</em> nice theme"),
+            "A <em>very</em> nice theme"
+        );
     }
 
     #[test]
@@ -910,6 +1480,8 @@ mod tests {
             "# T\n\n- a\n- b\n\nText **x** [l](https://e.example)\n```\ncode\n```",
             "Plain https://example.org text",
             "<img src=\"https://e.example/p.png\"> ok",
+            "<h1>T<br /><br />## S<br />| a | b |<br />|---|---|<br />| <code>X</code> | y |</h1>",
+            "<code>bash&lt;br&gt;run.sh&lt;br&gt;</code>",
         ] {
             let once = store_description_html(src);
             assert_eq!(store_description_html(&once), once, "{src}");
