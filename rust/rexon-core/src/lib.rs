@@ -28,6 +28,7 @@ pub mod axon_library;
 pub mod axon_prepare;
 pub mod axon_window;
 pub mod backup;
+pub mod caja_actions;
 pub mod categories;
 pub mod cinnamon_spices;
 // Entry point: command-line routes on the live machine, the Qt message log,

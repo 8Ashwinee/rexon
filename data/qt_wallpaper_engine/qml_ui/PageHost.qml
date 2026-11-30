@@ -788,6 +788,10 @@ Item {
                         iconStyle: MD.Enum.IconAndText
                         collapsedIconStyle: MD.Enum.IconOnly
                         text: qsTranslate("Window", "Plugins")
+                        // REXON: see `m_about` — QmlMaterial controls publish nothing to accessibility.
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: requestSelection()
                         property var presentation: null
                         onSelectionRequested: {
                             if (presentation?.active)
@@ -808,6 +812,9 @@ Item {
                         iconStyle: MD.Enum.IconAndText
                         collapsedIconStyle: MD.Enum.IconOnly
                         text: qsTranslate("Window", "Settings")
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: requestSelection()
                         property var presentation: null
                         onSelectionRequested: {
                             if (presentation?.active)
@@ -836,6 +843,10 @@ Item {
                         iconStyle: MD.Enum.IconAndText
                         collapsedIconStyle: MD.Enum.IconOnly
                         text: root._devIndex >= 0 ? root.railItems[root._devIndex].label : ""
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.ignored: !visible
+                        Accessible.onPressAction: requestSelection()
                         onSelectionRequested: root.pageRequested(root._devIndex)
                     }
                 }
@@ -856,6 +867,16 @@ Item {
                         ? root.railItems[root._railIndex("about_qml")].label : qsTranslate("Window", "About")
                     height: implicitHeight * m_rail.expansionProgress
                     enabled: m_rail.expansionProgress === 1
+                    // REXON: QmlMaterial controls are plain items (not Qt Quick
+                    // Controls), and they publish no role, name or action to
+                    // accessibility (AT-SPI): a screen reader and the
+                    // accessibility robot do not see them at all. The rail items
+                    // declared in this file say who they are themselves; those
+                    // inside the vendor pages wait for QmlMaterial upstream.
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.ignored: !visible
+                    Accessible.onPressAction: requestSelection()
                     onSelectionRequested: root.showAbout()
                 }
             }
@@ -897,6 +918,9 @@ Item {
                             icon.name: parent.modelData.icon
                             text: parent.modelData.name
                             selected: root._railCurrent === parent.index
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: text
+                            Accessible.onPressAction: requestSelection()
                             onSelectionRequested: root.pageRequested(parent.modelData.page)
                         }
                     }

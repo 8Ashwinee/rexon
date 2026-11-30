@@ -50,11 +50,11 @@ fn type_classification() {
     assert!(constants::is_appearance("cinnamon-applet"));
     assert!(!constants::is_scripted("kde-kwin-script"));
 
-    // VALID_TYPES = the whole `de_customization::ROWS` matrix (34 decoration types,
-    // since 01.11.2026 also Openbox/labwc frames) plus 2 script ones; there is no
-    // separate type list any more.
-    assert_eq!(constants::valid_types().len(), 36);
-    assert_eq!(constants::category_appearance().len(), 34);
+    // VALID_TYPES = the whole `de_customization::ROWS` matrix (35 decoration types,
+    // since 01.11.2026 also Openbox/labwc frames, since 29.11.2026 Caja actions)
+    // plus 2 script ones; there is no separate type list any more.
+    assert_eq!(constants::valid_types().len(), 37);
+    assert_eq!(constants::category_appearance().len(), 35);
     assert_eq!(constants::CATEGORY_EXTENSIONS.len(), 2);
 }
 

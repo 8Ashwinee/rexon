@@ -775,7 +775,7 @@ pub fn nemo_action_info(text: &str, locale: &str) -> NemoActionInfo {
         locale_keys(base, locale)
             .iter()
             .find_map(|k| values.get(k.as_str()).filter(|v| !v.is_empty()))
-            .map(|v| clean_nemo_label(v))
+            .map(|v| clean_menu_label(v))
             .unwrap_or_default()
     };
     let inactive = values
@@ -791,7 +791,7 @@ pub fn nemo_action_info(text: &str, locale: &str) -> NemoActionInfo {
 /// A menu label made readable: Nemo treats `_` as the mnemonic mark (`__` is a
 /// literal underscore), `%f`/`%N`… are replaced by file names at run time, and
 /// the trailing "..." only means "a window opens" in a menu.
-fn clean_nemo_label(raw: &str) -> String {
+pub(crate) fn clean_menu_label(raw: &str) -> String {
     let mut out = String::new();
     let mut chars = raw.chars().peekable();
     while let Some(c) = chars.next() {
@@ -2258,10 +2258,18 @@ fn mk_item(
         let stem = name.strip_suffix(t.probe).unwrap_or(name).to_string();
         // A Nemo action names itself inside the file (`Name[ru]`); the file
         // name is only the fallback, and stays searchable as the source name.
-        let human = (t.probe == NEMO_ACTION_EXT)
-            .then(|| env.fs.read_text(&install_path))
-            .flatten()
-            .map(|text| nemo_action_info(text, env.locale).name)
+        let human = env
+            .fs
+            .read_text(&install_path)
+            .and_then(|text| {
+                if t.probe == NEMO_ACTION_EXT {
+                    Some(nemo_action_info(text, env.locale).name)
+                } else if t.apply_kind == crate::categories::CAJA_ACTIONS_KEY {
+                    Some(crate::caja_actions::label(text, env.locale).0)
+                } else {
+                    None
+                }
+            })
             .filter(|n| !n.is_empty());
         match human {
             Some(h) => (h, stem),
@@ -2277,6 +2285,11 @@ fn mk_item(
     // interface language instead of the English `Comment` written by the importer.
     let mut origin = String::new();
     let mut kind_label = type_label(t);
+    if t.apply_kind == crate::categories::CAJA_ACTIONS_KEY {
+        if let Some(text) = env.fs.read_text(&install_path) {
+            description = crate::caja_actions::label(text, env.locale).1;
+        }
+    }
     if t.probe == NEMO_ACTION_EXT {
         if let Some(text) = env.fs.read_text(&install_path) {
             description = nemo_action_info(text, env.locale).comment;
@@ -2742,6 +2755,15 @@ fn entry_listed(env: &ScanEnv, kind: &str, dir: &str) -> bool {
                 && fs
                     .read_text(dir)
                     .is_some_and(|t| nemo_action_info(t, "").inactive))
+        }
+        // A caja action of the home folder (a system one can't be switched or
+        // removed from here). The background menu half of a Rexon item has no
+        // tile of its own: it is switched and removed with the first half.
+        crate::categories::CAJA_ACTIONS_KEY => {
+            dir.starts_with(&format!("{}/", env.home.trim_end_matches('/')))
+                && fs.read_text(dir).is_some_and(|t| {
+                    crate::caja_actions::is_action(t) && !crate::caja_actions::is_companion(t)
+                })
         }
         _ => true,
     }
@@ -3247,7 +3269,12 @@ pub fn live_snapshot(roots: &[String], extra_files: &[String]) -> FsSnapshot {
                 // A color scheme is a file, not a directory: the human name
                 // lies inside it, and without the text the card would stay
                 // labelled with the file name.
-                let text = if name.ends_with(".colors") || name.ends_with(NEMO_ACTION_EXT) {
+                // A caja action names itself inside its `.desktop` too.
+                let caja = name.ends_with(crate::caja_actions::FILE_EXT)
+                    && root
+                        .trim_end_matches('/')
+                        .ends_with("/file-manager/actions");
+                let text = if name.ends_with(".colors") || name.ends_with(NEMO_ACTION_EXT) || caja {
                     snap_read_text(&path)
                 } else {
                     String::new()
@@ -5210,6 +5237,59 @@ mod tests {
             "Change the Cinnamon desktop background"
         );
         assert_eq!(by_id("sha256.nemo_action").description, "Checksum of");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The «Caja Actions» section on MATE: the names from the files, the
+    /// background menu half of an item not shown as a tile of its own, other
+    /// `.desktop` files and the system folder left out.
+    #[test]
+    fn caja_actions_section_shows_its_items() {
+        let base = tmp_dir("caja-actions");
+        let home = base.join("home");
+        let usr = base.join("usr");
+        let user = home.join(".local/share/file-manager/actions");
+        write(
+            &user.join("rexon-v@x.desktop"),
+            "[Desktop Entry]\nType=Action\nName=Open in _VSCodium\nName[de]=In VSCodium öffnen\nTooltip=Opens %b\nEnabled=false\n",
+        );
+        write(
+            &user.join("rexon-v@x-folder.desktop"),
+            "[Desktop Entry]\nType=Action\nName=Open in VSCodium\nX-Rexon-Companion=true\n",
+        );
+        write(
+            &user.join("launcher.desktop"),
+            "[Desktop Entry]\nType=Application\nName=App\n",
+        );
+        write(
+            &usr.join("share/file-manager/actions/sys.desktop"),
+            "[Desktop Entry]\nType=Action\nName=System\n",
+        );
+        let scan = LiveScan {
+            home: s(&home),
+            usr_root: s(&usr),
+            ocs_cache: Vec::new(),
+            preview_files: HashMap::new(),
+            store: StoreRecords::default(),
+            plasma_login: Some(false),
+            de: Some("mate".into()),
+            migrate: false,
+            standard_icons: None,
+        };
+        let got = scan.section("cajaactions", &HashMap::new());
+        let names: Vec<(&str, &str, &str)> = got
+            .iter()
+            .map(|it| (it.id.as_str(), it.name.as_str(), it.description.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            vec![(
+                "local:cajaactions:rexon-v@x.desktop",
+                "Open in VSCodium",
+                "Opens"
+            )],
+            "{got:?}"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

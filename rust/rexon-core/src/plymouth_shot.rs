@@ -70,11 +70,24 @@ pub const TEXT_COLS: u16 = 80;
 /// See [`TEXT_COLS`].
 pub const TEXT_ROWS: u16 = 25;
 
-/// How long the splash runs before the frame is taken: animated themes
-/// (two-step throbbers, fade-in stars, solar flares) need a moment to show
-/// their recognizable picture, progress bars of text themes to grow.
+/// How long a text theme runs before its screen is taken: progress bars of
+/// text themes need a moment to grow.
 pub const SETTLE_MS: u64 = 2500;
-/// After [`SETTLE_MS`] a frame of one colour is waited for this much longer.
+/// Graphical themes are animated (fade-in logos pulse, two-step throbbers
+/// spin, solar flares flicker), and one frame at a fixed moment may catch the
+/// logo half faded or the throbber between its frames. Frames are taken every
+/// [`FRAME_STEP_MS`] from [`FIRST_FRAME_MS`] to [`LAST_FRAME_MS`] after the
+/// splash is shown, and the one with the most visible detail is kept
+/// ([`FrameScore`]). The window covers a full pulse of the fade-in themes
+/// (about two seconds) and keeps the time per theme close to the former
+/// single frame at 2.5 s.
+pub const FIRST_FRAME_MS: u64 = 1200;
+/// See [`FIRST_FRAME_MS`].
+pub const LAST_FRAME_MS: u64 = 3600;
+/// See [`FIRST_FRAME_MS`].
+pub const FRAME_STEP_MS: u64 = 400;
+/// After the last frame (or [`SETTLE_MS`] for a text theme) a screen with
+/// nothing on it is waited for this much longer.
 const CONTENT_GRACE_MS: u64 = 2000;
 /// The daemon must answer and show the splash within this time.
 const READY_TIMEOUT_MS: u64 = 8000;
@@ -86,7 +99,7 @@ pub const PICTURE_SIZE: (i64, i64) = (640, 360);
 pub const BIG_SCALE: f64 = 3.0;
 
 /// The rendering rules stamp: part of the tile cache key.
-pub const SHOT_STYLE: &str = "plymouth-shot-v1";
+pub const SHOT_STYLE: &str = "plymouth-shot-v2";
 
 /// Theme modules that draw on the terminal rather than on the renderer.
 pub const TEXT_MODULES: &[&str] = &["text", "tribar", "details"];
@@ -658,6 +671,84 @@ pub fn frame_has_content(rgba: &[u8]) -> bool {
     crate::conky_preview::has_content(rgba)
 }
 
+/// How much a splash frame shows, to choose among the frames of one run
+/// ([`best_frame`]); larger is better, compared field by field.
+///
+/// * `edges` — the drawn detail: sampled pixel pairs ([`SCORE_STEP`] apart,
+///   across and down) whose brightness differs by more than [`EDGE_STEP`].
+///   A logo, stars, a throbber or a progress bar make edges; a smooth
+///   background gradient does not (it changes by a level or two per step).
+///   A logo faded to half has weaker borders and fewer pairs over the
+///   threshold, so the frame where it is fully shown wins.
+/// * `spread` — the standard deviation of brightness (in sixteenths of a
+///   level, so that a faint change still counts): between two frames
+///   with equal detail the one with more contrast (a pulsing logo at its
+///   peak) wins.
+/// * `light` — the mean brightness: of two flat frames, the background that
+///   has already faded in wins over the black screen before it.
+///
+/// Neither the count of non-black pixels nor the mean brightness alone would
+/// do: a theme with a bright background and a small throbber would win on
+/// its background whether the throbber is drawn or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct FrameScore {
+    pub edges: u32,
+    pub spread: u32,
+    pub light: u32,
+}
+
+/// The pixel step of [`FrameScore`] sampling: a 1920×1080 frame gives about
+/// 130 thousand samples, a few milliseconds per frame.
+pub const SCORE_STEP: usize = 4;
+/// The brightness difference (0–255) that counts as an edge in [`FrameScore`].
+pub const EDGE_STEP: i32 = 24;
+
+/// [`FrameScore`] of an RGBA frame `width`×`height`.
+pub fn frame_score(width: u32, height: u32, rgba: &[u8]) -> FrameScore {
+    let (w, h) = (width as usize, height as usize);
+    if w == 0 || h == 0 || rgba.len() < w * h * 4 {
+        return FrameScore::default();
+    }
+    // Rec. 601 brightness, integer.
+    let luma = |x: usize, y: usize| -> i32 {
+        let i = (y * w + x) * 4;
+        (299 * rgba[i] as i32 + 587 * rgba[i + 1] as i32 + 114 * rgba[i + 2] as i32) / 1000
+    };
+    let (mut edges, mut n, mut sum, mut sum_sq) = (0u32, 0u64, 0u64, 0u64);
+    for y in (0..h).step_by(SCORE_STEP) {
+        for x in (0..w).step_by(SCORE_STEP) {
+            let l = luma(x, y);
+            n += 1;
+            sum += l as u64;
+            sum_sq += (l * l) as u64;
+            if x + SCORE_STEP < w && (luma(x + SCORE_STEP, y) - l).abs() > EDGE_STEP {
+                edges += 1;
+            }
+            if y + SCORE_STEP < h && (luma(x, y + SCORE_STEP) - l).abs() > EDGE_STEP {
+                edges += 1;
+            }
+        }
+    }
+    let mean = sum as f64 / n as f64;
+    let var = (sum_sq as f64 / n as f64 - mean * mean).max(0.0);
+    FrameScore {
+        edges,
+        spread: (var.sqrt() * 16.0).round() as u32,
+        light: mean.round() as u32,
+    }
+}
+
+/// The index of the frame to keep among `scores` (in the order taken): the
+/// highest score, the earliest of equal ones. `None` — no frames.
+pub fn best_frame(scores: &[FrameScore]) -> Option<usize> {
+    scores
+        .iter()
+        .enumerate()
+        .rev()
+        .max_by_key(|(_, s)| **s)
+        .map(|(i, _)| i)
+}
+
 // ── taking a frame ────────────────────────────────────────────────────────
 
 /// A taken frame.
@@ -723,29 +814,58 @@ impl Bench {
         let result = (|| {
             run.wait_ready()?;
             let ready = Instant::now();
-            loop {
-                let elapsed = ready.elapsed();
-                if elapsed >= Duration::from_millis(SETTLE_MS) {
-                    if text {
+            if text {
+                loop {
+                    let elapsed = ready.elapsed();
+                    if elapsed >= Duration::from_millis(SETTLE_MS) {
                         let screen = reader.snapshot();
                         if screen.has_content() {
                             return Ok(Shot::Text(screen));
                         }
-                    } else {
-                        let (w, h, rgba) = self.stand.grab_screen()?;
-                        if frame_has_content(&rgba) {
-                            crate::conky_preview::write_png(png, w, h, &rgba)?;
-                            return Ok(Shot::Screen(png.to_string()));
-                        }
+                    }
+                    if elapsed >= Duration::from_millis(SETTLE_MS + CONTENT_GRACE_MS) {
+                        return Err(format!("theme {name} showed nothing"));
+                    }
+                    if run.exited() {
+                        return Err(format!("theme {name}: the splash closed early"));
+                    }
+                    std::thread::sleep(Duration::from_millis(150));
+                }
+            }
+            // The best frame so far: its score and pixels.
+            let mut best: Option<(FrameScore, u32, u32, Vec<u8>)> = None;
+            let mut next = Duration::from_millis(FIRST_FRAME_MS);
+            loop {
+                let wait = next.saturating_sub(ready.elapsed());
+                std::thread::sleep(wait);
+                if run.exited() {
+                    break;
+                }
+                let (w, h, rgba) = self.stand.grab_screen()?;
+                if frame_has_content(&rgba) {
+                    let score = frame_score(w, h, &rgba);
+                    // Strictly better only: of equal frames the earliest stays.
+                    if best.as_ref().is_none_or(|(b, ..)| score > *b) {
+                        best = Some((score, w, h, rgba));
                     }
                 }
-                if elapsed >= Duration::from_millis(SETTLE_MS + CONTENT_GRACE_MS) {
-                    return Err(format!("theme {name} showed nothing"));
+                next += Duration::from_millis(FRAME_STEP_MS);
+                let last = Duration::from_millis(LAST_FRAME_MS);
+                // A theme that is slow to show anything gets the grace time,
+                // frame by frame, and the first frame with content ends it.
+                if next > last
+                    && (best.is_some() || next > last + Duration::from_millis(CONTENT_GRACE_MS))
+                {
+                    break;
                 }
-                if run.exited() {
-                    return Err(format!("theme {name}: the splash closed early"));
+            }
+            match best {
+                Some((_, w, h, rgba)) => {
+                    crate::conky_preview::write_png(png, w, h, &rgba)?;
+                    Ok(Shot::Screen(png.to_string()))
                 }
-                std::thread::sleep(Duration::from_millis(150));
+                None if run.exited() => Err(format!("theme {name}: the splash closed early")),
+                None => Err(format!("theme {name} showed nothing")),
             }
         })();
         run.stop();
@@ -1177,6 +1297,93 @@ mod tests {
         s.feed(b"ab\r\ncd\r\nef");
         assert_eq!(s.at(0, 0).ch, 'c');
         assert_eq!(s.at(1, 0).ch, 'e');
+    }
+
+    /// An RGBA frame of `w`×`h` filled by `pixel(x, y) -> (r, g, b)`.
+    fn frame(w: u32, h: u32, pixel: impl Fn(u32, u32) -> (u8, u8, u8)) -> Vec<u8> {
+        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let (r, g, b) = pixel(x, y);
+                out.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        out
+    }
+
+    /// A vertical background gradient (like Script and Spinfinity) with a
+    /// square logo in the middle drawn at `opacity` (0–1) and, if `throbber`,
+    /// a small bright mark under it.
+    fn splash(opacity: f64, throbber: bool) -> Vec<u8> {
+        let (w, h) = (192, 108);
+        frame(w, h, |x, y| {
+            let bg = (40 + y * 60 / h) as f64;
+            let logo = (80..112).contains(&x) && (30..62).contains(&y);
+            let mark = throbber && (92..100).contains(&x) && (74..80).contains(&y);
+            let v = if mark {
+                255.0
+            } else if logo {
+                bg + (230.0 - bg) * opacity
+            } else {
+                bg
+            };
+            (v as u8 / 2, v as u8 / 2, v as u8)
+        })
+    }
+
+    #[test]
+    fn the_frame_with_the_logo_fully_shown_wins() {
+        let s = |f: &[u8]| frame_score(192, 108, f);
+        let black = frame(192, 108, |_, _| (0, 0, 0));
+        let background = splash(0.0, false);
+        let faint = splash(0.15, false);
+        let half = splash(0.5, false);
+        let full = splash(1.0, false);
+        // A smooth gradient is no detail; the fading-in background is still
+        // better than the black screen before it.
+        assert_eq!(s(&background).edges, 0);
+        assert!(s(&background) > s(&black));
+        assert!(s(&faint) > s(&background));
+        assert!(s(&half) > s(&faint));
+        assert!(s(&full) > s(&half));
+        // A pulsing logo (Fade In): the peak is kept, wherever it falls.
+        let scores: Vec<FrameScore> = [&half, &full, &faint, &background]
+            .iter()
+            .map(|f| s(f))
+            .collect();
+        assert_eq!(best_frame(&scores), Some(1));
+    }
+
+    #[test]
+    fn a_spinner_frame_with_its_mark_drawn_wins() {
+        // Spinfinity/Glow: the background is the same in every frame, only the
+        // throbber comes and goes.
+        let without = frame_score(192, 108, &splash(1.0, false));
+        let with = frame_score(192, 108, &splash(1.0, true));
+        assert!(with > without);
+        assert_eq!(best_frame(&[without, with, without]), Some(1));
+    }
+
+    #[test]
+    fn of_equal_frames_the_earliest_is_kept() {
+        let f = frame_score(192, 108, &splash(1.0, true));
+        assert_eq!(best_frame(&[f, f, f]), Some(0));
+        assert_eq!(best_frame(&[]), None);
+    }
+
+    #[test]
+    fn a_short_or_empty_buffer_scores_nothing() {
+        assert_eq!(frame_score(10, 10, &[0; 8]), FrameScore::default());
+        assert_eq!(frame_score(0, 0, &[]), FrameScore::default());
+    }
+
+    #[test]
+    fn the_frame_window_stays_close_to_the_former_single_frame() {
+        // The former single frame was taken at 2.5 s; the window starts
+        // earlier and ends about a second later, at most eight frames.
+        assert!(FIRST_FRAME_MS < SETTLE_MS && LAST_FRAME_MS <= SETTLE_MS + 1200);
+        let frames = (LAST_FRAME_MS - FIRST_FRAME_MS) / FRAME_STEP_MS + 1;
+        assert!((5..=8).contains(&frames), "{frames}");
     }
 
     #[test]

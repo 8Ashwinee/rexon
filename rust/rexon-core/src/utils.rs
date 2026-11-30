@@ -1620,6 +1620,196 @@ pub const TOOL_PACKAGES: &[(&str, &[(&str, &str)])] = &[
             ("debian", "python3-dbus"),
         ],
     ),
+    // Programs the Cinnamon Spices actions name in `Dependencies` and the
+    // caja-actions extension itself (the «Caja Actions» section, checked
+    // 29.11.2026; a family without a record has no such package in its
+    // official repositories). xenity is Linux Mint's zenity fork: only Arch
+    // packages it, elsewhere the actions get zenity (`caja_actions::with_zenity`).
+    (
+        "caja-actions-run",
+        &[
+            ("arch", "caja-actions"),
+            ("fedora", "caja-actions"),
+            ("debian", "caja-actions"),
+        ],
+    ),
+    ("xenity", &[("arch", "xenity")]),
+    (
+        "zenity",
+        &[
+            ("arch", "zenity"),
+            ("fedora", "zenity"),
+            ("suse", "zenity"),
+            ("debian", "zenity"),
+        ],
+    ),
+    (
+        "gettext",
+        &[
+            ("arch", "gettext"),
+            ("fedora", "gettext"),
+            ("suse", "gettext-runtime"),
+            ("debian", "gettext-base"),
+        ],
+    ),
+    (
+        "python3",
+        &[
+            ("arch", "python"),
+            ("fedora", "python3"),
+            ("suse", "python3"),
+            ("debian", "python3"),
+        ],
+    ),
+    (
+        "gcc",
+        &[
+            ("arch", "gcc"),
+            ("fedora", "gcc"),
+            ("suse", "gcc"),
+            ("debian", "gcc"),
+        ],
+    ),
+    (
+        "gnome-screenshot",
+        &[
+            ("arch", "gnome-screenshot"),
+            ("fedora", "gnome-screenshot"),
+            ("debian", "gnome-screenshot"),
+        ],
+    ),
+    (
+        "xclip",
+        &[
+            ("arch", "xclip"),
+            ("fedora", "xclip"),
+            ("suse", "xclip"),
+            ("debian", "xclip"),
+        ],
+    ),
+    (
+        "pdftoppm",
+        &[
+            ("arch", "poppler"),
+            ("fedora", "poppler-utils"),
+            ("suse", "poppler-tools"),
+            ("debian", "poppler-utils"),
+        ],
+    ),
+    (
+        "pdfinfo",
+        &[
+            ("arch", "poppler"),
+            ("fedora", "poppler-utils"),
+            ("suse", "poppler-tools"),
+            ("debian", "poppler-utils"),
+        ],
+    ),
+    (
+        "ssh",
+        &[
+            ("arch", "openssh"),
+            ("fedora", "openssh-clients"),
+            ("debian", "openssh-client"),
+        ],
+    ),
+    (
+        "gs",
+        &[
+            ("arch", "ghostscript"),
+            ("fedora", "ghostscript"),
+            ("suse", "ghostscript"),
+            ("debian", "ghostscript"),
+        ],
+    ),
+    (
+        "pdftk",
+        &[
+            ("arch", "pdftk"),
+            ("fedora", "pdftk-java"),
+            ("debian", "pdftk-java"),
+        ],
+    ),
+    (
+        "ocrmypdf",
+        &[("fedora", "ocrmypdf"), ("debian", "ocrmypdf")],
+    ),
+    (
+        "qpdf",
+        &[
+            ("arch", "qpdf"),
+            ("fedora", "qpdf"),
+            ("suse", "qpdf"),
+            ("debian", "qpdf"),
+        ],
+    ),
+    (
+        "lpr",
+        &[
+            ("arch", "cups"),
+            ("fedora", "cups-client"),
+            ("debian", "cups-bsd"),
+        ],
+    ),
+    (
+        "lpstat",
+        &[
+            ("arch", "cups"),
+            ("fedora", "cups-client"),
+            ("debian", "cups-client"),
+        ],
+    ),
+    (
+        "xdg-email",
+        &[
+            ("arch", "xdg-utils"),
+            ("fedora", "xdg-utils"),
+            ("suse", "xdg-utils"),
+            ("debian", "xdg-utils"),
+        ],
+    ),
+    (
+        "blueman-sendto",
+        &[
+            ("arch", "blueman"),
+            ("fedora", "blueman"),
+            ("debian", "blueman"),
+        ],
+    ),
+    (
+        "kdeconnect-cli",
+        &[
+            ("arch", "kdeconnect"),
+            ("fedora", "kde-connect"),
+            ("debian", "kdeconnect"),
+        ],
+    ),
+    (
+        "mediainfo-gui",
+        &[
+            ("arch", "mediainfo-gui"),
+            ("fedora", "mediainfo-gui"),
+            ("debian", "mediainfo-gui"),
+        ],
+    ),
+    (
+        "fc-cache",
+        &[
+            ("arch", "fontconfig"),
+            ("fedora", "fontconfig"),
+            ("suse", "fontconfig"),
+            ("debian", "fontconfig"),
+        ],
+    ),
+    ("unoconv", &[("fedora", "unoconv"), ("debian", "unoconv")]),
+    (
+        "libreoffice",
+        &[
+            ("arch", "libreoffice-fresh"),
+            ("fedora", "libreoffice"),
+            ("debian", "libreoffice"),
+        ],
+    ),
 ];
 
 /// Candidates and directories outside PATH for a tool.

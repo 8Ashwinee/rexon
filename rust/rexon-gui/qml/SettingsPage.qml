@@ -722,10 +722,10 @@ Item {
 
             RexonButton {
                 id: obReplay
-                // A strip across the full card width, as in the widget tab: a button sized
-                // to its content got lost under the check box and read as a minor
-                // footnote, while it is the only way to bring the tutorial back.
-                Layout.fillWidth: true
+                // Sized to its label and flush with the start of the line, as action
+                // buttons in KDE and GNOME settings (29.11.2026, Wehrwolfmann: the
+                // former full-width strip "is not normal" on a wide screen). The
+                // filled button face keeps it from reading as a footnote.
                 pal: root.pal
                 text: root.txt["ob.replay"]
                 onClicked: root.did(root.actions.replayOnboarding())
@@ -740,7 +740,6 @@ Item {
             // the explanation come from there too; there are no texts of our own here.
             RexonButton {
                 id: obInstall
-                Layout.fillWidth: true
                 visible: root.actions && root.actions.installOffered === true
                 pal: root.pal
                 text: root.installTexts.label !== undefined
@@ -2863,11 +2862,8 @@ Item {
 
             RexonButton {
                 id: aeroNow
-                // The button stretches across the full width of the section: in the
-                // original it is added to the group's vertical layout (`gl.addWidget`),
-                // which stretches the widget horizontally. Without this QML drew it sized
-                // to its content — 167 pixels instead of 1318 (measurement 05.09).
-                Layout.fillWidth: true
+                // Sized to its label, flush with the start of the line, like the other
+                // action buttons of the form (29.11.2026: no full-width strips).
                 pal: root.pal
                 tone: root.sty.primary
                 text: root.txt["aero.check_now"]

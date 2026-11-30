@@ -441,6 +441,22 @@ pub fn settle_ms(update_interval: Option<f64>) -> u64 {
 /// number `display_num` is empty before the start (`-displayfd`: the server picks the number,
 /// and it treats an empty number as any); libX11 clients need the number —
 /// after the start the file is rewritten with it.
+/// The cookie file name of one test bench: the process id and the bench's
+/// serial number in the process. One process runs several benches at once
+/// (Conky widget snapshots, Plymouth frames): with one file per process the
+/// later bench overwrote the earlier one's cookie and the first to stop
+/// removed the file, so clients of the other bench were refused ("Authorization
+/// required") — the Plymouth X11 renderer then drew nothing.
+pub fn auth_file_name(pid: u32, serial: u64) -> String {
+    format!("xvfb-{pid}-{serial}.auth")
+}
+
+/// The next test bench serial number of this process.
+fn next_stand_serial() -> u64 {
+    static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn auth_record(display_num: &str, cookie: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut field = |b: &[u8]| {
@@ -1016,7 +1032,10 @@ impl Stand {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
         }
-        let auth = format!("{dir}/xvfb-{}.auth", std::process::id());
+        let auth = format!(
+            "{dir}/{}",
+            auth_file_name(std::process::id(), next_stand_serial())
+        );
         let cookie = random_cookie();
         write_private(&auth, &auth_record("", &cookie))?;
         let mut fds = [0i32; 2];
@@ -1904,6 +1923,47 @@ mod tests {
         assert_eq!(settle_ms(Some(1.0)), 2000);
         assert_eq!(settle_ms(Some(10.0)), 3000);
         assert_eq!(settle_ms(Some(-1.0)), 2000);
+    }
+
+    #[test]
+    fn every_bench_has_its_own_cookie_file() {
+        let a = auth_file_name(42, next_stand_serial());
+        let b = auth_file_name(42, next_stand_serial());
+        assert_ne!(a, b);
+        assert!(a.starts_with("xvfb-42-") && a.ends_with(".auth"));
+    }
+
+    /// Two benches of one process at once (Conky snapshots and Plymouth
+    /// frames): each keeps its own cookie, and stopping one leaves the other's
+    /// clients able to connect.
+    #[test]
+    fn two_benches_keep_their_own_cookies() {
+        if crate::utils::which("Xvfb", None).is_none() {
+            eprintln!("NOT CHECKED: no Xvfb");
+            return;
+        }
+        let screen = Screen {
+            width: 64,
+            height: 48,
+            dpi: 96,
+        };
+        let first = Stand::start(screen, red_backdrop(64, 48), None).unwrap();
+        let second = Stand::start(screen, red_backdrop(64, 48), None).unwrap();
+        assert_ne!(first.auth_file(), second.auth_file());
+        let (auth, display) = (second.auth_file().to_string(), second.display().to_string());
+        drop(first);
+        assert!(std::path::Path::new(&auth).is_file());
+        // A client of the second bench (as plymouthd's X11 renderer) gets in.
+        let ok = std::process::Command::new("xdpyinfo")
+            .env("DISPLAY", &display)
+            .env("XAUTHORITY", &auth)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        if let Ok(status) = ok {
+            assert!(status.success(), "the second bench refused its client");
+        }
+        assert!(second.grab_screen().is_ok());
     }
 
     #[test]

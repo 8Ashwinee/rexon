@@ -302,6 +302,8 @@ pub const DE_SECTIONS: &[(i64, &str)] = &[
     (916, "cinnamondesklets"),
     (917, "cinnamonext"),
     (918, "nemoactions"),
+    // Caja actions: the same Cinnamon Spices catalog, translated for caja-actions.
+    (930, CAJA_ACTIONS_KEY),
     // Conky is a real KDE Store category ("Conky", 124, over a
     // thousand sets): the section shows its catalog, and a widget is installed
     // with a button, not with commands in a terminal (Wehrwolfmann's request of 10.10.2026).
@@ -408,6 +410,7 @@ fn de_section_name(key: &str) -> String {
         "cinnamondesklets" => trc("appearance section", "Cinnamon Desklets"),
         "cinnamonext" => trc("appearance section", "Cinnamon Extensions"),
         "nemoactions" => trc("appearance section", "Nemo Actions"),
+        CAJA_ACTIONS_KEY => trc("appearance section", "Caja Actions"),
         "conky" => trc("appearance section", "Conky Widgets"),
         other => other.to_string(),
     }
@@ -847,6 +850,9 @@ fn screen_effects_possible(de_id: &str, session: Session) -> bool {
 
 /// The Openbox and labwc frames section key.
 pub const OPENBOX_KEY: &str = "openbox";
+
+/// The "Caja Actions" section of MATE.
+pub const CAJA_ACTIONS_KEY: &str = "cajaactions";
 /// Its number (synthetic, after the settings sections 921–926; 928 —
 /// "Screen effects", created later).
 pub const OPENBOX_SECTION_ID: i64 = 927;
@@ -1149,6 +1155,7 @@ pub fn category_kind(key: &str) -> Option<&'static str> {
         "cinnamondesklets" => "cinnamon-desklet",
         "cinnamonext" => "cinnamon-extension",
         "nemoactions" => "nemo-action",
+        CAJA_ACTIONS_KEY => crate::de_apply::CAJA_KIND,
         "conky" => "theme-conky",
         _ => return None,
     })
@@ -1562,6 +1569,9 @@ pub fn section_purpose(key: &str) -> Option<String> {
     match key {
         "nemoactions" => Some(tr(
             "Extra items in the right-click menu for files and folders in the Nemo file manager (Cinnamon).",
+        )),
+        CAJA_ACTIONS_KEY => Some(tr(
+            "Extra items in the right-click menu for files and folders in the Caja file manager (MATE).",
         )),
         MATE_APPLETS_KEY => Some(tr(
             "Small programs on the MATE panel: clock, weather, volume, system load and more.",

@@ -647,9 +647,27 @@ fn every_manifest_language_has_its_own_words() {
         "remove",
         "removeConfirm",
         "update",
+        "builtinTitle",
+        "listTitle",
+        "listEmpty",
     ] {
         assert!(keys.contains(&k), "{k}");
     }
+}
+
+/// The built-in model has its own group above «Downloaded translation
+/// models»: listed under that title right after «No models downloaded yet» it
+/// contradicted it (robot run r2994).
+#[test]
+fn builtin_model_is_grouped_above_the_downloaded_ones() {
+    let qml = include_str!("../../rexon-gui/qml/TranslateModelsSection.qml");
+    let builtin = qml.find("t.builtinTitle").expect("built-in group title");
+    let downloaded = qml.find("t.listTitle").expect("downloaded group title");
+    let empty = qml.find("t.listEmpty").expect("empty line");
+    assert!(builtin < downloaded && downloaded < empty);
+    // Each group lists only its own rows.
+    assert!(qml.contains("rows.filter(r => r.builtin)"));
+    assert!(qml.contains("rows.filter(r => !r.builtin)"));
 }
 
 #[test]

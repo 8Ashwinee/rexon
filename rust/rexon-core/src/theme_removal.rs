@@ -1224,15 +1224,11 @@ pub fn store_paths(journal: &Map<String, Value>, content_id: &str, home: &str) -
         })
         .unwrap_or_default();
     if let Some((t, key)) = crate::cinnamon_spices::parse_item_id(content_id) {
-        let dir = format!(
-            "{}/{key}",
-            crate::cinnamon_spices::install_root(
-                &crate::cinnamon_spices::SpiceEnv::for_home(home),
-                t
-            )
-        );
-        if !out.contains(&dir) {
-            out.push(dir);
+        let env = crate::cinnamon_spices::SpiceEnv::for_home(home);
+        for dir in crate::cinnamon_spices::installed_paths(&env, t, key) {
+            if !out.contains(&dir) {
+                out.push(dir);
+            }
         }
     }
     out
@@ -1526,7 +1522,23 @@ mod tests {
         mkdir(&menta);
         assert_eq!(
             roots.verdict(&menta, false, &journal, &HashSet::new()),
-            Verdict::System { path: menta }
+            Verdict::System {
+                path: menta.clone()
+            }
+        );
+        // …and in use (Overview → Active, MATE: GTK, window borders and icons
+        // from mate-themes) — the package line, not a disabled trash can.
+        assert_eq!(
+            roots.verdict(&menta, true, &journal, &HashSet::new()),
+            Verdict::System {
+                path: menta.clone()
+            }
+        );
+        let menta_icons = format!("{usr}/share/icons/Menta");
+        mkdir(&menta_icons);
+        assert_eq!(
+            roots.verdict(&menta_icons, true, &journal, &HashSet::new()),
+            Verdict::System { path: menta_icons }
         );
         // Plymouth not from the log — also a system one, the helper is not called.
         let ply = format!("{usr}/share/plymouth/themes/spinner");

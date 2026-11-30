@@ -4515,6 +4515,33 @@ msgstr ""
 msgid "⚠️ There is no saved panel to restore."
 msgstr "⚠️ Сохранённой панели для возврата нет."
 
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” is damaged: it doesn't say what to run."
+msgstr "«%1» повреждено: в нём не сказано, что запускать."
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” only works in the Cinnamon desktop, so it isn't added to Caja."
+msgstr "«%1» работает только в Cinnamon, поэтому в Caja его не добавить."
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” controls the Nemo file manager window, so it can't work in Caja."
+msgstr ""
+"«%1» управляет окном файлового менеджера Nemo и в Caja работать не сможет."
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” uses a Nemo feature Caja doesn't have, so it isn't added to Caja."
+msgstr ""
+"«%1» пользуется возможностью Nemo, которой нет в Caja, поэтому в Caja его не "
+"добавить."
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid ""
+"“%1” is shown in Nemo only in a situation Caja can't recognize, so it isn't "
+"added to Caja."
+msgstr ""
+"Nemo показывает «%1» только в случае, который Caja распознать не умеет, "
+"поэтому в Caja его не добавить."
+
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Global Themes"
@@ -4680,6 +4707,11 @@ msgstr "Расширения Cinnamon"
 msgctxt "appearance section"
 msgid "Nemo Actions"
 msgstr "Действия Nemo"
+
+#: rust/rexon-core/src/categories.rs
+msgctxt "appearance section"
+msgid "Caja Actions"
+msgstr "Действия Caja"
 
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
@@ -4889,6 +4921,14 @@ msgstr ""
 
 #: rust/rexon-core/src/categories.rs
 msgid ""
+"Extra items in the right-click menu for files and folders in the Caja file "
+"manager (MATE)."
+msgstr ""
+"Дополнительные пункты в меню правой кнопки для файлов и папок в файловом "
+"менеджере Caja (MATE)."
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
 "Small programs on the MATE panel: clock, weather, volume, system load and "
 "more."
 msgstr ""
@@ -5000,6 +5040,14 @@ msgstr "%1 — не тема Cinnamon: в пакете нет файла cinnamo
 #: rust/rexon-core/src/cinnamon_spices.rs
 msgid "%1 is damaged: the Nemo action file is missing."
 msgstr "%1: пакет повреждён — нет файла действия Nemo."
+
+#: rust/rexon-core/src/cinnamon_spices.rs
+msgid ""
+"Caja shows such items only with the caja-actions extension, and it couldn't "
+"be installed."
+msgstr ""
+"Caja показывает такие пункты только с дополнением caja-actions, а его не "
+"удалось установить."
 
 #: rust/rexon-core/src/cinnamon_spices.rs
 msgid "couldn't run %1"
@@ -6973,6 +7021,67 @@ msgid "The widget “%1” wasn't started: you didn't allow it to run commands."
 msgstr "Виджет «%1» не запущен: вы не разрешили ему выполнять команды."
 
 #: rust/rexon-core/src/conky_safety.rs
+msgid "the menu item"
+msgstr "пункт меню"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "the menu item on the folder background"
+msgstr "пункт меню на фоне папки"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "a program in another language: Rexon can't tell what it does"
+msgstr "программа на другом языке: Rexon не может сказать, что она делает"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "⚠️ The action's files have changed since you allowed it."
+msgstr "⚠️ Файлы действия изменились с тех пор, как вы его разрешили."
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"The menu item “%1” runs programs on your computer with your rights each time "
+"you choose it. Check what it does before turning it on."
+msgstr ""
+"Пункт меню «%1» каждый раз, когда вы его выбираете, запускает программы на "
+"вашем компьютере с вашими правами. Прежде чем включить его, посмотрите, что "
+"он делает."
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"⚠️ The action contains a ready-made program: its code can't be read or "
+"checked:"
+msgid_plural ""
+"⚠️ The action contains ready-made programs: their code can't be read or "
+"checked:"
+msgstr[0] ""
+"⚠️ В действии есть готовая программа: её код нельзя прочитать и проверить:"
+msgstr[1] ""
+"⚠️ В действии есть готовые программы: их код нельзя прочитать и проверить:"
+msgstr[2] ""
+"⚠️ В действии есть готовые программы: их код нельзя прочитать и проверить:"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"Turn it on only if you trust where the action came from. Rexon will remember "
+"the answer until the action's files change."
+msgstr ""
+"Включайте, только если доверяете источнику действия. Rexon запомнит ответ, "
+"пока файлы действия не изменятся."
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "Allow the menu item to run commands?"
+msgstr "Разрешить пункту меню выполнять команды?"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "The commands as they are written in the action's files:"
+msgstr "Команды так, как они записаны в файлах действия:"
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+msgid "“%1” stays off: you didn't allow it to run commands."
+msgstr "«%1» не включено: вы не разрешили ему выполнять команды."
+
+#: rust/rexon-core/src/conky_safety.rs
 msgid "⚠️ Without the program %2 the widget “%1” doesn't fully work."
 msgid_plural "⚠️ Without the programs %2 the widget “%1” doesn't fully work."
 msgstr[0] "⚠️ Без программы %2 виджет «%1» работает не полностью."
@@ -7509,6 +7618,10 @@ msgstr "Окна XFCE (xfwm4)"
 #: rust/rexon-core/src/constants.rs
 msgid "MATE Windows (Marco)"
 msgstr "Окна MATE (Marco)"
+
+#: rust/rexon-core/src/constants.rs
+msgid "Caja Action"
+msgstr "Действие Caja"
 
 #: rust/rexon-core/src/constants.rs
 msgid "LXQt Theme"
@@ -11988,7 +12101,9 @@ msgstr "В этом рабочем столе нет раздела «%1», по
 msgid ""
 "Install it from the “%1” section: it changes a system screen and needs the "
 "administrator password there."
-msgstr "Установите её из раздела «%1»: она меняет системный экран, и там понадобится пароль администратора."
+msgstr ""
+"Установите её из раздела «%1»: она меняет системный экран, и там понадобится "
+"пароль администратора."
 
 #. TRANSLATORS: file dialog filter; %1 is the list of file masks.
 #: rust/rexon-core/src/local_install.rs
@@ -13783,20 +13898,27 @@ msgid ""
 "The login screen sees only themes installed for all users. These are "
 "installed only in your home folder, so the login screen would skip them or "
 "look broken:"
-msgstr "Экран входа видит только темы, установленные для всех пользователей. Эти установлены только в вашей домашней папке, поэтому экран входа их пропустит или будет выглядеть сломанным:"
+msgstr ""
+"Экран входа видит только темы, установленные для всех пользователей. Эти "
+"установлены только в вашей домашней папке, поэтому экран входа их пропустит "
+"или будет выглядеть сломанным:"
 
 #. TRANSLATORS: %1 is a folder path.
 #: rust/rexon-core/src/plasma_login.rs
 msgid ""
 "“Install for All Users” copies them to %1 (asks for the administrator "
 "password). “Continue Without Them” leaves the login screen its standard ones."
-msgstr "«Установить для всех пользователей» скопирует их в %1 (понадобится пароль администратора). «Продолжить без них» оставит экрану входа стандартные."
+msgstr ""
+"«Установить для всех пользователей» скопирует их в %1 (понадобится пароль "
+"администратора). «Продолжить без них» оставит экрану входа стандартные."
 
 #: rust/rexon-core/src/plasma_login.rs
 msgid ""
 "On this system the system folders are read-only, so Rexon can't install "
 "themes for all users."
-msgstr "В этой системе системные папки только для чтения, поэтому Rexon не может установить темы для всех пользователей."
+msgstr ""
+"В этой системе системные папки только для чтения, поэтому Rexon не может "
+"установить темы для всех пользователей."
 
 #: rust/rexon-core/src/plasma_login.rs
 msgid "Some of your look is installed only for you"
@@ -27818,16 +27940,16 @@ msgid "Download models for other languages without asking"
 msgstr "Скачивать модели для других языков без вопроса"
 
 #: rust/rexon-core/src/translator_models.rs
+msgid "Built-in translation model"
+msgstr "Встроенная модель перевода"
+
+#: rust/rexon-core/src/translator_models.rs
 msgid "Downloaded translation models"
 msgstr "Скачанные модели перевода"
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "No models downloaded yet"
 msgstr "Скачанных моделей пока нет"
-
-#: rust/rexon-core/src/translator_models.rs
-msgid "built in"
-msgstr "встроена"
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "a newer version is available"
@@ -31694,6 +31816,16 @@ msgid ""
 "runs code it puts together while working: what exactly cannot be known in "
 "advance"
 msgstr "выполняет код, собранный на ходу: что именно, заранее не узнать"
+
+#~ msgid ""
+#~ "In Caja this item may also appear where it can't do anything; there it "
+#~ "simply does nothing."
+#~ msgstr ""
+#~ "В Caja этот пункт может появляться и там, где ему нечего делать, — тогда "
+#~ "он просто ничего не сделает."
+
+#~ msgid "built in"
+#~ msgstr "встроена"
 
 #~ msgid "Runs commands:"
 #~ msgstr "Выполняет команды:"

@@ -8,6 +8,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 Slider {
     id: control
@@ -26,6 +27,13 @@ Slider {
     readonly property color colBorder: control.pal ? control.pal.border : "#2a4055"
 
     implicitHeight: 40
+
+    // Form width cap: a stretched slider (`Layout.fillWidth`) stops at 520
+    // pixels. Wider than a field (420) so that a 0–100 scale keeps ~5 pixels
+    // per step for the mouse; longer travel only makes the hand move further.
+    // A narrow window squeezes it as before; a caller's own
+    // `Layout.maximumWidth` wins.
+    Layout.maximumWidth: Layout.fillWidth ? 520 : Number.POSITIVE_INFINITY
 
     background: Rectangle {
         x: control.leftPadding

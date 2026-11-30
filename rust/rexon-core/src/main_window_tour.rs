@@ -37,6 +37,10 @@ pub const OUT_FLAG: &str = "--tour-out";
 pub const QUERY_FLAG: &str = "--tour-query";
 /// Overall tour limit in seconds: `--tour-timeout <s>`.
 pub const TIMEOUT_FLAG: &str = "--tour-timeout";
+/// Window size for the screenshots: `--tour-size <W>x<H>` (default
+/// [`WINDOW_SIZE`]). Layout checks need both a wide (1920) and a narrow
+/// (1024) window.
+pub const SIZE_FLAG: &str = "--tour-size";
 
 /// Default search word: finds something in almost any store.
 pub const DEFAULT_QUERY: &str = "girl";
@@ -87,6 +91,8 @@ pub struct TourConfig {
     pub query: String,
     pub out_dir: PathBuf,
     pub timeout_secs: u64,
+    /// Window size (width, height).
+    pub size: (i32, i32),
 }
 
 impl TourConfig {
@@ -167,6 +173,11 @@ pub fn parse_args(
             .ok_or_else(|| format!("{TIMEOUT_FLAG}: expected a number of seconds, not \"{v}\""))?,
         None => DEFAULT_TIMEOUT_SECS,
     };
+    let size = match flag_value(args, SIZE_FLAG)? {
+        Some(v) => parse_size(&v)
+            .ok_or_else(|| format!("{SIZE_FLAG}: expected <width>x<height>, not \"{v}\""))?,
+        None => WINDOW_SIZE,
+    };
     let out_dir = match flag_value(args, OUT_FLAG)? {
         Some(v) if !v.trim().is_empty() => PathBuf::from(v.trim()),
         Some(_) => return Err(format!("{OUT_FLAG}: empty path")),
@@ -178,7 +189,15 @@ pub fn parse_args(
         query: query.trim().to_string(),
         out_dir,
         timeout_secs,
+        size,
     }))
+}
+
+/// `1920x1080` → `(1920, 1080)`; sizes below 320×240 are rejected.
+fn parse_size(v: &str) -> Option<(i32, i32)> {
+    let (w, h) = v.trim().split_once(['x', 'X'])?;
+    let (w, h) = (w.trim().parse::<i32>().ok()?, h.trim().parse::<i32>().ok()?);
+    (w >= 320 && h >= 240).then_some((w, h))
 }
 
 /// Default folder: `$XDG_CACHE_HOME/rexon/tour` (or `~/.cache/…`).
@@ -1178,6 +1197,7 @@ mod tests {
             query: "girl".into(),
             out_dir: PathBuf::from("/tmp/t"),
             timeout_secs: 60,
+            size: WINDOW_SIZE,
         }
     }
 
@@ -1205,6 +1225,13 @@ mod tests {
         assert_eq!(c.query, "cat");
         assert_eq!(c.out_dir, PathBuf::from("/o"));
         assert_eq!(c.timeout_secs, 30);
+        assert_eq!(c.size, WINDOW_SIZE);
+        let wide = parse_args(&args(&["--tour", "--tour-size=1920x1080"]), || {
+            PathBuf::from("/d")
+        })
+        .unwrap()
+        .unwrap();
+        assert_eq!(wide.size, (1920, 1080));
         let all = parse_args(&args(&["--tour"]), || PathBuf::from("/d"))
             .unwrap()
             .unwrap();
@@ -1223,6 +1250,8 @@ mod tests {
         assert!(parse_args(&args(&["--tour", "--tour-out"]), d).is_err());
         assert!(parse_args(&args(&["--tour", "--tour-timeout", "abc"]), d).is_err());
         assert!(parse_args(&args(&["--tour", "--tour-query="]), d).is_err());
+        assert!(parse_args(&args(&["--tour", "--tour-size=wide"]), d).is_err());
+        assert!(parse_args(&args(&["--tour", "--tour-size=100x100"]), d).is_err());
     }
 
     #[test]

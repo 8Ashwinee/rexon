@@ -9,6 +9,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 ComboBox {
     id: control
@@ -108,6 +109,18 @@ ComboBox {
     // swap places.
     leftPadding: control.mirrored ? 28 : 10
     rightPadding: control.mirrored ? 10 : 28
+
+    // Form width cap (29.11.2026, Wehrwolfmann: "Language" and "Skin" were
+    // 1700-pixel strips on a 1920 screen). A caller that stretches the combo
+    // box (`Layout.fillWidth`) gets the width of its longest row, no less than
+    // 240 and no more than 420 pixels — the way KDE and GNOME settings size
+    // their fields; 420 holds ~50 characters, the longest real rows ("Tiling
+    // and Wayfire (sway/Hyprland/niri/River)", language names) fit. The popup
+    // still shows rows in full. A narrow window squeezes it as before. A caller
+    // that sets its own `Layout.maximumWidth` wins.
+    Layout.maximumWidth: Layout.fillWidth
+                         ? Math.max(240, Math.min(420, control.implicitWidth))
+                         : Number.POSITIVE_INFINITY
 
     // Width follows the longest row, not the current one (see widestTextWidth).
     implicitWidth: Math.max(control.implicitBackgroundWidth + control.leftInset

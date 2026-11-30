@@ -128,10 +128,12 @@ Not distributed via `.rxn`:
 | `.rxn` type | What it is | Where to put it | How to enable | What to restart |
 |---|---|---|---|---|
 | `theme-marco` | Marco window decoration theme | `~/.themes` | gsettings set org.mate.Marco.general theme '<name>' | nothing, applied immediately |
+| `caja-action` | Context menu action for the Caja file manager | `~/.local/share/file-manager/actions` | picked up automatically | nothing, applied immediately |
 
 Pitfalls:
 
 * **MATE Windows (Marco)** — Marco is a fork of Metacity, which is why the theme directory is called metacity-1; the same themes work in MATE and in old GNOME 2. Cinnamon has not read them since version 5.4: Muffin takes its frames from the GTK theme.
+* **Caja Action** — Read by the caja-actions extension (the DES-EMA format, Type=Action); Enabled=false in the file hides the item. Catalog actions are Nemo actions translated by caja_actions; their code stays in ~/.local/share/nemo/actions, where it expects to be.
 
 Not distributed via `.rxn`:
 

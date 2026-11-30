@@ -115,6 +115,8 @@ fn de_sections_follow_the_matrix() {
     assert!(shown("marco", "mate") && !shown("marco", "xfce"));
     assert!(shown("gnomeshell", "gnome") && !shown("gnomeshell", "cinnamon"));
     assert!(shown("cinnamontheme", "cinnamon") && shown("nemoactions", "cinnamon"));
+    assert!(shown("cajaactions", "mate") && !shown("cajaactions", "cinnamon"));
+    assert!(!shown("nemoactions", "mate"));
     assert!(shown("lxqttheme", "lxqt") && !shown("lxqttheme", "kde"));
     assert!(
         shown("tabbox", "kde") && shown("kwinscripts", "kde") && !shown("kwinscripts", "gnome")
@@ -627,6 +629,7 @@ fn mate_sidebar_is_grouped_by_what_it_changes() {
         [
             "global",
             "marco",
+            "cajaactions",
             "mate-panel",
             "mate-applets",
             "appmenu",
@@ -850,13 +853,20 @@ fn cinnamon_sections_show_installed_and_spices_store() {
         ("cinnamondesklets", "desklets", 916),
         ("cinnamonext", "extensions", 917),
         ("nemoactions", "actions", 918),
+        ("cajaactions", "actions", 930),
     ] {
         let c = get_category(home(), key).unwrap();
         assert_eq!(c.id, id, "{key}");
         assert_eq!(c.store, CatalogSource::Spices(json.into()), "{key}");
         assert!(!c.local_only() && c.ocs_cats().is_empty(), "{key}");
         assert!(ap::has_installed_grid(key), "{key}");
-        let mut v = CatalogView::new(c.clone(), "cinnamon");
+        // The Caja section lives on MATE, the others on Cinnamon.
+        let de = if key == "cajaactions" {
+            "mate"
+        } else {
+            "cinnamon"
+        };
+        let mut v = CatalogView::new(c.clone(), de);
         assert!(
             v.installed_view() && !v.is_local() && v.spices_mode(),
             "{key}"

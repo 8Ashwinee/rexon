@@ -457,6 +457,19 @@ impl qobject::ExtensionsActions {
 
     fn toggle(self: Pin<&mut Self>, ext_id: &QString) -> QString {
         let id = ext_id.to_string();
+        // A package with a Nemo or Caja action: what it runs, before turning it on.
+        for tile in ext_exec::action_tiles_to_enable(&id) {
+            if !ask_action_safety(&tile) {
+                return QString::from(&format!(
+                    "!{}",
+                    rexon_core::conky_safety::action_declined_text(
+                        &rexon_core::animations::SystemIo,
+                        &rexon_core::de_apply::Ctx::live(),
+                        &tile,
+                    )
+                ));
+            }
+        }
         match ext_exec::toggle(&id) {
             Ok(true) => QString::from("on"),
             Ok(false) => QString::from("off"),
@@ -531,4 +544,30 @@ mod tests {
             "неизвестное расширение обязано ответить ошибкой, а не «выключено»: {answer}"
         );
     }
+}
+
+/// The question before turning on a Nemo or Caja action (tile `item_id`), in
+/// the interface thread. `true` — go on: no question was needed or the person
+/// allowed it (and the answer is remembered until the action's files change).
+pub(crate) fn ask_action_safety(item_id: &str) -> bool {
+    use rexon_core::conky_safety as cs;
+    let io = rexon_core::animations::SystemIo;
+    let ctx = rexon_core::de_apply::Ctx::live();
+    let Some(q) = cs::action_enable_ask(&io, &ctx, item_id) else {
+        return true;
+    };
+    let yes = ask_confirm_details(&q.title, &q.text, &cs::details_label(), &q.details);
+    rexon_core::log_info!(
+        "appearance",
+        "action \"{item_id}\": the commands question — {}",
+        if yes { "allowed" } else { "declined" }
+    );
+    if yes && !cs::remember_action(&io, &ctx, item_id) {
+        rexon_core::log_warn!(
+            "appearance",
+            "action permission for \"{item_id}\" not written: {}",
+            cs::action_trust_path(&ctx)
+        );
+    }
+    yes
 }
