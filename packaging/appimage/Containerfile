@@ -12,7 +12,7 @@ FROM docker.io/library/almalinux:10
 RUN dnf -y install --setopt=install_weak_deps=False \
         bash ca-certificates curl git tar xz bzip2 zstd gzip unzip findutils \
         which file diffutils patch rsync procps-ng util-linux python3 \
-        glib2 desktop-file-utils appstream gettext bsdtar binutils \
+        glib2 desktop-file-utils appstream gettext bsdtar binutils python3-pyyaml \
     && dnf clean all
 
 # micromamba (pinned; the build script verifies the same sha256 before use).

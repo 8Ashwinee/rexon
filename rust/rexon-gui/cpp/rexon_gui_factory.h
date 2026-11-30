@@ -240,6 +240,13 @@ void rexon_set_app_link_color(bool set, unsigned char r, unsigned char g, unsign
 /// Call from the main thread after the application is created.
 void rexon_add_script_fallback_font(unsigned char script, const char* family, std::size_t len);
 
+/// Register the font file `path` (UTF-8 of length `len`) for this process
+/// only and make its families Qt's emoji fonts
+/// (`QFontDatabase::addApplicationEmojiFontFamily`). Whether to is decided by
+/// the core (`qt_app::bundled_emoji_font`). → false: the file did not load.
+/// Call from the main thread after the application is created.
+bool rexon_add_emoji_fallback_font(const char* path, std::size_t len);
+
 /// Drain Qt's SHARED thread pool for no longer than ms milliseconds.
 /// → how many tasks were NOT waited for (0 — the pool is empty).
 ///

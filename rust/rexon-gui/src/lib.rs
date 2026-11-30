@@ -166,25 +166,138 @@ pub mod skin {
 
 /// One door to the pop-up status banner for all tabs.
 ///
-/// Fallback fonts of right-to-left scripts for the whole application. Which
-/// families is decided by the core (`qt_app::RTL_FALLBACK_FONTS`); here
-/// there is only the Qt call through `cpp/rexon_gui_factory.cpp` (why not a
-/// cxx bridge is explained there).
+/// Fallback fonts for the whole application: right-to-left scripts and, in a
+/// self-contained copy, the bundled colour emoji font. Which families and
+/// when is decided by the core (`qt_app::RTL_FALLBACK_FONTS`,
+/// `qt_app::bundled_emoji_font`); here there are only the Qt calls through
+/// `cpp/rexon_gui_factory.cpp` (why not a cxx bridge is explained there) and
+/// the fontconfig probe.
 pub mod fonts {
-    use rexon_core::qt_app::RTL_FALLBACK_FONTS;
+    use std::ffi::{c_char, c_int, c_void};
+    use std::path::Path;
+
+    use rexon_core::qt_app::{bundled_emoji_font, RTL_FALLBACK_FONTS};
 
     unsafe extern "C" {
         /// `cpp/rexon_gui_factory.cpp`.
         fn rexon_add_script_fallback_font(script: u8, family: *const u8, len: usize);
+        /// `cpp/rexon_gui_factory.cpp`.
+        fn rexon_add_emoji_fallback_font(path: *const u8, len: usize) -> bool;
     }
 
     /// Install the fallback fonts. Call from the main thread AFTER the Qt
     /// application is created and BEFORE loading QML: the font database needs
     /// the platform, and Qt does not re-lay out already laid out text with a new
     /// fallback font.
-    pub fn install_rtl_fallbacks() {
+    pub fn install_fallbacks() {
         for (script, family) in RTL_FALLBACK_FONTS {
             unsafe { rexon_add_script_fallback_font(script as u8, family.as_ptr(), family.len()) }
+        }
+        let lib_dir = rexon_core::self_locate::own_layout().map(|l| l.lib_dir.as_str());
+        if let Some(path) = bundled_emoji_font(
+            lib_dir,
+            &|p| Path::new(p).is_file(),
+            &system_has_colour_emoji,
+        ) {
+            let ok = unsafe { rexon_add_emoji_fallback_font(path.as_ptr(), path.len()) };
+            if ok {
+                rexon_core::log_info!("fonts", "no colour emoji font in the system, using {path}");
+            } else {
+                rexon_core::log_warn!("fonts", "the bundled emoji font did not load: {path}");
+            }
+        }
+    }
+
+    /// `FcFontSet` of fontconfig's public header (only `nfont` is read).
+    #[repr(C)]
+    #[allow(dead_code)]
+    struct FcFontSet {
+        nfont: c_int,
+        sfont: c_int,
+        fonts: *mut *mut c_void,
+    }
+
+    /// Whether the system's fontconfig knows a colour font that has U+1F600
+    /// (the same request Qt makes for emoji: `color=true`), or `None` when
+    /// fontconfig cannot be asked. Asked BEFORE our font is registered —
+    /// fontconfig lists application fonts too. fontconfig is already in the
+    /// process (Qt's GUI library links it), so its functions are looked up,
+    /// not loaded.
+    fn system_has_colour_emoji() -> Option<bool> {
+        macro_rules! sym {
+            ($name:literal, $ty:ty) => {{
+                // SAFETY: a NUL-terminated name; the address found is a function
+                // of fontconfig's stable C API with exactly this signature.
+                let f = unsafe {
+                    libc::dlsym(libc::RTLD_DEFAULT, concat!($name, "\0").as_ptr().cast())
+                };
+                if f.is_null() {
+                    return None;
+                }
+                unsafe { std::mem::transmute::<*mut c_void, $ty>(f) }
+            }};
+        }
+        type New = unsafe extern "C" fn() -> *mut c_void;
+        type Free = unsafe extern "C" fn(*mut c_void);
+        let pattern_create = sym!("FcPatternCreate", New);
+        let pattern_destroy = sym!("FcPatternDestroy", Free);
+        let pattern_add_bool = sym!(
+            "FcPatternAddBool",
+            unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_int
+        );
+        let pattern_add_charset = sym!(
+            "FcPatternAddCharSet",
+            unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void) -> c_int
+        );
+        let charset_create = sym!("FcCharSetCreate", New);
+        let charset_destroy = sym!("FcCharSetDestroy", Free);
+        let charset_add = sym!(
+            "FcCharSetAddChar",
+            unsafe extern "C" fn(*mut c_void, u32) -> c_int
+        );
+        let objectset_create = sym!("FcObjectSetCreate", New);
+        let objectset_destroy = sym!("FcObjectSetDestroy", Free);
+        let objectset_add = sym!(
+            "FcObjectSetAdd",
+            unsafe extern "C" fn(*mut c_void, *const c_char) -> c_int
+        );
+        let font_list = sym!(
+            "FcFontList",
+            unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut FcFontSet
+        );
+        let fontset_destroy = sym!("FcFontSetDestroy", unsafe extern "C" fn(*mut FcFontSet));
+        // SAFETY: plain fontconfig calls on objects created here; every object
+        // is destroyed once (the pattern copies the charset, so ours is freed).
+        unsafe {
+            let pattern = pattern_create();
+            let charset = charset_create();
+            let objects = objectset_create();
+            if pattern.is_null() || charset.is_null() || objects.is_null() {
+                for (p, free) in [
+                    (pattern, pattern_destroy),
+                    (charset, charset_destroy),
+                    (objects, objectset_destroy),
+                ] {
+                    if !p.is_null() {
+                        free(p);
+                    }
+                }
+                return None;
+            }
+            charset_add(charset, 0x1F600);
+            pattern_add_bool(pattern, c"color".as_ptr(), 1);
+            pattern_add_charset(pattern, c"charset".as_ptr(), charset);
+            charset_destroy(charset);
+            objectset_add(objects, c"family".as_ptr());
+            let set = font_list(std::ptr::null_mut(), pattern, objects);
+            pattern_destroy(pattern);
+            objectset_destroy(objects);
+            if set.is_null() {
+                return None;
+            }
+            let found = (*set).nfont > 0;
+            fontset_destroy(set);
+            Some(found)
         }
     }
 }

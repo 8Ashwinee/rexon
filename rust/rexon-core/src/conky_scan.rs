@@ -1095,7 +1095,7 @@ pub fn decorate_item(io: &dyn LookIo, ctx: &Ctx, item: &mut ThemeItem) {
     let name = name.as_str();
     let path = widget_path(ctx, name);
     // The theme description (`theme.json`): name, author, version, description; its
-    // `preview.png` takes priority over other pictures next to it.
+    // preview (`preview.png`, `.jpg`, `.jpeg`) takes priority over other pictures next to it.
     let meta = crate::conky_theme::meta(io, &path);
     if let Some(m) = &meta {
         crate::conky_theme::decorate(m, &widget_title(name), item);

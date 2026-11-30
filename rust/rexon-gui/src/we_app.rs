@@ -164,7 +164,8 @@ pub mod qobject {
         /// The original has no such members: the tab says that it is waywallen
         /// built into Rexon — the line under the logo in the rail
         /// (`qml_ui/PageHost.qml`) and the frame around the vendor «About» page
-        /// (`qml_ui/AboutWaywallenPage.qml`): the note, the «Report a Rexon bug»
+        /// (`qml_ui/AboutWaywallenPage.qml`): the note, the project line (markup
+        /// with the one link to the waywallen project), the «Report a Rexon bug»
         /// button and its address (empty — no tracker, no button). Translated
         /// by the Rexon catalogue (`rexon_core::we_util`).
         // They follow the tab's own language switch (`setUiLanguage`), which
@@ -176,6 +177,8 @@ pub mod qobject {
                     READ = host_about_note, NOTIFY = ui_language_changed)]
         #[qproperty(QString, rexon_issues_label, cxx_name = "rexonIssuesLabel",
                     READ = rexon_issues_label, NOTIFY = ui_language_changed)]
+        #[qproperty(QString, host_project_note, cxx_name = "hostProjectNote",
+                    READ = host_project_note, NOTIFY = ui_language_changed)]
         #[qproperty(QString, rexon_issues_url, cxx_name = "rexonIssuesUrl",
                     READ = rexon_issues_url, CONSTANT)]
         type App = super::AppRust;
@@ -242,6 +245,8 @@ pub mod qobject {
         fn host_about_note(self: &App) -> QString;
         #[cxx_name = "rexonIssuesLabel"]
         fn rexon_issues_label(self: &App) -> QString;
+        #[cxx_name = "hostProjectNote"]
+        fn host_project_note(self: &App) -> QString;
         #[cxx_name = "rexonIssuesUrl"]
         fn rexon_issues_url(self: &App) -> QString;
         #[cxx_name = "availableUiLanguages"]
@@ -762,18 +767,23 @@ impl qobject::App {
     }
 
     fn host_badge(&self) -> QString {
-        let [badge, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        let [badge, _, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
         QString::from(&badge)
     }
 
     fn host_about_note(&self) -> QString {
-        let [_, note, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        let [_, note, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
         QString::from(&note)
     }
 
     fn rexon_issues_label(&self) -> QString {
-        let [_, _, label] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        let [_, _, label, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
         QString::from(&label)
+    }
+
+    fn host_project_note(&self) -> QString {
+        let [_, _, _, line] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&line)
     }
 
     fn rexon_issues_url(&self) -> QString {

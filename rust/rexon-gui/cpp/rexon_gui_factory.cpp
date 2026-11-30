@@ -998,3 +998,19 @@ extern "C" void rexon_add_script_fallback_font(unsigned char script, const char*
     QFontDatabase::addApplicationFallbackFontFamily(
         qtScript, QString::fromUtf8(family, static_cast<qsizetype>(len)));
 }
+
+// Same reason as above: static members of `QFontDatabase` cannot be named
+// from the bridge. Whether to call it at all is the core's decision
+// (`qt_app::bundled_emoji_font`); here the file only becomes an application
+// font of this process and its families Qt's emoji fonts.
+extern "C" bool rexon_add_emoji_fallback_font(const char* path, std::size_t len)
+{
+    const int id = QFontDatabase::addApplicationFont(
+        QString::fromUtf8(path, static_cast<qsizetype>(len)));
+    if (id < 0)
+        return false;
+    const QStringList families = QFontDatabase::applicationFontFamilies(id);
+    for (const QString& family : families)
+        QFontDatabase::addApplicationEmojiFontFamily(family);
+    return !families.isEmpty();
+}

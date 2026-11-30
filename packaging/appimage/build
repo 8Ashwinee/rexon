@@ -5,6 +5,10 @@
 #   packaging/appimage/build --shell    # a shell in the build container
 #   packaging/appimage/build --redeploy # only the AppImage part, on the
 #                                       # packaged tree of the last build
+#   packaging/appimage/build --release-assets
+#                                       # only $CACHE/out/release-assets: the
+#                                       # sources of every LGPL/GPL part of the
+#                                       # last build's AppDir (no image build)
 #
 # WHY a container. The binaries of this machine need GLIBC_2.39+, OpenSSL 4,
 # ICU 78 and the system Qt; on other distributions they do not start. The
@@ -43,6 +47,15 @@ ARCH=x86_64
 JOBS="${REXON_APPIMAGE_JOBS:-4}"
 IMAGE_TAG="localhost/rexon-appimage-build"
 
+# Noto Color Emoji (OFL-1.1), the release Arch's noto-fonts-emoji 20260924 ships
+# (same sha256): 2D font v2.057 of the tag below. A last-resort font of the
+# window only — registered for the process when the system has no colour
+# emoji font (rexon_core::qt_app::bundled_emoji_font); the person's
+# fontconfig is never touched. Without it, icons in menus and buttons are
+# empty boxes on minimal Fedora/openSUSE/Ubuntu installations.
+EMOJI_TAG=v2026-09-24-unicode18_0
+EMOJI_VERSION=2.057
+
 # Pinned tools: name|url|sha256. Tagged releases only (never "continuous"):
 # a moving build would change the image without a change in this file.
 TOOLS=(
@@ -58,6 +71,9 @@ TOOLS=(
   # conda-forge's libgcc/libstdcxx packages carry no license text: GCC's own.
   "gcc-16.2.0-COPYING3|https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING3|8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
   "gcc-16.2.0-COPYING.RUNTIME|https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING.RUNTIME|9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+  # The colour emoji font of the image (see EMOJI_FONT) and its OFL-1.1 text.
+  "NotoColorEmoji-${EMOJI_TAG}.ttf|https://github.com/googlefonts/noto-emoji/raw/refs/tags/${EMOJI_TAG}/2D/fonts/NotoColorEmoji.ttf|15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44"
+  "NotoColorEmoji-${EMOJI_TAG}-LICENSE|https://github.com/googlefonts/noto-emoji/raw/refs/tags/${EMOJI_TAG}/LICENSE|500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b"
 )
 # Source builds: name|git url|tag|commit. Versions as on the developer machine
 # (layer-shell-qt 6.8.3 needs extra-cmake-modules >= 6.30, conda-forge has 6.24).
@@ -66,6 +82,14 @@ SOURCES=(
   "qtgrpc|https://code.qt.io/qt/qtgrpc.git|v6.12.0|743a5066f9072e34835a193e045df233a1762e1c"
   "layer-shell-qt|https://invent.kde.org/plasma/layer-shell-qt.git|v6.8.3|aec8e40027e62823d8e1ac696f9f593715c74965"
   "mpv|https://github.com/mpv-player/mpv.git|v0.42.0|b0841e8c4d156b8403dc1876c4cbd9011eb583f3"
+)
+# Copyleft parts of the image that are neither a conda package nor built
+# here, for release-assets/: name|git url|tag|commit|license. The Plasma
+# wallpaper plugin (kpackage) is waywallen-display's release archive;
+# upstream marks it MIT and GPL-2.0-or-later (data/kpackage/org.waywallen.kde/
+# vendor.toml), so its source ships as GPL code would.
+RELEASE_GIT=(
+  "waywallen-display|https://github.com/waywallen/waywallen-display.git|v0.4.8|235cd12a8c8763ccf7db999445e9070f8e451d75|MIT AND GPL-2.0-or-later"
 )
 # ffmpeg: the LGPL build of conda-forge (environment.yml), by its sha256.
 # Its source as conda-forge built it ships next to the image (LGPL §4/§6).
@@ -162,7 +186,8 @@ host_main() {
   local run=(nice -n 19 ionice -c 3 podman run --rm --init
     --cgroup-parent=rexon-build.slice --memory=14g --cpus="$JOBS"
     --security-opt label=disable
-    -v "$cache:/work" -e "REXON_APPIMAGE_JOBS=$JOBS" -e "REXON_APPIMAGE_REDEPLOY=$REDEPLOY" -w /work)
+    -v "$cache:/work" -e "REXON_APPIMAGE_JOBS=$JOBS" -e "REXON_APPIMAGE_REDEPLOY=$REDEPLOY"
+    -e "REXON_APPIMAGE_RELEASE_ONLY=$RELEASE_ONLY" -w /work)
   if (( shell )); then
     exec "${run[@]}" -it "$ctag" bash
   fi
@@ -171,7 +196,11 @@ host_main() {
   "${run[@]}" "$ctag" bash /work/srcdir/rexon/packaging/appimage/build --inside 2>&1 | tee "$cache/build.log"
   local rc=${PIPESTATUS[0]}
   (( rc == 0 )) || die "the build failed (exit $rc), see $cache/build.log"
-  ls -l "$cache"/out/*.AppImage
+  if (( RELEASE_ONLY )); then
+    du -sh "$cache/out/release-assets"
+  else
+    ls -l "$cache"/out/*.AppImage
+  fi
 }
 
 # --------------------------------------------------------------------------
@@ -537,9 +566,9 @@ inside_prune_and_check() {
 # are in the package's usr/share/licenses/rexon already): each library is
 # traced to its conda-forge package or to its source build here, and gets
 # that package's license files, its upstream source and sha256, and the
-# feedstock commit it was built from. The written offer for the complete
-# source of the LGPL parts goes with them; the sources of ffmpeg and libmpv
-# (the two built for this image's licence choice) ship next to the image.
+# feedstock commit it was built from. The complete source of every LGPL/GPL
+# part is published next to the image (inside_release_assets); the README
+# names the release page.
 # A GPL-only library outside the engine fails the build: the window and the
 # wallpaper host load Qt Multimedia's ffmpeg plugin, so nothing copyleft
 # beyond LGPL may sit in their process (Rexon's rule for copyleft code).
@@ -552,9 +581,42 @@ inside_licenses() {
     IFS='|' read -r name url tag commit <<<"$s"
     printf '%s|%s|%s|%s\n' "$name" "$url" "$tag" "$commit"
   done > "$W/source-builds.txt"
-  python3 -I - "$appdir" "$dest" "$ENV_PREFIX" "$W/git" "$W/source-builds.txt" <<'PY'
+  # The system Python of the build container: it has PyYAML (Containerfile),
+  # the environment's has not.
+  /usr/bin/python3 -I - "$appdir" "$dest" "$ENV_PREFIX" "$W/git" "$W/source-builds.txt" "$W/release-plan.json" <<'PY'
 import json, os, re, shutil, sys
-appdir, dest, env, gitdir, srcfile = sys.argv[1:6]
+import yaml
+appdir, dest, env, gitdir, srcfile, planfile = sys.argv[1:7]
+
+def recipe_sources(pkg_dir):
+    """The sources conda-forge built the package from, as its recipe records
+    them: [{'urls': [...], 'sha256'|'md5': ...} | {'git': url, 'rev': rev}].
+    rattler-build keeps them in finalized_(cache_)sources of the rendered
+    recipe, conda-build in source: of meta.yaml (a mapping or a list). A url
+    may be a list of mirrors. Sources of kind path are the recipe itself."""
+    r = os.path.join(pkg_dir, 'info/recipe')
+    for fn in ('rendered_recipe.yaml', 'meta.yaml'):
+        p = os.path.join(r, fn)
+        if not os.path.exists(p):
+            continue
+        y = yaml.safe_load(open(p)) or {}
+        if 'finalized_sources' in y or 'finalized_cache_sources' in y:
+            src = (y.get('finalized_sources') or []) + (y.get('finalized_cache_sources') or [])
+        else:
+            src = y.get('source') or []
+        if isinstance(src, dict):
+            src = [src]
+        out = []
+        for x in src:
+            if 'url' in x:
+                urls = x['url'] if isinstance(x['url'], list) else [x['url']]
+                out.append({k: v for k, v in (('urls', urls), ('sha256', x.get('sha256')),
+                                              ('md5', x.get('md5'))) if v})
+            elif x.get('git_url') or x.get('git'):
+                out.append({'git': x.get('git_url') or x.get('git'),
+                            'rev': x.get('git_rev') or x.get('rev') or x.get('tag')})
+        return out
+    return []
 builds = {}
 for line in open(srcfile):
     n, url, tag, commit = line.strip().split('|')
@@ -595,7 +657,7 @@ skip = (os.path.join(appdir, 'usr/lib/rexon') + '/', os.path.join(appdir, 'usr/b
 # Rexon's own: its root helpers and the libraries of its QML modules
 # (QmlMaterial, waywallen.control; licenses in usr/share/licenses/rexon).
 OWN = re.compile(r'^(rexon-.*|libqml_material.*\.so.*|libwaywallen-control\.so.*)$')
-rows, pkgs, unknown = [], {}, []
+rows, pkgs, unknown, builds_of = [], {}, [], {}
 for root, dirs, files in os.walk(appdir):
     for fn in sorted(files):
         p = os.path.join(root, fn)
@@ -620,19 +682,18 @@ for root, dirs, files in os.walk(appdir):
             continue
         d = m['extracted_package_dir']
         about = json.load(open(os.path.join(d, 'info/about.json')))
-        src_url = src_sum = ''
-        meta = next((os.path.join(d, 'info/recipe', x) for x in ('meta.yaml', 'rendered_recipe.yaml')
-                     if os.path.exists(os.path.join(d, 'info/recipe', x))), None)
-        if meta:
-            txt = open(meta).read()
-            u = re.search(r'^\s*-?\s*url:\s*(\S+)', txt, re.M)
-            h = re.search(r'^\s*sha256:\s*(\S+)', txt, re.M)
-            src_url, src_sum = (u.group(1) if u else ''), (h.group(1) if h else '')
+        # The first source is the package's own; its checksum is the one of
+        # THAT entry (a recipe may list several sources, some with md5 only).
+        first = next((x for x in recipe_sources(d) if 'urls' in x), {})
+        src_url = first.get('urls', [''])[0]
+        src_sum = ('sha256 ' + first['sha256']) if 'sha256' in first else \
+                  ('md5 ' + first['md5']) if 'md5' in first else 'checksum -'
         feed = '%s@%s' % (about.get('extra', {}).get('remote_url', ''), about.get('extra', {}).get('sha', ''))
         lic = LICENSE_OVERRIDE.get(m['name'], m.get('license', '?'))
         rows.append((rel, m['name'], m['version'], m['build'], lic, src_url,
-                     'sha256 %s; recipe %s' % (src_sum, feed)))
+                     '%s; recipe %s' % (src_sum, feed)))
         pkgs.setdefault(m['name'], (m['name'], m['version'], lic, d))
+        builds_of.setdefault(m['name'], (m['build'], feed))
 if unknown:
     sys.exit('libraries of unknown origin:\n  ' + '\n  '.join(unknown))
 bad = []
@@ -669,8 +730,35 @@ with open(os.path.join(dest, 'LIBRARIES.tsv'), 'w') as fh:
         fh.write('\t'.join(r) + '\n')
 if bad:
     sys.exit('license check failed:\n  ' + '\n  '.join(bad))
-print('bundled libraries: %d files, %d packages' % (len(rows), len(pkgs)))
+# What release-assets must carry: every package under a GPL-family licence
+# (LGPL, GPL with the GCC exception, Qt's LGPL OR GPL) - the complete
+# source it was built from and, for conda-forge's builds, the recipe with
+# its patches and build scripts.
+plan = []
+for key, (n, ver, lic, where) in sorted(pkgs.items()):
+    if not re.search(r'GPL', lic):
+        continue
+    if key.startswith('src:'):
+        url, tag, commit = builds[n]
+        plan.append({'kind': 'git', 'name': n, 'version': tag, 'license': lic,
+                     'url': url, 'commit': commit, 'dir': os.path.join(gitdir, n)})
+    else:
+        build, feed = builds_of[n]
+        plan.append({'kind': 'conda', 'name': n, 'version': ver, 'build': build, 'license': lic,
+                     'feedstock': feed, 'pkg_dir': where, 'sources': recipe_sources(where)})
+json.dump(plan, open(planfile, 'w'), indent=1)
+print('bundled libraries: %d files, %d packages, %d copyleft' % (len(rows), len(pkgs), len(plan)))
 PY
+  # The emoji font: not a library, but bundled third-party material all the same.
+  local font=$appdir/usr/lib/rexon/fonts/NotoColorEmoji.ttf
+  if [[ -f $font ]]; then
+    mkdir -p "$dest/noto-color-emoji-$EMOJI_VERSION"
+    cp "$W/dl/NotoColorEmoji-$EMOJI_TAG-LICENSE" "$dest/noto-color-emoji-$EMOJI_VERSION/LICENSE"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "usr/lib/rexon/fonts/NotoColorEmoji.ttf" noto-color-emoji \
+      "$EMOJI_VERSION" "upstream release $EMOJI_TAG" OFL-1.1 \
+      "https://github.com/googlefonts/noto-emoji/raw/refs/tags/$EMOJI_TAG/2D/fonts/NotoColorEmoji.ttf" \
+      "sha256 $(sha256sum "$font" | cut -d' ' -f1)" >> "$dest/LIBRARIES.tsv"
+  fi
   local mpv_opts="${MPV_OPTIONS[*]}"
   cat > "$dest/README.txt" <<README
 Third-party libraries in the Rexon AppImage
@@ -695,18 +783,156 @@ from mpv's source at the tag and commit in LIBRARIES.tsv with the options
 
   meson setup $mpv_opts
 
-The complete corresponding source of ffmpeg and libmpv as built here is
-published next to this AppImage (ffmpeg-9.1.tar.gz with conda-forge's recipe
-and patches, mpv-0.42.0-src.tar.xz). The Open Wallpaper Engine plugin
-(GPL-2.0) runs in the engine's own process; its complete source is in
-usr/share/rexon/sources/ and next to the AppImage.
+The Open Wallpaper Engine plugin (GPL-2.0) runs in the engine's own
+process; its complete source is also in usr/share/rexon/sources/.
 
-Written offer: for at least three years after the last distribution of this
-AppImage, the complete corresponding source code of every LGPL- or
-GPL-licensed component in it is available, at no charge beyond the cost of
-physically performing the source distribution, from the Rexon project:
-https://github.com/wehrwolfmann/rexon/issues
+The colour emoji font (Noto Color Emoji $EMOJI_VERSION, SIL Open Font License
+1.1, text in noto-color-emoji-$EMOJI_VERSION/) is used by Rexon only, and only
+when the system has no colour emoji font of its own.
+
+The complete corresponding source of every LGPL- or GPL-licensed component
+of this AppImage, exactly as built here (the upstream archives, conda-forge's
+recipes with their patches, the source builds at their commits), is published
+next to the AppImage on its release page, with SOURCES.txt listing each
+archive's component, version, license and sha256.
+
+Sources of the LGPL/GPL components: https://github.com/wehrwolfmann/rexon/releases/tag/v$pkgver
 README
+}
+
+# The emoji font of the image (see EMOJI_TAG): in the copy's lib dir, where
+# rexon_core::qt_app::BUNDLED_EMOJI_FONT_REL expects it. The download was
+# checked by sha256 on the host (TOOLS).
+inside_emoji_font() {
+  local appdir=$1
+  install -Dm644 "$W/dl/NotoColorEmoji-$EMOJI_TAG.ttf" "$appdir/usr/lib/rexon/fonts/NotoColorEmoji.ttf"
+}
+
+# release-assets/: the complete corresponding source of every LGPL/GPL part
+# of the image, to be uploaded next to it on the release page (GPL-3 §6(d),
+# which LGPL-3 refers to; LGPL-2.1 §4 and GPL-2 §3 accept the same: source
+# offered from the same place as the binary). What goes in is the plan
+# inside_licenses wrote from the AppDir (release-plan.json): for each
+# conda-forge package its upstream archives, checked against the recipe's
+# sha256 or md5, and the recipe with its patches and build scripts; for the
+# source builds a git archive at the pinned commit; plus the OWE source
+# bundle and RELEASE_GIT. Downloads are cached in dl/src and hard-linked.
+# SOURCES.txt lists every file with its component, version, license and
+# sha256.
+inside_release_assets() {
+  local out=$W/out/release-assets s name url tag commit lic owe
+  rm -rf "$out"
+  mkdir -p "$out" "$W/dl/src"
+  : > "$W/release-extra.tsv"
+  for s in "${RELEASE_GIT[@]}"; do
+    IFS='|' read -r name url tag commit lic <<<"$s"
+    git_at "$W/git/$name" "$url" "$commit"
+    printf 'git\t%s\t%s\t%s\t%s\t%s\n' "$name" "$tag" "$lic" "$url" "$commit" >> "$W/release-extra.tsv"
+  done
+  owe=("$srcdir"/owe-src/open-wallpaper-engine-*-src.tar.xz)
+  [[ ${#owe[@]} == 1 && -f ${owe[0]} ]] || die "no single OWE source bundle in $srcdir/owe-src"
+  printf 'file\t%s\t%s\t%s\t%s\t%s\n' open-wallpaper-engine "$(basename "${owe[0]}" | sed -E 's/^open-wallpaper-engine-(.*)-src\.tar\.xz$/\1/')" \
+    GPL-2.0-only "https://github.com/waywallen/open-wallpaper-engine" "${owe[0]}" >> "$W/release-extra.tsv"
+  /usr/bin/python3 -I - "$W/release-plan.json" "$W/release-extra.tsv" "$W/dl/src" "$out" <<'PY'
+import hashlib, json, os, re, subprocess, sys
+plan_file, extra_file, cache, out = sys.argv[1:5]
+plan = json.load(open(plan_file))
+for line in open(extra_file):
+    kind, name, ver, lic, url, ref = line.rstrip('\n').split('\t')
+    if kind == 'git':
+        plan.append({'kind': 'git', 'name': name, 'version': ver, 'license': lic, 'url': url,
+                     'commit': ref, 'dir': '/work/git/' + name})
+    else:
+        plan.append({'kind': 'file', 'name': name, 'version': ver, 'license': lic, 'url': url, 'path': ref})
+
+def digest(path, algo):
+    h = hashlib.new(algo)
+    with open(path, 'rb') as fh:
+        for block in iter(lambda: fh.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+rows, done = [], {}
+def add(path, item, what, origin):
+    sha = digest(path, 'sha256')
+    rows.append([os.path.basename(path), item['name'], item['version'], item['license'], sha, what, origin])
+
+for item in plan:
+    n, v = item['name'], item['version']
+    if item['kind'] == 'conda':
+        for src in item['sources']:
+            if 'git' in src:
+                sys.exit('%s: git source %s is not handled' % (n, src['git']))
+            urls = src['urls']
+            # conda-forge's Qt recipe also fetches a prebuilt Windows binary
+            # (opengl32sw, Mesa llvmpipe); not source, and not used on Linux.
+            if any('/prebuilt/' in u for u in urls):
+                continue
+            fname = os.path.basename(urls[0].split('?')[0])
+            # GitHub tag archives are named by the tag only (v262.2.tar.gz).
+            if re.match(r'v?[0-9]', fname):
+                fname = '%s-%s' % (n, fname)
+            algo = 'sha256' if 'sha256' in src else 'md5'
+            want = src.get(algo)
+            if not want:
+                sys.exit('%s: %s has no checksum in the recipe' % (n, fname))
+            cached = os.path.join(cache, '%s-%s' % (want[:12], fname))
+            if not (os.path.exists(cached) and digest(cached, algo) == want):
+                for u in urls:
+                    print('downloading', u, flush=True)
+                    if subprocess.call(['curl', '-fsSL', '--retry', '3', '-o', cached + '.part', u]) == 0:
+                        os.replace(cached + '.part', cached)
+                        break
+                else:
+                    sys.exit('%s: no mirror of %s answered' % (n, fname))
+            if digest(cached, algo) != want:
+                sys.exit('%s: %s mismatch for %s' % (n, algo, fname))
+            dst = os.path.join(out, fname)
+            if fname in done:
+                # The same archive for two packages (libgcc, libstdcxx: GCC).
+                if done[fname] != want:
+                    sys.exit('two different archives named %s' % fname)
+                row = next(r for r in rows if r[0] == fname)
+                row[1] += ', ' + n
+                continue
+            os.link(cached, dst)
+            done[fname] = want
+            add(dst, item, 'upstream source (%s checked against the recipe)' % algo, urls[0])
+        recipe = os.path.join(out, '%s-%s-%s-conda-forge-recipe.tar.xz' % (n, v, item['build']))
+        subprocess.check_call(['tar', '-C', os.path.join(item['pkg_dir'], 'info'), '--sort=name',
+                               '--owner=0', '--group=0', '--numeric-owner', '--mtime=@0',
+                               '-cJf', recipe, 'recipe', 'about.json'])
+        add(recipe, item, 'conda-forge recipe: build scripts and patches', item['feedstock'])
+    elif item['kind'] == 'git':
+        ver = v.lstrip('v')
+        dst = os.path.join(out, '%s-%s-src.tar.xz' % (n, ver))
+        tar = subprocess.Popen(['git', '-C', item['dir'], 'archive', '--format=tar',
+                                '--prefix=%s-%s/' % (n, ver), item['commit']], stdout=subprocess.PIPE)
+        with open(dst, 'wb') as fh:
+            subprocess.check_call(['xz', '-T0', '-9'], stdin=tar.stdout, stdout=fh)
+        if tar.wait() != 0:
+            sys.exit('%s: git archive failed' % n)
+        add(dst, item, 'source at the commit of the build (git archive)',
+            '%s %s (%s)' % (item['url'], item['commit'], v))
+    else:
+        dst = os.path.join(out, os.path.basename(item['path']))
+        os.link(item['path'], dst)
+        add(dst, item, 'complete source bundle (tag, everything lito builds in, CEF wrapper)', item['url'])
+
+total = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out))
+with open(os.path.join(out, 'SOURCES.txt'), 'w') as fh:
+    fh.write('Sources of the LGPL/GPL components of the Rexon AppImage\n'
+             '========================================================\n\n'
+             'Every LGPL- or GPL-licensed component the AppImage bundles, as built\n'
+             'for it. conda-forge packages: the upstream archives and the recipe\n'
+             '(build scripts and patches) of the exact build listed in\n'
+             'usr/share/licenses/rexon/bundled/LIBRARIES.tsv inside the image.\n\n')
+    fh.write('file\tcomponent\tversion\tlicense\tsha256\twhat\torigin\n')
+    for r in sorted(rows, key=lambda r: (r[1], r[0])):
+        fh.write('\t'.join(r) + '\n')
+    fh.write('\nTotal: %d files, %d bytes\n' % (len(os.listdir(out)), total))
+print('release-assets: %d files, %.1f MiB' % (len(os.listdir(out)), total / 2**20))
+PY
 }
 
 inside_main() {
@@ -730,6 +956,15 @@ inside_main() {
   build_id="$(cat "$tree/.appimage-build-version")"
   info "Rexon $pkgver ($build_id), sources"
   inside_fetch_sources
+
+  # --release-assets: only the sources of the last build's AppDir.
+  if [[ $RELEASE_ONLY == 1 ]]; then
+    [[ -d $appdir/usr/lib/rexon ]] || die "no AppDir of a previous build in $appdir"
+    info "release-assets of the last build's AppDir"
+    inside_licenses "$appdir" "$tree"
+    inside_release_assets
+    return
+  fi
 
   # The Qt, LayerShellQt and libmpv of the environment; RUNPATH for the bundle
   # (rust/build-support/qt_env.rs). Jobs: cargo, cmake (MAKEFLAGS) and lito.
@@ -773,6 +1008,7 @@ inside_main() {
   rm -f "$appdir"/{AppRun,AppRun.wrapped,rexon.desktop,rexon.png,.DirIcon}
   inside_apprun "$appdir"
   inside_qt_conf "$appdir"
+  inside_emoji_font "$appdir"
   inside_prune_and_check "$appdir"
   inside_licenses "$appdir" "$tree"
 
@@ -789,22 +1025,18 @@ inside_main() {
     --updateinformation "gh-releases-zsync|wehrwolfmann|rexon|latest|Rexon-*-$ARCH.AppImage.zsync" \
     "$appdir" "$out"
   sha256sum "$out" > "$out.sha256"
-  # The complete source of the GPL-2.0 OWE plugin ships next to the image (§3(a)),
-  # and so does that of the LGPL ffmpeg and libmpv (see inside_licenses).
-  cp "$srcdir/owe-src/open-wallpaper-engine-${_owe_ver}-src.tar.xz" "$W/out/"
-  cp "$W/dl/ffmpeg-9.1.tar.gz" "$W/out/"
-  local fname fsum
-  IFS='|' read -r fname fsum <<<"$FFMPEG_CONDA"
-  tar -C "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["extracted_package_dir"])' \
-             "$ENV_PREFIX/conda-meta/$fname.json")/info" -cJf "$W/out/$fname-conda-forge-recipe.tar.xz" recipe about.json
-  git -C "$W/git/mpv" archive --format=tar --prefix=mpv-0.42.0/ HEAD | xz -T0 -9 > "$W/out/mpv-0.42.0-src.tar.xz"
+  # The sources of every LGPL/GPL part, for the release page next to the image.
+  rm -f "$W/out"/*-src.tar.xz "$W/out"/ffmpeg-*.tar.gz "$W/out"/*-conda-forge-recipe.tar.xz
+  inside_release_assets
   ls -l "$W/out"
 }
 
 REDEPLOY=${REXON_APPIMAGE_REDEPLOY:-0}
+RELEASE_ONLY=${REXON_APPIMAGE_RELEASE_ONLY:-0}
 case ${1:-} in
   --inside) inside_main ;;
   ""|--shell) host_main "${1:-}" ;;
   --redeploy) REDEPLOY=1 host_main ;;
-  *) die "usage: packaging/appimage/build [--shell|--redeploy]" ;;
+  --release-assets) RELEASE_ONLY=1 host_main ;;
+  *) die "usage: packaging/appimage/build [--shell|--redeploy|--release-assets]" ;;
 esac

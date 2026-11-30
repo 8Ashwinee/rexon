@@ -758,7 +758,7 @@ pub struct SectionTexts {
     pub open_folder_tooltip: String,
     pub open_file: String,
     pub open_file_tooltip: String,
-    /// The button for a theme made in Conky Studio (`conky_theme::studio_edit_argv`).
+    /// The button for a theme made in Conky Studio (`conky_theme::studio_editable`).
     pub edit_in_studio: String,
     pub edit_in_studio_tooltip: String,
 }
@@ -785,9 +785,12 @@ pub fn section_texts() -> SectionTexts {
         open_file_tooltip: tr(
             "Open the widget's settings file in your text editor. Restart the widget to see your changes."
         ),
-        edit_in_studio: tr("✏️ Edit in Conky Studio"),
+        // "Open", not "Edit": no released Conky Studio opens a project passed
+        // to it yet (`conky_theme::STUDIO_OPENS_PROJECT_SINCE`).
+        edit_in_studio: tr("✏️ Open Conky Studio"),
         edit_in_studio_tooltip: tr(
-            "This theme was made in Conky Studio, a visual editor for Conky widgets. Open it there; restart the widget to see your changes."
+            // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+            "This theme was made in Conky Studio, a visual editor for Conky widgets. Open its project there (Project → Open Project…); restart the widget to see your changes."
         ),
     }
 }

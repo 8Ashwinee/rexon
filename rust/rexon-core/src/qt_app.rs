@@ -103,6 +103,43 @@ pub const RTL_FALLBACK_FONTS: [(FallbackScript, &str); 2] = [
     (FallbackScript::Hebrew, "Noto Sans Hebrew"),
 ];
 
+/// The colour emoji font a self-contained copy (the AppImage, an unpacked
+/// AppDir) carries, relative to its `lib_dir` — Noto Color Emoji, OFL-1.1.
+/// The distribution package has no such file: it depends on the system's
+/// emoji font, so nothing changes there.
+pub const BUNDLED_EMOJI_FONT_REL: &str = "fonts/NotoColorEmoji.ttf";
+
+/// The bundled emoji font to register for this process, or `None`.
+///
+/// WHY. Menu items, buttons and section headers carry emoji; on a system
+/// without a colour emoji font (minimal Fedora, openSUSE, Ubuntu Server
+/// images) they are drawn as empty boxes. The bundled font is a LAST resort:
+/// the system's own emoji font always wins, because a person who installed
+/// Twemoji or JoyPixels chose that look. So the font is registered only when
+/// the system has no colour font covering emoji at all. Registering it next
+/// to a system one would not be "last": fontconfig's `emoji` alias prefers
+/// the Noto family over most others.
+///
+/// `lib_dir` — the copy's own layout (`self_locate::own_layout`), `None` for
+/// the developer tree. `system_has_colour_emoji` is asked only when the file
+/// exists; `None` from it (fontconfig could not be asked) counts as "no":
+/// boxes are the worse outcome. The font goes into the process only (Qt's
+/// application fonts), never into the person's fontconfig or font folders.
+pub fn bundled_emoji_font(
+    lib_dir: Option<&str>,
+    exists: &dyn Fn(&str) -> bool,
+    system_has_colour_emoji: &dyn Fn() -> Option<bool>,
+) -> Option<String> {
+    let path = format!(
+        "{}/{BUNDLED_EMOJI_FONT_REL}",
+        lib_dir?.trim_end_matches('/')
+    );
+    if !exists(&path) {
+        return None;
+    }
+    (system_has_colour_emoji() != Some(true)).then_some(path)
+}
+
 /// What an entry point tells `QApplication` about itself. `None` — the setter is
 /// not called at all in the original (this is NOT the same as an empty string).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1179,6 +1216,31 @@ pub fn qt_window_banner(flags: u64, frame_geometry: (i32, i32, i32, i32)) -> Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bundled emoji font is the last resort: only in a copy that has
+    /// it, only when the system has no colour emoji font of its own.
+    #[test]
+    fn bundled_emoji_font_only_without_a_system_one() {
+        const LIB: &str = "/tmp/.mount_RexonAb12/usr/lib/rexon";
+        let font = format!("{LIB}/fonts/NotoColorEmoji.ttf");
+        let has = |p: &str| p == font;
+        let never = || -> Option<bool> { panic!("the system is asked only when the file exists") };
+        assert_eq!(
+            bundled_emoji_font(Some(LIB), &has, &|| Some(false)),
+            Some(font.clone())
+        );
+        assert_eq!(bundled_emoji_font(Some(LIB), &has, &|| Some(true)), None);
+        assert_eq!(
+            bundled_emoji_font(Some(format!("{LIB}/").as_str()), &has, &|| None),
+            Some(font.clone()),
+            "fontconfig not asked: boxes are worse than our font"
+        );
+        assert_eq!(bundled_emoji_font(None, &has, &never), None);
+        assert_eq!(
+            bundled_emoji_font(Some("/usr/lib/rexon"), &has, &never),
+            None
+        );
+    }
 
     /// The header of a real Python host report (`crash_20260907_220608.log` from
     /// this machine) — the layout reference for both entry points.

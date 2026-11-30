@@ -1,4 +1,5 @@
-//! A Conky theme as a "folder with a description": `theme.json` and `preview.png`.
+//! A Conky theme as a "folder with a description": `theme.json` and `preview.png`
+//! (or `.jpg`/`.jpeg`).
 //!
 //! WHY. Themes built with the Conky Studio visual editor (and those written by
 //! hand for its manager) are folders that, besides the settings file, contain
@@ -9,7 +10,8 @@
 //! author and description in the card, `preview.png` on the tile, `requires`
 //! in the common check for missing programs (`conky_safety::health`: what is
 //! in the repositories gets installed automatically, protected by the
-//! password dialog), `monitor` as the widget's initial screen in its settings.
+//! password dialog), `monitor` as the widget's initial screen in its settings,
+//! `windows[]` as the theme's main settings file (the one its card and sets use).
 //!
 //! Parsing is forgiving: unknown fields and fields of the wrong type are
 //! silently skipped, a broken file is treated as if it did not exist. Rexon
@@ -21,8 +23,10 @@ use crate::de_apply::Ctx;
 /// The name of the description file at the root of the theme folder.
 pub const META_FILE: &str = "theme.json";
 
-/// The theme picture for the tile.
-pub const PREVIEW_FILE: &str = "preview.png";
+/// The theme picture for the tile, in order of preference: the format
+/// documents `preview.png`, and the Conky Studio manager also accepts JPEG
+/// under these names in the same order — both show the same picture.
+pub const PREVIEW_FILES: [&str; 3] = ["preview.png", "preview.jpg", "preview.jpeg"];
 
 /// Anything larger is not a description but something else: not read.
 const META_MAX_BYTES: usize = 64 * 1024;
@@ -48,6 +52,41 @@ pub struct ThemeMeta {
     pub sha256: Option<String>,
     /// The screen: `auto`, `primary` or an output name (`DP-1`).
     pub monitor: Option<String>,
+    /// The theme's windows (`windows[]`, written by Conky Studio for every
+    /// build): which settings file each conky instance runs.
+    pub windows: Vec<ThemeWindow>,
+}
+
+/// One window of a theme from `windows[]` in `theme.json`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ThemeWindow {
+    /// The settings file, relative to the theme folder (`conky.conf`,
+    /// `conky_window_2.conf`).
+    pub conf: Option<String>,
+    /// Marked as the main window (`"primary": true`). Conky Studio does not
+    /// write it yet; its main window is the one with `conky.conf`.
+    pub primary: bool,
+    /// `"enabled": false` — the window is switched off.
+    pub enabled: bool,
+}
+
+/// `windows[]`: objects only, at most 64; other entries are skipped.
+fn windows_field(v: &serde_json::Value) -> Vec<ThemeWindow> {
+    let Some(items) = v.as_array() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .take(64)
+        .filter_map(|w| {
+            let w = w.as_object()?;
+            Some(ThemeWindow {
+                conf: w.get("conf").and_then(text_field),
+                primary: w.get("primary").and_then(|p| p.as_bool()) == Some(true),
+                enabled: w.get("enabled").and_then(|e| e.as_bool()) != Some(false),
+            })
+        })
+        .collect()
 }
 
 /// A string field: a string (or a number — `"version": 1.2`), trimmed, not
@@ -105,6 +144,7 @@ pub fn parse_meta(text: &str) -> Option<ThemeMeta> {
         store_id: text("store_id"),
         sha256: text("sha256"),
         monitor: text("monitor"),
+        windows: map.get("windows").map(windows_field).unwrap_or_default(),
     })
 }
 
@@ -129,18 +169,18 @@ pub fn widget_meta(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<ThemeMeta> 
     meta(io, &widget_dir(io, ctx, name)?)
 }
 
-/// `preview.png` in a theme folder with a description: the author's picture,
-/// which takes precedence over other snapshots next to it.
+/// The preview ([`PREVIEW_FILES`]) in a theme folder with a description: the
+/// author's picture, which takes precedence over other snapshots next to it.
 pub fn preview(io: &dyn LookIo, dir: &str) -> Option<String> {
     let dir = dir.trim_end_matches('/');
     let names = io.list_dir(dir);
     if !names.iter().any(|n| n == META_FILE) {
         return None;
     }
-    names
+    PREVIEW_FILES
         .iter()
-        .any(|n| n == PREVIEW_FILE)
-        .then(|| format!("{dir}/{PREVIEW_FILE}"))
+        .find(|p| names.iter().any(|n| n == *p))
+        .map(|p| format!("{dir}/{p}"))
 }
 
 /// The widget that the settings file `conf` belongs to: our own (under the
@@ -798,15 +838,48 @@ fn script_starts(script: &str, conf: &str) -> bool {
     })
 }
 
+/// The main settings file from the theme's `windows[]`: the window marked
+/// `"primary": true`, otherwise the one with `conky.conf` (Conky Studio keeps
+/// that name for its main window), otherwise the first one — among the
+/// switched-on windows whose file is one of the widget's files `confs`. `None`
+/// means the list gives no answer (absent, or naming files that are not there).
+fn windows_main_conf(windows: &[ThemeWindow], dir: &str, confs: &[String]) -> Option<String> {
+    let dir = dir.trim_end_matches('/');
+    let found: Vec<(&ThemeWindow, String)> = windows
+        .iter()
+        .filter(|w| w.enabled)
+        .filter_map(|w| {
+            let rel = w.conf.as_deref()?.trim_start_matches("./");
+            if rel.starts_with('/') || rel.split('/').any(|p| p == ".." || p.is_empty()) {
+                return None;
+            }
+            let path = format!("{dir}/{rel}");
+            confs.contains(&path).then_some((w, path))
+        })
+        .collect();
+    let pick = |f: &dyn Fn(&ThemeWindow, &str) -> bool| {
+        found.iter().find(|(w, p)| f(w, p)).map(|(_, p)| p.clone())
+    };
+    pick(&|w, _| w.primary)
+        .or_else(|| pick(&|_, p| p.rsplit('/').next() == Some("conky.conf")))
+        .or_else(|| found.first().map(|(_, p)| p.clone()))
+}
+
 /// The main settings file of widget `name`: a theme with a script is listed
-/// under it in sets and in the list of running widgets. For a theme with a
-/// script it is the file the script starts: ShelyakDark_Modified holds
+/// under it in sets and in the list of running widgets. A theme that lists its
+/// windows in `theme.json` names it there ([`windows_main_conf`]); otherwise,
+/// for a theme with a script, it is the file the script starts: ShelyakDark_Modified holds
 /// `Shelyak-Dark-Original.conf` and `ShelyakDark_Modified.conf`, and its
 /// `start.sh` starts the second one (the owner's check of 29.11.2026); the first
 /// file by name would put the card on a window that never comes up.
 pub fn main_conf(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<String> {
     let confs =
         crate::conky_scan::widget_confs(io, ctx, name, crate::de_apply::conky_conf(io, ctx, name));
+    if let Some(dir) = widget_dir(io, ctx, name) {
+        if let Some(c) = meta(io, &dir).and_then(|m| windows_main_conf(&m.windows, &dir, &confs)) {
+            return Some(c);
+        }
+    }
     let script = start_script(io, ctx, name).and_then(|s| io.read(&s));
     if let Some(text) = script {
         if let Some(c) = confs.iter().find(|c| script_starts(&text, c)) {
@@ -855,8 +928,9 @@ pub fn unit_confs(io: &dyn LookIo, ctx: &Ctx, extra: &[String], confs: &[String]
 // Rexon does not write an editor itself: for a theme made in Conky Studio
 // (the `created_with` mark in `theme.json` or a `.cstudio` project file) the
 // card offers to open it there — only if it exists on this machine. Conky
-// Studio is installed as a single AppImage file, so it is looked for both
-// in the PATH and in the usual places where such files are put.
+// Studio ships as a single AppImage file that registers itself in the menu on
+// its first start, so it is looked for by its menu entry first, then in the
+// PATH, then where a downloaded AppImage lies.
 
 /// The Conky Studio project file extension.
 pub const STUDIO_PROJECT_EXT: &str = "cstudio";
@@ -944,37 +1018,100 @@ fn download_dir(io: &dyn LookIo, ctx: &Ctx) -> Option<String> {
     })
 }
 
-/// Where the Conky Studio AppImage is looked for.
+/// The Conky Studio menu entry: the AppImage installs `conky-studio.desktop`
+/// on its first start (with `Exec=` pointing at its own copy in
+/// `~/Applications`); a packaged build is named by its AppStream id.
+const STUDIO_DESKTOP_FILES: &[&str] = &[
+    "conky-studio.desktop",
+    "io.github.bobbycomet.conkystudio.desktop",
+];
+
+/// The XDG data directories to look for menu entries in: `$XDG_DATA_HOME` and
+/// `$XDG_DATA_DIRS` of this session; for a foreign home (a test tree) only its
+/// `~/.local/share`, so that the live system's entries are not read.
+fn studio_data_dirs(ctx: &Ctx) -> Vec<String> {
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let home = ctx.home.trim_end_matches('/');
+    let live = env("HOME").is_some_and(|h| h.trim_end_matches('/') == home);
+    if !live {
+        return vec![crate::utils::data_home(None, home)];
+    }
+    let mut dirs = vec![crate::utils::data_home(
+        env("XDG_DATA_HOME").as_deref(),
+        home,
+    )];
+    for d in crate::plugin_journal::data_dirs(&env("XDG_DATA_DIRS").unwrap_or_default()) {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    dirs
+}
+
+/// Whether the program `argv0` of a menu entry is there: a path to an
+/// existing executable file, or a name in the PATH.
+fn studio_program_present(io: &dyn LookIo, argv0: &str) -> bool {
+    if !argv0.contains('/') {
+        return io.have(argv0);
+    }
+    let Some((dir, file)) = argv0.rsplit_once('/') else {
+        return false;
+    };
+    let dir = if dir.is_empty() { "/" } else { dir };
+    argv0.starts_with('/') && io.list_dir(dir).iter().any(|n| n == file) && executable(argv0)
+}
+
+/// The launch line from the installed Conky Studio menu entry
+/// ([`STUDIO_DESKTOP_FILES`] in `applications/` of the data directories
+/// `dirs`, the first directory with the file wins, as in the menu). `None`
+/// means there is no entry, it is hidden (`Hidden=true`) or its program is gone.
+fn studio_from_desktop(io: &dyn LookIo, dirs: &[String]) -> Option<Vec<String>> {
+    STUDIO_DESKTOP_FILES.iter().find_map(|file| {
+        let text = dirs
+            .iter()
+            .find_map(|d| io.read(&format!("{}/applications/{file}", d.trim_end_matches('/'))))?;
+        let mut main = false;
+        let hidden = text.lines().map(str::trim).any(|l| {
+            if l.starts_with('[') {
+                main = l == "[Desktop Entry]";
+            }
+            main && l.replace(' ', "") == "Hidden=true"
+        });
+        if hidden {
+            return None;
+        }
+        crate::compositor_autostart::desktop_argv(&text)
+            .filter(|argv| studio_program_present(io, &argv[0]))
+    })
+}
+
+/// Where a Conky Studio AppImage that has never been started (so it has not
+/// installed its menu entry yet) is looked for: `~/Applications`, where its
+/// first start puts it, and "Downloads".
 fn studio_dirs(io: &dyn LookIo, ctx: &Ctx) -> Vec<String> {
     let home = ctx.home.trim_end_matches('/');
-    let mut dirs: Vec<String> = [
-        "Applications",
-        "applications",
-        "AppImages",
-        "Appimages",
-        ".local/bin",
-        "bin",
-        "Downloads",
-    ]
-    .iter()
-    .map(|d| format!("{home}/{d}"))
-    .collect();
+    let mut dirs: Vec<String> = ["Applications", "Downloads"]
+        .iter()
+        .map(|d| format!("{home}/{d}"))
+        .collect();
     if let Some(d) = download_dir(io, ctx) {
         if !dirs.contains(&d) {
             dirs.push(d);
         }
     }
-    dirs.push("/opt".into());
-    dirs.push("/opt/conky-studio".into());
     dirs
 }
 
-/// How to start Conky Studio on this machine: a program from the PATH or the
-/// path to the AppImage (the last one by name, usually the newest release).
-/// `None` means Conky Studio was not found.
-pub fn find_studio(io: &dyn LookIo, ctx: &Ctx) -> Option<String> {
+/// How to start Conky Studio on this machine: the launch line of its installed
+/// menu entry, otherwise a program from the PATH, otherwise the path to an
+/// AppImage (the last one by name, usually the newest release). `None` means
+/// Conky Studio was not found.
+pub fn find_studio(io: &dyn LookIo, ctx: &Ctx) -> Option<Vec<String>> {
+    if let Some(argv) = studio_from_desktop(io, &studio_data_dirs(ctx)) {
+        return Some(argv);
+    }
     if let Some(p) = STUDIO_PROGRAMS.iter().find(|p| io.have(p)) {
-        return Some(p.to_string());
+        return Some(vec![p.to_string()]);
     }
     for dir in studio_dirs(io, ctx) {
         let mut names: Vec<String> = io
@@ -988,31 +1125,110 @@ pub fn find_studio(io: &dyn LookIo, ctx: &Ctx) -> Option<String> {
             .rev()
             .find(|n| executable(&format!("{dir}/{n}")))
         {
-            return Some(format!("{dir}/{n}"));
+            return Some(vec![format!("{dir}/{n}")]);
         }
     }
     None
 }
 
-/// What to open widget `name` with in Conky Studio: the launch line (with the
-/// project file, if there is one). `None` means the theme is not from Conky
-/// Studio or Conky Studio is not on the machine: there is no button in the card.
-pub fn studio_edit_argv(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<Vec<String>> {
+/// The first Conky Studio release that opens a project passed on the command
+/// line (`conky-studio THEME.cstudio`, as "Project → Open Project…" does).
+/// No release does yet: up to 1.1.2.3 the editor ignores its arguments and
+/// opens empty, so the project path is not passed and the card does not
+/// promise to open the theme. Set it to the release that ships this (for
+/// example `Some(&[1, 2])`) once it is out; older editors keep the current
+/// behaviour, as their `--version` is checked before every start.
+const STUDIO_OPENS_PROJECT_SINCE: Option<&[u32]> = None;
+
+/// The version from the output of `conky-studio --version`
+/// (`Conky Studio 1.1.2.3`): the first word that starts with a digit.
+fn studio_version(output: &str) -> Option<Vec<u32>> {
+    let word = output
+        .split_whitespace()
+        .find(|w| w.starts_with(|c: char| c.is_ascii_digit()))?;
+    let parts: Vec<u32> = word
+        .split('.')
+        .map_while(|p| {
+            let digits: String = p.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().ok()
+        })
+        .collect();
+    (!parts.is_empty()).then_some(parts)
+}
+
+/// Whether version `have` is `since` or newer (missing parts count as 0).
+fn version_at_least(have: &[u32], since: &[u32]) -> bool {
+    let n = have.len().max(since.len());
+    let at = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
+    (0..n)
+        .map(|i| at(have, i).cmp(&at(since, i)))
+        .find(|o| o.is_ne())
+        .is_none_or(|o| o.is_gt())
+}
+
+/// Whether the Conky Studio started by `studio` opens a project passed to it
+/// (release `since` or newer, by its `--version`). Without a known release it
+/// does not, and nothing is run.
+fn studio_opens_projects(io: &dyn LookIo, studio: &[String], since: Option<&[u32]>) -> bool {
+    let Some(since) = since else {
+        return false;
+    };
+    let mut argv = studio.to_vec();
+    argv.push("--version".into());
+    let (ok, out) = io.run(&argv);
+    ok && studio_version(&out).is_some_and(|v| version_at_least(&v, since))
+}
+
+/// Conky Studio can be offered for widget `name`: the theme is from Conky
+/// Studio and Conky Studio is on the machine. `false` — no button in the card.
+/// Runs nothing (the card asks it every time it opens).
+pub fn studio_editable(io: &dyn LookIo, ctx: &Ctx, name: &str) -> bool {
+    widget_dir(io, ctx, name).is_some_and(|dir| is_studio_theme(io, &dir))
+        && find_studio(io, ctx).is_some()
+}
+
+/// The launch line for widget `name` and whether it opens the theme's project:
+/// the project file is passed only to a Conky Studio that opens it
+/// ([`STUDIO_OPENS_PROJECT_SINCE`]).
+fn studio_launch(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    since: Option<&[u32]>,
+) -> Option<(Vec<String>, bool)> {
     let dir = widget_dir(io, ctx, name)?;
     if !is_studio_theme(io, &dir) {
         return None;
     }
-    let mut argv = vec![find_studio(io, ctx)?];
-    if let Some(project) = studio_project(io, &dir) {
-        argv.push(project);
-    }
-    Some(argv)
+    let mut argv = find_studio(io, ctx)?;
+    let project = studio_project(io, &dir).filter(|_| studio_opens_projects(io, &argv, since));
+    let opens = project.is_some();
+    argv.extend(project);
+    Some((argv, opens))
 }
 
-/// "Edit in Conky Studio": starts the editor. Returns `(succeeded, message)`.
+/// What to open widget `name` with in Conky Studio: the launch line (with the
+/// project file, if there is one and this Conky Studio opens it). `None` means
+/// the theme is not from Conky Studio or Conky Studio is not on the machine.
+pub fn studio_edit_argv(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<Vec<String>> {
+    studio_launch(io, ctx, name, STUDIO_OPENS_PROJECT_SINCE).map(|(argv, _)| argv)
+}
+
+/// "Open Conky Studio": starts the editor. Returns `(succeeded, message)`; the
+/// message says that the theme opens only when its project was passed,
+/// otherwise how to open it there by hand.
 pub fn edit_in_studio(io: &dyn LookIo, ctx: &Ctx, name: &str) -> (bool, String) {
+    edit_in_studio_since(io, ctx, name, STUDIO_OPENS_PROJECT_SINCE)
+}
+
+fn edit_in_studio_since(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    since: Option<&[u32]>,
+) -> (bool, String) {
     let title = crate::conky_scan::widget_title(name);
-    let Some(argv) = studio_edit_argv(io, ctx, name) else {
+    let Some((argv, opens)) = studio_launch(io, ctx, name, since) else {
         return (
             false,
             crate::i18n::tr("Conky Studio isn't found on this computer."),
@@ -1024,14 +1240,24 @@ pub fn edit_in_studio(io: &dyn LookIo, ctx: &Ctx, name: &str) -> (bool, String) 
             crate::i18n::trf("Couldn't open Conky Studio: %1", &[&argv[0]]),
         );
     }
-    crate::log_info!("conky", "«{title}»: открыт в Conky Studio ({})", argv[0]);
-    (
-        true,
+    crate::log_info!(
+        "conky",
+        "«{title}»: started Conky Studio ({}), project passed: {opens}",
+        argv[0]
+    );
+    let msg = if opens {
         crate::i18n::trf(
             "✏️ Opening “%1” in Conky Studio. Restart the widget to see your changes.",
             &[&title],
-        ),
-    )
+        )
+    } else {
+        crate::i18n::trf(
+            // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+            "✏️ Starting Conky Studio. To change “%1”, open its project there (Project → Open Project…), then restart the widget.",
+            &[&title],
+        )
+    };
+    (true, msg)
 }
 
 #[cfg(test)]
@@ -1567,19 +1793,38 @@ mod tests {
     }
 
     #[test]
-    fn preview_png_only_next_to_theme_json() {
+    fn preview_only_next_to_theme_json() {
         let d = std::env::temp_dir().join(format!("rexon-conky-theme-pv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(d.join("a")).unwrap();
-        std::fs::create_dir_all(d.join("b")).unwrap();
-        for dir in ["a", "b"] {
+        for dir in ["a", "b", "jpg", "jpeg", "both", "upper"] {
+            std::fs::create_dir_all(d.join(dir)).unwrap();
+        }
+        for dir in ["a", "b", "both"] {
             std::fs::write(d.join(dir).join("preview.png"), b"p").unwrap();
         }
-        std::fs::write(d.join("a/theme.json"), "{}").unwrap();
+        std::fs::write(d.join("jpg/preview.jpg"), b"j").unwrap();
+        std::fs::write(d.join("jpeg/preview.jpeg"), b"j").unwrap();
+        std::fs::write(d.join("both/preview.jpg"), b"j").unwrap();
+        std::fs::write(d.join("upper/Preview.JPG"), b"j").unwrap();
+        for dir in ["a", "jpg", "jpeg", "both", "upper"] {
+            std::fs::write(d.join(dir).join("theme.json"), "{}").unwrap();
+        }
         let io = crate::animations::SystemIo;
         let s = |p: &str| d.join(p).to_string_lossy().into_owned();
         assert_eq!(preview(&io, &s("a")), Some(s("a/preview.png")));
         assert_eq!(preview(&io, &s("b")), None);
+        assert_eq!(preview(&io, &s("jpg")), Some(s("jpg/preview.jpg")));
+        assert_eq!(preview(&io, &s("jpeg")), Some(s("jpeg/preview.jpeg")));
+        assert_eq!(
+            preview(&io, &s("both")),
+            Some(s("both/preview.png")),
+            "PNG first"
+        );
+        assert_eq!(
+            preview(&io, &s("upper")),
+            None,
+            "exact names, as in Conky Studio"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1675,19 +1920,19 @@ mod tests {
             std::fs::set_permissions(d.join(f), std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         let app = s("Загрузки/ConkyStudio-1.1.1-x86_64.AppImage");
-        assert_eq!(find_studio(&NoPath, &ctx).as_deref(), Some(app.as_str()));
+        assert_eq!(find_studio(&NoPath, &ctx), Some(vec![app.clone()]));
         assert_eq!(
             studio_edit_argv(&NoPath, &ctx, "Night"),
             Some(vec![app.clone()])
         );
+        // No released Conky Studio opens a project passed to it: not passed.
         assert_eq!(
             studio_edit_argv(&NoPath, &ctx, "Proj"),
-            Some(vec![app.clone(), s(".config/conky/Proj/Proj.cstudio")])
+            Some(vec![app.clone()])
         );
-        assert_eq!(
-            studio_edit_argv(&NoPath, &ctx, "Side"),
-            Some(vec![app, s(".config/conky/Side.cstudio")])
-        );
+        assert_eq!(studio_edit_argv(&NoPath, &ctx, "Side"), Some(vec![app]));
+        assert!(studio_editable(&NoPath, &ctx, "Night"));
+        assert!(!studio_editable(&NoPath, &ctx, "Plain"));
         assert_eq!(
             studio_edit_argv(&NoPath, &ctx, "Plain"),
             None,
@@ -1824,6 +2069,258 @@ mod tests {
         let (ok, msg) = crate::conky_procs::stop_all(&io, &pids);
         assert!(ok);
         assert_eq!(msg, "⏹️ Stopped 2 Conky widgets");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The main file of a theme that lists its windows in `theme.json`: the
+    /// marked window, otherwise Conky Studio's `conky.conf`; a list naming files
+    /// that are not there, and a theme without the list, fall back to what
+    /// `start.sh` starts.
+    #[test]
+    fn main_conf_from_windows_list() {
+        let d = tmp("windows");
+        let conf = "conky.config = {}\nconky.text = [[x]]\n";
+        let script = "#!/bin/sh\nconky -c conky_window_2.conf &\n";
+        for t in ["Studio", "Marked", "Off", "Missing", "Old"] {
+            put(&d, &format!(".config/conky/{t}/conky.conf"), conf);
+            put(&d, &format!(".config/conky/{t}/conky_window_2.conf"), conf);
+            put(&d, &format!(".config/conky/{t}/start.sh"), script);
+        }
+        put(
+            &d,
+            ".config/conky/Studio/theme.json",
+            r#"{"created_with": "conky-studio", "windows": [
+                {"id": "w2", "conf": "conky_window_2.conf", "enabled": true},
+                {"id": "main", "conf": "conky.conf", "enabled": true}]}"#,
+        );
+        put(
+            &d,
+            ".config/conky/Marked/theme.json",
+            r#"{"windows": [{"conf": "conky.conf"},
+                {"conf": "conky_window_2.conf", "primary": true}]}"#,
+        );
+        put(
+            &d,
+            ".config/conky/Off/theme.json",
+            r#"{"windows": [{"conf": "conky_window_2.conf", "primary": true, "enabled": false},
+                {"conf": "conky.conf"}]}"#,
+        );
+        put(
+            &d,
+            ".config/conky/Missing/theme.json",
+            r#"{"windows": [{"conf": "gone.conf"}, {"conf": "../Old/conky.conf"},
+                {"conf": "/etc/conky/conky.conf"}, "junk", {"conf": 5}]}"#,
+        );
+        put(&d, ".config/conky/Old/theme.json", r#"{"name": "Old"}"#);
+        let ctx = ctx_at(&d);
+        let io = crate::animations::SystemIo;
+        let s = |p: &str| d.join(p).to_string_lossy().into_owned();
+        let main = |t: &str| main_conf(&io, &ctx, t);
+        assert_eq!(main("Studio"), Some(s(".config/conky/Studio/conky.conf")));
+        assert_eq!(
+            main("Marked"),
+            Some(s(".config/conky/Marked/conky_window_2.conf"))
+        );
+        assert_eq!(main("Off"), Some(s(".config/conky/Off/conky.conf")));
+        assert_eq!(
+            main("Missing"),
+            Some(s(".config/conky/Missing/conky_window_2.conf")),
+            "no usable window in the list: the script decides"
+        );
+        assert_eq!(
+            main("Old"),
+            Some(s(".config/conky/Old/conky_window_2.conf")),
+            "no list: the script decides, as before"
+        );
+        let m = meta(&io, &s(".config/conky/Missing")).unwrap();
+        assert_eq!(m.windows.len(), 4, "{:?}", m.windows);
+        assert_eq!(m.windows[3].conf.as_deref(), Some("5"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Conky Studio is found by its menu entry first: the one its AppImage
+    /// installs (a quoted path to its copy in `~/Applications`) or a packaged
+    /// one (a program in the PATH); a hidden entry or one whose program is gone
+    /// falls back to the PATH and the AppImage scan.
+    #[test]
+    fn studio_found_by_menu_entry() {
+        use std::os::unix::fs::PermissionsExt;
+        struct Io(bool);
+        impl LookIo for Io {
+            fn run(&self, _: &[String]) -> (bool, String) {
+                (false, String::new())
+            }
+            fn have(&self, p: &str) -> bool {
+                self.0 && p == "conky-studio"
+            }
+            fn read(&self, path: &str) -> Option<String> {
+                crate::animations::SystemIo.read(path)
+            }
+            fn write(&self, _: &str, _: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, path: &str) -> Vec<String> {
+                crate::animations::SystemIo.list_dir(path)
+            }
+        }
+        let d = tmp("desktop");
+        let ctx = ctx_at(&d);
+        let s = |p: &str| d.join(p).to_string_lossy().into_owned();
+        assert_eq!(
+            studio_data_dirs(&ctx),
+            [s(".local/share")],
+            "a foreign home: its own data only"
+        );
+        assert_eq!(find_studio(&Io(false), &ctx), None);
+        let installed = s("My Apps/conky-studio.AppImage");
+        put(&d, "My Apps/conky-studio.AppImage", "x");
+        std::fs::set_permissions(&installed, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let entry = |exec: &str, extra: &str| {
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Conky Studio\nExec={exec}\n{extra}\n\
+                 [Desktop Action new]\nExec=/usr/bin/false\n"
+            )
+        };
+        let desktop = ".local/share/applications/conky-studio.desktop";
+        put(&d, desktop, &entry(&format!("\"{installed}\" %U"), ""));
+        assert_eq!(find_studio(&Io(false), &ctx), Some(vec![installed.clone()]));
+        assert_eq!(
+            find_studio(&Io(true), &ctx),
+            Some(vec![installed.clone()]),
+            "the menu entry goes before the PATH"
+        );
+        // Hidden, or the program it points at is gone: the scan finds the AppImage.
+        let scanned = s("Applications/ConkyStudio-1.1.2-x86_64.AppImage");
+        put(&d, "Applications/ConkyStudio-1.1.2-x86_64.AppImage", "x");
+        std::fs::set_permissions(&scanned, std::fs::Permissions::from_mode(0o755)).unwrap();
+        put(
+            &d,
+            desktop,
+            &entry(&format!("\"{installed}\" %U"), "Hidden=true"),
+        );
+        assert_eq!(find_studio(&Io(false), &ctx), Some(vec![scanned.clone()]));
+        put(
+            &d,
+            desktop,
+            &entry(&format!("{} %U", s("gone/conky-studio.AppImage")), ""),
+        );
+        assert_eq!(find_studio(&Io(false), &ctx), Some(vec![scanned.clone()]));
+        std::fs::set_permissions(&installed, std::fs::Permissions::from_mode(0o644)).unwrap();
+        put(&d, desktop, &entry(&format!("\"{installed}\" %U"), ""));
+        assert_eq!(
+            find_studio(&Io(false), &ctx),
+            Some(vec![scanned]),
+            "not executable: not a program"
+        );
+        // A packaged build: its AppStream id and a program in the PATH.
+        std::fs::remove_file(d.join(desktop)).unwrap();
+        put(
+            &d,
+            ".local/share/applications/io.github.bobbycomet.conkystudio.desktop",
+            &entry("conky-studio %U", ""),
+        );
+        assert_eq!(
+            find_studio(&Io(true), &ctx),
+            Some(vec!["conky-studio".to_string()])
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The project file goes to Conky Studio only from the release that opens
+    /// it (by `--version`); the message promises to open the theme only then.
+    #[test]
+    fn studio_gets_project_only_when_it_opens_it() {
+        crate::i18n::set_language(Some("en"));
+        struct Io {
+            version: &'static str,
+            ran: std::cell::RefCell<Vec<Vec<String>>>,
+        }
+        impl LookIo for Io {
+            fn run(&self, argv: &[String]) -> (bool, String) {
+                self.ran.borrow_mut().push(argv.to_vec());
+                (!self.version.is_empty(), self.version.to_string())
+            }
+            fn have(&self, p: &str) -> bool {
+                p == "conky-studio"
+            }
+            fn read(&self, path: &str) -> Option<String> {
+                crate::animations::SystemIo.read(path)
+            }
+            fn write(&self, _: &str, _: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, path: &str) -> Vec<String> {
+                crate::animations::SystemIo.list_dir(path)
+            }
+            fn spawn(&self, _: &[String]) -> bool {
+                true
+            }
+        }
+        let io = |version| Io {
+            version,
+            ran: Default::default(),
+        };
+        assert_eq!(
+            studio_version("Conky Studio 1.1.2.3\n"),
+            Some(vec![1, 1, 2, 3])
+        );
+        assert_eq!(studio_version("Conky Studio 1.2-beta"), Some(vec![1, 2]));
+        assert_eq!(studio_version("Conky Studio"), None);
+        assert!(version_at_least(&[1, 2], &[1, 2, 0]));
+        assert!(version_at_least(&[1, 10], &[1, 2]));
+        assert!(!version_at_least(&[1, 1, 2, 3], &[1, 2]));
+        let d = tmp("since");
+        put(
+            &d,
+            ".config/conky/Proj/conky.conf",
+            "conky.config = {}\nconky.text = [[x]]\n",
+        );
+        put(&d, ".config/conky/Proj/Proj.cstudio", "{}");
+        let ctx = ctx_at(&d);
+        let project = d
+            .join(".config/conky/Proj/Proj.cstudio")
+            .to_string_lossy()
+            .into_owned();
+        let studio = "conky-studio".to_string();
+        // No known release: nothing is run, no path, an honest message.
+        let old = io("Conky Studio 1.1.2.3");
+        assert_eq!(
+            studio_launch(&old, &ctx, "Proj", None),
+            Some((vec![studio.clone()], false))
+        );
+        assert!(
+            old.ran.borrow().is_empty(),
+            "--version is not asked for nothing"
+        );
+        let (ok, msg) = edit_in_studio_since(&old, &ctx, "Proj", None);
+        assert!(ok);
+        assert!(msg.contains("Project → Open Project…"), "{msg}");
+        // A release is known: older editors still get no path.
+        let since: Option<&[u32]> = Some(&[1, 2]);
+        assert_eq!(
+            studio_launch(&old, &ctx, "Proj", since),
+            Some((vec![studio.clone()], false))
+        );
+        assert_eq!(
+            *old.ran.borrow().last().unwrap(),
+            [studio.clone(), "--version".to_string()]
+        );
+        assert_eq!(
+            studio_launch(&io(""), &ctx, "Proj", since),
+            Some((vec![studio.clone()], false)),
+            "--version failed: treated as an old editor"
+        );
+        let new = io("Conky Studio 1.2.0");
+        assert_eq!(
+            studio_launch(&new, &ctx, "Proj", since),
+            Some((vec![studio, project], true))
+        );
+        let (ok, msg) = edit_in_studio_since(&new, &ctx, "Proj", since);
+        assert!(ok);
+        assert!(
+            msg.starts_with("✏️ Opening “Proj” in Conky Studio"),
+            "{msg}"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 }

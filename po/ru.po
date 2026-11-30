@@ -6782,16 +6782,19 @@ msgstr ""
 "перезапустите виджет."
 
 #: rust/rexon-core/src/conky_procs.rs
-msgid "✏️ Edit in Conky Studio"
-msgstr "✏️ Редактировать в Conky Studio"
+msgid "✏️ Open Conky Studio"
+msgstr "✏️ Открыть Conky Studio"
 
+#. TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
 #: rust/rexon-core/src/conky_procs.rs
 msgid ""
 "This theme was made in Conky Studio, a visual editor for Conky widgets. Open "
-"it there; restart the widget to see your changes."
+"its project there (Project → Open Project…); restart the widget to see your "
+"changes."
 msgstr ""
 "Тема сделана в Conky Studio — визуальном редакторе виджетов Conky. Откройте "
-"её там; чтобы увидеть правки, перезапустите виджет."
+"там её проект (Проект → Открыть проект…); чтобы увидеть правки, "
+"перезапустите виджет."
 
 #: rust/rexon-core/src/conky_safety.rs
 msgid "in its own folder"
@@ -7355,6 +7358,15 @@ msgid "✏️ Opening “%1” in Conky Studio. Restart the widget to see your c
 msgstr ""
 "✏️ «%1» открывается в Conky Studio. Чтобы увидеть правки, перезапустите "
 "виджет."
+
+#. TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+#: rust/rexon-core/src/conky_theme.rs
+msgid ""
+"✏️ Starting Conky Studio. To change “%1”, open its project there (Project → "
+"Open Project…), then restart the widget."
+msgstr ""
+"✏️ Conky Studio запускается. Чтобы изменить «%1», откройте там проект темы "
+"(Проект → Открыть проект…) и перезапустите виджет."
 
 #: rust/rexon-core/src/constants.rs
 msgid "GTK Theme"
@@ -28575,15 +28587,21 @@ msgstr "встроено в Rexon"
 
 #: rust/rexon-core/src/we_util.rs
 msgid ""
-"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. "
-"Updates, bug reports and support for waywallen come from its author."
+"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw."
 msgstr ""
-"Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw. "
-"Обновления, ошибки и поддержка waywallen — у его автора."
+"Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw."
 
 #: rust/rexon-core/src/we_util.rs
 msgid "Report a Rexon bug"
 msgstr "Сообщить об ошибке Rexon"
+
+#: rust/rexon-core/src/we_util.rs
+msgid ""
+"You can suggest improvements or support the author of waywallen on the "
+"project page:"
+msgstr ""
+"Предложить улучшения или поддержать автора waywallen можно на странице "
+"проекта:"
 
 #: rust/rexon-core/src/we_window.rs
 msgid "Discover"
@@ -29406,6 +29424,11 @@ msgid ""
 msgstr ""
 "Использует Qt (LGPL-3.0) и KDE&nbsp;Frameworks (LGPL-2.1+) — динамическая "
 "линковка."
+
+#. TRANSLATORS: legal notice in "About Rexon"; LGPL and GPL are licence names, keep them; %1 is a link.
+#: rust/rexon-core/src/window_menu.rs
+msgid "Sources of the LGPL/GPL components: %1"
+msgstr "Исходный код компонентов под LGPL/GPL: %1"
 
 #. TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
 #: rust/rexon-core/src/window_menu.rs

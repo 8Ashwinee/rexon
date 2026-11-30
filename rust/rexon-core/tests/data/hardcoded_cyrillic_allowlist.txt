@@ -43,7 +43,7 @@ rust/rexon-core/src/conky_procs.rs 2
 rust/rexon-core/src/conky_safety.rs 4
 rust/rexon-core/src/conky_scan.rs 23
 rust/rexon-core/src/conky_sets.rs 26
-rust/rexon-core/src/conky_theme.rs 26
+rust/rexon-core/src/conky_theme.rs 25
 rust/rexon-core/src/constants.rs 9
 rust/rexon-core/src/day_night.rs 1
 rust/rexon-core/src/dde.rs 4
