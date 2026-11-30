@@ -807,6 +807,60 @@ mod build_manifest {
             stale.join(", ")
         );
     }
+
+    /// Every scroll bar of our QML is `RexonScrollBar`: a bare `ScrollBar {}`,
+    /// the attached `ScrollBar.vertical.policy` of the default bar and a
+    /// `ScrollView` without its own vertical bar all give the Basic style's
+    /// thin grey handle that shows only while scrolling (the install log
+    /// window, 29.11.2026: the owner could not see it at all).
+    #[test]
+    fn every_scroll_bar_is_the_skin_one() {
+        let mut bad = Vec::new();
+        for path in files_in("qml", "qml") {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if name == "RexonScrollBar.qml" {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            let code = |l: &str| l.split("//").next().unwrap_or("").to_string();
+            for (i, l) in lines.iter().enumerate() {
+                let c = code(l);
+                if c.contains("ScrollBar {") && !c.contains("RexonScrollBar {") {
+                    bad.push(format!("{name}:{}: ScrollBar {{}}", i + 1));
+                }
+                if c.contains("ScrollBar.vertical.policy") {
+                    bad.push(format!("{name}:{}: ScrollBar.vertical.policy", i + 1));
+                }
+                if c.trim() == "ScrollView {" {
+                    // The ScrollView's own lines (depth 1) name its vertical bar.
+                    let mut depth = 1i32;
+                    let mut has = false;
+                    for m in &lines[i + 1..] {
+                        let c = code(m);
+                        if depth == 1 && c.trim_start().starts_with("ScrollBar.vertical") {
+                            has = true;
+                        }
+                        depth += c.matches('{').count() as i32 - c.matches('}').count() as i32;
+                        if depth <= 0 {
+                            break;
+                        }
+                    }
+                    if !has {
+                        bad.push(format!(
+                            "{name}:{}: ScrollView without RexonScrollBar",
+                            i + 1
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "a scroll bar not of the skin (use ScrollBar.vertical: RexonScrollBar {{ pal: … }}): {}",
+            bad.join(", ")
+        );
+    }
 }
 
 /// The "64-bit integer exposed to QML" guard: the bridges against the list

@@ -298,7 +298,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
         // Warning: a layout inside an ORDINARY Item (not inside another layout)
         // must get its height by hand: by itself it stays at zero, and the page
@@ -1072,7 +1072,7 @@ Item {
                     // whole text shifted (measurement of the help: a shift of −19 pixels on
                     // every bar). The width is taken from the bar itself; there is no number
                     // of our own.
-                    ScrollBar.vertical: ScrollBar { id: bodyBar }
+                    ScrollBar.vertical: RexonScrollBar { id: bodyBar; pal: root.pal }
 
                     // The README and the description arrive as ready markup from the core —
                     // the same text the QTextBrowser of the widget tab showed, only with
@@ -1247,7 +1247,7 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar { id: createBar }
+                    ScrollBar.vertical: RexonScrollBar { id: createBar; pal: root.pal }
 
                     RexonLinkText {
                         id: createText

@@ -252,15 +252,21 @@ Use in Rexon:
     newer), which installs the plugin into /usr/share/waywallen/plugins/ and
     carries its license, sources and dependencies (CEF and others).
   * The exception is the bundled-engine build (packaging/PKGBUILD.bundled-engine). It
-    ships the official plugin release unmodified (v0.3.4, commit
-    5dd7b4cfb38fe21c64e9c036bbd89ae5b866b49e):
+    ships the plugin built from upstream main after v0.4.1 (version
+    0.4.1+gitfb25f983.rexon2, commit fb25f983551a14ac3d1eb33c7e28bdea60de5a7e),
+    built the way upstream CI builds its releases
+    (scripts/build_waywallen_plugin.sh). Modified: the version in lito.toml,
+    and web wallpapers run on X11 sessions (rexon-patches/owe-web-x11-session.patch
+    in the source archive; Wehrwolfmann, 29.11.2026):
     /usr/lib/rexon/engine/plugins/org.waywallen.open-wallpaper-engine/
-    (org.waywallen.open-wallpaper-engine-0.3.4-linux-x86_64.zip,
-    sha256 94db1071…7ae2). In the package this is "mere aggregation"
-    (GPL-2 §2).
-    GPL-2 §3(a): the complete corresponding source of the same tag — together
-    with the build dependencies from lito.lock and the CEF wrapper sources —
-    lies next to it, /usr/share/rexon/sources/open-wallpaper-engine-0.3.4-src.tar.xz
+    (open-wallpaper-engine-0.4.1.gitfb25f983.rexon2-linux-x86_64.zip,
+    sha256 c260f251…ff4f).
+    The zip is published on the Rexon release page next to its source.
+    In the package this is "mere aggregation" (GPL-2 §2).
+    GPL-2 §3(a): the complete corresponding source of that build —
+    together with the build dependencies from lito.lock and the CEF wrapper
+    sources — lies next to it,
+    /usr/share/rexon/sources/open-wallpaper-engine-0.4.1.gitfb25f983.rexon2-src.tar.xz
     (the list is SOURCES.txt inside the archive). License text —
     /usr/share/licenses/rexon-git/LICENSE.open-wallpaper-engine-GPL-2.0.
     Inside the plugin upstream ships CEF (Chromium Embedded Framework,

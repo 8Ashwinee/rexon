@@ -1,0 +1,94 @@
+# "Edit in Conky Studio" on a widget made in Conky Studio: a Conky Studio
+# 1.1.3 or newer gets the theme's project file (commit dd620b60).
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "conky-studio-edit"
+description = """
+Appearance → Conky Widgets: a widget with a Conky Studio project file. Conky
+Studio on the stand is a stub (a menu entry in the stand's data folder and an
+executable script) that answers --version with 1.1.3 and writes down its
+arguments. The details of the widget offer «Edit in Conky Studio»; pressing
+it says the project opens, not «open it there by hand»."""
+branch = "master (Conky Studio 1.1.3 opens the project, 29.11.2026)"
+language = "en"
+allow = []
+settle = 1.5
+
+[stand]
+offline = true
+
+[[stand.file]]
+path = "~/.config/conky/RobotStudio/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_left', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot studio widget]]
+"""
+
+[[stand.file]]
+path = "~/.config/conky/RobotStudio/RobotStudio.cstudio"
+text = "{}"
+
+# The stub of Conky Studio: --version like the real 1.1.3, otherwise it
+# writes its arguments next to itself and quits.
+[[stand.file]]
+path = "~/Applications/conky-studio-stub"
+exec = true
+text = """
+#!/bin/sh
+if [ "$1" = "--version" ]; then echo "Conky Studio 1.1.3"; exit 0; fi
+printf '%s\\n' "$@" > {home}/Applications/conky-studio-args.txt
+"""
+
+[[stand.file]]
+path = "$XDG_DATA_HOME/applications/conky-studio.desktop"
+text = """
+[Desktop Entry]
+Type=Application
+Name=Conky Studio
+Exec={home}/Applications/conky-studio-stub %F
+"""
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the RobotStudio tile"
+name = "RobotStudio"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "open the details of RobotStudio"
+name = "RobotStudio"
+role = "list item"
+
+[[step]]
+do = "press"
+label = "details: Edit in Conky Studio"
+name = "Edit in Conky Studio"
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "wait"
+label = "the project is passed (Conky Studio 1.1.3)"
+contains = "in Conky Studio. Restart the widget"
+timeout = 20
+settle = 0
+
+[[step]]
+do = "assert"
+label = "not the «open it by hand» message of an older Conky Studio"
+contains = "Project → Open Project"
+gone = true

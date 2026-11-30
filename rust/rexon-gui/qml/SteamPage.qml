@@ -538,6 +538,7 @@ Item {
     // the strip it would ride along with the content and slide past the edge.
     ScrollView {
         id: pageScroll
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
         // The name is for test bench runs: the strip is fetched with
         // `root.findChild(QObject, "pageScroll")` and scrolled in order to capture
         // what is beyond the window edge, as a human does by hand. Test benches
@@ -695,6 +696,7 @@ Item {
                 // ══ "🎬 Video splash" section ═════════════════════════════════
                 ScrollView {
                     id: splashScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 
@@ -1168,6 +1170,7 @@ Item {
                 // ══ "🖼 Steam backgrounds" section ════════════════════════════
                 ScrollView {
                     id: bgScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     // The name is for the window scenario (scrolling a long background grid).
                     objectName: "bgScroll"
                     clip: true
@@ -1488,6 +1491,7 @@ Item {
                 // and the list of profile backgrounds.
                 ScrollView {
                     id: showcaseScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 
@@ -1507,6 +1511,7 @@ Item {
                 // component with its own actions object (`SteamScreensaverSection.qml`).
                 ScrollView {
                     id: screensaverScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 

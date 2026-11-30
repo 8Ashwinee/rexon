@@ -1,0 +1,98 @@
+# The MATE sections changed for 0.1.3: Caja Actions (the twelve actions with
+# file checks are offered again, d17f3e91), desktop-like theme previews
+# (66939c62), Plymouth tiles (2ba32cb5), and the widths of form controls on a
+# wide window (cc82c652, d6145298).
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "release-0.1.3-mate"
+description = """
+MATE on the stand (with the network: the Cinnamon Spices catalog). Caja
+Actions lists Clone Git Repo, one of the twelve actions hidden before
+d17f3e91; Global Themes and Boot Splash show their tiles (the screenshots are
+for a person: the robot can't judge a picture); Settings keeps combo boxes
+within 420 px and check box rows within 800 px on a wide window."""
+branch = "master 9384be27 (release 0.1.3)"
+language = "en"
+allow = []
+settle = 1.5
+
+[stand]
+env = { XDG_CURRENT_DESKTOP = "MATE", XDG_SESSION_DESKTOP = "mate", DESKTOP_SESSION = "mate" }
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Caja Actions"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "Caja Actions: a card of the catalog"
+role = "list item"
+contains = "Git"
+timeout = 90
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Global Themes"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "Global Themes: a theme card"
+role = "list item"
+contains = "Menta"
+timeout = 60
+
+[[step]]
+do = "sleep"
+label = "previews drawn"
+seconds = 8
+
+[[step]]
+do = "shot"
+label = "Global Themes previews (a small desktop each)"
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = ["Boot Splash", "Boot Splash (Plymouth)"]
+timeout = 60
+
+[[step]]
+do = "sleep"
+label = "Plymouth frames drawn"
+seconds = 8
+
+[[step]]
+do = "shot"
+label = "Boot Splash tiles"
+
+[[step]]
+do = "open"
+section = "Settings"
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "a combo box stays within 420 px"
+role = "combo box"
+max_width = 420
+min_width = 100
+
+# The check box row is its box and label, not a strip across the window.
+[[step]]
+do = "assert"
+label = "a check box row is sized to its label"
+role = "check box"
+max_width = 800
+max_height = 60
+
+# The skin scroll bar (RexonScrollBar): visible at rest and 12 px wide, not
+# the Basic style's thin grey handle that shows only while scrolling.
+[[step]]
+do = "assert"
+label = "the Settings page has a wide scroll bar"
+role = "scroll bar"
+min_width = 10
+max_width = 20

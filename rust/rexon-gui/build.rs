@@ -139,6 +139,7 @@ const QML_FILES: &[&str] = &[
     "qml/RexonDangerButton.qml",
     "qml/RexonCheckBox.qml",
     "qml/RexonComboBox.qml",
+    "qml/RexonScrollBar.qml",
     "qml/RexonSlider.qml",
     "qml/RexonTextField.qml",
     // Text aligned to the start of the line, also for a right-to-left

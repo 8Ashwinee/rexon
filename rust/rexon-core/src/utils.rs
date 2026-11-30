@@ -93,6 +93,16 @@ pub fn config_home(xdg_config_home: Option<&str>, home: &str) -> String {
     }
 }
 
+/// The process environment as text: a variable whose name or value is not
+/// UTF-8 is skipped. `std::env::vars()` panics on such a variable instead (a
+/// shell that exports `_` with a path in another encoding, a game's
+/// environment), and nothing Rexon reads or passes on is in one.
+pub fn env_vars_utf8() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+        .collect()
+}
+
 /// Root of user data: `$XDG_DATA_HOME` or `~/.local/share`.
 ///
 /// The pair of [`config_home`] and the same SINGLE source. Introduced for the

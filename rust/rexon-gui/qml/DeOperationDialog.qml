@@ -432,6 +432,7 @@ Item {
 
             ScrollView {
                 id: logScroll
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: root.opPhase === "running" || root.opPhase === "done"

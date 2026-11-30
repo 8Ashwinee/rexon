@@ -1597,6 +1597,7 @@ Item {
             // while the window buttons stay in place.
             ScrollView {
                 id: globalApplyPartsScroll
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 visible: globalApplyDialog.detailed
                 Layout.preferredHeight: Math.min(globalApplyPartsCol.implicitHeight,
@@ -1863,6 +1864,7 @@ Item {
             }
 
             ScrollView {
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: pkgbuildPopup.text !== ""
@@ -1968,6 +1970,7 @@ Item {
             }
 
             ScrollView {
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -3628,6 +3631,7 @@ Item {
                 // explanation is still centred.
                 ScrollView {
                     id: plmView
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     objectName: "plasmaLoginView"
                     anchors.fill: parent
                     visible: page.screen === "plasmalogin"
@@ -3901,6 +3905,7 @@ Item {
                 // and going back takes one button.
                 ScrollView {
                     id: detailView
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     anchors.fill: parent
                     visible: page.screen === "detail"
                     clip: true
@@ -5486,7 +5491,7 @@ Item {
                     cellHeight: page.cardHeight + page.gridSpacing
                     model: page
 
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
                     // The blocks above the tiles are the header of the grid itself, not
                     // separate rows above it, and they scroll together with the tiles, as in

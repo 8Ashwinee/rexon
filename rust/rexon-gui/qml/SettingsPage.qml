@@ -244,7 +244,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
         // Warning: a layout inside an ORDINARY Item must get its height by hand:
         // by itself it stays at zero, and the page collapses into a strip.

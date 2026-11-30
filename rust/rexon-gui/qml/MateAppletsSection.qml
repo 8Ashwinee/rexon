@@ -159,6 +159,7 @@ Rectangle {
 
     ScrollView {
         id: cardsView
+        ScrollBar.vertical: RexonScrollBar { pal: section.pal }
         visible: section.st.available === true
         anchors.left: parent.left
         anchors.right: parent.right
