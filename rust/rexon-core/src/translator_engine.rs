@@ -13,7 +13,11 @@
 //! ⚠️ What IS here besides the glue (Python did not have this):
 //!   * **one engine per process** ([`LiveEngine`], `OnceLock<Mutex<…>>`). The
 //!     model is 43 MB of mapped file and ~70 MB of prepared matrices; a second
-//!     instance for a second open item would silently double that;
+//!     instance for a second open item would silently double that. At most
+//!     TWO models are loaded: en→ru pinned and one swappable X→en;
+//!   * **a route, not just a pair** ([`plan_route`]). Mozilla publishes only
+//!     X→en and en→X models, so a Portuguese comment goes pt→en→ru; both legs
+//!     run the full guarding machinery ([`translate_pivot`]);
 //!   * **a block for the engine is no more than [`MAX_BLOCK_SENTENCES`]
 //!     sentences**. The batch path's encoder pads the WHOLE block to its
 //!     longest line, so «let us translate all hundred sentences of the page at
@@ -45,7 +49,8 @@
 //!     the second showing of a page free.
 //!
 //! The model does NOT lie in the tree (43 MB) — its place is in the delivery,
-//! the [`MODEL_DIR_REL`] directory inside the `rexon/` package. No model — the
+//! the [`MODEL_DIR_REL`] directory inside the `rexon/` package; models
+//! downloaded on request — in [`user_model_root`]. No model — the
 //! engine is honestly unavailable, [`translate_live`] returns the original and
 //! `was_translated = false`; there are no errors in the customer's face then,
 //! translation is a convenience, not a condition for the tab to work.
@@ -62,8 +67,8 @@ use crate::translator::{
     detect_lang_heuristic, drop_invented_repeats, fold_name_links, invented_latin_word,
     is_prose_segment, is_soft_guarded_name, mask_names_exact, mask_only, plan_translate_text,
     probe_text, render_folded, segment_html, split_sentence_edges, translatable_flags_with_links,
-    translation_cache_key, unmask_tech_names, user_lang_from_locale, MaskedNames, NameLinkRun,
-    Segment, TranslatePlan,
+    translation_cache_key_stamped, unmask_tech_names, user_lang_from_locale, MaskedNames,
+    NameLinkRun, Segment, TranslatePlan,
 };
 
 // ============================================================================
@@ -89,8 +94,9 @@ use crate::translator::{
 /// are NOT assigned to the engine: the glue does that ([`translate_live`]),
 /// the same way for the live engine and for the fake one in checks.
 pub trait TranslateEngine {
-    /// Whether `src`→`tgt` translation is ready right now: the model is in
-    /// place and loaded. False is not an error but «there will be no translation».
+    /// Whether `src`→`tgt` translation is possible right now: the model is in
+    /// place (loaded, or loadable — the live engine brings it up on the first
+    /// block). False is not an error but «there will be no translation».
     fn available(&self, src: &str, tgt: &str) -> bool;
 
     /// Translate a block of sentences in one go.
@@ -100,6 +106,64 @@ pub trait TranslateEngine {
     /// answer of a different length the glue counts as a refusal for the
     /// whole block.
     fn translate_block(&self, src: &str, tgt: &str, block: &[&str]) -> Vec<String>;
+
+    /// Identity of the `src`→`tgt` model, for the cache key: a new model must
+    /// not be served the old model's cached answers. Empty — the engine
+    /// cannot tell (a stand-in in checks), and the cache keys stay as they
+    /// were before models could change.
+    fn model_stamp(&self, _src: &str, _tgt: &str) -> String {
+        String::new()
+    }
+}
+
+// ============================================================================
+// Route: direct or through English
+// ============================================================================
+
+/// The hub language of the Firefox models: every published pair is either
+/// X→en or en→X, there is no direct X→ru at all (registry, 29.11.2026).
+pub const PIVOT_LANG: &str = "en";
+
+/// How a `src`→`tgt` translation is assembled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    /// One model `src`→`tgt`.
+    Direct,
+    /// Two legs: `src`→[`PIVOT_LANG`], then [`PIVOT_LANG`]→`tgt`.
+    Pivot,
+}
+
+/// The route for `src`→`tgt`, given which single models exist.
+///
+/// A direct model wins when there is one; otherwise the two legs through
+/// English, if both exist. A pair that already has English on one side has
+/// no pivot (that would be English→English). `None` — no route, the text
+/// stays the original.
+///
+/// ONE truth for «can this pair be translated»: the glue
+/// ([`translate_live_batch_guarded`]) asks it with the engine,
+/// [`translation_may_follow`] — with the files on disk.
+pub fn plan_route(
+    src: &str,
+    tgt: &str,
+    has_pair: &mut dyn FnMut(&str, &str) -> bool,
+) -> Option<Route> {
+    if src == tgt {
+        return None;
+    }
+    if has_pair(src, tgt) {
+        return Some(Route::Direct);
+    }
+    if src == PIVOT_LANG || tgt == PIVOT_LANG {
+        return None;
+    }
+    (has_pair(src, PIVOT_LANG) && has_pair(PIVOT_LANG, tgt)).then_some(Route::Pivot)
+}
+
+/// [`plan_route`] on a LIVE machine by the model files only (nothing is
+/// loaded): the window asks it before deciding to show «Translating…».
+pub fn route_possible_live(src: &str, tgt: &str) -> bool {
+    plan_route(src, tgt, &mut |s, t| pick_model_live(s, t).is_some()).is_some()
 }
 
 /// How many sentences to give the engine at a time.
@@ -154,13 +218,39 @@ pub fn model_pair(src: &str, tgt: &str) -> String {
     format!("{}{}", src.to_lowercase(), tgt.to_lowercase())
 }
 
+/// Where models downloaded on request live, relative to the user data
+/// directory (`$XDG_DATA_HOME`, by default `~/.local/share`): inside — a
+/// directory per direction (`rexon/translate/pten`), the same flat Firefox
+/// layout as in the package ([`model_files_in`]).
+///
+/// ⚠️ This path is a contract with the downloader
+/// (`crate::translator_models`): it writes exactly here, the engine looks
+/// exactly here.
+pub const USER_MODEL_DIR_REL: &str = "rexon/translate";
+
+/// The root of the downloaded models: `$XDG_DATA_HOME/rexon/translate` or
+/// `~/.local/share/rexon/translate`.
+pub fn user_model_root(xdg_data_home: Option<&str>, home: &str) -> String {
+    format!(
+        "{}/{USER_MODEL_DIR_REL}",
+        crate::utils::data_home(xdg_data_home, home)
+    )
+}
+
 /// Directories where a direction's model may lie, in decreasing preference.
 ///
 /// `env_dir` — the [`MODEL_DIR_ENV`] value (a directory with the model files
-/// FLAT, as the bench provides it); `repo_root` — the developer tree root
-/// ([`crate::cli::repo_root`]), `home` — the home directory.
+/// FLAT, as the bench provides it); `xdg_data_home` — `$XDG_DATA_HOME`;
+/// `repo_root` — the developer tree root ([`crate::cli::repo_root`]), `home`
+/// — the home directory.
+///
+/// The user directory of downloaded models ([`user_model_root`]) comes
+/// LAST: a model that ships in the package (`enru`) is the one the package
+/// was tested with, and a download only fills the pairs the package does not
+/// have.
 pub fn model_dir_candidates(
     env_dir: Option<&str>,
+    xdg_data_home: Option<&str>,
     repo_root: &str,
     home: &str,
     src: &str,
@@ -177,7 +267,19 @@ pub fn model_dir_candidates(
     for pkg in crate::installer::package_data_dir_candidates(repo_root, home) {
         dirs.push(format!("{pkg}/{MODEL_DIR_REL}/{pair}"));
     }
-    dirs.dedup();
+    // Without a home and without XDG_DATA_HOME there is no user directory
+    // (otherwise it would be `/.local/share/…` from the root).
+    if !home.trim().is_empty() || xdg_data_home.is_some_and(|d| !d.trim().is_empty()) {
+        dirs.push(format!("{}/{pair}", user_model_root(xdg_data_home, home)));
+    }
+    let mut seen: Vec<String> = Vec::with_capacity(dirs.len());
+    dirs.retain(|d| {
+        let fresh = !seen.contains(d);
+        if fresh {
+            seen.push(d.clone());
+        }
+        fresh
+    });
     dirs
 }
 
@@ -230,23 +332,27 @@ pub fn model_files_in(
 /// The first found model of a direction from [`model_dir_candidates`].
 pub fn pick_model(
     env_dir: Option<&str>,
+    xdg_data_home: Option<&str>,
     repo_root: &str,
     home: &str,
     src: &str,
     tgt: &str,
     is_file: &dyn Fn(&str) -> bool,
 ) -> Option<ModelFiles> {
-    model_dir_candidates(env_dir, repo_root, home, src, tgt)
+    model_dir_candidates(env_dir, xdg_data_home, repo_root, home, src, tgt)
         .into_iter()
         .find_map(|dir| model_files_in(&dir, src, tgt, is_file))
 }
 
-/// A direction's model on a LIVE machine: the environment + tree/delivery.
+/// A direction's model on a LIVE machine: the environment + tree/delivery +
+/// the downloaded models.
 pub fn pick_model_live(src: &str, tgt: &str) -> Option<ModelFiles> {
     let env_dir = std::env::var(MODEL_DIR_ENV).unwrap_or_default();
+    let xdg_data_home = std::env::var("XDG_DATA_HOME").ok();
     let home = std::env::var("HOME").unwrap_or_default();
     pick_model(
         Some(env_dir.as_str()),
+        xdg_data_home.as_deref(),
         &crate::cli::repo_root(),
         &home,
         src,
@@ -270,39 +376,75 @@ struct Worker {
     jobs: std::sync::mpsc::Sender<Job>,
 }
 
-/// The direction the engine was already brought up for. `worker = None` — it
-/// was tried and failed (no model, or the file did not read); the attempt is
-/// not repeated for every segment, otherwise we would thrash the disk on every
-/// description line.
-struct Loaded {
+/// One loaded direction: its pair, the weights file it was loaded from and
+/// the thread it lives on.
+struct Slot {
     pair: String,
-    worker: Option<Worker>,
+    worker: Worker,
 }
 
-/// The engine is ONE per process: one loaded model, one thread.
+/// The loaded models of the process — at most TWO at a time.
 ///
-/// ⚠️ Why the model lives on a SEPARATE thread and the lock holds only its
+/// ⭐ The scheme is «one pinned + one swappable» rather than an LRU, because
+/// the traffic has a fixed shape: the target language is one per session
+/// (the customer's locale), so every translation ends in the same en→ru, and
+/// only the FIRST leg changes from comment to comment (pt→en, fr→en, …):
+///   * `pinned` — the first loaded direction FROM English (en→ru): it is in
+///     every route, a direct one and a pivot one, and is never unloaded;
+///   * `swap` — any other direction (X→en); a new one REPLACES the old one.
+///     Loading a base-memory X→en model is ~45 ms (mapped file), cheaper than
+///     keeping a third model resident.
+/// The memory ceiling is therefore en→ru (~43 MB mapped + ~70 MB matrices)
+/// plus ONE X→en (~32 MB mapped, smaller matrices); an LRU on two slots
+/// could evict en→ru for two X→en in a row and reload it on the very next
+/// leg.
+///
+/// `broken` — weights files that are in place but did not load (truncated,
+/// a foreign version): they are not retried on every segment. A MISSING
+/// model is not remembered on purpose: a downloaded one may appear while the
+/// window is open, and looking for files is a few `stat` calls.
+#[derive(Default)]
+struct Loaded {
+    pinned: Option<Slot>,
+    swap: Option<Slot>,
+    broken: Vec<String>,
+}
+
+impl Loaded {
+    fn find(&self, pair: &str) -> Option<&Worker> {
+        [self.pinned.as_ref(), self.swap.as_ref()]
+            .into_iter()
+            .flatten()
+            .find(|slot| slot.pair == pair)
+            .map(|slot| &slot.worker)
+    }
+}
+
+/// The engine is ONE per process: at most two loaded models ([`Loaded`]),
+/// each on its own thread.
+///
+/// ⚠️ Why a model lives on a SEPARATE thread and the lock holds only its
 /// mailbox. The crate's `Engine` is `Sync` (the crate even checks this
 /// statically), but NOT `Send`: inside the prepared matrix lies a raw pointer
 /// to memory handed out by a C++ shim. So `Mutex<Engine>` in a static
 /// variable is impossible in principle — not because of our caution but by
 /// types, and «forcing» it with `unsafe impl Send` would mean vouching for
 /// someone else's library without proof. The model is loaded where it lives
-/// and never moves; only strings travel outward.
+/// and never moves; only strings travel outward. Dropping the mailbox ends
+/// the thread, and the model is released with it.
 ///
 /// The lock is still needed, and not for memory's sake: it prevents two tabs
-/// from bringing the model up twice (43 MB of mapped file and ~70 MB of
-/// prepared matrices) and also prevents the heavy batch pass from sharing the
-/// CPU with itself.
-static ENGINE: OnceLock<Mutex<Option<Loaded>>> = OnceLock::new();
+/// from bringing a model up twice and also prevents the heavy batch pass from
+/// sharing the CPU with itself. It is held for the whole job, so a swap
+/// never happens under a running translation.
+static ENGINE: OnceLock<Mutex<Loaded>> = OnceLock::new();
 
-fn engine_slot() -> &'static Mutex<Option<Loaded>> {
-    ENGINE.get_or_init(|| Mutex::new(None))
+fn engine_slot() -> &'static Mutex<Loaded> {
+    ENGINE.get_or_init(|| Mutex::new(Loaded::default()))
 }
 
-/// Bring up the thread with a direction's model. `None` — no model, or it did not read.
-fn spawn_worker(src: &str, tgt: &str) -> Option<Worker> {
-    let files = pick_model_live(src, tgt)?;
+/// Bring up the thread with a direction's model. `None` — it did not read.
+fn spawn_worker(files: ModelFiles) -> Option<Worker> {
     let (jobs, inbox) = std::sync::mpsc::channel::<Job>();
     let (ready, loaded) = std::sync::mpsc::channel::<bool>();
     std::thread::Builder::new()
@@ -326,7 +468,8 @@ fn spawn_worker(src: &str, tgt: &str) -> Option<Worker> {
                 return;
             }
             drop(ready);
-            // The mailbox closed together with the process — the thread leaves by itself.
+            // The mailbox closed (the slot was swapped or the process ends) —
+            // the thread leaves by itself and the model goes with it.
             while let Ok(job) = inbox.recv() {
                 let block: Vec<&str> = job.block.iter().map(String::as_str).collect();
                 let _ = job.reply.send(engine.translate_batch(&block));
@@ -341,28 +484,91 @@ fn spawn_worker(src: &str, tgt: &str) -> Option<Worker> {
 
 /// Give the job `f` the mailbox of the `src`→`tgt` direction's model, or `None`.
 ///
-/// ⚠️ A second direction is NOT brought up in the same process: that is
-/// another 43 MB of model and ~70 MB of matrices for a translation nobody
-/// asked for (the user's target language is one per session — their locale).
-/// Another direction was asked — the answer is «unavailable».
+/// Brings the model up if needed, into the slot [`Loaded`] assigns: a
+/// direction from English goes to `pinned` while it is free, everything
+/// else to `swap`, replacing what was there. ⚠️ The old swap model is
+/// released BEFORE the new one is loaded — three models must not meet in
+/// memory even for a moment.
 fn with_worker<R>(src: &str, tgt: &str, f: impl FnOnce(&Worker) -> R) -> Option<R> {
     let pair = model_pair(src, tgt);
-    let mut slot = engine_slot().lock().ok()?;
-    if slot.is_none() {
-        let worker = spawn_worker(src, tgt);
-        *slot = Some(Loaded {
+    let mut loaded = engine_slot().lock().ok()?;
+    if loaded.find(&pair).is_none() {
+        // No files — nothing changes: the loaded models stay where they are.
+        let files = pick_model_live(src, tgt)?;
+        if loaded.broken.contains(&files.model) {
+            return None;
+        }
+        let model = files.model.clone();
+        let pinned = src == PIVOT_LANG && loaded.pinned.is_none();
+        if !pinned {
+            loaded.swap = None;
+        }
+        let Some(worker) = spawn_worker(files) else {
+            crate::log_warn!(
+                "translate",
+                "translation model {pair} is in place but did not load: {model}"
+            );
+            loaded.broken.push(model);
+            return None;
+        };
+        let slot = Some(Slot {
             pair: pair.clone(),
             worker,
         });
+        if pinned {
+            loaded.pinned = slot;
+        } else {
+            crate::log_info!(
+                "translate",
+                "translation model {pair} loaded into the swap slot"
+            );
+            loaded.swap = slot;
+        }
     }
-    let loaded = slot.as_ref()?;
-    if loaded.pair != pair {
-        return None;
-    }
-    loaded.worker.as_ref().map(f)
+    loaded.find(&pair).map(f)
 }
 
-/// The live engine: the vendored `fxtranslate` on the model from the delivery.
+/// Identity of a model file for the cache key: its size and the SHA-1 of its
+/// first 256 KiB (the header with the model config and the first tensors).
+/// Reading the whole 30–45 MB on every start for a cache key would be waste,
+/// and the mtime changes with every package reinstall of the SAME model.
+/// Remembered per (path, size, mtime) for the life of the process.
+fn file_stamp(path: &str) -> String {
+    use std::io::Read;
+    static STAMPS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let Ok(meta) = std::fs::metadata(path) else {
+        return String::new();
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    let memo_key = format!("{path}:{}:{mtime}", meta.len());
+    let memo = STAMPS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = memo.lock().ok().and_then(|m| m.get(&memo_key).cloned()) {
+        return hit;
+    }
+    let mut head = Vec::with_capacity(256 * 1024);
+    let read = std::fs::File::open(path)
+        .and_then(|f| f.take(256 * 1024).read_to_end(&mut head))
+        .is_ok();
+    if !read {
+        return String::new();
+    }
+    let stamp = format!(
+        "{}-{}",
+        meta.len(),
+        &crate::translator::sha1_hex(&head)[..12]
+    );
+    if let Ok(mut m) = memo.lock() {
+        m.insert(memo_key, stamp.clone());
+    }
+    stamp
+}
+
+/// The live engine: the vendored `fxtranslate` on the models from the
+/// delivery and the user directory.
 ///
 /// The instance holds nothing — all the weight is in [`ENGINE`]; creating it
 /// for every job of the tab is fine.
@@ -376,8 +582,21 @@ impl LiveEngine {
 }
 
 impl TranslateEngine for LiveEngine {
+    /// The model is loaded, or its files are in place and did not fail to
+    /// load before. ⚠️ Nothing is LOADED here: with two languages on one
+    /// comments page the availability questions of the parse would swap the
+    /// X→en slot back and forth for nothing (measured 29.11: four loads
+    /// instead of two for a pt+fr page, and loads even when every answer
+    /// came from the cache). The model is brought up by the first block.
     fn available(&self, src: &str, tgt: &str) -> bool {
-        with_worker(src, tgt, |_| ()).is_some()
+        let pair = model_pair(src, tgt);
+        let Ok(loaded) = engine_slot().lock() else {
+            return false;
+        };
+        if loaded.find(&pair).is_some() {
+            return true;
+        }
+        pick_model_live(src, tgt).is_some_and(|files| !loaded.broken.contains(&files.model))
     }
 
     fn translate_block(&self, src: &str, tgt: &str, block: &[&str]) -> Vec<String> {
@@ -396,6 +615,12 @@ impl TranslateEngine for LiveEngine {
         // The thread died or the mailbox is closed — refusal for the whole block (the trait contract).
         done.flatten()
             .unwrap_or_else(|| vec![String::new(); block.len()])
+    }
+
+    fn model_stamp(&self, src: &str, tgt: &str) -> String {
+        pick_model_live(src, tgt)
+            .map(|files| file_stamp(&files.model))
+            .unwrap_or_default()
     }
 }
 
@@ -464,7 +689,7 @@ impl LiveTranslation {
 ///      language or no engine → the original without any work;
 ///   4. splitting into segments with [`segment_html`] and selecting prose
 ///      ([`translatable_flags`]) — technical text does not reach the engine;
-///   5. cache per segment ([`translation_cache_key`]) — READ before the engine;
+///   5. cache per segment ([`translation_cache_key_stamped`]) — READ before the engine;
 ///   6. the engine on what was not found in the cache: sentences, blocks of
 ///      [`MAX_BLOCK_SENTENCES`], curing case;
 ///   7. WRITE to the cache and assembling the string [`render_segments_filtered`].
@@ -563,6 +788,8 @@ pub fn translate_live_batch_guarded(
     // Language pairs in order of appearance: usually there is one (`en`→`ru`),
     // but a comments page may well turn out multilingual.
     let mut pairs: Vec<(String, String)> = Vec::new();
+    // The route of each pair, in the same order ([`plan_route`]).
+    let mut routes: Vec<Route> = Vec::new();
     // Unique texts to translate under each pair: descriptions and comments
     // repeat each other, and there is no reason to pay twice for one line.
     let mut wanted: Vec<Vec<String>> = Vec::new();
@@ -591,7 +818,10 @@ pub fn translate_live_batch_guarded(
         // can be assembled»; `engine_available` = «there is at least some
         // path» (the decision falls back to `en`, and if there is no model for
         // it either — there is nothing to translate with).
-        let pair_ready = pair_available(engine, &mut availability, candidate, &target);
+        // «Ready» means a ROUTE exists: a direct model, or both legs through
+        // English ([`plan_route`]) — a Portuguese comment with `pten` and
+        // `enru` on disk is translatable although there is no `ptru`.
+        let pair_ready = route_available(engine, &mut availability, candidate, &target).is_some();
         let any_ready = pair_ready || pair_available(engine, &mut availability, "en", &target);
 
         // ⛔ No fallback to the English model for another language: a
@@ -664,6 +894,11 @@ pub fn translate_live_batch_guarded(
         let pair = match pairs.iter().position(|(s, t)| *s == src && *t == tgt) {
             Some(at) => at,
             None => {
+                // The plan may have fallen back to `en`: the route is asked
+                // for the pair the plan chose (memoized, no second load).
+                let route =
+                    route_available(engine, &mut availability, &src, &tgt).unwrap_or(Route::Direct);
+                routes.push(route);
                 pairs.push((src, tgt));
                 wanted.push(Vec::new());
                 pairs.len() - 1
@@ -706,9 +941,14 @@ pub fn translate_live_batch_guarded(
     // The cache comes BEFORE the engine; the engine on the rest, and the cache WRITE right after it.
     let mut ready: Vec<HashMap<String, String>> = vec![HashMap::new(); pairs.len()];
     for (pair, (src, tgt)) in pairs.iter().enumerate() {
+        let route = routes[pair];
+        // The key is the FINAL pair plus the identity of every model on the
+        // route: a new `pten` or `enru` starts from an empty cache.
+        let stamp = route_stamp(engine, route, src, tgt);
+        let key = |w: &str| translation_cache_key_stamped(src, tgt, &stamp, w);
         let mut misses: Vec<&str> = Vec::new();
         for w in &wanted[pair] {
-            match cache.get_translation(&translation_cache_key(src, tgt, w)) {
+            match cache.get_translation(&key(w)) {
                 Some(hit) => {
                     ready[pair].insert(w.clone(), hit);
                 }
@@ -724,14 +964,14 @@ pub fn translate_live_batch_guarded(
         // shared by all items («Installation:», «Copy the folder to ~/.themes»)
         // would be cached anew for every item, i.e. the segment cache would
         // lose its point.
-        for (w, translated) in misses
-            .iter()
-            .zip(translate_misses(&misses, src, tgt, engine, guarded, &exact))
-        {
+        for (w, translated) in misses.iter().zip(match route {
+            Route::Direct => translate_misses(&misses, src, tgt, engine, guarded, &exact),
+            Route::Pivot => translate_pivot(&misses, src, tgt, engine, guarded, &exact),
+        }) {
             let Some(translated) = translated else {
                 continue;
             };
-            cache.put_translation(&translation_cache_key(src, tgt, w), &translated);
+            cache.put_translation(&key(w), &translated);
             ready[pair].insert((*w).to_string(), translated);
         }
     }
@@ -772,13 +1012,14 @@ pub fn translate_live_batch_guarded(
 pub fn translation_may_follow(text: &str, locale: &str) -> bool {
     let target = user_lang_from_locale(locale);
     let detected = source_language(&probe_text(text));
-    // Another source language: a translation follows only if its model is
-    // in the delivery (looking for the files does not load the model).
+    // Another source language: a translation follows only if a ROUTE for
+    // it exists — a direct model or both legs through English, in the
+    // delivery or downloaded (looking for the files does not load a model).
     if let Some(d) = detected
         .as_deref()
         .filter(|d| *d != "en" && *d != target.as_str())
     {
-        if pick_model_live(d, &target).is_none() {
+        if !route_possible_live(d, &target) {
             return false;
         }
     }
@@ -792,6 +1033,9 @@ pub fn translation_may_follow(text: &str, locale: &str) -> bool {
 /// script — the function-word judgement of the glossary
 /// ([`crate::translator_glossary::latin_language`]).
 fn source_language(probe: &str) -> Option<String> {
+    if let Some(lang) = crate::translator_glossary::script_language(probe) {
+        return Some(lang.to_string());
+    }
     let by_script = detect_lang_heuristic(probe)?;
     if by_script != "en" {
         return Some(by_script);
@@ -880,6 +1124,97 @@ fn pair_available(
     let ready = engine.available(src, tgt);
     seen.insert(model_pair(src, tgt), ready);
     ready
+}
+
+/// The route for `src`→`tgt` by the engine, remembering what was asked
+/// ([`pair_available`]); `None` — neither a direct model nor both legs.
+fn route_available(
+    engine: &dyn TranslateEngine,
+    seen: &mut HashMap<String, bool>,
+    src: &str,
+    tgt: &str,
+) -> Option<Route> {
+    plan_route(src, tgt, &mut |s, t| pair_available(engine, seen, s, t))
+}
+
+/// The cache stamp of a route: the stamps of all its models.
+fn route_stamp(engine: &dyn TranslateEngine, route: Route, src: &str, tgt: &str) -> String {
+    match route {
+        Route::Direct => engine.model_stamp(src, tgt),
+        Route::Pivot => {
+            let first = engine.model_stamp(src, PIVOT_LANG);
+            let second = engine.model_stamp(PIVOT_LANG, tgt);
+            if first.is_empty() && second.is_empty() {
+                String::new()
+            } else {
+                format!("{first}+{second}")
+            }
+        }
+    }
+}
+
+/// Translate the texts that were not in the cache THROUGH ENGLISH: `src`→en,
+/// then en→`tgt`. The answer has the shape of [`translate_misses`].
+///
+/// ⭐ Each leg is the WHOLE [`translate_misses`] machinery, not a bare engine
+/// call — and that is the point:
+///   * **leg 1** guards the names of the SOURCE (the caller's, the link
+///     names, the Latin chains guessed from the source): «Nordic» must not
+///     become «Nordique»-English «Scandinavian» on the way in. Checks that
+///     only make sense for a non-Latin target (an «invented Latin word») are
+///     off there — every word of an English answer is Latin;
+///   * **leg 2** treats the intermediate English as THE source: its names are
+///     guessed anew from it, the invented-Latin sieve, the term fixes and the
+///     glossary work against it. Measured 29.11: «Merci beaucoup ce beau
+///     conky» → «thank you very much this beautiful conky» → «большое спасибо
+///     вам это красивое торки» — the loss of «conky» is visible ONLY when the
+///     second leg is checked against the English it was given;
+///   * a segment leg 1 could not translate cleanly is not given to leg 2 —
+///     it stays the original whole (`None`), as in the direct route.
+/// Batching is kept: leg 1 fills blocks across all the texts, leg 2 — across
+/// all the intermediate English texts.
+fn translate_pivot(
+    misses: &[&str],
+    src: &str,
+    tgt: &str,
+    engine: &dyn TranslateEngine,
+    guarded: &[&str],
+    exact: &[&str],
+) -> Vec<Option<String>> {
+    let english = translate_misses(misses, src, PIVOT_LANG, engine, guarded, exact);
+    let mids: Vec<&str> = english.iter().flatten().map(String::as_str).collect();
+    if mids.is_empty() {
+        return english;
+    }
+    // Names of the intermediate English — the same guessers the direct
+    // route runs over an English source.
+    let mut exact_mid: Vec<String> = exact.iter().map(|n| n.to_string()).collect();
+    for mid in &mids {
+        let nick = crate::translator_glossary::trailing_nickname(mid);
+        for name in crate::translator_glossary::latin_names_in(mid)
+            .into_iter()
+            .chain(nick)
+        {
+            if !exact_mid.contains(&name) {
+                exact_mid.push(name);
+            }
+        }
+    }
+    let exact_mid: Vec<&str> = exact_mid.iter().map(String::as_str).collect();
+    let mut second =
+        translate_misses(&mids, PIVOT_LANG, tgt, engine, guarded, &exact_mid).into_iter();
+    english
+        .iter()
+        .map(|mid| mid.as_ref().and_then(|_| second.next().flatten()))
+        .collect()
+}
+
+/// Whether `tgt` is written in Latin script: then Latin in the answer is the
+/// translation itself, not something carried over from the source, and the
+/// «invented Latin word» sieve ([`invented_latin_word`]) has nothing to judge.
+/// Today only the pivot language reaches here as a Latin target.
+fn latin_target(tgt: &str) -> bool {
+    tgt == PIVOT_LANG
 }
 
 /// Translate the texts that were not in the cache. `None` in place of a text —
@@ -1035,6 +1370,9 @@ fn translate_misses(
         // → «gnome-session-tit», OCS 2200954/2328802, 28.11). The source
         // words it came from go under placeholders, together with the
         // guarded names, and the sentence is asked again.
+        if latin_target(tgt) {
+            continue;
+        }
         if let Some(invented) = invented_latin_word(source, &answer) {
             let suspects = mangled_sources(source, &invented);
             if !suspects.is_empty() {
@@ -1262,6 +1600,15 @@ fn verbatim_count(answer: &str, name: &str) -> usize {
 /// «распакуйте»). Here and not earlier: the translation already has names and
 /// paths returned, and the invented Latin sieve has already been passed.
 fn take_if_clean(src: &str, tgt: &str, source: &str, translated: &str) -> Option<String> {
+    // The first leg of a pivot route (X→en): the answer is checked only for
+    // what survives any target — mentions; everything below is about a
+    // Russian answer of an English source and is done by the second leg.
+    if latin_target(tgt) {
+        if !crate::translator::mentions_survive(source, translated) {
+            return None;
+        }
+        return Some(lift_first_letter(source, translated));
+    }
     if invented_latin_word(source, translated).is_some()
         || !crate::translator::mentions_survive(source, translated)
     {
@@ -1296,19 +1643,86 @@ mod tests {
     /// where the product lies).
     #[test]
     fn model_dirs_start_with_the_environment_then_follow_the_package() {
-        let dirs = model_dir_candidates(Some("/стенд/модель"), "/дерево", "/home/w", "en", "ru");
+        let dirs = model_dir_candidates(
+            Some("/стенд/модель"),
+            None,
+            "/дерево",
+            "/home/w",
+            "en",
+            "ru",
+        );
         assert_eq!(dirs[0], "/стенд/модель");
         let pkg = crate::installer::package_data_dir_candidates("/дерево", "/home/w");
-        assert_eq!(dirs.len(), 1 + pkg.len());
+        assert_eq!(dirs.len(), 2 + pkg.len());
         for (candidate, base) in dirs[1..].iter().zip(pkg.iter()) {
             assert_eq!(candidate, &format!("{base}/translate/enru"));
         }
+        // The downloaded models come last.
+        assert_eq!(
+            dirs.last().map(String::as_str),
+            Some("/home/w/.local/share/rexon/translate/enru")
+        );
         // An empty variable is not the candidate «» (otherwise we would search from the root).
-        let blank = model_dir_candidates(Some("  "), "", "", "en", "ru");
+        let blank = model_dir_candidates(Some("  "), None, "", "", "en", "ru");
         assert!(
             blank.iter().all(|d| d.starts_with('/')),
             "пустая переменная попала в кандидаты: {blank:?}"
         );
+    }
+
+    /// Downloaded models live under `$XDG_DATA_HOME/rexon/translate/<pair>`
+    /// (the contract with the downloader), `~/.local/share/…` without it.
+    #[test]
+    fn downloaded_models_follow_xdg_data_home() {
+        let dirs = model_dir_candidates(None, Some("/xdg/data/"), "/tree", "/home/w", "pt", "en");
+        assert_eq!(
+            dirs.last().map(String::as_str),
+            Some("/xdg/data/rexon/translate/pten")
+        );
+        assert_eq!(
+            user_model_root(Some(""), "/home/w"),
+            "/home/w/.local/share/rexon/translate"
+        );
+        let on_disk = |p: &str| {
+            p == "/xdg/data/rexon/translate/pten/model.pten.intgemm.alphas.bin"
+                || p == "/xdg/data/rexon/translate/pten/vocab.pten.spm"
+        };
+        let found = pick_model(
+            None,
+            Some("/xdg/data"),
+            "/tree",
+            "/home/w",
+            "pt",
+            "en",
+            &on_disk,
+        )
+        .expect("downloaded pten");
+        assert_eq!(
+            found.model,
+            "/xdg/data/rexon/translate/pten/model.pten.intgemm.alphas.bin"
+        );
+    }
+
+    /// The route: direct when there is a model, through English when both
+    /// legs exist, none otherwise; English on either side has no pivot.
+    #[test]
+    fn a_route_is_direct_or_through_english() {
+        let have = |pairs: &'static [&'static str]| {
+            move |s: &str, t: &str| pairs.contains(&model_pair(s, t).as_str())
+        };
+        let mut both = have(&["pten", "enru"]);
+        assert_eq!(plan_route("pt", "ru", &mut both), Some(Route::Pivot));
+        assert_eq!(plan_route("en", "ru", &mut both), Some(Route::Direct));
+        assert_eq!(plan_route("pt", "en", &mut both), Some(Route::Direct));
+        let mut direct = have(&["ptru", "pten", "enru"]);
+        assert_eq!(plan_route("pt", "ru", &mut direct), Some(Route::Direct));
+        let mut first_only = have(&["pten"]);
+        assert_eq!(plan_route("pt", "ru", &mut first_only), None);
+        let mut second_only = have(&["enru"]);
+        assert_eq!(plan_route("fr", "ru", &mut second_only), None);
+        let mut none = have(&[]);
+        assert_eq!(plan_route("en", "ru", &mut none), None);
+        assert_eq!(plan_route("ru", "ru", &mut both), None);
     }
 
     /// A model is recognized by weights + vocabulary; a shared vocabulary and

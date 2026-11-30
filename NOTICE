@@ -376,6 +376,16 @@ Use in Rexon:
     /usr/share/licenses/rexon-git/LICENSE.translations-model-MPL-2.0
     (the same verbatim MPL-2.0 document as for the crate: the model bucket
     provides no license file of its own).
+  * Translation models: Firefox Translations models by Mozilla
+    (https://github.com/mozilla/translations), MPL-2.0. Models for languages
+    other than English→Russian are downloaded from Mozilla servers on request
+    and are not part of this package. What may be downloaded is pinned in
+    data/translate-models.json (address, sha256 and size of every file,
+    regenerated from Mozilla's model registry by
+    scripts/translate-models-update). The files are stored unmodified in
+    ~/.local/share/rexon/translate/<pair>/ next to a SOURCE note with their
+    origin, checksums and license (rexon-core::translator_models); the
+    license text is the same LICENSE.translations-model-MPL-2.0.
 
 mpv / libmpv (login splash)
 ---------------------------

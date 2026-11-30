@@ -130,6 +130,24 @@ pub fn translation_cache_key(src: &str, tgt: &str, text: &str) -> String {
     translation_cache_key_versioned(TRANSLATOR_VERSION, src, tgt, text)
 }
 
+/// The same key, plus the identity of the models the translation came from
+/// (`stamp`, [`crate::translator_engine::TranslateEngine::model_stamp`]).
+///
+/// The key stays the FINAL pair (`pt`, `ru`, source text) even when the
+/// translation went through English: the intermediate text is not cached.
+/// The stamp is what makes a new model (an update of a downloaded `pten`,
+/// a new `enru` in the package) start from an empty cache instead of serving
+/// the old model's answers until the TTL ends. An empty stamp gives exactly
+/// [`translation_cache_key`] — an engine that cannot say which model it runs
+/// keeps the old keys.
+pub fn translation_cache_key_stamped(src: &str, tgt: &str, stamp: &str, text: &str) -> String {
+    if stamp.is_empty() {
+        return translation_cache_key(src, tgt, text);
+    }
+    let payload = format!("{TRANSLATOR_VERSION}:{src}:{tgt}:{stamp}:{text}");
+    sha1_hex(payload.as_bytes())
+}
+
 /// The same key, but with an EXPLICIT engine version.
 ///
 /// ⚠️ Needed by the check: the golden reference was taken at version `3`, and

@@ -521,13 +521,30 @@ fn a_shipped_model_is_found_inside_the_package() {
     }
     let on_disk = |p: &str| std::path::Path::new(p).is_file();
 
-    let found = te::pick_model(None, &root.0, "/нет-такого-дома", "en", "ru", &on_disk)
-        .expect("модель в пакете обязана найтись");
+    let found = te::pick_model(
+        None,
+        None,
+        &root.0,
+        "/нет-такого-дома",
+        "en",
+        "ru",
+        &on_disk,
+    )
+    .expect("модель в пакете обязана найтись");
     assert_eq!(found.model, format!("{dir}/model.enru.intgemm.alphas.bin"));
     assert_eq!(found.src_vocab, found.trg_vocab, "у пары общий словарь");
 
     // There is no other direction in the package — and that is not an error but "no translation".
-    assert!(te::pick_model(None, &root.0, "/нет-такого-дома", "en", "de", &on_disk).is_none());
+    assert!(te::pick_model(
+        None,
+        None,
+        &root.0,
+        "/нет-такого-дома",
+        "en",
+        "de",
+        &on_disk
+    )
+    .is_none());
 }
 
 /// No model — no translation, and no error: the original and `was_translated = false`.
@@ -964,6 +981,361 @@ fn a_term_slip_of_the_engine_is_fixed_on_the_way_out() {
         "регистр первой буквы: {}",
         out.text
     );
+}
+
+// ============================================================================
+// Pivot route: X→en→ru
+// ============================================================================
+
+/// A stand-in engine with SEVERAL single models — the shape of the Firefox
+/// catalogue (X→en and en→X only). Every call is remembered with its pair.
+///
+/// The legs answer in a recognizable way: X→en by a small phrase book (an
+/// unknown sentence comes back as `english: …`), en→ru — `перевод: …` and,
+/// like the live model, it mangles a bare lowercase «conky» into «торки»
+/// (measured 29.11 on the chain «Merci beaucoup ce beau conky»).
+struct PivotEngine {
+    pairs: Vec<(&'static str, &'static str)>,
+    calls: Mutex<Vec<(String, String, Vec<String>)>>,
+    stamp: String,
+}
+
+/// The phrase book of the first leg.
+const PHRASES: &[(&str, &str)] = &[
+    (
+        "Merci beaucoup ce beau conky",
+        "thank you very much this beautiful conky",
+    ),
+    (
+        "Muito obrigado, ficou lindo o tema!",
+        "thank you very much, the theme was beautiful!",
+    ),
+    (
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+        "it does not work on my Ubuntu 24.04, the clock does not appear.",
+    ),
+];
+
+impl PivotEngine {
+    fn with(pairs: &[(&'static str, &'static str)]) -> Self {
+        PivotEngine {
+            pairs: pairs.to_vec(),
+            calls: Mutex::default(),
+            stamp: String::new(),
+        }
+    }
+
+    fn stamped(pairs: &[(&'static str, &'static str)], stamp: &str) -> Self {
+        PivotEngine {
+            stamp: stamp.to_string(),
+            ..PivotEngine::with(pairs)
+        }
+    }
+
+    /// The pairs the engine was called on, in order.
+    fn legs(&self) -> Vec<(String, String)> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(s, t, _)| (s.clone(), t.clone()))
+            .collect()
+    }
+
+    /// Everything the engine saw on one pair.
+    fn seen_on(&self, src: &str, tgt: &str) -> Vec<String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(s, t, _)| s == src && t == tgt)
+            .flat_map(|(_, _, b)| b.clone())
+            .collect()
+    }
+}
+
+impl TranslateEngine for PivotEngine {
+    fn available(&self, src: &str, tgt: &str) -> bool {
+        self.pairs.iter().any(|(s, t)| *s == src && *t == tgt)
+    }
+
+    fn translate_block(&self, src: &str, tgt: &str, block: &[&str]) -> Vec<String> {
+        assert!(
+            self.available(src, tgt),
+            "called on a missing pair {src}→{tgt}"
+        );
+        assert!(block.len() <= MAX_BLOCK_SENTENCES);
+        self.calls.lock().unwrap().push((
+            src.to_string(),
+            tgt.to_string(),
+            block.iter().map(|s| s.to_string()).collect(),
+        ));
+        block
+            .iter()
+            .map(|s| match tgt {
+                "en" => PHRASES
+                    .iter()
+                    .find(|(from, _)| from == s)
+                    .map(|(_, to)| to.to_string())
+                    .unwrap_or_else(|| format!("english: {s}")),
+                _ => {
+                    let mut answer = format!("перевод: {s}");
+                    for (name, ru) in MANGLED_NAMES.iter().chain([("conky", "торки")].iter()) {
+                        answer = answer.replace(name, ru);
+                    }
+                    answer
+                }
+            })
+            .collect()
+    }
+
+    fn model_stamp(&self, src: &str, tgt: &str) -> String {
+        if self.stamp.is_empty() {
+            return String::new();
+        }
+        format!("{}:{src}{tgt}", self.stamp)
+    }
+}
+
+/// ⭐ No pt→ru model, but pt→en and en→ru exist: the comment goes through
+/// English — leg 1 on the source, leg 2 on the intermediate English — and
+/// comes back translated, with the first letter lifted.
+#[test]
+fn a_comment_without_a_direct_model_goes_through_english() {
+    let home = TempHome::new("pivot");
+    let engine = PivotEngine::with(&[("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let source = "Muito obrigado, ficou lindo o tema!";
+    let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(out.was_translated, "no translation: {out:?}");
+    assert_eq!(
+        engine.legs(),
+        vec![
+            ("pt".to_string(), "en".to_string()),
+            ("en".to_string(), "ru".to_string())
+        ]
+    );
+    assert_eq!(
+        engine.seen_on("en", "ru"),
+        vec!["Thank you very much, the theme was beautiful!".to_string()],
+        "leg 2 must get the intermediate English, case lifted by leg 1"
+    );
+    assert_eq!(
+        out.text,
+        "Перевод: Thank you very much, the theme was beautiful!"
+    );
+}
+
+/// A direct model wins over the two legs.
+#[test]
+fn a_direct_model_wins_over_the_pivot() {
+    let home = TempHome::new("pivot-direct");
+    let engine = PivotEngine::with(&[("pt", "ru"), ("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live(
+        "Muito obrigado, ficou lindo o tema!",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+    );
+    assert!(out.was_translated);
+    assert_eq!(engine.legs(), vec![("pt".to_string(), "ru".to_string())]);
+}
+
+/// One leg missing — no route: the text stays the original whole, and the
+/// engine is not called at all (no English model for a Portuguese text,
+/// OCS 2132097).
+#[test]
+fn a_missing_leg_leaves_the_original() {
+    let source = "Muito obrigado, ficou lindo o tema!";
+    for pairs in [&[("pt", "en")][..], &[("en", "ru")][..]] {
+        let home = TempHome::new("pivot-missing");
+        let engine = PivotEngine::with(pairs);
+        let mut cache = LiveCache::open(&home.0);
+        let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
+        assert!(!out.was_translated, "{pairs:?}: {out:?}");
+        assert_eq!(out.text, source);
+        assert!(engine.legs().is_empty(), "{pairs:?}: {:?}", engine.legs());
+    }
+}
+
+/// ⭐ Name guarding is done on the INTERMEDIATE English: «conky» appears only
+/// there (leg 1 carried it over), leg 2 mangles it bare («торки»), and the
+/// glue must catch that against the English and bring conky back.
+#[test]
+fn names_are_guarded_on_the_intermediate_english() {
+    let home = TempHome::new("pivot-conky");
+    let engine = PivotEngine::with(&[("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live(
+        "Merci beaucoup ce beau conky",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+    );
+    assert!(out.was_translated, "{out:?}");
+    // The author's spelling comes back verbatim, as on the direct route
+    // (`canonical_spelling` restores only camel case: `Kwin` → `KWin`).
+    assert!(out.text.contains("conky"), "conky lost: {}", out.text);
+    assert!(!out.text.contains("торки"), "conky mangled: {}", out.text);
+    assert!(!out.text.contains('@'), "placeholder leaked: {}", out.text);
+}
+
+/// The caller's guarded name (the item name) survives BOTH legs.
+#[test]
+fn the_item_name_survives_both_legs() {
+    let home = TempHome::new("pivot-name");
+    let engine = PivotEngine::with(&[("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live_guarded(
+        "Muito obrigado pelo tema Nordic, ficou lindo no meu computador!",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Nordic"],
+    );
+    assert!(out.was_translated, "{out:?}");
+    assert!(out.text.contains("Nordic"), "name lost: {}", out.text);
+    assert!(
+        !out.text.contains("скандинавская"),
+        "name translated: {}",
+        out.text
+    );
+}
+
+/// The cache: the key is the final pair, a second run is free, and a NEW
+/// model on the route (another stamp) starts from an empty cache.
+#[test]
+fn the_pivot_cache_is_keyed_by_the_route_models() {
+    let home = TempHome::new("pivot-cache");
+    let pairs = [("pt", "en"), ("en", "ru")];
+    let source = "Não funciona no meu Ubuntu 24.04, o relógio não aparece.";
+
+    let first = PivotEngine::stamped(&pairs, "v1");
+    let out1 = te::translate_live(source, "ru_RU.UTF-8", &first, &mut LiveCache::open(&home.0));
+    assert!(out1.was_translated, "{out1:?}");
+    assert!(out1.text.contains("Ubuntu 24.04"), "{}", out1.text);
+
+    let again = PivotEngine::stamped(&pairs, "v1");
+    let out2 = te::translate_live(source, "ru_RU.UTF-8", &again, &mut LiveCache::open(&home.0));
+    assert!(
+        again.legs().is_empty(),
+        "the cache did not work: {:?}",
+        again.legs()
+    );
+    assert_eq!(out2, out1);
+
+    let updated = PivotEngine::stamped(&pairs, "v2");
+    let _ = te::translate_live(
+        source,
+        "ru_RU.UTF-8",
+        &updated,
+        &mut LiveCache::open(&home.0),
+    );
+    assert!(
+        !updated.legs().is_empty(),
+        "a new model was served the old model's cache"
+    );
+}
+
+/// A page with Portuguese, French and English comments: every language its
+/// own route, the Portuguese ones share ONE leg-1 block.
+#[test]
+fn a_multilingual_page_takes_each_route_once() {
+    let home = TempHome::new("pivot-page");
+    let engine = PivotEngine::with(&[("pt", "en"), ("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let asked = [
+        "Muito obrigado, ficou lindo o tema!",
+        "Merci beaucoup ce beau conky",
+        "Thanks, works like a charm.",
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+    ];
+    let done = te::translate_live_batch(&asked, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    let pt_blocks = engine
+        .legs()
+        .iter()
+        .filter(|(s, t)| s == "pt" && t == "en")
+        .count();
+    assert_eq!(
+        pt_blocks,
+        1,
+        "pt comments were not batched: {:?}",
+        engine.legs()
+    );
+    assert_eq!(engine.seen_on("pt", "en").len(), 2);
+    assert!(
+        done[2].text.contains("Thanks, works like a charm."),
+        "{}",
+        done[2].text
+    );
+}
+
+/// Live X→en→ru on the real models: pt→en and fr→en downloaded into the
+/// user directory, en→ru from the package or the bench.
+///
+/// `#[ignore]` on purpose — three downloaded models are needed. Run with a
+/// throwaway data directory (NOT the real `~/.local/share/rexon`):
+///
+/// ```sh
+/// XDG_DATA_HOME=/tmp/…/xdg-data \
+/// REXON_TRANSLATE_MODEL_DIR=/usr/lib/rexon/rexon/translate/enru \
+/// cargo test -p rexon-core --release --test translator_engine \
+///     live_pivot_through_english -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "needs downloaded Firefox pt→en, fr→en and en→ru models (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_pivot_through_english() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    let engine = te::LiveEngine::new();
+    for pair in [("pt", "en"), ("fr", "en"), ("en", "ru")] {
+        assert!(
+            te::pick_model_live(pair.0, pair.1).is_some(),
+            "no {pair:?} model under XDG_DATA_HOME / {}",
+            te::MODEL_DIR_ENV
+        );
+    }
+    assert!(te::route_possible_live("pt", "ru"));
+    assert!(te::route_possible_live("fr", "ru"));
+    assert!(!te::route_possible_live("de", "ru"), "no de→en here");
+    assert!(te::translation_may_follow(
+        "Merci beaucoup ce beau conky",
+        "ru_RU.UTF-8"
+    ));
+
+    let home = TempHome::new("live-pivot");
+    let mut cache = LiveCache::open(&home.0);
+    let comments = [
+        "Muito obrigado, ficou lindo o tema!",
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+        "Ça ne marche pas chez moi, l'horloge reste vide.",
+        "Merci beaucoup ce beau conky",
+        "Thanks, works like a charm.",
+    ];
+    let started = std::time::Instant::now();
+    let done = te::translate_live_batch(&comments, "ru_RU.UTF-8", &engine, &mut cache);
+    let took = started.elapsed();
+    for (c, d) in comments.iter().zip(done.iter()) {
+        println!("{c}\n  → {} (translated: {})", d.text, d.was_translated);
+    }
+    println!("batch took {took:?}");
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    assert!(
+        done[3].text.to_lowercase().contains("conky"),
+        "conky lost: {}",
+        done[3].text
+    );
+    assert!(done[1].text.contains("Ubuntu 24.04"), "{}", done[1].text);
+    // Both directions of pt and fr in one batch: the swap slot changed
+    // hands, and the pinned en→ru stayed.
+    assert!(engine.available("en", "ru"));
+
+    // The cache: a second run gives the same text.
+    let again = te::translate_live_batch(&comments, "ru_RU.UTF-8", &engine, &mut cache);
+    assert_eq!(again, done);
 }
 
 /// The stand model directory is in the home directory of whoever runs the check.
