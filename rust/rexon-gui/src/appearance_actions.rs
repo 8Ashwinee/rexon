@@ -2997,6 +2997,11 @@ impl qobject::AppearanceActions {
             Verdict::Blocked { reason } => {
                 self.as_mut().action_done(QString::from(&reason), false);
             }
+            // There is no button for it; a stale click still gets the answer.
+            system @ Verdict::System { .. } => {
+                self.as_mut()
+                    .action_done(QString::from(&system.tooltip()), false);
+            }
             Verdict::Hidden => {}
         }
     }
@@ -4137,9 +4142,10 @@ fn scan_local(state: &Arc<State>, req: &Value) -> String {
             None => match scan_disk(state, &which, &de) {
                 Some(list) => {
                     let mut list = ap::local_items_for_de(list, std::path::Path::new(&home()), &de);
-                    // Small subdirectory thumbnails (120×35) do not cover the whole tile: the
-                    // window will assemble a frame for such a tile.
-                    rexon_core::local_preview::drop_small_thumbnails(&mut list);
+                    // Own pictures smaller than the tile or shared by several themes: the
+                    // window takes a real picture of such a theme and shows the own one at
+                    // its own size meanwhile.
+                    rexon_core::local_preview::mark_flawed_previews(&mut list);
                     // A GTK theme without its own icons and cursor — say it on the tile.
                     let deps = LiveInstaller::new("", Box::new(|_: &str| {}));
                     scan::stamp_missing_deps(&mut list, &|name| deps.theme_deps_plan(name));
@@ -4284,6 +4290,10 @@ fn stamp_removal(row: &mut Value, verdict: &Verdict) {
         map.insert("removeVisible".to_string(), Value::from(verdict.visible()));
         map.insert("removeEnabled".to_string(), Value::from(verdict.enabled()));
         map.insert("removeTooltip".to_string(), Value::from(verdict.tooltip()));
+        map.insert(
+            "removeSystem".to_string(),
+            Value::from(matches!(verdict, Verdict::System { .. })),
+        );
     }
 }
 
@@ -4311,6 +4321,13 @@ fn local_row(item: &ThemeItem, which: &str) -> Value {
             map.insert(
                 "previewBig".to_string(),
                 Value::from(item.preview_big.clone()),
+            );
+        }
+        // …and what is wrong with the own picture (`local_preview::PreviewFlaw`).
+        if item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None {
+            map.insert(
+                "previewFlaw".to_string(),
+                Value::from(item.preview_flaw.key()),
             );
         }
     }

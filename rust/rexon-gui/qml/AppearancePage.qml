@@ -754,6 +754,16 @@ Item {
     /// that the open card belongs to that very removed theme.
     property string removingId: ""
 
+    // A picture smaller than the tile (`page.smallPictureWidth`×`smallPictureHeight`,
+    // the core's `local_preview::keeps_native_size`) stands at its own size, centred,
+    // where it fits: stretching a 64×36 theme thumbnail only blurs it.
+    function keepsNativeSize(img) {
+        const w = img.implicitWidth, h = img.implicitHeight;
+        return w > 0 && h > 0
+            && (w < page.smallPictureWidth || h < page.smallPictureHeight)
+            && w <= img.width && h <= img.height;
+    }
+
     function removeLocal(itemId) {
         root.removingId = itemId;
         if (root.actions && root.actions.removeLocalById)
@@ -2020,6 +2030,8 @@ Item {
         id: zoomPopup
         objectName: "imageViewer"
         pal: root.pal
+        nativeBelowWidth: page.smallPictureWidth
+        nativeBelowHeight: page.smallPictureHeight
     }
 
     // ── Backing ───────────────────────────────────────────────────────────
@@ -3684,13 +3696,43 @@ Item {
                                     }
                                 }
 
+                                // Store themes need SDDM: the hint and a way there. The
+                                // button is the SDDM row's "Make default" of the block
+                                // above (same confirmation, same checks); it is shown
+                                // only when SDDM is installed and is not the default,
+                                // and locked with the row's reason where switching would
+                                // not work (rule #13).
                                 RexonText {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 6
                                     text: page.plmStoreHint
                                     color: root.colTextSecondary
                                     font.pointSize: 11
-                                    font.italic: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                RexonButton {
+                                    id: plmSwitchButton
+                                    objectName: "plasmaLoginSwitchToSddm"
+                                    readonly property var row: plmLoginManagerSection.managers.find(
+                                                                   m => m.unit === page.plmSwitchUnit) || null
+                                    Layout.alignment: Qt.AlignHCenter
+                                    visible: row !== null && row.active !== true
+                                    enabled: row !== null && !plmLoginManagerSection.busy
+                                             && plmLoginManagerSection.st.switchable === true
+                                             && row.canSwitch === true
+                                    pal: root.pal
+                                    text: page.plmSwitchLabel
+                                    onClicked: plmLoginManagerSection.ask(row)
+                                }
+
+                                RexonText {
+                                    Layout.fillWidth: true
+                                    visible: plmSwitchButton.visible && !plmSwitchButton.enabled && text !== ""
+                                    text: plmSwitchButton.row ? (plmSwitchButton.row.reason || plmLoginManagerSection.st.note || "") : ""
+                                    color: root.colTextSecondary
+                                    font.pointSize: 10
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
                                 }
@@ -3872,9 +3914,11 @@ Item {
                                 page.isAnimatedPreview(page.detailPreview)
 
                             Image {
+                                id: detailImage
                                 anchors.fill: parent
                                 source: parent.previewAnimated ? "" : page.detailPreview
-                                fillMode: Image.PreserveAspectFit
+                                fillMode: root.keepsNativeSize(detailImage)
+                                          ? Image.Pad : Image.PreserveAspectFit
                                 asynchronous: true
                                 visible: source !== ""
                             }
@@ -4168,6 +4212,17 @@ Item {
                                 ToolTip.visible: uninstallHover.hovered
                                                  && page.detailUninstallTooltip !== ""
                                 ToolTip.delay: 400
+                            }
+
+                            // A system item has no "Delete" at all: in its place, which package it
+                            // comes with (the core's caption, `theme_removal::system_package_note`).
+                            RexonText {
+                                objectName: "detailSystemNote"
+                                visible: page.detailSystemNote !== ""
+                                height: uninstallButton.implicitHeight
+                                verticalAlignment: Text.AlignVCenter
+                                text: "📦 " + page.detailSystemNote
+                                color: root.colTextSecondary
                             }
 
                             RexonButton {
@@ -5601,11 +5656,14 @@ Item {
                                     }
 
                                     Image {
+                                        id: tileImage
                                         anchors.fill: parent
                                         source: cell.preview
                                         fillMode: previewBox.placeholder
                                                   ? Image.PreserveAspectFit
-                                                  : Image.PreserveAspectCrop
+                                                  : root.keepsNativeSize(tileImage)
+                                                    ? Image.Pad
+                                                    : Image.PreserveAspectCrop
                                         asynchronous: true
                                         cache: true
                                         // A sound theme has the "Listen:" row in this place (below): a placeholder

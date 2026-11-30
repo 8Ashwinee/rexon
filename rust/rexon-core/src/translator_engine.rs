@@ -1390,10 +1390,11 @@ fn translate_misses(
         .filter(|i| !ready_label[*i] && prose[*i] && core(*i).chars().any(char::is_alphabetic))
         .collect();
     // Informal abbreviations are written out for the engine («temp» →
-    // «temperature», [`crate::translator_glossary::expand_informal_abbreviations`]).
+    // «temperature»), and domain phrases of other sources are put the way
+    // the model reads them right ([`crate::translator_glossary::prepare_for_engine`]).
     let expanded: Vec<String> = bare
         .iter()
-        .map(|i| crate::translator_glossary::expand_informal_abbreviations(core(*i)))
+        .map(|i| crate::translator_glossary::prepare_for_engine(src, core(*i)))
         .collect();
     let asked: Vec<&str> = expanded.iter().map(String::as_str).collect();
     // ⚠️ Names (technologies — by the core's list, item and author — from the
@@ -1450,7 +1451,7 @@ fn translate_misses(
         .collect();
     let expanded: Vec<String> = hidden
         .iter()
-        .map(|m| crate::translator_glossary::expand_informal_abbreviations(&m.text))
+        .map(|m| crate::translator_glossary::prepare_for_engine(src, &m.text))
         .collect();
     let asked: Vec<&str> = expanded.iter().map(String::as_str).collect();
     let second = translate_blocks(engine, src, tgt, &asked);
@@ -1661,7 +1662,10 @@ fn take_if_clean(src: &str, tgt: &str, source: &str, translated: &str) -> Option
         if !crate::translator::mentions_survive(source, translated) {
             return None;
         }
-        return Some(lift_first_letter(source, translated));
+        // The words the model misread in this domain («the police are too
+        // small» for a French font), before the second leg sees them.
+        let fixed = crate::translator_glossary::apply_pivot_english_fixes(src, source, translated);
+        return Some(lift_first_letter(source, &fixed));
     }
     if invented_latin_word(source, translated).is_some()
         || !crate::translator::mentions_survive(source, translated)

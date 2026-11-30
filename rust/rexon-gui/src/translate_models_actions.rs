@@ -348,12 +348,49 @@ fn finish(pair: &str, result: Result<std::path::PathBuf, tm::DownloadError>) {
     broadcast(&mut h, Some(message));
 }
 
+type NetworkOnline = extern "C" fn();
+
+unsafe extern "C" {
+    // cpp/rexon_network_watch.cpp: 1 — Qt reports reachability, 0 — no backend.
+    fn rexon_network_watch(on_online: NetworkOnline) -> i32;
+}
+
+/// The system reported the network reachable (GUI thread). The core decides
+/// whether a download the person asked for waits for it; nothing else starts.
+extern "C" fn on_network_online() {
+    let Some(pair) = tm::network_back_live() else {
+        return;
+    };
+    let Ok(mut h) = hub().lock() else { return };
+    start(&mut h, &pair);
+    broadcast(&mut h, None);
+    broadcast(&mut h, Some(String::new()));
+}
+
+/// Listen for the system's «network is back» once per process (the first
+/// object is created in the GUI thread, where Qt delivers the reports).
+fn watch_network() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: a plain C function of our shim, called in the GUI thread;
+        // the callback is a `'static` function.
+        let listening = unsafe { rexon_network_watch(on_network_online) } == 1;
+        if !listening {
+            rexon_core::log_info!(
+                "translate",
+                "no network reachability reports from Qt here; an offline download waits for «Try again»"
+            );
+        }
+    });
+}
+
 impl cxx_qt::Initialize for qobject::TranslateModelActions {
     fn initialize(self: Pin<&mut Self>) {
         let me = self.qt_thread();
         if let Ok(mut h) = hub().lock() {
             h.listeners.push(me);
         }
+        watch_network();
     }
 }
 

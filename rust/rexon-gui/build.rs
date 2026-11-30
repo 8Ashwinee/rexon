@@ -476,6 +476,10 @@ fn main() {
             // QDBusVirtualObject subclass, and cxx-qt-lib has no QtDBus. The decisions
             // are in the core (rexon_core::screensaver_bridge).
             "cpp/rexon_screensaver_bridge.cpp",
+            // «The network is back» for an offline model download: Qt's
+            // QNetworkInformation is a type with signals, cxx-qt-lib has no
+            // QtNetwork. The decision is in the core (translator_models).
+            "cpp/rexon_network_watch.cpp",
             // Dialogs of the "Extensions" tab: choosing a .rxn and a yes/no question.
             // There are no widget QFileDialog/QMessageBox in the QML process, and the
             // QML types are asynchronous — the analysis of the decision is in the

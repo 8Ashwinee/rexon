@@ -1014,6 +1014,20 @@ const PHRASES: &[(&str, &str)] = &[
         "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
         "it does not work on my Ubuntu 24.04, the clock does not appear.",
     ),
+    // The domain fixes (29.11.2026): the source as the glossary hands it
+    // to leg 1, and an English answer leg 2 must get fixed.
+    (
+        "Este widget mostra a hora e o clima na área de trabalho.",
+        "this widget shows the time and weather on the desktop.",
+    ),
+    (
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+        "the source is very small and the transparent background is unreadable.",
+    ),
+    (
+        "Je n'ai pas le temps de tout configurer, merci beaucoup.",
+        "I don't have time to set everything up, thank you very much.",
+    ),
 ];
 
 impl PivotEngine {
@@ -1124,6 +1138,51 @@ fn a_comment_without_a_direct_model_goes_through_english() {
         out.text,
         "Перевод: Thank you very much, the theme was beautiful!"
     );
+}
+
+/// ⭐ The domain fixes sit on the right leg: the source phrase before leg 1
+/// («o tempo» next to «hora» is the weather), the misread English word
+/// before leg 2 («source» for a Portuguese «fonte» of a small text is a
+/// font), and the English abbreviations stay out of other languages («le
+/// temps» is not «temps» = temperatures).
+#[test]
+fn domain_fixes_reach_each_leg() {
+    let home = TempHome::new("pivot-domain");
+    let engine = PivotEngine::with(&[("pt", "en"), ("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let texts = [
+        "Este widget mostra a hora e o tempo na área de trabalho.",
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+        "Je n'ai pas le temps de tout configurer, merci beaucoup.",
+    ];
+    let done = te::translate_live_batch(&texts, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    let pt = engine.seen_on("pt", "en");
+    assert!(
+        pt.contains(&"Este widget mostra a hora e o clima na área de trabalho.".to_string()),
+        "{pt:?}"
+    );
+    let fr = engine.seen_on("fr", "en");
+    assert_eq!(
+        fr,
+        vec![texts[2].to_string()],
+        "French goes to leg 1 untouched"
+    );
+    let en = engine.seen_on("en", "ru");
+    assert!(
+        en.contains(
+            &"The font is very small and the transparent background is unreadable.".to_string()
+        ),
+        "{en:?}"
+    );
+    assert!(
+        en.contains(&"This widget shows the time and weather on the desktop.".to_string()),
+        "{en:?}"
+    );
+    // The fixed source is what the engine was asked; the text on screen
+    // and the cache key still come from what the author wrote.
+    let again = te::translate_live_batch(&texts, "ru_RU.UTF-8", &engine, &mut cache);
+    assert_eq!(again, done);
 }
 
 /// A direct model wins over the two legs.
@@ -1363,6 +1422,188 @@ fn live_ukrainian_through_english() {
     }
     assert!(done.iter().all(|d| d.was_translated), "{done:?}");
     assert!(done[1].text.contains("Ubuntu 24.04"), "{}", done[1].text);
+}
+
+/// Typical review and description phrases of widgets, themes and wallpapers
+/// in the first-wave languages (clock, weather, temperature, CPU/RAM, dark
+/// theme, desktop, thanks, «doesn't work», font, transparent, icons,
+/// wallpaper, panel) — the corpus the domain fixes of
+/// `translator_glossary` were collected on (29.11.2026).
+const REVIEW_CORPUS: &[(&str, &str)] = &[
+    (
+        "pt",
+        "Este widget mostra a hora e o tempo na área de trabalho.",
+    ),
+    ("pt", "Mostra a hora, a data e o tempo da sua cidade."),
+    ("pt", "Ótimo tema escuro, obrigado ao autor!"),
+    ("pt", "Não funciona, o relógio não aparece no painel."),
+    (
+        "pt",
+        "A temperatura e o uso de CPU e RAM aparecem no canto da tela.",
+    ),
+    (
+        "pt",
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+    ),
+    (
+        "pt",
+        "Lindo papel de parede e ícones combinando com a barra de tarefas.",
+    ),
+    (
+        "pt",
+        "Não tenho tempo para configurar tudo, mas ficou lindo.",
+    ),
+    ("pt", "O tempo de carregamento do tema é muito longo."),
+    (
+        "es",
+        "Este widget muestra la hora y el tiempo en el escritorio.",
+    ),
+    ("es", "Muestra la hora, la fecha y el tiempo de tu ciudad."),
+    ("es", "Excelente tema oscuro, gracias al autor!"),
+    ("es", "No funciona, el reloj no aparece en el panel."),
+    (
+        "es",
+        "La temperatura y el uso de CPU y RAM aparecen en la esquina de la pantalla.",
+    ),
+    (
+        "es",
+        "La fuente es muy pequeña y el fondo transparente es ilegible.",
+    ),
+    (
+        "es",
+        "Precioso fondo de pantalla e iconos a juego con la barra de tareas.",
+    ),
+    (
+        "es",
+        "No tengo tiempo para configurarlo todo, pero quedó precioso.",
+    ),
+    ("fr", "Ce widget affiche l'heure et la météo sur le bureau."),
+    (
+        "fr",
+        "Affiche l'heure et le temps qu'il fait dans votre ville.",
+    ),
+    ("fr", "Super thème sombre, merci à l'auteur !"),
+    (
+        "fr",
+        "Ça ne marche pas, l'horloge n'apparaît pas dans le panneau.",
+    ),
+    (
+        "fr",
+        "La température et l'utilisation du CPU et de la RAM s'affichent dans le coin de l'écran.",
+    ),
+    (
+        "fr",
+        "La police est trop petite et le fond transparent est illisible.",
+    ),
+    (
+        "fr",
+        "Très beau fond d'écran et icônes assorties à la barre des tâches.",
+    ),
+    ("fr", "Je n'ai pas le temps de tout configurer."),
+    (
+        "de",
+        "Dieses Widget zeigt Uhrzeit und Wetter auf dem Desktop.",
+    ),
+    ("de", "Tolles dunkles Theme, danke an den Autor!"),
+    (
+        "de",
+        "Funktioniert nicht, die Uhr erscheint nicht in der Leiste.",
+    ),
+    (
+        "de",
+        "Temperatur und CPU- und RAM-Auslastung werden in der Ecke angezeigt.",
+    ),
+    (
+        "de",
+        "Die Schrift ist zu klein und der transparente Hintergrund ist unlesbar.",
+    ),
+    (
+        "de",
+        "Schönes Hintergrundbild und passende Symbole für die Taskleiste.",
+    ),
+    ("de", "Die Arbeitsfläche sieht jetzt viel besser aus."),
+    ("it", "Questo widget mostra l'ora e il tempo sul desktop."),
+    ("it", "Mostra l'ora, la data e il meteo della tua città."),
+    ("it", "Ottimo tema scuro, grazie all'autore!"),
+    ("it", "Non funziona, l'orologio non appare nel pannello."),
+    (
+        "it",
+        "La temperatura e l'uso di CPU e RAM appaiono nell'angolo dello schermo.",
+    ),
+    (
+        "it",
+        "Il carattere è troppo piccolo e lo sfondo trasparente è illeggibile.",
+    ),
+    (
+        "it",
+        "Bellissimo sfondo e icone abbinate alla barra delle applicazioni.",
+    ),
+    ("it", "Non ho tempo per configurare tutto."),
+    ("pl", "Ten widżet pokazuje godzinę i pogodę na pulpicie."),
+    ("pl", "Świetny ciemny motyw, dziękuję autorowi!"),
+    ("pl", "Nie działa, zegar nie pojawia się na panelu."),
+    (
+        "pl",
+        "Temperatura i użycie CPU oraz RAM pokazują się w rogu ekranu.",
+    ),
+    (
+        "pl",
+        "Czcionka jest za mała, a przezroczyste tło jest nieczytelne.",
+    ),
+    ("pl", "Piękna tapeta i ikony pasujące do paska zadań."),
+    ("pl", "Nie mam czasu, żeby wszystko skonfigurować."),
+    ("uk", "Цей віджет показує час і погоду на робочому столі."),
+    ("uk", "Чудова темна тема, дякую автору!"),
+    ("uk", "Не працює, годинник не з'являється на панелі."),
+    (
+        "uk",
+        "Температура та завантаження CPU і RAM показуються в куті екрана.",
+    ),
+    ("uk", "Шрифт занадто дрібний, а прозорий фон нечитабельний."),
+    ("uk", "Гарні шпалери та значки під панель завдань."),
+    ("uk", "Тема дуже гарна, але іконки не міняються."),
+];
+
+/// The review corpus through the live X→en→ru chain: «before» — the two
+/// bare legs (the engine alone), «after» — the whole glue with the domain
+/// fixes. Run like [`live_pivot_through_english`], with all first-wave
+/// X→en models in the throwaway XDG_DATA_HOME:
+///
+/// ```sh
+/// … live_review_corpus -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "needs downloaded Firefox X→en models for pt/es/fr/de/it/pl/uk and en→ru (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_review_corpus() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    let engine = te::LiveEngine::new();
+    let home = TempHome::new("live-corpus");
+    let mut cache = LiveCache::open(&home.0);
+    let mut untranslated = Vec::new();
+    // `REXON_REVIEW_CORPUS=<file>` — other phrases, one `lang<TAB>text` per line.
+    let extra = std::env::var("REXON_REVIEW_CORPUS")
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok());
+    let corpus: Vec<(&str, &str)> = match &extra {
+        Some(text) => text.lines().filter_map(|l| l.split_once('\t')).collect(),
+        None => REVIEW_CORPUS.to_vec(),
+    };
+    for (lang, text) in &corpus {
+        assert!(engine.available(lang, "en"), "no {lang}→en model");
+        let mid = engine.translate_block(lang, "en", &[text]).remove(0);
+        let raw = engine.translate_block("en", "ru", &[&mid]).remove(0);
+        let done = te::translate_live_batch(&[text], "ru_RU.UTF-8", &engine, &mut cache).remove(0);
+        println!(
+            "[{lang}] {text}\n  leg 1: {mid}\n  before: {raw}\n  after:  {}",
+            done.text
+        );
+        if !done.was_translated {
+            untranslated.push(*text);
+        }
+    }
+    println!("untranslated by the glue: {untranslated:#?}");
 }
 
 /// The stand model directory is in the home directory of whoever runs the check.

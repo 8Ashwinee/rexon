@@ -81,7 +81,7 @@ rust/rexon-core/src/kdecoration.rs 7
 rust/rexon-core/src/keyboard_layout.rs 1
 rust/rexon-core/src/link_policy.rs 2
 rust/rexon-core/src/local_install.rs 37
-rust/rexon-core/src/local_preview.rs 57
+rust/rexon-core/src/local_preview.rs 56
 rust/rexon-core/src/local_preview/metacity.rs 25
 rust/rexon-core/src/manifest_v4.rs 1
 rust/rexon-core/src/mate_panel.rs 16

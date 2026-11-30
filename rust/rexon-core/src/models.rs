@@ -86,6 +86,15 @@ pub struct ThemeItem {
     /// threads it travels as a separate `previewBig` key, like `sourceName`.
     #[serde(skip)]
     pub preview_big: String,
+
+    /// What is wrong with `preview_local` of a theme on disk: smaller than the
+    /// tile or the same picture as another theme's
+    /// ([`crate::local_preview::mark_flawed_previews`]). The window then takes a
+    /// real picture of the theme and, until it has one, shows the own picture
+    /// at its own size. Not written to files; between the tab's threads it
+    /// travels as a separate `previewFlaw` key.
+    #[serde(skip)]
+    pub preview_flaw: crate::local_preview::PreviewFlaw,
 }
 
 impl ThemeItem {

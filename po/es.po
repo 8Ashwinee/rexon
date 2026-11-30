@@ -2500,8 +2500,11 @@ msgid "Open Login Screen Settings"
 msgstr "Abrir los ajustes de la pantalla de inicio de sesión"
 
 #: rust/rexon-core/src/appearance_page.rs
-msgid ""
-"Looking for login screen themes from the store? They only work with SDDM."
+msgid "Login screen themes from the store only work with SDDM."
+msgstr ""
+
+#: rust/rexon-core/src/appearance_page.rs
+msgid "Switch to SDDM…"
 msgstr ""
 "¿Quieres temas de la tienda para la pantalla de inicio de sesión? Solo "
 "funcionan con SDDM."

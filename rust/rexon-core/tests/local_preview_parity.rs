@@ -98,63 +98,181 @@ fn scheme_colors_parse_real_installed() {
     assert!(six >= 20, "мало схем с полным набором из 6 цветов: {six}");
 }
 
-/// Small theme thumbnails (B00merang: 120×35 and 100×32) are not stretched over
-/// the tile: the frame is assembled from them, each one fitted and no larger than twice its
-/// size.
+/// A PNG with only the IHDR header — `image_size` reads nothing else; `tail`
+/// makes files of equal size differ in contents.
+fn fake_png(root: &std::path::Path, rel: &str, w: u32, h: u32, tail: u8) -> String {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    b.extend(w.to_be_bytes());
+    b.extend(h.to_be_bytes());
+    b.extend([8, 6, 0, 0, tail]);
+    std::fs::write(&p, b).unwrap();
+    p.to_string_lossy().into_owned()
+}
+
+/// mate-themes: a 64×36 `cinnamon/thumbnail.png` (Menta, Submarine) is small;
+/// Materia: one 847×388 picture for every variant is shared; two themes with
+/// their own pictures of the same size are not shared; one theme in two
+/// sections (the same path twice) is not shared either.
 #[test]
-fn small_theme_thumbnails_are_composed_not_stretched() {
-    use rexon_core::local_preview as lp;
-    let root = std::env::temp_dir().join(format!("rexon-thumbs-{}", std::process::id()));
-    let png = |rel: &str, w: u32, h: u32| {
-        let p = root.join(rel);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        // A PNG header with IHDR — image_size reads only that.
-        let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-        b.extend(w.to_be_bytes());
-        b.extend(h.to_be_bytes());
-        b.extend([8, 6, 0, 0, 0]);
-        std::fs::write(&p, b).unwrap();
-        p.to_string_lossy().into_owned()
-    };
-    let gtk = png("gtk-3.0/thumbnail.png", 120, 35);
-    let frame = png("metacity-1/thumbnail.png", 100, 32);
-    assert!(lp::is_small_thumbnail(&gtk) && lp::is_small_thumbnail(&frame));
-    let big = png("big/thumbnail.png", 600, 340);
-    assert!(!lp::is_small_thumbnail(&big));
-    let mut items = vec![rexon_core::models::ThemeItem {
-        id: "local:gtk:XP".into(),
-        preview_local: gtk.clone(),
+fn small_and_shared_own_pictures_are_flawed() {
+    use rexon_core::local_preview::{self as lp, PreviewFlaw};
+    use rexon_core::models::ThemeItem;
+    let root = std::env::temp_dir().join(format!("rexon-flaws-{}", std::process::id()));
+    let menta = fake_png(&root, "Menta/cinnamon/thumbnail.png", 64, 36, 0);
+    let materia = fake_png(&root, "Materia/cinnamon/thumbnail.png", 847, 388, 1);
+    let materia_dark = fake_png(&root, "Materia-dark/cinnamon/thumbnail.png", 847, 388, 1);
+    let own_a = fake_png(&root, "A/cinnamon/thumbnail.png", 847, 388, 2);
+    let own_b = fake_png(&root, "B/cinnamon/thumbnail.png", 847, 388, 3);
+    let item = |id: &str, pic: &str| ThemeItem {
+        id: id.into(),
+        preview_local: pic.into(),
         ..Default::default()
-    }];
-    lp::drop_small_thumbnails(&mut items);
-    assert!(items[0].preview_local.is_empty());
-    let path = root.to_string_lossy().into_owned();
-    let pic = lp::card_picture(
-        &lp::SampleInput {
-            kind: "gtk",
-            install_path: &path,
-            icon_themes: &[],
-        },
-        "🎨",
+    };
+    let mut items = vec![
+        item("local:cinnamontheme:Menta", &menta),
+        item("local:cinnamontheme:Materia", &materia),
+        item("local:cinnamontheme:Materia-dark", &materia_dark),
+        item("local:cinnamontheme:A", &own_a),
+        item("local:gtk:A", &own_a),
+        item("local:cinnamontheme:B", &own_b),
+        // A store tile is not looked at.
+        item("12345", &menta),
+    ];
+    lp::mark_flawed_previews(&mut items);
+    let flaws: Vec<PreviewFlaw> = items.iter().map(|it| it.preview_flaw).collect();
+    assert_eq!(
+        flaws,
+        vec![
+            PreviewFlaw::Small,
+            PreviewFlaw::Shared,
+            PreviewFlaw::Shared,
+            PreviewFlaw::None,
+            PreviewFlaw::None,
+            PreviewFlaw::None,
+            PreviewFlaw::None,
+        ]
     );
-    assert_eq!(pic.source, lp::PreviewSource::Sample);
-    let images: Vec<_> = pic
-        .ops
-        .iter()
-        .filter_map(|op| match op {
-            lp::DrawOp::Image { rect, path, cover } => Some((*rect, path.clone(), *cover)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(images.len(), 2, "рамка и элементы");
-    assert_eq!(images[0].1, frame, "рамка окна сверху");
-    for ((x, y, w, h), _, cover) in &images {
-        assert!(!cover, "вписать, а не обрезать");
-        assert!(
-            *w <= 240.0 + 0.5 && *h <= 70.0 + 0.5,
-            "не крупнее двух размеров: {w}×{h}"
-        );
-        assert!(*x >= 0.0 && *y >= 0.0 && x + w <= 300.0 && y + h <= 170.0);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The threshold is the tile itself (300×170): a picture smaller in either
+/// direction is stretched even there. Small wins over shared.
+#[test]
+fn small_picture_threshold_is_the_tile() {
+    use rexon_core::local_preview::{self as lp, PreviewFlaw};
+    assert!(lp::is_small_picture(64.0, 36.0));
+    assert!(lp::is_small_picture(299.0, 400.0));
+    assert!(lp::is_small_picture(600.0, 169.0));
+    assert!(!lp::is_small_picture(300.0, 170.0));
+    assert!(!lp::is_small_picture(847.0, 388.0));
+    assert_eq!(
+        lp::preview_flaw(Some((64.0, 36.0)), true),
+        PreviewFlaw::Small
+    );
+    assert_eq!(
+        lp::preview_flaw(Some((847.0, 388.0)), true),
+        PreviewFlaw::Shared
+    );
+    assert_eq!(
+        lp::preview_flaw(Some((847.0, 388.0)), false),
+        PreviewFlaw::None
+    );
+    assert_eq!(lp::preview_flaw(None, false), PreviewFlaw::None);
+    for f in [PreviewFlaw::None, PreviewFlaw::Small, PreviewFlaw::Shared] {
+        assert_eq!(PreviewFlaw::from_key(f.key()), f);
     }
+}
+
+/// What replaces a flawed own picture: a snapshot where the helper can take
+/// one (and only a taken one), a sample from the theme's files elsewhere (never
+/// the kind's placeholder), and nothing for kinds without either.
+#[test]
+fn flawed_picture_replacement_by_kind() {
+    use rexon_core::local_preview::{self as lp, PreviewFlaw, PreviewSource, Replacement};
+    for k in [
+        "gtk",
+        "kvantum",
+        "widgetstyle",
+        "aurorae",
+        "cinnamontheme",
+        "gnomeshell",
+    ] {
+        assert_eq!(lp::replacement_for(k), Replacement::Shot, "{k}");
+        assert!(lp::drawn_replaces_own(k, true, PreviewSource::Sample));
+        assert!(
+            !lp::drawn_replaces_own(k, false, PreviewSource::Sample),
+            "{k}: a picture in the theme's colours is no better than its own"
+        );
+    }
+    for k in [
+        "marco", "xfwm4", "icons", "cursor", "plasma", "openbox", "colors",
+    ] {
+        assert_eq!(lp::replacement_for(k), Replacement::Sample, "{k}");
+        assert!(lp::drawn_replaces_own(k, false, PreviewSource::Sample));
+        assert!(!lp::drawn_replaces_own(
+            k,
+            false,
+            PreviewSource::Placeholder
+        ));
+    }
+    for k in ["sddm", "plymouth"] {
+        assert_eq!(lp::replacement_for(k), Replacement::Sample, "{k}");
+    }
+    // A package icon is no better than a small screenshot of an applet.
+    for k in [
+        "splash",
+        "cinnamonapplets",
+        "gnomeext",
+        "nemoactions",
+        "kwinscripts",
+    ] {
+        assert_eq!(lp::replacement_for(k), Replacement::Keep, "{k}");
+    }
+    // Every sample kind has its sample.
+    for k in lp::SAMPLE_REPLACES_KINDS {
+        assert!(lp::PREVIEW_RULES.iter().any(|r| r.kind == *k), "{k}");
+    }
+    assert!(!lp::wants_replacement(PreviewFlaw::Small, "splash"));
+    assert!(!lp::wants_replacement(PreviewFlaw::None, "gtk"));
+    assert!(lp::wants_replacement(PreviewFlaw::Shared, "cinnamontheme"));
+}
+
+/// Until the replacement is ready a small own picture stands at its own size
+/// in the tile (300×170), the details (600×340) and the full-screen view; a
+/// picture that is not small, or does not fit, is fitted as before.
+#[test]
+fn small_pictures_keep_their_native_size() {
+    use rexon_core::local_preview as lp;
+    assert!(lp::keeps_native_size((64.0, 36.0), (300.0, 170.0)));
+    assert!(lp::keeps_native_size((64.0, 36.0), (600.0, 340.0)));
+    assert!(lp::keeps_native_size((64.0, 36.0), (1920.0, 1080.0)));
+    assert!(!lp::keeps_native_size((847.0, 388.0), (600.0, 340.0)));
+    assert!(!lp::keeps_native_size((300.0, 170.0), (600.0, 340.0)));
+    // Small in height but wider than the box — fitting is the only option.
+    assert!(!lp::keeps_native_size((400.0, 100.0), (300.0, 170.0)));
+    assert!(!lp::keeps_native_size((0.0, 0.0), (300.0, 170.0)));
+}
+
+/// A whole-theme window of one directory needs its GTK 3 part; the borders
+/// come from its `metacity-1` part when there is one.
+#[test]
+fn whole_theme_of_one_directory() {
+    use rexon_core::local_preview as lp;
+    let root = std::env::temp_dir().join(format!("rexon-whole-dir-{}", std::process::id()));
+    let dir = root.join("Menta");
+    std::fs::create_dir_all(dir.join("cinnamon")).unwrap();
+    let path = dir.to_string_lossy().into_owned();
+    assert!(lp::whole_theme_of_dir("Menta", &path).is_none());
+    std::fs::create_dir_all(dir.join("gtk-3.0")).unwrap();
+    std::fs::write(dir.join("gtk-3.0/gtk.css"), "").unwrap();
+    let w = lp::whole_theme_of_dir("Menta", &path).unwrap();
+    assert_eq!(w.gtk_dir.as_deref(), Some(path.as_str()));
+    assert_eq!(w.borders_dir, None);
+    std::fs::create_dir_all(dir.join("metacity-1")).unwrap();
+    let w = lp::whole_theme_of_dir("Menta", &path).unwrap();
+    assert_eq!(w.borders_dir.as_deref(), Some(path.as_str()));
+    assert_eq!(w.name, "Menta");
     let _ = std::fs::remove_dir_all(&root);
 }

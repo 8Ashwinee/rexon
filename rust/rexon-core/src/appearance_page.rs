@@ -2165,8 +2165,9 @@ impl CatalogView {
         }
     }
 
-    /// The condition label under the section heading: for the login screen and
-    /// the boot splash, that they are shared by all desktops
+    /// The condition label under the section heading: what the section is for
+    /// where its name says too little (`categories::section_purpose`), for the
+    /// login screen and the boot splash, that they are shared by all desktops
     /// (`categories::system_section_note`), for the rest the matrix condition.
     fn caveat(&self) -> Option<String> {
         let key = self.category.key.as_str();
@@ -2179,6 +2180,7 @@ impl CatalogView {
             )
         });
         let parts: Vec<String> = [
+            categories::section_purpose(key),
             categories::system_section_note(key, &self.login_manager),
             categories::category_condition_on(key, &self.de, self.qt_desktop_installed),
             conky.flatten(),
@@ -2432,6 +2434,10 @@ pub fn login_settings_commands(have: &dyn Fn(&str) -> bool) -> Vec<Vec<String>> 
         .collect()
 }
 
+/// The login screen that store themes are for: the unit the "Switch to
+/// SDDM…" button of the Plasma Login Manager panel makes the default.
+pub const PLASMA_LOGIN_THEMES_UNIT: &str = "sddm";
+
 /// Labels of the login screen panel under Plasma Login Manager.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlasmaLoginPanel {
@@ -2443,6 +2449,11 @@ pub struct PlasmaLoginPanel {
     pub open_label: String,
     /// A hint for those who came for themes from the store.
     pub store_hint: String,
+    /// The button under the hint: make [`PLASMA_LOGIN_THEMES_UNIT`] the
+    /// default login screen. It runs the same "Make default" of the
+    /// "Login manager" block (same confirmation, same checks); shown only
+    /// when that login screen is installed and is not the default.
+    pub switch_label: String,
     /// The status line if opening the settings did not work.
     pub open_failed: String,
 }
@@ -2467,7 +2478,8 @@ pub fn plasma_login_panel(can_open: bool) -> PlasmaLoginPanel {
         title: tr("The login screen is drawn by Plasma Login Manager"),
         body,
         open_label: tr("Open Login Screen Settings"),
-        store_hint: tr("Looking for login screen themes from the store? They only work with SDDM."),
+        store_hint: tr("Login screen themes from the store only work with SDDM."),
+        switch_label: tr("Switch to SDDM…"),
         open_failed: format!(
             "{} {where_to_go}",
             tr("Couldn't open the login screen settings.")

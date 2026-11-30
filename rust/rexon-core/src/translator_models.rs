@@ -29,7 +29,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::i18n::{tr, trf};
+use crate::i18n::{tr, trc, trf};
 use crate::net::{CancelToken, NetError, NetIo};
 use crate::translator_engine::{model_files_in, model_pair};
 
@@ -744,18 +744,32 @@ pub struct FailureMemory {
     /// Pairs whose download failed or was cancelled: offered, never started
     /// by themselves again.
     pub failed: Vec<String>,
+    /// The download the person asked for (a press, or their «without asking»
+    /// setting) that failed only because the network was down. It is resumed
+    /// ONCE when the system reports the network back ([`Self::network_back`]);
+    /// nothing polls for it.
+    pub pending: Option<String>,
 }
 
 impl FailureMemory {
     /// Remember the outcome of a download of `pair`.
     pub fn note(&mut self, pair: &str, result: &Result<PathBuf, DownloadError>) {
+        let offline = matches!(
+            result,
+            Err(DownloadError::Network(NetError::Transport { .. }))
+        );
+        if self.pending.as_deref() == Some(pair) || offline {
+            // Only an unreachable network keeps the request for later: a
+            // cancel, a bad file or a server error is the person's to retry.
+            self.pending = offline.then(|| pair.to_string());
+        }
         match result {
             Ok(_) => {
                 self.offline = false;
                 self.failed.retain(|p| p != pair);
             }
-            Err(e) => {
-                if matches!(e, DownloadError::Network(NetError::Transport { .. })) {
+            Err(_) => {
+                if offline {
                     self.offline = true;
                 }
                 if !self.failed.iter().any(|p| p == pair) {
@@ -763,6 +777,20 @@ impl FailureMemory {
                 }
             }
         }
+    }
+
+    /// The system reported the network reachable again. Clears the «no
+    /// network» mark and hands out the download to resume, if the person had
+    /// asked for one that failed offline — once: a second report (or a report
+    /// while nothing was waiting) gives `None`.
+    pub fn network_back(&mut self) -> Option<String> {
+        if !self.offline {
+            return None;
+        }
+        self.offline = false;
+        let pair = self.pending.take()?;
+        self.failed.retain(|p| *p != pair);
+        Some(pair)
     }
 
     /// The person pressed a download button: start afresh.
@@ -776,6 +804,19 @@ static MEMORY: OnceLock<std::sync::Mutex<FailureMemory>> = OnceLock::new();
 /// The memory of this process ([`FailureMemory`]).
 pub fn live_memory() -> &'static std::sync::Mutex<FailureMemory> {
     MEMORY.get_or_init(|| std::sync::Mutex::new(FailureMemory::default()))
+}
+
+/// [`FailureMemory::network_back`] on this process's memory, with the log
+/// line. `Some(pair)` — start that download now.
+pub fn network_back_live() -> Option<String> {
+    let pair = live_memory().lock().ok()?.network_back();
+    if let Some(pair) = &pair {
+        crate::log_info!(
+            "translate",
+            "network is back, resuming the download the person asked for: {pair}"
+        );
+    }
+    pair
 }
 
 /// What to do about an untranslated text whose model is missing.
@@ -881,6 +922,30 @@ pub fn language_name(lang: &str) -> String {
     }
 }
 
+/// The language name as the second half of «English → Russian». A context of
+/// its own: many languages write a name there differently than at the start
+/// of a line (Russian lowercases it).
+pub fn target_language_name(lang: &str) -> String {
+    match lang {
+        "en" => trc("translation target language", "English"),
+        "ru" => trc("translation target language", "Russian"),
+        "uk" => trc("translation target language", "Ukrainian"),
+        "de" => trc("translation target language", "German"),
+        "fr" => trc("translation target language", "French"),
+        "es" => trc("translation target language", "Spanish"),
+        other => language_name(other),
+    }
+}
+
+/// «Portuguese → Russian»: what a model gives the person, not its file pair.
+pub fn pair_label(src: &str, tgt: &str) -> String {
+    let (from, to) = (language_name(src), target_language_name(tgt));
+    // TRANSLATORS: a translation direction, %1 the source language
+    // ("Portuguese"), %2 the target one ("Russian"). The arrows ← → point the
+    // way they should in your language: in right-to-left languages swap them.
+    trf("%1 → %2", &[&from, &to])
+}
+
 /// «Translate from Portuguese?» — a whole phrase per language: the language
 /// name changes its form after «from» in many languages, and a substituted
 /// name could not.
@@ -915,9 +980,9 @@ pub const UI_TEXTS: &[(&str, &str)] = &[
     ("download", crate::i18n::n_("Download")),
     ("cancel", crate::i18n::n_("Cancel")),
     ("retry", crate::i18n::n_("Try again")),
-    // TRANSLATORS: %1 is a percentage of the translation model download.
     (
         "progress",
+        // TRANSLATORS: %1 is a percentage of the translation model download.
         crate::i18n::n_("Downloading the translation model… %1%"),
     ),
     (
@@ -935,28 +1000,28 @@ pub const UI_TEXTS: &[(&str, &str)] = &[
     ("outdated", crate::i18n::n_("a newer version is available")),
     ("update", crate::i18n::n_("Update")),
     ("remove", crate::i18n::n_("Delete")),
-    // TRANSLATORS: %1 is a language name ("Portuguese").
     (
         "removeConfirm",
+        // TRANSLATORS: %1 is a language name ("Portuguese").
         crate::i18n::n_(
             "Delete the %1 translation model? Text in this language will stay untranslated \
             until you download it again.",
         ),
     ),
     ("removeYes", crate::i18n::n_("Yes, delete")),
-    // TRANSLATORS: %1 is a language name ("Portuguese").
     (
         "removed",
+        // TRANSLATORS: %1 is a language name ("Portuguese").
         crate::i18n::n_("The %1 translation model was deleted"),
     ),
-    // TRANSLATORS: %1 is a language name ("Portuguese").
     (
         "installed",
+        // TRANSLATORS: %1 is a language name ("Portuguese").
         crate::i18n::n_("The %1 translation model is ready"),
     ),
-    // TRANSLATORS: %1 is the system's error text.
     (
         "removeFailed",
+        // TRANSLATORS: %1 is the system's error text.
         crate::i18n::n_("Couldn't delete the translation model: %1"),
     ),
     ("busy", crate::i18n::n_("Wait until the download finishes")),
@@ -975,7 +1040,13 @@ pub fn ui_texts() -> serde_json::Map<String, serde_json::Value> {
 pub struct ModelRow {
     pub pair: String,
     pub src: String,
+    /// The source language («Portuguese»): for «Delete …?» and screen readers.
     pub name: String,
+    /// The row headline: the direction the person gets («Portuguese →
+    /// Russian»). A downloaded X→en model serves X→(interface language)
+    /// through the English one, so it names the interface language when that
+    /// second leg is installed; otherwise it says what it really does (→ English).
+    pub label: String,
     #[serde(rename = "sizeMb")]
     pub size_mb: u64,
     /// Matches the current manifest; `false` offers «Update» (only for a pair
@@ -992,12 +1063,29 @@ pub fn model_rows(
     installed: &[InstalledModel],
     builtin: Option<(&str, &str, u64)>,
 ) -> Vec<ModelRow> {
+    let pivot = crate::translator_engine::PIVOT_LANG;
+    // Where an X→en model leads: on to the target of an installed en→Y model
+    // (the built-in one first), else English itself.
+    let reach = builtin
+        .filter(|(src, _, _)| *src == pivot)
+        .map(|(_, tgt, _)| tgt.to_string())
+        .or_else(|| {
+            installed
+                .iter()
+                .find(|m| m.src == pivot)
+                .map(|m| m.tgt.clone())
+        });
+    let label_for = |src: &str, tgt: &str| match &reach {
+        Some(far) if tgt == pivot && src != pivot => pair_label(src, far),
+        _ => pair_label(src, tgt),
+    };
     let mut rows = Vec::new();
     if let Some((src, tgt, bytes)) = builtin {
         rows.push(ModelRow {
             pair: model_pair(src, tgt),
             src: src.to_string(),
             name: language_name(src),
+            label: label_for(src, tgt),
             size_mb: megabytes(bytes),
             current: true,
             updatable: false,
@@ -1012,6 +1100,7 @@ pub fn model_rows(
             pair: m.pair.clone(),
             src: m.src.clone(),
             name: language_name(&m.src),
+            label: label_for(&m.src, &m.tgt),
             size_mb: megabytes(m.bytes),
             current: m.current,
             updatable: !m.current && find_pair(&m.pair).is_some(),

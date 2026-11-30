@@ -2461,9 +2461,12 @@ msgid "Open Login Screen Settings"
 msgstr "Відкрити налаштування екрана входу"
 
 #: rust/rexon-core/src/appearance_page.rs
-msgid ""
-"Looking for login screen themes from the store? They only work with SDDM."
-msgstr "Бажаєте теми екрана входу з крамниці? Вони працюють лише з SDDM."
+msgid "Login screen themes from the store only work with SDDM."
+msgstr "Теми екрана входу з крамниці працюють лише з SDDM."
+
+#: rust/rexon-core/src/appearance_page.rs
+msgid "Switch to SDDM…"
+msgstr "Перемкнутися на SDDM…"
 
 #: rust/rexon-core/src/appearance_page.rs
 msgid "Couldn't open the login screen settings."

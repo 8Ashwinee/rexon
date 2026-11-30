@@ -517,6 +517,15 @@ pub fn drop_theme_link(home: &str, removed: &str) -> bool {
         && std::fs::remove_file(join(&legacy_themes_dir(home), name)).is_ok()
 }
 
+/// A hidden entry (`.name`): a backup someone set aside
+/// (`.rexon-wallpaper@rexon.app.bak-…`), editor or VCS leftovers. No desktop
+/// environment loads a theme or an add-on from such a folder, yet its metadata
+/// carries the same title — the section showed a second card of the same
+/// extension (Cinnamon, 29.11.2026).
+fn hidden_entry(name: &str) -> bool {
+    name.starts_with('.')
+}
+
 /// Names of objects of a type in a directory: for "files" — files with the
 /// right suffix (the full name, as the environment knows it), otherwise [`list_entries`].
 pub fn entries_of(fs: &FsSnapshot, directory: &str, t: &ScanType) -> Vec<String> {
@@ -528,7 +537,7 @@ pub fn entries_of(fs: &FsSnapshot, directory: &str, t: &ScanType) -> Vec<String>
     }
     fs.scandir(directory)
         .iter()
-        .filter(|n| n.ends_with(t.probe) && fs.is_file(&join(directory, n)))
+        .filter(|n| !hidden_entry(n) && n.ends_with(t.probe) && fs.is_file(&join(directory, n)))
         .cloned()
         .collect()
 }
@@ -620,7 +629,7 @@ pub fn list_entries(fs: &FsSnapshot, directory: &str, entry: &str) -> Vec<String
     if directory.is_empty() || !fs.is_dir(directory) {
         return out;
     }
-    for name in fs.scandir(directory) {
+    for name in fs.scandir(directory).iter().filter(|n| !hidden_entry(n)) {
         let full = join(directory, name);
         if entry == "colors" {
             if fs.is_file(&full) {
@@ -728,6 +737,96 @@ fn name_from_ini(text: &str, keys: &[String]) -> Option<String> {
         }
     }
     None
+}
+
+/// The file suffix of a Nemo action (the matrix row `nemo-action`).
+pub const NEMO_ACTION_EXT: &str = ".nemo_action";
+
+/// What a `.nemo_action` file says about itself, cleaned up for a tile.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NemoActionInfo {
+    /// `Name[<lang>]` / `Name` without mnemonics, `%` tokens and the trailing "…".
+    pub name: String,
+    /// `Comment[<lang>]` / `Comment`, cleaned the same way.
+    pub comment: String,
+    /// `Active=false` — Nemo ignores the file (the `sample.nemo_action`
+    /// example for developers, the workspace actions Cinnamon ships turned off).
+    pub inactive: bool,
+}
+
+/// Reads a `.nemo_action` keyfile: only the `[Nemo Action]` group counts.
+pub fn nemo_action_info(text: &str, locale: &str) -> NemoActionInfo {
+    let mut values: HashMap<&str, &str> = HashMap::new();
+    let mut in_group = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_group = line == "[Nemo Action]";
+            continue;
+        }
+        if !in_group || line.starts_with('#') {
+            continue;
+        }
+        if let Some((k, v)) = line.split_once('=') {
+            values.entry(k.trim()).or_insert(v.trim());
+        }
+    }
+    let pick = |base: &str| {
+        locale_keys(base, locale)
+            .iter()
+            .find_map(|k| values.get(k.as_str()).filter(|v| !v.is_empty()))
+            .map(|v| clean_nemo_label(v))
+            .unwrap_or_default()
+    };
+    let inactive = values
+        .get("Active")
+        .is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "false" | "0"));
+    NemoActionInfo {
+        name: pick("Name"),
+        comment: pick("Comment"),
+        inactive,
+    }
+}
+
+/// A menu label made readable: Nemo treats `_` as the mnemonic mark (`__` is a
+/// literal underscore), `%f`/`%N`… are replaced by file names at run time, and
+/// the trailing "..." only means "a window opens" in a menu.
+fn clean_nemo_label(raw: &str) -> String {
+    let mut out = String::new();
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '_' if chars.peek() == Some(&'_') => {
+                chars.next();
+                out.push('_');
+            }
+            '_' => {}
+            '%' if chars
+                .peek()
+                .is_some_and(|n| n.is_ascii_alphabetic() || *n == '%') =>
+            {
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    let joined = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    joined
+        .trim_end_matches(['.', '…', ' '])
+        .trim_end()
+        .to_string()
+}
+
+/// Whether a Nemo action file lies outside the home directory — shipped by the
+/// Cinnamon/Nemo packages (`/usr/share/nemo/actions`).
+pub fn nemo_action_builtin(path: &str, home: &str) -> bool {
+    let home = format!("{}/", home.trim_end_matches('/'));
+    path.ends_with(NEMO_ACTION_EXT) && !path.starts_with(&home)
+}
+
+/// The tile mark of a built-in Nemo action.
+pub fn nemo_builtin_label() -> String {
+    tr("Built into Cinnamon")
 }
 
 /// A human name from ONE ini file — for appearance kinds that have no theme
@@ -895,6 +994,24 @@ pub fn theme_description(fs: &FsSnapshot, theme_dir: &str, locale: &str) -> Stri
     String::new()
 }
 
+/// GNOME Shell and Cinnamon load an add-on only from the folder named exactly
+/// as its `uuid` (`ext_manager` installs it so). A folder under another name with
+/// the same `uuid` inside (`…@rexon.app.old`, a copy made by hand) is never
+/// loaded — it is not a second add-on, so it gets no card. Metadata without
+/// `uuid` (KDE plasmoids: `KPlugin.Id`) is not judged here.
+fn uuid_matches_dir(fs: &FsSnapshot, dir: &str, name: &str) -> bool {
+    let Some(Ok(data)) = fs
+        .read_text(&join(dir, "metadata.json"))
+        .map(serde_json::from_str::<Value>)
+    else {
+        return true;
+    };
+    match data.get("uuid").and_then(Value::as_str) {
+        Some(uuid) if !uuid.trim().is_empty() => uuid.trim() == name,
+        _ => true,
+    }
+}
+
 fn entry_valid(t: &ScanType, fs: &FsSnapshot, base_dir: &str, name: &str) -> bool {
     if t.apply_kind == "global" {
         return is_valid_lnf(fs, &join(base_dir, name));
@@ -904,8 +1021,9 @@ fn entry_valid(t: &ScanType, fs: &FsSnapshot, base_dir: &str, name: &str) -> boo
         "file" => return fs.is_file(&join(&join(base_dir, name), t.probe)),
         "meta" => {
             let dir = join(base_dir, name);
-            return fs.is_file(&join(&dir, "metadata.json"))
-                || fs.is_file(&join(&dir, "metadata.desktop"));
+            return (fs.is_file(&join(&dir, "metadata.json"))
+                || fs.is_file(&join(&dir, "metadata.desktop")))
+                && uuid_matches_dir(fs, &dir, name);
         }
         "conky" => {
             // A config file at the top or a nested folder (the config is deeper):
@@ -2104,10 +2222,18 @@ fn mk_item(
         let source = file_source_name(env.fs, &file, name, &display);
         (display, source)
     } else if t.entry == "files" {
-        (
-            name.strip_suffix(t.probe).unwrap_or(name).to_string(),
-            String::new(),
-        )
+        let stem = name.strip_suffix(t.probe).unwrap_or(name).to_string();
+        // A Nemo action names itself inside the file (`Name[ru]`); the file
+        // name is only the fallback, and stays searchable as the source name.
+        let human = (t.probe == NEMO_ACTION_EXT)
+            .then(|| env.fs.read_text(&install_path))
+            .flatten()
+            .map(|text| nemo_action_info(text, env.locale).name)
+            .filter(|n| !n.is_empty());
+        match human {
+            Some(h) => (h, stem),
+            None => (stem, String::new()),
+        }
     } else {
         let display = theme_display_name(env.fs, &theme_dir, name, env.locale);
         let source = theme_source_name(env.fs, &theme_dir, name, &display);
@@ -2117,15 +2243,40 @@ fn mk_item(
     // Cursors from Windows: the source mark on the tile and a description in the
     // interface language instead of the English `Comment` written by the importer.
     let mut origin = String::new();
+    let mut kind_label = type_label(t);
+    if t.probe == NEMO_ACTION_EXT {
+        if let Some(text) = env.fs.read_text(&install_path) {
+            description = nemo_action_info(text, env.locale).comment;
+        }
+        // In its own section "Nemo Action" says nothing; where the action
+        // comes from does — and the line stays short enough for a tile.
+        if nemo_action_builtin(&install_path, env.home) {
+            kind_label = nemo_builtin_label();
+        }
+    }
     if t.apply_kind == "cursor" && is_windows_cursor_theme(env.fs, &theme_dir) {
         origin = format!(" · {}", tr(FROM_WINDOWS_LABEL));
         description = tr("Imported from Windows");
     }
+    // A copy in the home folder under the same name as a system one: the
+    // environment takes the home one, and the section shows one card — this
+    // one. Say so, otherwise the system copy seems to have vanished, and
+    // «Remove» would look like removing the add-on altogether.
+    let badge = if shadows_system_copy(env.fs, t, base_dir, name) {
+        description = join_sentences(&tr(OVER_SYSTEM_COPY_NOTE), &description);
+        if active {
+            badge
+        } else {
+            tr(OVER_SYSTEM_COPY_LABEL)
+        }
+    } else {
+        badge
+    };
     ThemeItem {
         id: format!("local:{}:{name}", t.apply_kind),
         name: display,
         description,
-        author: format!("{} {} · {badge}{origin}", t.icon, type_label(t)),
+        author: format!("{} {kind_label} · {badge}{origin}", t.icon),
         category_id: t.cat_id,
         installed: true,
         install_path,
@@ -2134,6 +2285,34 @@ fn mk_item(
         local_kind: active_kind(active),
         source_name,
         ..Default::default()
+    }
+}
+
+/// Badge of a home copy that hides a system one of the same name ([`mk_item`]).
+pub const OVER_SYSTEM_COPY_LABEL: &str = n_("🏠 Over the system copy");
+
+/// Description line of such a copy: which one works and what «Remove» does.
+pub const OVER_SYSTEM_COPY_NOTE: &str = n_(
+    "Your copy in the home folder is used instead of the system copy of the same name. \
+    Removing it brings the system copy back.",
+);
+
+/// Whether `name` in the user directory of `t` hides a system entry of the same
+/// name (the environment looks in the home folder first).
+fn shadows_system_copy(fs: &FsSnapshot, t: &ScanType, base_dir: &str, name: &str) -> bool {
+    !t.user_dir.is_empty()
+        && base_dir == t.user_dir
+        && !t.sys_dir.is_empty()
+        && t.sys_dir != t.user_dir
+        && fs.scandir(&t.sys_dir).iter().any(|n| n == name)
+}
+
+/// `first` then `rest` as one paragraph (either may be empty).
+fn join_sentences(first: &str, rest: &str) -> String {
+    match (first.is_empty(), rest.trim().is_empty()) {
+        (_, true) => first.to_string(),
+        (true, false) => rest.to_string(),
+        _ => format!("{first} {}", rest.trim()),
     }
 }
 
@@ -2522,6 +2701,15 @@ fn entry_listed(env: &ScanEnv, kind: &str, dir: &str) -> bool {
         "gtk" => GTK_PARTS
             .iter()
             .any(|part| fs.is_file(&join(dir, &format!("{part}/gtk.css")))),
+        // A built-in Nemo action marked `Active=false` never shows up in Nemo's
+        // menu, and Rexon can neither enable nor remove it (`sample.nemo_action`,
+        // the example for developers): a tile would only puzzle the person.
+        "nemoactions" => {
+            !(nemo_action_builtin(dir, env.home)
+                && fs
+                    .read_text(dir)
+                    .is_some_and(|t| nemo_action_info(t, "").inactive))
+        }
         _ => true,
     }
 }
@@ -3026,7 +3214,7 @@ pub fn live_snapshot(roots: &[String], extra_files: &[String]) -> FsSnapshot {
                 // A color scheme is a file, not a directory: the human name
                 // lies inside it, and without the text the card would stay
                 // labelled with the file name.
-                let text = if name.ends_with(".colors") {
+                let text = if name.ends_with(".colors") || name.ends_with(NEMO_ACTION_EXT) {
                     snap_read_text(&path)
                 } else {
                     String::new()
@@ -4856,6 +5044,120 @@ mod tests {
         );
     }
 
+    /// A `.nemo_action` keyfile read for a tile: the name in the interface
+    /// language, mnemonics and `%` tokens dropped, the menu "..." trimmed, only
+    /// the `[Nemo Action]` group counts, `Active=false` noticed.
+    #[test]
+    fn nemo_action_info_reads_the_keyfile() {
+        let text = "# comment\n[Nemo Action]\nName=Change Desktop _Background...\n\
+                    Name[de]=Desktop-_Hintergrund ändern\nName[pt_BR]=Mudar _fundo…\n\
+                    Comment=Mount %f to browse its contents\nIcon-Name=cs-backgrounds-symbolic\n\
+                    [Other]\nName=Wrong group\nActive=false\n";
+        let en = nemo_action_info(text, "en_US.UTF-8");
+        assert_eq!(en.name, "Change Desktop Background");
+        assert_eq!(en.comment, "Mount to browse its contents");
+        assert!(!en.inactive, "Active in another group doesn't count");
+        assert_eq!(
+            nemo_action_info(text, "de_DE.UTF-8").name,
+            "Desktop-Hintergrund ändern"
+        );
+        assert_eq!(nemo_action_info(text, "pt-BR").name, "Mudar fundo");
+        // `__` is a literal underscore; no name at all — empty (the file name is used).
+        let raw = "[Nemo Action]\nName=Run my__script\nActive=false\n";
+        let info = nemo_action_info(raw, "");
+        assert_eq!(info.name, "Run my_script");
+        assert!(info.inactive);
+        assert_eq!(nemo_action_info("[Nemo Action]\nExec=x\n", "").name, "");
+        assert!(nemo_action_builtin(
+            "/usr/share/nemo/actions/a.nemo_action",
+            "/home/u"
+        ));
+        assert!(!nemo_action_builtin(
+            "/home/u/.local/share/nemo/actions/a.nemo_action",
+            "/home/u/"
+        ));
+    }
+
+    /// The «Nemo Actions» section on Cinnamon: human names from the files,
+    /// built-in actions marked, the developer sample and the actions Cinnamon
+    /// ships turned off (`Active=false`) not shown, the file name only as the
+    /// fallback (and as the searchable source name).
+    #[test]
+    fn nemo_actions_section_shows_human_names() {
+        let base = tmp_dir("nemo-human");
+        let home = base.join("home");
+        let usr = base.join("usr");
+        let sys = usr.join("share/nemo/actions");
+        write(
+            &sys.join("change-background.nemo_action"),
+            "[Nemo Action]\nName=Change Desktop _Background\nComment=Change the Cinnamon desktop background\nIcon-Name=cs-backgrounds-symbolic\n",
+        );
+        write(
+            &sys.join("sample.nemo_action"),
+            "[Nemo Action]\nActive=false\nName=Test Custom Action applied to %N\n",
+        );
+        write(
+            &sys.join("90_new-workspace.nemo_action"),
+            "[Nemo Action]\nName=Jump to new workspace\nActive=false\n",
+        );
+        write(&sys.join("myaction.py"), "x");
+        let user = home.join(".local/share/nemo/actions");
+        write(
+            &user.join("sha256.nemo_action"),
+            "[Nemo Action]\nName=Compute _sha256sum\nComment=Checksum of %f\n",
+        );
+        write(&user.join("bare.nemo_action"), "[Nemo Action]\nExec=x\n");
+        let scan = LiveScan {
+            home: s(&home),
+            usr_root: s(&usr),
+            ocs_cache: Vec::new(),
+            preview_files: HashMap::new(),
+            store: StoreRecords::default(),
+            plasma_login: Some(false),
+            de: Some("cinnamon".into()),
+            migrate: false,
+            standard_icons: None,
+        };
+        let active = HashMap::from([(
+            "nemoactions".to_string(),
+            "change-background.nemo_action\nsha256.nemo_action".to_string(),
+        )]);
+        let got = scan.section("nemoactions", &active);
+        let names: Vec<(&str, &str, &str)> = got
+            .iter()
+            .map(|it| (it.id.as_str(), it.name.as_str(), it.source_name.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                (
+                    "local:nemoactions:change-background.nemo_action",
+                    "Change Desktop Background",
+                    "change-background"
+                ),
+                (
+                    "local:nemoactions:sha256.nemo_action",
+                    "Compute sha256sum",
+                    "sha256"
+                ),
+                ("local:nemoactions:bare.nemo_action", "bare", ""),
+            ],
+            "{got:?}"
+        );
+        let by_id = |id: &str| got.iter().find(|it| it.id.ends_with(id)).unwrap();
+        let builtin = nemo_builtin_label();
+        assert!(by_id("change-background.nemo_action")
+            .author
+            .contains(&builtin));
+        assert!(!by_id("sha256.nemo_action").author.contains(&builtin));
+        assert_eq!(
+            by_id("change-background.nemo_action").description,
+            "Change the Cinnamon desktop background"
+        );
+        assert_eq!(by_id("sha256.nemo_action").description, "Checksum of");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// An LXQt theme is a directory with `lxqt-panel.qss`, as in LXQt's own theme
     /// list (`LXQtTheme::allThemes`): a directory without it doesn't count as a
     /// theme either at home or in the system.
@@ -5357,6 +5659,143 @@ mod tests {
                 row("local:gtk:Orchis", false),
             ]
         );
+    }
+
+    /// One add-on — one card in a desktop section (Cinnamon, 29.11.2026): the
+    /// system copy of our extension was shown twice because a hidden backup
+    /// `.rexon-wallpaper@rexon.app.bak-…` lay in the home folder with the same
+    /// title. A hidden folder and a folder whose `uuid` differs from its name
+    /// are not loaded by the shell and get no card; a real home copy under the
+    /// same name hides the system one and says so.
+    #[test]
+    fn section_shows_one_card_per_addon_uuid() {
+        let base = tmp_dir("dup-ext");
+        let (home, usr) = (base.join("home"), base.join("usr"));
+        let id = "rexon-wallpaper@rexon.app";
+        let meta = |version: u32| {
+            format!("{{\"uuid\": \"{id}\", \"name\": \"Rexon Wallpaper Engine\", \"version\": {version}}}")
+        };
+        let sys = usr.join("share/cinnamon/extensions");
+        write(&sys.join(id).join("metadata.json"), &meta(2));
+        write(&sys.join(id).join("extension.js"), "//");
+        let user = home.join(".local/share/cinnamon/extensions");
+        write(
+            &user
+                .join(format!(".{id}.bak-2026-11-15"))
+                .join("metadata.json"),
+            &meta(1),
+        );
+        write(
+            &user.join(format!("{id}.old")).join("metadata.json"),
+            &meta(1),
+        );
+        let (home_s, usr_s) = (s(&home), s(&usr));
+        let types: Vec<ScanType> = de_types(&home_s, &usr_s, "cinnamon")
+            .into_iter()
+            .filter(|t| t.apply_kind == "cinnamonext")
+            .collect();
+        assert!(!types.is_empty());
+        let scan = |types: &[ScanType]| {
+            let roots: Vec<String> = types
+                .iter()
+                .flat_map(|t| [t.user_dir.clone(), t.sys_dir.clone()])
+                .filter(|d| !d.is_empty())
+                .collect();
+            let fs = live_snapshot(&roots, &[]);
+            let no_cache: Vec<(String, String)> = Vec::new();
+            let preview_file = |_: &str| None;
+            let env = ScanEnv {
+                home: &home_s,
+                usr_root: &usr_s,
+                fs: &fs,
+                ocs_cache: &no_cache,
+                preview_file: &preview_file,
+                store: StoreRecords::none(),
+                locale: "en",
+                standard_icons: None,
+            };
+            scan_section(&env, types, &HashMap::new())
+        };
+        let items = scan(&types);
+        assert_eq!(items.len(), 1, "{items:?}");
+        assert_eq!(items[0].id, format!("local:cinnamonext:{id}"));
+        assert_eq!(items[0].install_path, format!("{}/{id}", s(&sys)));
+        assert!(
+            items[0].author.ends_with(&tr("📦 System")),
+            "{}",
+            items[0].author
+        );
+
+        // An older copy of our own extension left in the home folder under the
+        // real name: the shell loads it instead of the system one — one card,
+        // the home one, marked as such.
+        write(&user.join(id).join("metadata.json"), &meta(1));
+        let items = scan(&types);
+        assert_eq!(items.len(), 1, "{items:?}");
+        assert_eq!(items[0].install_path, format!("{}/{id}", s(&user)));
+        assert!(
+            items[0].author.ends_with(&tr(OVER_SYSTEM_COPY_LABEL)),
+            "{}",
+            items[0].author
+        );
+        assert!(items[0].description.starts_with(&tr(OVER_SYSTEM_COPY_NOTE)));
+        // Enabled: the badge says «enabled», the note stays in the description.
+        let active = HashMap::from([("cinnamonext".to_string(), id.to_string())]);
+        let roots: Vec<String> = types
+            .iter()
+            .flat_map(|t| [t.user_dir.clone(), t.sys_dir.clone()])
+            .filter(|d| !d.is_empty())
+            .collect();
+        let fs = live_snapshot(&roots, &[]);
+        let no_cache: Vec<(String, String)> = Vec::new();
+        let preview_file = |_: &str| None;
+        let env = ScanEnv {
+            home: &home_s,
+            usr_root: &usr_s,
+            fs: &fs,
+            ocs_cache: &no_cache,
+            preview_file: &preview_file,
+            store: StoreRecords::none(),
+            locale: "en",
+            standard_icons: None,
+        };
+        let items = scan_section(&env, &types, &active);
+        assert_eq!(items.len(), 1, "{items:?}");
+        assert_eq!(items[0].local_kind.as_deref(), Some("active"));
+        assert!(items[0].description.starts_with(&tr(OVER_SYSTEM_COPY_NOTE)));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn hidden_entries_and_foreign_uuid_folders_are_not_addons() {
+        let fs = FsSnapshot::from_json(&serde_json::json!({
+            "dirs": {"/e": [".a@x.bak", "a@x", "a@x.old", "plasmoid", ".hidden.colors"],
+                     "/e/a@x": [], "/e/a@x.old": [], "/e/.a@x.bak": [], "/e/plasmoid": []},
+            "files": {"/e/a@x/metadata.json": "{\"uuid\": \"a@x\"}",
+                      "/e/a@x.old/metadata.json": "{\"uuid\": \"a@x\"}",
+                      "/e/.a@x.bak/metadata.json": "{\"uuid\": \"a@x\"}",
+                      "/e/plasmoid/metadata.json": "{\"KPlugin\": {\"Id\": \"org.x\"}}",
+                      "/e/.hidden.colors": ""}
+        }));
+        assert_eq!(
+            list_entries(&fs, "/e", "dir"),
+            ["a@x", "a@x.old", "plasmoid"]
+        );
+        assert!(list_entries(&fs, "/e", "colors").is_empty());
+        let t = ScanType {
+            apply_kind: "cinnamonext",
+            cat_id: 0,
+            label: "",
+            icon: "",
+            user_dir: "/e".into(),
+            sys_dir: String::new(),
+            entry: "meta",
+            probe: "",
+        };
+        assert!(entry_valid(&t, &fs, "/e", "a@x"));
+        assert!(!entry_valid(&t, &fs, "/e", "a@x.old"));
+        // KDE metadata has no `uuid` — not judged by the folder name.
+        assert!(entry_valid(&t, &fs, "/e", "plasmoid"));
     }
 
     /// The overviews («Downloaded», «System») select themes by the same rule as
