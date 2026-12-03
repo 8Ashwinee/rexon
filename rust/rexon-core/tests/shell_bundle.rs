@@ -115,6 +115,33 @@ fn remove_keeps_what_another_compositor_needs() {
     assert!(sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]).is_empty());
 }
 
+/// An install by an earlier Rexon (before Dux Shell) has `dms-shell` and
+/// `dms-shell-niri`/`-hyprland`: «Remove» takes them too, dependents first,
+/// and keeps the shared `dms-shell` while another compositor still uses DMS.
+#[test]
+fn removal_takes_the_old_dms_packages() {
+    use DesktopShell::*;
+    let a = PkgFamily::Arch;
+    assert_eq!(
+        sb::packages_to_remove(DankMaterialShell, "niri", a, &[]),
+        vec!["dux-shell", "dms-shell-niri", "dms-shell"]
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]),
+        vec!["dms-shell-niri"]
+    );
+    assert_eq!(
+        sb::packages_to_remove(DankMaterialShell, "hyprland", a, &["sway"]),
+        vec!["dms-shell-hyprland", "dms-shell"]
+    );
+    // The old names are never installed again.
+    assert!(!sb::all_packages(a).contains(&"dms-shell"));
+    assert!(sb::legacy_packages(Noctalia, "niri", a).is_empty());
+}
+
 // ── Autostart lines ─────────────────────────────────────────────────────
 
 fn enabled_text(

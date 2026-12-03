@@ -666,6 +666,28 @@ mod tests {
         assert!(removes[0].ends_with("noctalia"), "{removes:?}");
     }
 
+    /// DMS installed by an earlier Rexon (`dms-shell` + `dms-shell-niri`, before
+    /// Dux Shell): «Remove» uninstalls those, not only the config line.
+    #[test]
+    fn remove_takes_old_dms_packages() {
+        let mut io = machine(&["dms-shell", "dms-shell-niri"]);
+        io.bins.insert("dms".to_string());
+        let (ex, _rec) = exec(&io);
+        assert!(ex.shell_install("niri", DesktopShell::DankMaterialShell).ok);
+        let outcome = ex.shell_remove("niri", DesktopShell::DankMaterialShell, "kde");
+        assert!(outcome.ok, "{outcome:?}");
+        let removes: Vec<_> = io
+            .runs()
+            .into_iter()
+            .filter(|r| r.contains("-Rns"))
+            .collect();
+        assert_eq!(removes.len(), 1, "{:#?}", io.runs());
+        assert!(
+            removes[0].ends_with("dms-shell-niri dms-shell"),
+            "{removes:?}"
+        );
+    }
+
     /// The shell is installed both in niri and in sway: «Remove» from niri does
     /// not remove the shared package and does not touch the sway config.
     #[test]
