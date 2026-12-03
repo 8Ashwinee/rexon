@@ -2492,6 +2492,10 @@ pub struct AppearanceModelRust {
     /// without a stream (AUR, the disk): pages there are cut on the spot and
     /// counted by `total`.
     has_more: Option<bool>,
+    /// How many installed tiles open page 0 above the store (the answer's
+    /// `lead`, `fetch_combined`): with them the store pages are shifted to
+    /// whole rows (`ap::StoreLayout`), and the page counter must know it.
+    lead: usize,
     /// Columns in the grid right now (0 — the grid has not been laid out yet).
     grid_cols: u32,
 
@@ -2655,6 +2659,7 @@ impl Default for AppearanceModelRust {
             notes: BTreeMap::new(),
             total: 0,
             has_more: None,
+            lead: 0,
             grid_cols: 0,
             aur_helper: false,
             aur_jobs: Vec::new(),
@@ -2716,6 +2721,13 @@ impl AppearanceModelRust {
         } else {
             ap::grid_page_size(self.grid_cols)
         }
+    }
+
+    /// Where the store part of each page lies in the store's stream: the page
+    /// size, the columns and the installed tiles above the store on page 0
+    /// (`ap::StoreLayout`). Without installed tiles it is the plain page size.
+    fn store_layout(&self) -> ap::StoreLayout {
+        ap::StoreLayout::new(self.page_size(), self.grid_cols, self.lead)
     }
 
     /// Section by key.
@@ -3322,8 +3334,8 @@ impl qobject::AppearanceModel {
     fn pagination(&self) -> ap::Pagination {
         let me = self.rust();
         match me.has_more {
-            Some(more) => ap::stream_pagination(me.view.page, me.total, more, me.page_size()),
-            None => ap::pagination(me.view.page, me.total, me.cards.len(), me.page_size()),
+            Some(more) => ap::stream_pagination(me.view.page, me.total, more, me.store_layout()),
+            None => ap::pagination(me.view.page, me.total, me.cards.len(), me.store_layout()),
         }
     }
 
@@ -4125,6 +4137,7 @@ impl qobject::AppearanceModel {
             // counted pages by someone else's answer: "Page 1 / 2" over an empty grid
             // (live check of 15.11.2026, "GTK themes" after "HD Wallpapers").
             me.has_more = None;
+            me.lead = 0;
             // The query belongs to the section that was left: carrying it further
             // means opening the neighbouring section already filtered by a forgotten
             // word. The original on widgets clears both the field and the query
@@ -4381,12 +4394,15 @@ impl qobject::AppearanceModel {
 
     fn set_grid_columns(mut self: Pin<&mut Self>, cols: i32) {
         let cols = cols.max(1) as u32;
-        let old = self.rust().page_size();
+        let old = self.rust().store_layout();
         if self.rust().grid_cols == cols {
             return;
         }
         self.as_mut().rust_mut().grid_cols = cols;
-        let new = self.rust().page_size();
+        // The whole layout, not only the size: with installed tiles above the
+        // store the shift to whole rows changes with the columns even when the
+        // page size stays (four and five columns are both twenty).
+        let new = self.rust().store_layout();
         if new == old {
             return;
         }
@@ -4447,6 +4463,9 @@ impl qobject::AppearanceModel {
             "categoryKey": me.view.category.key,
             "page": me.view.page,
             "pageSize": me.page_size(),
+            // The columns: page 0 of installed + store ends with a whole row
+            // (`ap::StoreLayout`; the installed count is the worker's own).
+            "cols": me.grid_cols,
             "sort": me.view.active_sort(),
             "query": me.view.query,
             "orientation": me.view.active_orientation().map_or("", WallpaperOrientation::key),
@@ -4607,9 +4626,11 @@ impl qobject::AppearanceModel {
         }
         let total = v.get("total").and_then(Value::as_i64).unwrap_or(0);
         let has_more = v.get("hasMore").and_then(Value::as_bool);
+        let lead = v.get("lead").and_then(Value::as_u64).unwrap_or(0) as usize;
         {
             let mut me = self.as_mut().rust_mut();
             me.has_more = has_more;
+            me.lead = lead;
             // Lock screen cards arrive from other catalogues — the core rewrites their
             // category so that the installer touches exactly the lock component, not
             // the whole theme.
@@ -6778,7 +6799,7 @@ impl qobject::AppearanceModel {
                 // Whether there is a next one — by the fact of the stream, if the answer
                 // knows it.
                 let more = me.has_more.unwrap_or_else(|| {
-                    ap::has_page_to_prefetch(me.view.page, me.total, me.page_size())
+                    ap::has_page_to_prefetch(me.view.page, me.total, me.store_layout())
                 });
                 if !more {
                     None
@@ -6790,6 +6811,10 @@ impl qobject::AppearanceModel {
                         "categoryId": me.view.query_category_id(),
                         "page": me.view.page + 1,
                         "pageSize": me.page_size(),
+                        // The same layout as the live request (`ap::StoreLayout`), otherwise
+                        // the warm-up reads other works than "Forward" will.
+                        "cols": me.grid_cols,
+                        "lead": me.lead,
                         "sort": me.view.active_sort(),
                         "query": me.view.query,
                     }))
@@ -6800,7 +6825,7 @@ impl qobject::AppearanceModel {
         // The page size is in the key: at another window width page N holds other
         // works, and the previous warm-up does not cover it.
         let key = format!(
-            "{}:n{}",
+            "{}:n{}:s{}",
             ocs::list_key(
                 body["categoryId"].as_str().unwrap_or_default(),
                 body["page"].as_i64().unwrap_or_default(),
@@ -6808,6 +6833,7 @@ impl qobject::AppearanceModel {
                 body["query"].as_str().unwrap_or_default(),
             ),
             body["pageSize"].as_u64().unwrap_or_default(),
+            self.rust().store_layout().shift,
         );
         if !self.as_mut().rust_mut().requests.claim_page_prefetch(&key) {
             return;

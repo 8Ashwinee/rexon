@@ -272,6 +272,10 @@ fn scripts_match_python_verbatim() {
     // Updated 2026-11-27 (pkg helper, by hand): picom joined the tool table
     // (`utils::TOOL_PACKAGES`) for «Screen effects» on MATE/Xfce/LXQt — one
     // word added to the arch/debian/fedora/suse install allowlists, nothing else.
+    // Updated 2026-11-27 (pkg helper, by hand): the «Application menu» section
+    // (`app_menu::all_packages`) — kdeplasma-addons, the Whisker menu and the
+    // GNOME Applications menu packages added to the install allowlists of the
+    // four families (names already there are not repeated), nothing else.
     assert_eq!(
         json!(de_helper_pkg_table()),
         s["de_helper_pkg_table"],

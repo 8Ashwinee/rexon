@@ -5132,6 +5132,19 @@ mod tests {
     /// `futex_wait` holding up the build queue.
     const WAIT: Duration = Duration::from_secs(10);
 
+    /// The limit for one helper reply on the bench socket.
+    ///
+    /// WHY NOT [`WAIT`]. The bench used to rely on `SO_RCVTIMEO` = [`WAIT`] alone:
+    /// when it expired, `recv` returned `EAGAIN` and the test died with
+    /// `Io(WouldBlock)` — the socket is blocking, that error is just how the
+    /// kernel reports the read timeout. On 27.11.2026 the GitHub runner
+    /// (2 vCPU, the whole suite in parallel, 222 s for the unit tests) needed
+    /// more than 10 s for a SteamOS desktop-image reply, and three `steamos_*`
+    /// tests failed together. The reply now waits for readiness with `poll`
+    /// against one overall deadline; a real hang still fails, with a message
+    /// that names it.
+    const REPLY_WAIT: Duration = Duration::from_secs(60);
+
     /// Wait for a signal from a channel no longer than [`WAIT`].
     fn wait<T>(rx: &Receiver<T>, what: &str) -> T {
         rx.recv_timeout(WAIT)
@@ -5152,7 +5165,8 @@ mod tests {
             tv_sec: WAIT.as_secs() as libc::time_t,
             tv_usec: 0,
         };
-        // SAFETY: a read timeout, so the test fails instead of hanging.
+        // SAFETY: a read timeout as a backstop: `Bench::recv` reads only after
+        // `poll` reported data, and retries if the read still times out.
         unsafe {
             libc::setsockopt(
                 client.as_raw_fd(),
@@ -5194,8 +5208,50 @@ mod tests {
         fn send(&self, msg: ClientMsg<PrivOp>) {
             proto::send_msg(self.client.as_fd(), &msg).unwrap();
         }
+        /// The next helper message (`None` — the helper closed the socket).
+        /// Waits for readiness up to [`REPLY_WAIT`] in total, see there why.
         fn recv(&self) -> Option<HelperMsg> {
-            proto::recv_msg(self.client.as_fd()).expect("helper reply")
+            let deadline = Instant::now() + REPLY_WAIT;
+            loop {
+                let left = deadline.saturating_duration_since(Instant::now());
+                assert!(
+                    !left.is_zero(),
+                    "no reply from the helper within {REPLY_WAIT:?}: it hangs"
+                );
+                let mut pfd = libc::pollfd {
+                    fd: self.client.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // Round up, so a few microseconds left do not turn into a busy loop of poll(0).
+                let ms = (left.as_millis() + 1).min(i32::MAX as u128) as i32;
+                // SAFETY: one live pollfd, the count matches.
+                let ready = unsafe { libc::poll(&mut pfd, 1, ms) };
+                if ready < 0 {
+                    let err = std::io::Error::last_os_error();
+                    assert_eq!(
+                        err.kind(),
+                        std::io::ErrorKind::Interrupted,
+                        "poll on the bench socket: {err}"
+                    );
+                    continue;
+                }
+                if ready == 0 {
+                    continue;
+                }
+                // POLLIN, POLLHUP or POLLERR: the read below returns a frame, EOF or the error.
+                match proto::recv_msg(self.client.as_fd()) {
+                    Err(proto::ProtoError::Io(e))
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+                        ) =>
+                    {
+                        continue
+                    }
+                    other => return other.expect("helper reply"),
+                }
+            }
         }
         /// The next non-Progress message.
         fn recv_final(&self) -> Option<HelperMsg> {
@@ -8690,7 +8746,7 @@ mod tests {
 
     #[test]
     fn bench_timeout_reasonable() {
-        // The bench relies on SO_RCVTIMEO: check that an empty socket does not hang.
+        // The bench waits for replies with a deadline: a prompt reply is not held up by it.
         let b = bench(FakeIo::arch());
         let t = Instant::now();
         b.hello();

@@ -44,6 +44,7 @@ fn categories_and_sidebar_byte_identical() {
             .filter(|c| {
                 !is_de_section(c.id)
                     && c.key != rexon_core::categories::MATE_PANEL_KEY
+                    && c.key != rexon_core::categories::APP_MENU_KEY
                     && !rexon_core::categories::is_settings_panel(&c.key)
             })
             .collect::<Vec<_>>()
@@ -72,13 +73,14 @@ fn section_names_in_english() {
 
 /// The number of categories and sidebar entries — as in Python (21 real, 23 in the sidebar)
 /// plus the desktop sections: each both in the table and in the sidebar; plus
-/// «Панель MATE» — only in the sidebar (nothing can be installed into it).
+/// «Панель MATE» and «Меню приложений» — only in the sidebar (nothing can be
+/// installed into them).
 #[test]
 fn counts_match_python() {
     assert_eq!(categories(home()).len(), 21 + DE_SECTIONS.len());
     assert_eq!(
         sidebar(home()).len(),
-        23 + DE_SECTIONS.len() + 1 + rexon_core::categories::SETTINGS_PANELS.len()
+        23 + DE_SECTIONS.len() + 2 + rexon_core::categories::SETTINGS_PANELS.len()
     );
 }
 
@@ -256,6 +258,12 @@ fn every_sidebar_section_is_classified() {
         // «Панель MATE» is not a decoration type but mate-panel layouts: where it is
         // visible is decided by its own rule (`category_available`, MATE only).
         if c.key == rexon_core::categories::MATE_PANEL_KEY {
+            assert!(category_kind(&c.key).is_none());
+            continue;
+        }
+        // «Меню приложений» is the panel's menu button on every desktop that has
+        // one (`app_menu::desk_of`), not a decoration type either.
+        if c.key == rexon_core::categories::APP_MENU_KEY {
             assert!(category_kind(&c.key).is_none());
             continue;
         }
@@ -613,7 +621,7 @@ fn mate_sidebar_is_grouped_by_what_it_changes() {
     // programs is in «GTK-темы → ⚙️ Настройки».
     assert_eq!(
         keys(SidebarGroup::Desktop),
-        ["global", "marco", "mate-panel", "screeneffects"]
+        ["global", "marco", "mate-panel", "appmenu", "screeneffects"]
     );
     assert_eq!(
         keys(SidebarGroup::AllApps),
@@ -1126,6 +1134,7 @@ fn settings_panels_stand_where_kde_keeps_them() {
             "tabbox",
             "kwinscripts",
             "kwineffects",
+            "appmenu",
             "animations",
             "screeneffects"
         ]

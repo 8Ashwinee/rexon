@@ -396,6 +396,8 @@ pub mod action_journal;
 /// overview, pictures, installing, applying and removing themes. Before it
 /// the page got `actions` only from Python.
 pub mod animations_actions;
+/// "Application menu" of "Appearance": only the panel's menu button, on every desktop.
+pub mod app_menu_actions;
 pub mod app_widgets_actions;
 pub mod appearance_actions;
 pub mod appearance_page;

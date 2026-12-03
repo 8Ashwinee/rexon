@@ -844,6 +844,8 @@ pub enum InstallSource<'a> {
     /// «Distro Looks» looks
     /// ([`crate::distro_looks::builtin_package_names`]).
     DistroLook,
+    /// Application menus ([`crate::app_menu::all_packages`]).
+    AppMenu,
 }
 
 /// The allowlist of one table. `Err` means there is no table (unknown desktop).
@@ -903,6 +905,7 @@ pub fn install_allowlist(family: PkgFamily, source: InstallSource<'_>) -> Check<
         InstallSource::MatePanel => owned(&crate::mate_panel::all_part_packages(family.as_str())),
         InstallSource::ThemeSets => owned(&crate::themes::known_set_packages(family.as_str())),
         InstallSource::DistroLook => crate::distro_looks::builtin_package_names(family),
+        InstallSource::AppMenu => owned(&crate::app_menu::all_packages(family.as_str())),
     })
 }
 

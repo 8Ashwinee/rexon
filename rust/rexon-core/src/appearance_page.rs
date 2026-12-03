@@ -52,11 +52,94 @@ pub fn grid_page_size(cols: u32) -> u32 {
     ui_base::grid_page_size(cols, PAGE_SIZE.div_ceil(cols))
 }
 
-/// The page number after its size changes: the first work of the previous
-/// page stays on screen.
-pub fn page_after_resize(page: i64, old_size: u32, new_size: u32) -> i64 {
-    let first = page.max(0).saturating_mul(i64::from(old_size.max(1)));
-    first / i64::from(new_size.max(1))
+/// The page number after the page geometry changes (another number of
+/// columns): the first store work of the previous page stays on screen.
+/// A plain page size converts into a [`StoreLayout`] without installed
+/// tiles.
+pub fn page_after_resize(
+    page: i64,
+    old: impl Into<StoreLayout>,
+    new: impl Into<StoreLayout>,
+) -> i64 {
+    new.into().page_of(old.into().range(page).start)
+}
+
+/// Where the store part of each Rexon page lies in the store's stream.
+///
+/// In a section with the installed items above the store
+/// (`CatalogView::installed_view`) the installed tiles open page 0 and the
+/// store continues in the same grid. Cutting the store into plain pages of
+/// `size` left the last row of page 0 short whenever the installed count
+/// was not a multiple of the columns: 3 installed + 20 store with five
+/// columns is 23 tiles, a row of three.
+///
+/// So page 0 gives the store only what completes the rows: `size − shift`
+/// works, where `shift = installed mod cols`; every later page holds `size`
+/// works (whole rows, [`grid_page_size`]) and starts exactly where the
+/// previous one ended. In other words the store stream is paged as if
+/// `shift` empty places stood before it. The rows are completed by rounding
+/// DOWN rather than up: page 0 still shows no fewer than `size` tiles in
+/// total, its store part is never empty (`shift < cols <= size`), and the
+/// page does not grow by a row (and a server request) nobody asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreLayout {
+    /// Store works on every page after the first.
+    pub size: u32,
+    /// Store places page 0 gives up to complete the last row of installed tiles.
+    pub shift: u32,
+}
+
+impl StoreLayout {
+    /// The layout of a grid with `cols` columns (0 — not laid out yet: no
+    /// shift) whose page 0 opens with `installed` installed tiles.
+    pub fn new(size: u32, cols: u32, installed: usize) -> Self {
+        let size = size.max(1);
+        let shift = if cols == 0 {
+            0
+        } else {
+            (installed % cols as usize) as u32
+        };
+        StoreLayout {
+            size,
+            shift: shift.min(size - 1),
+        }
+    }
+
+    /// The stream works of Rexon page `page` (from zero).
+    pub fn range(&self, page: i64) -> std::ops::Range<usize> {
+        let size = self.size as usize;
+        let shift = self.shift as usize;
+        let page = page.max(0) as usize;
+        let start = page.saturating_mul(size).saturating_sub(shift);
+        let end = page
+            .saturating_add(1)
+            .saturating_mul(size)
+            .saturating_sub(shift);
+        start..end
+    }
+
+    /// How many Rexon pages hold `total` store works.
+    pub fn pages(&self, total: i64) -> i64 {
+        if total <= 0 {
+            return 1;
+        }
+        total_pages(total.saturating_add(i64::from(self.shift)), self.size)
+    }
+
+    /// The Rexon page that holds stream work `index`.
+    pub fn page_of(&self, index: usize) -> i64 {
+        (index.saturating_add(self.shift as usize) / self.size.max(1) as usize) as i64
+    }
+}
+
+/// A plain page size: no installed tiles before the store.
+impl From<u32> for StoreLayout {
+    fn from(size: u32) -> Self {
+        StoreLayout {
+            size: size.max(1),
+            shift: 0,
+        }
+    }
 }
 
 /// The catalog tile width. Constant: the common grid engine computes the
@@ -1590,6 +1673,11 @@ impl CatalogView {
         self.category.key == categories::MATE_PANEL_KEY
     }
 
+    /// The "Application menu" section is its own screen with menu cards.
+    pub fn is_app_menu(&self) -> bool {
+        self.category.key == categories::APP_MENU_KEY
+    }
+
     /// A settings section (animation, fonts, title bar buttons…) is its own
     /// screen with a section of the "Settings" tab, not a shelf
     /// (`categories::SETTINGS_PANELS`).
@@ -1654,6 +1742,8 @@ impl CatalogView {
             SCREEN_PLASMA_LOGIN
         } else if self.is_mate_panel() {
             SCREEN_MATE_PANEL
+        } else if self.is_app_menu() {
+            SCREEN_APP_MENU
         } else if self.is_settings_panel() {
             SCREEN_SETTINGS
         } else if self.axon_mode() {
@@ -1942,6 +2032,7 @@ impl CatalogView {
             || self.steamos_blocked()
             || self.is_plasma_login()
             || self.is_mate_panel()
+            || self.is_app_menu()
             || self.is_settings_panel()
         {
             // The section does not exist in this desktop (or is closed on SteamOS,
@@ -2256,6 +2347,8 @@ pub const SCREEN_NOTE: &str = "note";
 pub const SCREEN_PLASMA_LOGIN: &str = "plasmalogin";
 /// MATE panel layouts (`categories::MATE_PANEL_KEY`).
 pub const SCREEN_MATE_PANEL: &str = "matepanel";
+/// The application menu cards (`categories::APP_MENU_KEY`).
+pub const SCREEN_APP_MENU: &str = "appmenu";
 /// A settings section (`categories::SETTINGS_PANELS`): the same section as
 /// in the "Settings" tab; the section key is the category key.
 pub const SCREEN_SETTINGS: &str = "settings";
@@ -2601,8 +2694,13 @@ pub struct Pagination {
 }
 
 /// The pages block for the current catalog answer.
-pub fn pagination(page: i64, total: i64, shown: usize, page_size: u32) -> Pagination {
-    let pages = total_pages(total, page_size);
+pub fn pagination(
+    page: i64,
+    total: i64,
+    shown: usize,
+    layout: impl Into<StoreLayout>,
+) -> Pagination {
+    let pages = layout.into().pages(total);
     Pagination {
         label: trf("Page %1 / %2", &[&(page + 1), &pages]),
         prev_enabled: page > 0,
@@ -2618,8 +2716,8 @@ pub fn pagination(page: i64, total: i64, shown: usize, page_size: u32) -> Pagina
 /// catalog the button paged on, while the warm-up thought there were no
 /// pages left, and that page was opened over the network every time. The
 /// count is now shared by both.
-pub fn has_page_to_prefetch(page: i64, total: i64, page_size: u32) -> bool {
-    total > 0 && (page + 1) < total_pages(total, page_size)
+pub fn has_page_to_prefetch(page: i64, total: i64, layout: impl Into<StoreLayout>) -> bool {
+    total > 0 && (page + 1) < layout.into().pages(total)
 }
 
 /// A Rexon page assembled from the source's stream.
@@ -2636,8 +2734,9 @@ pub struct StreamPage<T> {
 }
 
 /// Filling up a page: Rexon page number `page` is the stream works
-/// `[page × size, page × size + size)`, where the stream is server pages in
-/// a row of `server_size` works each. The sizes differ: a Rexon page is
+/// `layout.range(page)` (`[page × size, page × size + size)` without
+/// installed tiles, see [`StoreLayout`]), where the stream is server pages
+/// in a row of `server_size` works each. The sizes differ: a Rexon page is
 /// whole grid rows ([`grid_page_size`]), a server page is always
 /// [`PAGE_SIZE`].
 ///
@@ -2662,13 +2761,15 @@ pub struct StreamPage<T> {
 /// than turn off "Forward".
 pub fn stream_page<T>(
     page: i64,
-    page_size: u32,
+    layout: impl Into<StoreLayout>,
     server_size: u32,
     mut fetch: impl FnMut(i64) -> (Vec<T>, i64),
 ) -> StreamPage<T> {
-    let size = page_size.max(1) as usize;
+    let layout = layout.into();
+    let range = layout.range(page);
+    let size = range.len();
     let server_size = i64::from(server_size.max(1));
-    let start = (page.max(0) as usize).saturating_mul(size);
+    let start = range.start;
     let want = start.saturating_add(size + 1);
     let mut items: Vec<T> = Vec::with_capacity(size + 1);
     let mut seen = 0usize;
@@ -2697,7 +2798,7 @@ pub fn stream_page<T>(
         }
     }
     let has_more = if broken {
-        (page + 1) < total_pages(total, page_size)
+        (page + 1) < layout.pages(total)
     } else {
         items.len() > size
     };
@@ -2709,13 +2810,82 @@ pub fn stream_page<T>(
     }
 }
 
+/// One server page of a source that pages by a fixed size and hides
+/// nothing (Wallhaven, extensions.gnome.org): its works, the source's total
+/// and whether the server has a next page.
+pub type ServerPage<T> = (Vec<T>, i64, bool);
+
+/// The stream works `range` from a source with fixed server pages of
+/// `server_size` works; `fetch(n)` is server page `n` (from zero). Unlike
+/// [`stream_page`] the window is known at once, so only the server pages
+/// covering `range` are fetched — plus the next one only when `range` ends
+/// inside it and one more work is needed to know honestly whether there is
+/// a next Rexon page. An error on the first server page is the page's
+/// error; on a later one it only means "we don't know what is next", and
+/// the next page is judged by the total.
+pub fn slice_server_pages<T, E>(
+    range: std::ops::Range<usize>,
+    server_size: usize,
+    mut fetch: impl FnMut(i64) -> Result<ServerPage<T>, E>,
+) -> Result<StreamPage<T>, E> {
+    let server_size = server_size.max(1);
+    let len = range.len();
+    let first = range.start / server_size;
+    let base = first * server_size;
+    let mut stream: Vec<T> = Vec::new();
+    let mut total = 0i64;
+    let mut more = true;
+    let mut broken = false;
+    let mut n = first;
+    // Enough when the works up to `range.end` are in hand and either one
+    // more is too, or the server already said whether there is a next page.
+    while more && base + stream.len() <= range.end {
+        match fetch(n as i64) {
+            Ok((items, reported, next)) => {
+                total = total.max(reported);
+                let got = items.len();
+                stream.extend(items);
+                more = next && got > 0;
+                if base + stream.len() == range.end {
+                    break;
+                }
+            }
+            Err(e) if n == first => return Err(e),
+            Err(_) => {
+                broken = true;
+                break;
+            }
+        }
+        n += 1;
+    }
+    let mut items: Vec<T> = stream.into_iter().skip(range.start - base).collect();
+    let has_more = if broken {
+        (range.end as i64) < total
+    } else if items.len() > len {
+        true
+    } else {
+        items.len() == len && more
+    };
+    items.truncate(len);
+    Ok(StreamPage {
+        items,
+        total,
+        has_more,
+    })
+}
+
 /// The pages block for a filled-up stream ([`stream_page`]): "Forward" by
 /// the fact (`has_more`), the number of pages by `total` while the stream
 /// has not ended, and by the fact once it has (hidden works at the end may
 /// add up to a whole page, and we do not promise an empty last one).
-pub fn stream_pagination(page: i64, total: i64, has_more: bool, page_size: u32) -> Pagination {
+pub fn stream_pagination(
+    page: i64,
+    total: i64,
+    has_more: bool,
+    layout: impl Into<StoreLayout>,
+) -> Pagination {
     let pages = if has_more {
-        total_pages(total, page_size).max(page + 2)
+        layout.into().pages(total).max(page + 2)
     } else {
         page + 1
     };

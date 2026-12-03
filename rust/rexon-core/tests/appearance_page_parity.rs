@@ -1424,6 +1424,178 @@ fn whole_row_pages_are_cut_from_fixed_server_pages() {
     assert_eq!(seen, (0..stream).collect::<Vec<_>>());
 }
 
+/// Installed tiles above the store (`CatalogView::installed_view`): page 0
+/// is installed + store, and it must end with a whole row. Live 28.11.2026,
+/// "Conky widgets", five columns: 3 installed + 20 store = 23 tiles, the
+/// grid ended with a row of three. Page 0 gives the store `size − N mod
+/// cols` works; the later pages are `size` works each, from exactly where
+/// page 0 ended.
+#[test]
+fn installed_and_store_page_zero_is_whole_rows() {
+    let plain = ap::StoreLayout::from(ap::grid_page_size(5));
+    // The old cut: the store page is 20 regardless of the installed three.
+    assert_eq!((3 + plain.range(0).len()) % 5, 3);
+    let layout = ap::StoreLayout::new(ap::grid_page_size(5), 5, 3);
+    assert_eq!(layout.range(0), 0..17);
+    assert_eq!(layout.range(1), 17..37);
+    assert_eq!(layout.range(2), 37..57);
+    assert_eq!(ap::StoreLayout::new(20, 5, 0), plain);
+    assert_eq!(ap::StoreLayout::new(20, 5, 10), plain);
+    // Not laid out yet (no columns): no shift.
+    assert_eq!(ap::StoreLayout::new(20, 0, 3), plain);
+}
+
+/// The whole matrix on a store with holes (18, 20 × 14, 18 of totalitems
+/// 318): page 0 is whole rows, the later pages full, the stream read in
+/// order without repeats or gaps, the last page at its end.
+#[test]
+fn installed_and_store_pages_cover_the_stream_in_whole_rows() {
+    let mut lens = vec![18];
+    lens.extend([20; 14]);
+    lens.push(18);
+    let visible: usize = lens.iter().sum();
+    for cols in [1u32, 4, 5, 9] {
+        let size = ap::grid_page_size(cols);
+        for installed in [0usize, 3, 5, 7, 23] {
+            let layout = ap::StoreLayout::new(size, cols, installed);
+            let mut store = FakeStore::new(&lens, 318);
+            let mut seen = Vec::new();
+            let mut page = 0;
+            loop {
+                let p = ap::stream_page(page, layout, ap::PAGE_SIZE, |k| store.fetch(k));
+                let tiles = p.items.len() + if page == 0 { installed } else { 0 };
+                if p.has_more {
+                    assert_eq!(
+                        tiles % cols as usize,
+                        0,
+                        "{cols} колонок, {installed} установлено: стр. {page} — {tiles}"
+                    );
+                    assert!(
+                        tiles >= size as usize,
+                        "{cols}/{installed}: стр. {page} меньше страницы"
+                    );
+                    assert_eq!(p.items.len(), layout.range(page).len());
+                }
+                seen.extend(p.items);
+                if !p.has_more {
+                    break;
+                }
+                page += 1;
+            }
+            assert_eq!(seen, (0..visible).collect::<Vec<_>>(), "{cols}/{installed}");
+            // The label promised no fewer pages than there turned out to be.
+            assert!(page < layout.pages(318), "{cols}/{installed}: {page}");
+            assert_eq!(layout.page_of(visible - 1), page, "{cols}/{installed}");
+        }
+    }
+}
+
+/// The page counter and "Forward" count the shifted stream: 40 works with
+/// 3 installed and five columns are 17 + 20 + 3 — three pages, not two.
+#[test]
+fn installed_and_store_pagination_counts_the_shift() {
+    let _lang = i18n_pin::ru();
+    let layout = ap::StoreLayout::new(20, 5, 3);
+    assert_eq!(layout.pages(40), 3);
+    assert_eq!(ap::StoreLayout::from(20).pages(40), 2);
+    assert_eq!(ap::pagination(0, 40, 20, layout).label, "Страница 1 / 3");
+    assert!(ap::pagination(1, 40, 20, layout).next_enabled);
+    assert!(!ap::pagination(2, 40, 3, layout).next_enabled);
+    assert_eq!(
+        ap::stream_pagination(0, 40, true, layout).label,
+        "Страница 1 / 3"
+    );
+    assert!(ap::has_page_to_prefetch(1, 40, layout));
+    assert!(!ap::has_page_to_prefetch(2, 40, layout));
+    // Up to the row: 37 works still fit two pages.
+    assert_eq!(layout.pages(37), 2);
+    assert_eq!(layout.pages(0), 1);
+}
+
+/// A column change with installed tiles: the first store work of the former
+/// page stays on the new one, whatever the shift was and becomes.
+#[test]
+fn page_after_resize_with_installed_keeps_the_first_store_work() {
+    for installed in [0usize, 3, 5, 7, 23] {
+        for old_cols in [1u32, 4, 5, 9] {
+            for new_cols in [1u32, 4, 5, 9] {
+                let old = ap::StoreLayout::new(ap::grid_page_size(old_cols), old_cols, installed);
+                let new = ap::StoreLayout::new(ap::grid_page_size(new_cols), new_cols, installed);
+                for page in 0..6i64 {
+                    let first = old.range(page).start;
+                    let moved = ap::page_after_resize(page, old, new);
+                    assert!(
+                        new.range(moved).contains(&first),
+                        "{installed}: {old_cols}→{new_cols}, стр. {page}"
+                    );
+                }
+            }
+        }
+    }
+    // Four columns to five with five installed: the page size is 20 both times,
+    // but the shift goes 1 → 0, and page 1 (from work 19) becomes page 0, where
+    // work 19 now lies — a size comparison alone would miss this change.
+    let four = ap::StoreLayout::new(20, 4, 5);
+    let five = ap::StoreLayout::new(20, 5, 5);
+    assert_eq!((four.shift, five.shift), (1, 0));
+    assert_eq!(ap::page_after_resize(1, four, five), 0);
+}
+
+/// Sources with fixed server pages (Wallhaven by 24, extensions.gnome.org by
+/// the page size): the shifted windows straddle server pages, without
+/// repeats or gaps, and the end of the stream is by the server's word.
+#[test]
+fn fixed_server_pages_serve_shifted_windows() {
+    let total = 101usize;
+    for server in [20usize, 24, 27] {
+        for cols in [1u32, 4, 5, 9] {
+            for installed in [0usize, 3, 5, 7, 23] {
+                let layout = ap::StoreLayout::new(ap::grid_page_size(cols), cols, installed);
+                let mut seen = Vec::new();
+                let mut page = 0;
+                loop {
+                    let p = ap::slice_server_pages(layout.range(page), server, |k| {
+                        let start = (k as usize * server).min(total);
+                        let end = (start + server).min(total);
+                        Ok::<_, ()>(((start..end).collect::<Vec<_>>(), total as i64, end < total))
+                    })
+                    .unwrap();
+                    if p.has_more {
+                        assert_eq!(p.items.len(), layout.range(page).len());
+                    }
+                    seen.extend(p.items);
+                    if !p.has_more {
+                        break;
+                    }
+                    page += 1;
+                }
+                assert_eq!(
+                    seen,
+                    (0..total).collect::<Vec<_>>(),
+                    "{server}/{cols}/{installed}"
+                );
+                assert_eq!(
+                    page + 1,
+                    layout.pages(total as i64),
+                    "{server}/{cols}/{installed}"
+                );
+            }
+        }
+    }
+    // A later server page failed: the page is what came, "Forward" by the total.
+    let p = ap::slice_server_pages(17..37, 20, |k| {
+        if k == 0 {
+            Ok(((0..20).collect::<Vec<usize>>(), 100, true))
+        } else {
+            Err(())
+        }
+    })
+    .unwrap();
+    assert_eq!((p.items, p.has_more), ((17..20).collect::<Vec<_>>(), true));
+    // The first needed one failed — the page's error.
+    assert!(ap::slice_server_pages(17..37, 20, |_| Err::<(Vec<usize>, i64, bool), _>(7)).is_err());
+}
+
 #[test]
 fn store_page_with_a_fully_hidden_server_page_keeps_going() {
     // A whole server page is hidden (0 came with a live totalitems) —

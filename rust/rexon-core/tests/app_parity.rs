@@ -1748,3 +1748,330 @@ fn russian_fallback_as_before() {
         assert_eq!(got, want);
     }
 }
+
+// ── The CI build installs what the package build needs ──────────────────────
+//
+// WHY. On 27.11.2026 the 0.1.2 release CI failed: the `rexon-gui` build script
+// needs `qsb` from qt6-shadertools, the package recipe had it in makedepends,
+// but the pacman line of the CI job did not. Locally everything was green —
+// the package is installed on the developer's machine. The two lists live in
+// different files and nothing compared them.
+//
+// What is compared: makedepends of both recipes (packaging/aur and
+// packaging/rexon) against the packages of the `Install dependencies` step of
+// the `app` job in `.github/workflows/ci.yml`. Everything that differs is in
+// one of the three tables below, each entry with its reason; an entry that no
+// longer matches anything is red too, so the tables cannot rot.
+// `scripts/ci-local` runs the same CI jobs in podman to see it build.
+
+const CI_WORKFLOW: &str = ".github/workflows/ci.yml";
+const CI_APP_JOB: &str = "app";
+const CI_APP_STEP: &str = "Install dependencies";
+
+/// makedepends the CI job does not install, because the CI job does not run the
+/// step that needs them. CI builds the cargo part only (`cargo build-app-debug`
+/// and the splash); `scripts/package-build` does more.
+const CI_SKIPS_MAKEDEPENDS: &[(&str, &str)] = &[
+    ("glib2", "glib-compile-schemas runs when the package is staged (package-build install); CI stages no package"),
+    ("cmake", "QML plugins of the wallpaper tab (tools/build_qml_*.sh), built by package-build, not by CI"),
+    ("ninja", "QML plugins of the wallpaper tab (tools/build_qml_*.sh), built by package-build, not by CI"),
+    ("lito", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("clang", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("lld", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("llvm", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("glslang", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("vulkan-headers", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+    ("libpulse", "the QExtra QML plugin (tools/build_qml_qextra.sh), built by package-build, not by CI"),
+];
+
+/// A recipe name that CI installs under another name: (recipe, CI, why).
+const CI_PACKAGE_ALIASES: &[(&str, &str, &str)] = &[(
+    "java-runtime-headless",
+    "jre-openjdk-headless",
+    "a virtual package: pacman cannot install it by name, the JRE provides it \
+     (ruffle_core's build script compiles its ActionScript classes with Java)",
+)];
+
+/// Installed by CI but named in neither recipe.
+const CI_ONLY_PACKAGES: &[(&str, &str)] = &[
+    ("base-devel", "makepkg assumes the group is installed and never lists it; the container has none of it"),
+    ("pkgconf", "part of base-devel, which a recipe does not list; cxx-qt and the -sys crates find libraries with it"),
+    ("zstd", "actions/cache under Swatinem/rust-cache packs the cache with zstd when it is present (gzip otherwise)"),
+];
+
+/// Qt modules of our build scripts (`.qt_module("…")`) → the Arch package with it.
+const QT_MODULE_PACKAGES: &[(&str, &str)] = &[
+    ("Core", "qt6-base"),
+    ("Gui", "qt6-base"),
+    ("Widgets", "qt6-base"),
+    ("DBus", "qt6-base"),
+    ("Network", "qt6-base"),
+    ("Qml", "qt6-declarative"),
+    ("Quick", "qt6-declarative"),
+    ("WebSockets", "qt6-websockets"),
+    ("Multimedia", "qt6-multimedia"),
+    ("Svg", "qt6-svg"),
+];
+
+/// Native libraries our crates link by name (`rustc-link-lib=` in a build script,
+/// `#[link(name = "…")]` in the code) → the Arch package with it.
+const NATIVE_LIB_PACKAGES: &[(&str, &str)] =
+    &[("LayerShellQtInterface", "layer-shell-qt"), ("mpv", "mpv")];
+
+/// Packages of the pacman command in the `run:` of step `step` of job `job` in the
+/// CI workflow. A deliberately small reader of the workflow's own layout (jobs at
+/// two spaces, `- name:` steps, `run: |` blocks): if the layout changes, this
+/// fails loudly instead of returning an empty list. `scripts/ci-local` reads the
+/// file the same way.
+fn ci_step_packages(workflow: &str, job: &str, step: &str) -> Vec<String> {
+    let lines: Vec<&str> = workflow.lines().collect();
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let start = lines
+        .iter()
+        .position(|l| *l == format!("  {job}:"))
+        .unwrap_or_else(|| panic!("{CI_WORKFLOW}: no job `{job}` (looked for a line `  {job}:`)"));
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| !l.trim().is_empty() && indent(l) <= 2)
+        .map_or(lines.len(), |p| start + 1 + p);
+    let job_lines = &lines[start + 1..end];
+    let at = job_lines
+        .iter()
+        .position(|l| l.trim() == format!("- name: {step}"))
+        .unwrap_or_else(|| panic!("{CI_WORKFLOW}: job `{job}` has no step `- name: {step}`"));
+    let step_indent = indent(job_lines[at]);
+    let mut text = String::new();
+    let mut i = at + 1;
+    while i < job_lines.len()
+        && (job_lines[i].trim().is_empty() || indent(job_lines[i]) > step_indent)
+    {
+        let l = job_lines[i];
+        if let Some(rest) = l.trim().strip_prefix("run:") {
+            let run_indent = indent(l);
+            if rest.trim() == "|" {
+                i += 1;
+                while i < job_lines.len()
+                    && (job_lines[i].trim().is_empty() || indent(job_lines[i]) > run_indent)
+                {
+                    text.push_str(job_lines[i]);
+                    text.push('\n');
+                    i += 1;
+                }
+                break;
+            }
+            text.push_str(rest);
+            break;
+        }
+        i += 1;
+    }
+    let words: Vec<&str> = text.split_whitespace().filter(|w| *w != "\\").collect();
+    let pacman = words
+        .iter()
+        .position(|w| *w == "pacman")
+        .unwrap_or_else(|| {
+            panic!("{CI_WORKFLOW}: step `{step}` of job `{job}` runs no pacman command:\n{text}")
+        });
+    let packages: Vec<String> = words[pacman + 1..]
+        .iter()
+        .filter(|w| !w.starts_with('-'))
+        .map(|w| w.to_string())
+        .collect();
+    assert!(
+        !packages.is_empty(),
+        "{CI_WORKFLOW}: the pacman command of `{job}` / `{step}` names no packages"
+    );
+    packages
+}
+
+/// `name>=1.2` → `name`.
+fn package_name(dep: &str) -> &str {
+    dep.split(['<', '>', '=']).next().unwrap()
+}
+
+/// The reader of the workflow on a sample of its layout: a continued pacman
+/// line, flags, another job after it.
+#[test]
+fn ci_step_packages_reads_the_workflow_layout() {
+    let yml = "jobs:\n  core:\n    steps:\n      - name: Install dependencies\n        run: pacman -S --noconfirm a\n\
+               \n  app:\n    steps:\n      - name: Other\n        run: echo pacman nope\n      - name: Install dependencies\n\
+               \x20       run: |\n          pacman -Syu --noconfirm --needed \\\n            b c \\\n            d\n\n\
+               \x20     - uses: actions/checkout@v4\n  i18n:\n    steps: []\n";
+    assert_eq!(
+        ci_step_packages(yml, "app", "Install dependencies"),
+        ["b", "c", "d"]
+    );
+    assert_eq!(ci_step_packages(yml, "core", "Install dependencies"), ["a"]);
+    assert_eq!(package_name("lito>=0.8.11"), "lito");
+}
+
+/// Every package the package build needs to BUILD is installed by the CI build
+/// job, or is in a table above with the reason why not; see the block comment
+/// above for the 27.11.2026 case.
+#[test]
+fn ci_installs_what_the_package_build_needs() {
+    use std::collections::BTreeSet;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let workflow = std::fs::read_to_string(root.join(CI_WORKFLOW)).unwrap();
+    let ci: BTreeSet<String> = ci_step_packages(&workflow, CI_APP_JOB, CI_APP_STEP)
+        .into_iter()
+        .collect();
+    let where_ci =
+        format!("the pacman line of step `{CI_APP_STEP}` of job `{CI_APP_JOB}` in {CI_WORKFLOW}");
+    let this = "rust/rexon-core/tests/app_parity.rs";
+
+    let mut make: BTreeSet<String> = BTreeSet::new();
+    let mut depends: BTreeSet<String> = BTreeSet::new();
+    for (file, dir) in [
+        ("packaging/aur/PKGBUILD", "packaging/aur"),
+        ("packaging/rexon/PKGBUILD", "packaging/rexon"),
+    ] {
+        let a = pkgbuild_arrays(file, dir);
+        make.extend(a["makedepends"].iter().map(|d| package_name(d).to_string()));
+        depends.extend(a["depends"].iter().map(|d| package_name(d).to_string()));
+    }
+
+    let mut problems = Vec::new();
+    for need in &make {
+        if ci.contains(need) || CI_SKIPS_MAKEDEPENDS.iter().any(|(p, _)| p == need) {
+            continue;
+        }
+        match CI_PACKAGE_ALIASES.iter().find(|(p, _, _)| p == need) {
+            Some((_, alias, _)) if ci.contains(*alias) => {}
+            Some((_, alias, _)) => problems.push(format!(
+                "makedepends `{need}` is installed in CI as `{alias}`, which is missing: add `{alias}` to {where_ci}"
+            )),
+            None => problems.push(format!(
+                "makedepends `{need}` is not installed by CI: add `{need}` to {where_ci} \
+                 (if the CI build really does not need it, add it to CI_SKIPS_MAKEDEPENDS in {this} with the reason)"
+            )),
+        }
+    }
+
+    // What the code links: Qt modules and native libraries named in our crates.
+    let mut linked: Vec<(String, String)> = Vec::new(); // (what, where)
+    let mut sources = Vec::new();
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    for e in std::fs::read_dir(root.join("rust")).unwrap().flatten() {
+        let crate_dir = e.path();
+        let is_ours = crate_dir
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("rexon-");
+        if !is_ours || !crate_dir.join("Cargo.toml").is_file() {
+            continue;
+        }
+        if crate_dir.join("build.rs").is_file() {
+            sources.push(crate_dir.join("build.rs"));
+        }
+        if crate_dir.join("src").is_dir() {
+            walk(&crate_dir.join("src"), &mut sources);
+        }
+    }
+    for path in &sources {
+        let text = std::fs::read_to_string(path).unwrap();
+        let rel = path
+            .strip_prefix(&root)
+            .unwrap_or(path)
+            .display()
+            .to_string();
+        for (open, kind) in [
+            (".qt_module(\"", "qt"),
+            ("rustc-link-lib=", "lib"),
+            ("#[link(name = \"", "lib"),
+        ] {
+            for piece in text.split(open).skip(1) {
+                let name: String = piece
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '+')
+                    .collect();
+                let name = name.trim_start_matches("dylib=").to_string();
+                if !name.is_empty() {
+                    linked.push((format!("{kind}:{name}"), rel.clone()));
+                }
+            }
+        }
+    }
+    assert!(
+        linked.iter().any(|(w, _)| w == "qt:Quick"),
+        "no `.qt_module(\"Quick\")` found: the scan of the build scripts broke"
+    );
+    for (what, file) in &linked {
+        let (kind, name) = what.split_once(':').unwrap();
+        let table = if kind == "qt" {
+            QT_MODULE_PACKAGES
+        } else {
+            NATIVE_LIB_PACKAGES
+        };
+        let Some((_, pkg)) = table.iter().find(|(n, _)| *n == name) else {
+            let t = if kind == "qt" {
+                "QT_MODULE_PACKAGES"
+            } else {
+                "NATIVE_LIB_PACKAGES"
+            };
+            problems.push(format!("{file} links `{name}`, which {t} in {this} does not know: add the Arch package that ships it"));
+            continue;
+        };
+        if !depends.contains(*pkg) {
+            problems.push(format!(
+                "{file} links `{name}` from `{pkg}`, which is not in depends of the PKGBUILDs"
+            ));
+        }
+        if !ci.contains(*pkg) {
+            problems.push(format!(
+                "{file} links `{name}` from `{pkg}`: add `{pkg}` to {where_ci}"
+            ));
+        }
+    }
+
+    // The other direction: what CI installs is needed by the recipe or explained.
+    for got in &ci {
+        let explained = make.contains(got)
+            || depends.contains(got)
+            || CI_PACKAGE_ALIASES.iter().any(|(_, a, _)| a == got)
+            || CI_ONLY_PACKAGES.iter().any(|(p, _)| p == got);
+        if !explained {
+            problems.push(format!(
+                "CI installs `{got}`, which neither PKGBUILD names: add it to the recipe, \
+                 remove it from {where_ci}, or add it to CI_ONLY_PACKAGES in {this} with the reason"
+            ));
+        }
+    }
+
+    // The tables themselves stay current.
+    for (p, _) in CI_SKIPS_MAKEDEPENDS {
+        if !make.contains(*p) {
+            problems.push(format!("CI_SKIPS_MAKEDEPENDS names `{p}`, which is no longer in makedepends: remove it from {this}"));
+        }
+        if ci.contains(*p) {
+            problems.push(format!(
+                "CI_SKIPS_MAKEDEPENDS names `{p}`, but CI installs it now: remove it from {this}"
+            ));
+        }
+    }
+    for (p, alias, _) in CI_PACKAGE_ALIASES {
+        if !make.contains(*p) && !depends.contains(*p) {
+            problems.push(format!("CI_PACKAGE_ALIASES names `{p}` ({alias}), which no PKGBUILD names: remove it from {this}"));
+        }
+    }
+    for (p, _) in CI_ONLY_PACKAGES {
+        if !ci.contains(*p) || make.contains(*p) || depends.contains(*p) {
+            problems.push(format!("CI_ONLY_PACKAGES entry `{p}` is stale (CI does not install it or a PKGBUILD names it): remove it from {this}"));
+        }
+    }
+
+    assert!(
+        problems.is_empty(),
+        "the CI build and the package recipe diverged:\n  {}",
+        problems.join("\n  ")
+    );
+}

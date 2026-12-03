@@ -113,6 +113,8 @@ pub enum PkgSource {
     ThemeSets,
     /// "Like in a distribution" looks ([`crate::distro_looks::builtin_package_names`]).
     DistroLook,
+    /// Application menus ([`crate::app_menu::all_packages`]).
+    AppMenu,
 }
 
 impl PkgSource {
@@ -131,6 +133,7 @@ impl PkgSource {
         PkgSource::MatePanel,
         PkgSource::ThemeSets,
         PkgSource::DistroLook,
+        PkgSource::AppMenu,
     ];
 
     /// The root side's check table; `current_de` — the desktop the helper learned
@@ -150,6 +153,7 @@ impl PkgSource {
             PkgSource::MatePanel => InstallSource::MatePanel,
             PkgSource::ThemeSets => InstallSource::ThemeSets,
             PkgSource::DistroLook => InstallSource::DistroLook,
+            PkgSource::AppMenu => InstallSource::AppMenu,
         }
     }
 }
@@ -1323,6 +1327,7 @@ mod tests {
             (PkgSource::MatePanel, InstallSource::MatePanel),
             (PkgSource::ThemeSets, InstallSource::ThemeSets),
             (PkgSource::DistroLook, InstallSource::DistroLook),
+            (PkgSource::AppMenu, InstallSource::AppMenu),
         ];
         // Every table without parameters is in the list of checks.
         for (src, _) in &cases[1..] {

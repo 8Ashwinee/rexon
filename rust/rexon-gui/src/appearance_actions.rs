@@ -3392,27 +3392,45 @@ fn fetch_kind(state: &Arc<State>, req: &Value, token: &CancelToken, kind: &str) 
 /// first store page), under them the section's store page — in one answer.
 /// If the store did not answer (no network), its error goes to the status
 /// line, and the installed ones are still visible.
+///
+/// The installed ones are counted on EVERY page (the disk scan is cached,
+/// `scan_local`): page 0 gives the store only what completes their last
+/// row, and the later pages start where it ended (`ap::StoreLayout`), so
+/// the store needs their number on each page. The count goes back as
+/// `lead` for the window's page counter.
 fn fetch_combined(state: &Arc<State>, req: &Value, token: &CancelToken) -> String {
-    let store: Value = serde_json::from_str(&fetch_kind(state, req, token, s(req, "storeKind")))
-        .unwrap_or_else(|_| json!({}));
+    let first_page = num(req, "page") == 0;
+    let local: Value = serde_json::from_str(&scan_local(state, req)).unwrap_or_else(|_| json!({}));
+    let mut items: Vec<Value> = local
+        .get("items")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut gnome = Map::new();
+    if s(req, "categoryKey") == gext::SECTION_KEY {
+        // What only the shell knows joins the installed tiles — it counts too.
+        stamp_gnome_installed(state, req, &mut items, &mut gnome);
+    }
+    let lead = items.len();
+    let mut store_req = req.clone();
+    if let Some(m) = store_req.as_object_mut() {
+        m.insert("lead".to_string(), Value::from(lead));
+    }
+    let store: Value =
+        serde_json::from_str(&fetch_kind(state, &store_req, token, s(req, "storeKind")))
+            .unwrap_or_else(|_| json!({}));
     let mut answer = match store {
         Value::Object(m) => m,
         _ => Map::new(),
     };
     answer.insert("key".to_string(), Value::from(s(req, "key")));
-    if num(req, "page") == 0 {
-        let local: Value =
-            serde_json::from_str(&scan_local(state, req)).unwrap_or_else(|_| json!({}));
-        let mut items: Vec<Value> = local
-            .get("items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+    answer.insert("lead".to_string(), Value::from(lead));
+    if first_page {
         if cs::type_for_section(s(req, "categoryKey")).is_some() {
             mark_spice_danger(&mut items);
         }
         if s(req, "categoryKey") == gext::SECTION_KEY {
-            stamp_gnome_installed(state, req, &mut items, &mut answer);
+            answer.extend(gnome);
             // The showcase snapshot — with the same installed items (the showcase page
             // already came above, the picture is only from the preview cache, without
             // the network).
@@ -3512,11 +3530,10 @@ fn store_page_checked<IO: rexon_core::ocs::OcsIo>(
     ap::StreamPage<rexon_core::ocs::OcsContent>,
     Option<rexon_core::ocs::StoreFailure>,
 ) {
-    let size = page_size(req).clamp(1, i64::from(u32::MAX)) as u32;
     let mut failure = None;
     // A server page is always `PAGE_SIZE`: the store cache key does not know
     // the size, and the Rexon page (whole grid rows) is cut from the stream.
-    let page = ap::stream_page(num(req, "page"), size, ap::PAGE_SIZE, |k| {
+    let page = ap::stream_page(num(req, "page"), store_layout(req), ap::PAGE_SIZE, |k| {
         let (mut chunk, total) = match client.search_checked(
             s(req, "categoryId"),
             k,
@@ -3566,9 +3583,13 @@ fn fetch_aur(state: &Arc<State>, req: &Value, _token: &CancelToken) -> String {
         }
     };
     // The RPC has no pages — it gives the whole list; we cut it ourselves.
-    let size = page_size(req).max(1) as usize;
-    let page = num(req, "page").max(0) as usize;
-    let chunk: Vec<AurPackage> = pkgs.iter().skip(page * size).take(size).cloned().collect();
+    let range = store_layout(req).range(num(req, "page"));
+    let chunk: Vec<AurPackage> = pkgs
+        .iter()
+        .skip(range.start)
+        .take(range.len())
+        .cloned()
+        .collect();
     remember_packages(state, &chunk);
     answer.insert(
         "packages".to_string(),
@@ -3612,14 +3633,12 @@ fn fetch_spices(state: &Arc<State>, req: &Value) -> String {
         }
     }
     let lang = rexon_core::i18n::current_language();
-    let size = page_size(req).max(1) as usize;
-    let page = num(req, "page").max(0) as usize;
+    let range = store_layout(req).range(num(req, "page"));
     let (chunk, total) = cs::filter_sort_page(
         &refresh.spices,
         s(req, "query"),
         s(req, "sort"),
-        page,
-        size,
+        range,
         &lang,
     );
     let env = cs::SpiceEnv::live();
@@ -3678,15 +3697,14 @@ fn fetch_wallhaven(state: &Arc<State>, req: &Value, token: &CancelToken) -> Stri
     let mut answer = Map::new();
     answer.insert("key".to_string(), Value::from(s(req, "key")));
     let force = req.get("force").and_then(Value::as_bool).unwrap_or(false);
-    let size = page_size(req).max(1);
+    let range = store_layout(req).range(num(req, "page"));
     let orientation =
         rexon_core::wallpaper_screens::WallpaperOrientation::from_key(s(req, "orientation"));
     let page = match wh::live_page(
         s(req, "query"),
         s(req, "sort"),
         orientation,
-        num(req, "page"),
-        size,
+        range,
         force,
         token,
     ) {
@@ -3843,11 +3861,15 @@ fn fetch_ego(state: &Arc<State>, req: &Value, token: &CancelToken) -> String {
     } else {
         None
     };
-    let size = page_size(req).max(1);
+    // API pages of the Rexon page size: without installed tiles above the
+    // store a page is exactly one API page.
+    let layout = store_layout(req);
+    let range = layout.range(num(req, "page"));
+    let size = i64::from(layout.size);
     let page = match ego::live_page(
         s(req, "query"),
         s(req, "sort"),
-        num(req, "page"),
+        range,
         size,
         filter,
         force,
@@ -5777,6 +5799,21 @@ fn page_size(v: &Value) -> i64 {
     v.get("pageSize")
         .and_then(Value::as_i64)
         .unwrap_or(i64::from(ap::PAGE_SIZE))
+}
+
+/// Where this request's store page lies in the store's stream
+/// (`ap::StoreLayout`): the page size, the grid columns (`cols`) and how
+/// many installed tiles open page 0 (`lead`, put by [`fetch_combined`] and
+/// by the window's warm-up). Every store source cuts its page by it.
+fn store_layout(v: &Value) -> ap::StoreLayout {
+    let size = page_size(v).clamp(1, i64::from(u32::MAX)) as u32;
+    let cols = v
+        .get("cols")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+        .min(u64::from(u32::MAX)) as u32;
+    let lead = v.get("lead").and_then(Value::as_u64).unwrap_or(0) as usize;
+    ap::StoreLayout::new(size, cols, lead)
 }
 
 // ============================================================================

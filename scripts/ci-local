@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+# Run the GitHub CI jobs locally, in podman, the way GitHub runs them.
+#
+# WHY. On 27.11.2026 the 0.1.2 release CI failed on the build: the rexon-gui
+# build script needs `qsb` from qt6-shadertools, the package recipe had it in
+# makedepends, the pacman line of .github/workflows/ci.yml did not. Locally
+# everything was green — the package is installed on the developer's machine.
+# Only a clean archlinux:latest container shows what CI will see; this script
+# gives one before the push. (The lists themselves are compared by the core
+# test `ci_installs_what_the_package_build_needs` in tests/app_parity.rs.)
+#
+# What it does, per job, in a fresh `podman run --rm` of the job's own
+# `container:` image:
+#   * reads the job from .github/workflows/ci.yml — top-level `env:`, the
+#     image, every step — and runs each `run:` step VERBATIM (`bash -e`, in its
+#     `working-directory`). Nothing is copied from the workflow into this file:
+#     the package list, the commands and their order are the workflow's;
+#   * `actions/checkout`: the tree is mounted read-only at $GITHUB_WORKSPACE
+#     (/src). A git worktree also gets its shared git directory, read-only, at
+#     the same path, so `git rev-parse` in build scripts works;
+#   * `Swatinem/rust-cache`: CARGO_TARGET_DIR and CARGO_HOME live in a
+#     per-job directory on disk (CI_LOCAL_DIR, default ~/build/ci-local —
+#     not /tmp, it is RAM): <job>/target and <job>/cargo, so the second run
+#     is incremental; pacman's package cache (pacman-pkg) is shared by the jobs;
+#   * one adaptation: a step that runs `chown` (the core job hands the
+#     workspace to the unprivileged `tester`) gets GITHUB_WORKSPACE pointed at
+#     the writable target directory, because /src is read-only here. The tests
+#     still run as `tester`, as on GitHub;
+#   * `safe.directory=*` for git (the tree belongs to a different uid inside).
+# Any other `uses:` action or an unknown step key stops the script: teach it
+# here instead of letting the local run silently differ from GitHub.
+#
+# Usage:
+#   scripts/ci-local                      # all jobs (= --job all)
+#   scripts/ci-local --job app            # translation | app | core | fmt | all
+#   scripts/ci-local --job core --jobs 8  # cargo jobs (default 4, as a GitHub runner)
+#   scripts/ci-local --list               # jobs and steps as read from ci.yml
+#   scripts/ci-local --clean              # remove CI_LOCAL_DIR (files of the
+#                                         # container's `tester` need podman unshare)
+#
+# Runs with nice 19 / ionice idle. It does not go through scripts/build-queue
+# (the build happens in the container), so it waits while a build-queue slot is
+# busy (CI_LOCAL_NO_WAIT=1 skips the wait). Exit code: 0 — every job green,
+# 1 — a job failed, 2 — usage or podman/workflow problem.
+
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORKFLOW="$ROOT/.github/workflows/ci.yml"
+STATE="${CI_LOCAL_DIR:-$HOME/build/ci-local}"
+JOBS=4
+
+die() { echo "ci-local: $*" >&2; exit 2; }
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+job_arg=all list=0 clean=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --job) job_arg="${2:-}"; shift 2 || usage ;;
+        --job=*) job_arg="${1#*=}"; shift ;;
+        --jobs) JOBS="${2:-}"; shift 2 || usage ;;
+        --list) list=1; shift ;;
+        --clean) clean=1; shift ;;
+        -h|--help) usage ;;
+        *) echo "ci-local: unknown argument: $1" >&2; usage ;;
+    esac
+done
+[[ $JOBS =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a number, got: $JOBS"
+
+if [ "$clean" = 1 ]; then
+    [ -d "$STATE" ] || { echo "nothing to clean: $STATE"; exit 0; }
+    podman unshare rm -rf -- "$STATE"
+    echo "removed $STATE"
+    exit 0
+fi
+
+# The workflow's ids for the names of the --job key.
+case "$job_arg" in
+    translation) selected=(i18n) ;;
+    app) selected=(app) ;;
+    core) selected=(core) ;;
+    fmt) selected=(fmt) ;;
+    all) selected=(fmt i18n app core) ;;
+    *) die "--job: translation | app | core | fmt | all, got: $job_arg" ;;
+esac
+[ -f "$WORKFLOW" ] || die "no workflow: $WORKFLOW"
+
+# ---------------------------------------------------------------------------
+# Reading ci.yml: a small reader of the layout the workflow uses (top-level
+# env, jobs at two spaces, a list of steps with `run: |` blocks). It writes,
+# for job $1 into directory $2: `env` (KEY=value lines), `image`, and per step
+# NN.meta (kind, name, working directory, action) and NN.sh (the run text).
+# Anything it does not understand is an error, not a guess.
+parse_job() {
+    local job=$1 out=$2
+    rm -rf "$out"; mkdir -p "$out"
+    awk -v job="$job" -v out="$out" '
+    function indent(s) { match(s, /^ */); return RLENGTH }
+    function strip(s) { sub(/^ +/, "", s); sub(/ +$/, "", s); if (s ~ /^".*"$/ || s ~ /^\x27.*\x27$/) s = substr(s, 2, length(s) - 2); return s }
+    function fail(msg) { print "ci.yml line " NR ": " msg > "/dev/stderr"; bad = 1; exit 2 }
+    function close_step() { if (n) { printf "%s\t%s\t%s\t%s\n", kind, name, wd, uses > (out "/" sprintf("%02d", n) ".meta"); close(out "/" sprintf("%02d", n) ".meta") } }
+    function prop(key, val) {
+        if (key == "name") name = val
+        else if (key == "uses") { uses = val; kind = "uses" }
+        else if (key == "working-directory") wd = val
+        else if (key == "with") skip_with = 1
+        else if (key == "run") {
+            kind = "run"
+            if (val == "|") { in_run = 1; run_base = -1; run_min = cur_prop_indent + 1 }
+            else { print val > (out "/" sprintf("%02d", n) ".sh"); close(out "/" sprintf("%02d", n) ".sh") }
+        }
+        else fail("step key \"" key "\" is not supported by ci-local: teach it")
+    }
+    {
+        line = $0
+        if (in_run) {
+            if (line ~ /^ *$/) { if (run_base >= 0) run_buf = run_buf "\n"; next }
+            if (indent(line) >= run_min) {
+                if (run_base < 0) run_base = indent(line)
+                run_buf = run_buf substr(line, run_base + 1) "\n"; next
+            }
+            printf "%s", run_buf > (out "/" sprintf("%02d", n) ".sh"); close(out "/" sprintf("%02d", n) ".sh")
+            in_run = 0; run_buf = ""
+        }
+        if (line ~ /^ *#/ || line ~ /^ *$/) next
+        ind = indent(line)
+        if (ind == 0) { section = line; sub(/:.*/, "", section); in_job = 0; next }
+        if (section == "env" && ind == 2) {
+            k = line; sub(/:.*/, "", k); k = strip(k); v = line; sub(/^[^:]*:/, "", v)
+            printf "%s=%s\n", k, strip(v) > (out "/env"); next
+        }
+        if (section != "jobs") next
+        if (ind == 2) { k = strip(line); sub(/:$/, "", k); in_job = (k == job); if (in_job) found = 1; in_steps = 0; next }
+        if (!in_job) next
+        if (ind == 4) {
+            in_steps = 0
+            if (line ~ /^    container:/) { v = line; sub(/^[^:]*:/, "", v); print strip(v) > (out "/image"); next }
+            if (line ~ /^    steps:/) { in_steps = 1; next }
+            if (line ~ /^    (name|runs-on):/) next
+            fail("job key \"" strip(line) "\" is not supported by ci-local: teach it")
+        }
+        if (!in_steps) next
+        if (skip_with && ind > with_indent) next
+        skip_with = 0
+        body = line
+        if (body ~ /^ *- /) {
+            close_step(); n++; kind = ""; name = "-"; wd = "."; uses = "-"
+            step_indent = ind; sub(/^ *- /, "", body); cur_prop_indent = ind + 2
+        } else cur_prop_indent = ind
+        if (cur_prop_indent != step_indent + 2) fail("unexpected indentation in a step")
+        key = body; sub(/:.*/, "", key); key = strip(key); val = body; sub(/^[^:]*:/, "", val)
+        if (key == "with") with_indent = cur_prop_indent
+        prop(key, strip(val))
+    }
+    END {
+        if (bad) exit 2
+        if (in_run) { printf "%s", run_buf > (out "/" sprintf("%02d", n) ".sh") }
+        close_step()
+        if (!found) { print "ci.yml: no job " job > "/dev/stderr"; exit 2 }
+    }' "$WORKFLOW" || die "could not read job $job from $WORKFLOW"
+    [ -s "$out/image" ] || die "job $job has no container: image in $WORKFLOW"
+    local m
+    for m in "$out"/*.meta; do
+        IFS=$'\t' read -r kind name wd uses < "$m"
+        case "$kind" in
+            run) [ -s "${m%.meta}.sh" ] || die "job $job, step \"$name\": empty run" ;;
+            uses)
+                case "$uses" in
+                    actions/checkout@*|Swatinem/rust-cache@*) ;;
+                    *) die "job $job uses $uses, which ci-local does not know: teach it" ;;
+                esac ;;
+            *) die "job $job: a step with neither run nor uses (${m##*/})" ;;
+        esac
+    done
+}
+
+WORK="$STATE/.parsed"
+mkdir -p "$WORK"
+for j in "${selected[@]}"; do parse_job "$j" "$WORK/$j"; done
+
+if [ "$list" = 1 ]; then
+    for j in "${selected[@]}"; do
+        echo "job $j ($(cat "$WORK/$j/image"))"
+        for m in "$WORK/$j"/*.meta; do
+            IFS=$'\t' read -r kind name wd uses < "$m"
+            if [ "$kind" = run ]; then echo "  run   ${name:-(unnamed)}  [${wd}]"; else echo "  uses  $uses  (local stand-in)"; fi
+        done
+    done
+    exit 0
+fi
+
+command -v podman >/dev/null || die "podman is not installed"
+
+# Do not run next to heavy build-queue builds: the queue's slots are flocks in
+# the main tree (a worktree shares the queue of the main tree).
+main_tree="$ROOT"
+common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+if [ -n "$common" ] && [ "${common##*/}" = ".git" ] && [ -d "${common%/.git}" ]; then
+    main_tree="${common%/.git}"
+fi
+queue_busy() {
+    local f
+    for f in "$main_tree"/.build-queue.lock "$main_tree"/.build-queue.lock.[0-9]*; do
+        [ -e "$f" ] || continue
+        flock -n "$f" true 2>/dev/null || return 0
+    done
+    return 1
+}
+if [ "${CI_LOCAL_NO_WAIT:-0}" != 1 ] && queue_busy; then
+    echo "ci-local: a build-queue slot is busy, waiting for it to free up (CI_LOCAL_NO_WAIT=1 to skip)..."
+    while queue_busy; do sleep 20; done
+fi
+
+# Mounts shared by the jobs.
+mounts=(-v "$ROOT:/src:ro")
+gitdir="$(git -C "$ROOT" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+if [ -n "$common" ] && [ "$gitdir" != "$ROOT/.git" ]; then
+    # A worktree: /src/.git is a file that names the shared git directory by its host path.
+    mounts+=(-v "$common:$common:ro")
+fi
+mkdir -p "$STATE/pacman-pkg"
+mounts+=(-v "$STATE/pacman-pkg:/var/cache/pacman/pkg")
+
+# The script that runs inside: every step in order, stops at the first failure
+# (as a GitHub job does), writes the result for the summary.
+inner='
+set -u
+cd /ci-steps
+status=OK
+for meta in *.meta; do
+    IFS=$(printf "\t") read -r kind name wd uses < "$meta"
+    n=${meta%.meta}
+    if [ "$kind" = uses ]; then
+        echo "::ci-local:: $n $uses: local stand-in (read-only tree / cache directories)"
+        continue
+    fi
+    ws=/src
+    grep -qw chown "$n.sh" && ws=/ci/target
+    echo "::ci-local:: $n run: $name"
+    t0=$(date +%s)
+    ( cd "/src/$wd" && GITHUB_WORKSPACE=$ws exec bash -e "/ci-steps/$n.sh" )
+    rc=$?
+    echo "::ci-local:: $n exit $rc after $(( $(date +%s) - t0 )) s: $name"
+    if [ $rc -ne 0 ]; then status="FAILED ($rc) at step: $name"; break; fi
+done
+echo "$status" > /ci/result
+[ "$status" = OK ]
+'
+
+declare -A result elapsed
+overall=0
+for j in "${selected[@]}"; do
+    jdir="$STATE/$j"
+    mkdir -p "$jdir/target" "$jdir/cargo"
+    rm -f "$jdir/result"
+    envs=(-e GITHUB_WORKSPACE=/src -e HOME=/github/home -e CI=true -e GITHUB_ACTIONS=true
+          -e CARGO_TARGET_DIR=/ci/target -e CARGO_BUILD_JOBS="$JOBS"
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*')
+    if [ -f "$WORK/$j/env" ]; then
+        while IFS= read -r kv; do envs+=(-e "$kv"); done < "$WORK/$j/env"
+    fi
+    image="$(cat "$WORK/$j/image")"
+    # Short names need a registry for podman; GitHub means Docker Hub.
+    [[ $image == */* ]] || image="docker.io/library/$image"
+    name="rexon-ci-local-$j-$$"
+    echo "=== ci-local: job $j in $image (log: $jdir/log) ==="
+    t0=$(date +%s)
+    set +e
+    nice -n 19 ionice -c 3 podman run --rm --pull=newer --name "$name" \
+        "${mounts[@]}" -v "$WORK/$j:/ci-steps:ro" -v "$jdir:/ci" -v "$jdir/cargo:/github/home/.cargo" \
+        "${envs[@]}" "$image" bash -c "$inner" 2>&1 | tee "$jdir/log"
+    set -e
+    elapsed[$j]=$(( $(date +%s) - t0 ))
+    if [ -f "$jdir/result" ]; then result[$j]="$(cat "$jdir/result")"; else result[$j]="FAILED: the container did not finish (see the log)"; fi
+    [ "${result[$j]}" = OK ] || overall=1
+done
+
+echo
+echo "=== ci-local summary ($ROOT) ==="
+for j in "${selected[@]}"; do
+    printf '  %-5s %-60s %dm%02ds\n' "$j" "${result[$j]}" $(( elapsed[$j] / 60 )) $(( elapsed[$j] % 60 ))
+done
+[ "$overall" = 0 ] && echo "all jobs green" || echo "logs: $STATE/<job>/log"
+exit "$overall"

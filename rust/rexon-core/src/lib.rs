@@ -8,6 +8,7 @@ pub mod accent;
 pub mod aeroshell;
 pub mod animations;
 pub mod app;
+pub mod app_menu;
 /// Icons in menus and on buttons, toolbar labels — in every environment.
 pub mod app_widgets;
 pub mod appdefaults;
