@@ -103,7 +103,12 @@ use serde::Serialize;
 /// «разрешение экрана»), ready labels («Требования»), name-like Latin
 /// chains guarded, sentences no longer split after «Mr.»/«etc.». Without
 /// the bump «Conky с Луа + Каир» would live in the cache until the TTL ended.
-pub const TRANSLATOR_VERSION: u32 = 9;
+///
+/// `10` — MULLECA CONKY (29.11, OCS 2349781): «applet»/«skin» terms (no
+/// more «аппетит», «кожа»),
+/// quoted names after «named»/«called» kept, screen sizes no longer make a
+/// sentence technical.
+pub const TRANSLATOR_VERSION: u32 = 10;
 
 // ── src_hash (translation cache key) ───────────────────────────────────────
 
@@ -795,6 +800,16 @@ pub fn is_version_or_resolution_token(tok: &str) -> bool {
             .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// A screen size: `800x600`, `1920×1080` (punctuation at the edges trimmed).
+fn is_resolution_token(tok: &str) -> bool {
+    let t = trim_token_punct(tok);
+    let mut split = t.splitn(2, ['x', 'X', '×']);
+    matches!((split.next(), split.next()), (Some(a), Some(b))
+        if !a.is_empty() && !b.is_empty()
+            && a.chars().all(|c| c.is_ascii_digit())
+            && b.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// A «technical by form» token: it has `/`, `\`, `::`, `--`, `~/`, `$`, `@`
 /// or it ends with a file extension.
 ///
@@ -1110,8 +1125,15 @@ pub fn is_prose_segment(text: &str) -> bool {
     if words.len() == 1 {
         return is_plain_word(words[0]);
     }
-    // (7) share of non-letters.
-    let dense: Vec<char> = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+    // (7) share of non-letters. Screen sizes do not count: «For example,
+    // with sizes of 800x600 and 1024x768.» is prose (OCS 2349781, 29.11.2026:
+    // it stayed English). Versions still do — the honest boundary below
+    // (`number_heavy_lines_are_not_prose`).
+    let dense: Vec<char> = tokens
+        .iter()
+        .filter(|t| !is_resolution_token(t))
+        .flat_map(|t| t.chars())
+        .collect();
     let letters = dense.iter().filter(|c| c.is_alphabetic()).count();
     if (dense.len() - letters) * 3 > dense.len() {
         return false;

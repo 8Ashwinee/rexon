@@ -1,0 +1,182 @@
+# Start/Stop of a Conky widget: the button says Stop after Start and Start
+# after Stop — on the installed tile, on the store tile and on the store
+# item's details (the regression fixed by "Appearance: a widget's button
+# says Stop again after Start": the store item's button stayed at Start).
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "conky-start-stop"
+description = """
+Appearance → Conky Widgets: a local widget and one installed from the store
+(seeded install log and catalog cache, no network). Start turns the button
+into Stop, Stop back into Start: on the installed tile, on the store tile
+and on the store item's details. conky really runs on the stand's X server."""
+branch = "master (regression of 29.11.2026 in the store item's button)"
+language = "en"
+allow = []
+settle = 1.5
+
+[stand]
+offline = true
+
+# A local widget: only text, no commands (no permission question).
+[[stand.file]]
+path = "~/.config/conky/RobotLocal/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_left', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot local widget]]
+"""
+
+# The same kind of widget, installed from the store: its folder, the install
+# log entry that ties it to store item 9000001, the store card in the cache.
+[[stand.file]]
+path = "~/.config/conky/RobotStore/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_right', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot store widget]]
+"""
+
+[[stand.file]]
+path = "$XDG_CONFIG_HOME/rexon/ocs_installed.json"
+text = """
+{"9000001": {"name": "Robot Store Clock", "rexon_type": "theme-conky",
+ "paths": ["{home}/.config/conky/RobotStore"],
+ "installed_at": "2026-11-29T00:00:00", "author": "rexon-robot",
+ "description": "A test widget of the accessibility robot."}}
+"""
+
+[[stand.store_item]]
+section = "conky"
+id = "9000001"
+name = "Robot Store Clock"
+author = "rexon-robot"
+description = "A test widget of the accessibility robot."
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+# ── The installed tile of the local widget ────────────────────────────────
+[[step]]
+do = "wait"
+label = "the RobotLocal tile"
+name = "RobotLocal"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "Start RobotLocal"
+name = "Start"
+role = "push button"
+in = "RobotLocal"
+
+[[step]]
+do = "wait"
+label = "RobotLocal: the button says Stop"
+name = "Stop"
+role = "push button"
+in = "RobotLocal"
+timeout = 20
+
+[[step]]
+do = "press"
+label = "Stop RobotLocal"
+name = "Stop"
+role = "push button"
+in = "RobotLocal"
+
+[[step]]
+do = "wait"
+label = "RobotLocal: the button says Start again"
+name = "Start"
+role = "push button"
+in = "RobotLocal"
+timeout = 20
+
+# ── The store tile of the widget installed from the store ─────────────────
+[[step]]
+do = "wait"
+label = "the store tile Robot Store Clock"
+name = "Robot Store Clock"
+role = "list item"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "Start on the store tile"
+name = "Start"
+role = "push button"
+in = "Robot Store Clock"
+
+[[step]]
+do = "wait"
+label = "store tile: the button says Stop"
+name = "Stop"
+role = "push button"
+in = "Robot Store Clock"
+timeout = 20
+
+[[step]]
+do = "press"
+label = "Stop on the store tile"
+name = "Stop"
+role = "push button"
+in = "Robot Store Clock"
+
+[[step]]
+do = "wait"
+label = "store tile: the button says Start again"
+name = "Start"
+role = "push button"
+in = "Robot Store Clock"
+timeout = 20
+
+[[step]]
+do = "press"
+label = "open the details of Robot Store Clock"
+name = "Robot Store Clock"
+role = "list item"
+
+[[step]]
+do = "press"
+label = "details: Start"
+name = "Start"
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "wait"
+label = "details: the button says Stop"
+name = "Stop"
+role = "push button"
+window = "main"
+timeout = 20
+
+[[step]]
+do = "press"
+label = "details: Stop"
+name = "Stop"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "wait"
+label = "details: the button says Start again"
+name = "Start"
+role = "push button"
+window = "main"
+timeout = 20

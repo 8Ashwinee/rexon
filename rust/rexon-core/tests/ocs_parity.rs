@@ -365,3 +365,25 @@ fn preview_cache_name_matches_python() {
         );
     }
 }
+
+/// A gallery frame: the full-size original first, then pling's 770×540 copy
+/// (Izar [ II ], OCS 1833103: every `/img/…` original answers 404).
+#[test]
+fn gallery_frame_falls_back_to_the_scaled_copy() {
+    let small = "https://images.pling.com/cache/770x540-4/img/00/00/66/56/37/1833103/plingprev-1763647755.jpg";
+    let full = full_preview_url(small);
+    assert_eq!(
+        rexon_core::ocs::gallery_frame_candidates(&full),
+        vec![full.clone(), small.to_string()]
+    );
+    // Already scaled, or not pling at all: tried as is.
+    assert_eq!(
+        rexon_core::ocs::gallery_frame_candidates(small),
+        vec![small.to_string()]
+    );
+    let other = "https://example.org/img/a.png";
+    assert_eq!(
+        rexon_core::ocs::gallery_frame_candidates(other),
+        vec![other.to_string()]
+    );
+}

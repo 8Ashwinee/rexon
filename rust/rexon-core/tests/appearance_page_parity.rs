@@ -886,6 +886,42 @@ fn switching_category_throws_away_delayed_retries() {
     assert_eq!(q.queued(), 1);
 }
 
+/// Leaving a section while pictures are in flight must not cost slots: the
+/// host forgets the cancelled requests, so their answers never come back as
+/// `finished`. On 29.11.2026 a session that switched sections for a few hours
+/// ran out of all `ap::PREVIEW_MAX_INFLIGHT` slots and no store showed a picture.
+#[test]
+fn cancelled_downloads_give_their_slots_back() {
+    let _lang = i18n_pin::ru();
+    let mut q = PreviewQueue::new();
+    for round in 0..10 {
+        for i in 0..ap::PREVIEW_MAX_INFLIGHT + 2 {
+            q.want(
+                &format!("c{round}-{i}"),
+                &format!("u{round}-{i}"),
+                i % 2 == 0,
+                None,
+                true,
+            );
+        }
+        assert!(!q.pump().is_empty(), "round {round}: nothing started");
+        // The person went to another section before any answer arrived.
+        q.cancel_all();
+        assert_eq!(q.inflight(), 0, "round {round}: slots leaked");
+        assert_eq!(
+            q.low_inflight(),
+            0,
+            "round {round}: background slots leaked"
+        );
+    }
+    q.want("live", "u-live", false, None, true);
+    assert_eq!(
+        q.pump().len(),
+        1,
+        "a live tile must start after many section changes"
+    );
+}
+
 #[test]
 fn deduplication_is_released_when_the_answer_arrives() {
     let _lang = i18n_pin::ru();
@@ -4273,4 +4309,23 @@ fn recently_updated_maps_to_each_store() {
             .map(|(l, _)| l.to_string())
     };
     assert_eq!(label(ap::SORTS), label(rexon_core::gnome_ego::SORTS));
+}
+
+/// Starting a Conky widget from its store item changes what the button must
+/// say ("▶️ Start" → "⏹️ Stop"), so the item is restated after it, as after
+/// installing and applying; a failed action and other kinds leave it alone.
+#[test]
+fn starting_or_stopping_restates_the_store_item() {
+    for kind in [
+        ap::ACTION_INSTALL,
+        ap::ACTION_APPLY,
+        ap::ACTION_SWITCH,
+        ap::ACTION_UNINSTALL,
+    ] {
+        assert!(ap::restate_item_after_action(kind, true), "{kind}");
+        assert!(!ap::restate_item_after_action(kind, false), "{kind} failed");
+    }
+    for kind in [ap::ACTION_AUR, ap::ACTION_LOCAL, ""] {
+        assert!(!ap::restate_item_after_action(kind, true), "{kind}");
+    }
 }

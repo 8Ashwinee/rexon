@@ -2873,6 +2873,8 @@ impl qobject::AppearanceActions {
                 &QString::from(&title),
                 &QString::from(&text),
             ) {
+                // The page already marked the removal as started: unlock it.
+                self.as_mut().action_done(QString::default(), false);
                 return;
             }
         }
@@ -4736,10 +4738,15 @@ fn translate_comment_page(
 /// the panel.
 fn emit_frame(handle: &Handle, client: &mut OcsClient<LiveOcsIo>, index: &str, url: &str) -> bool {
     let preview_dir = rexon_core::appearance_cache::preview_dir(&home());
-    match client
-        .get_preview_image(url)
-        .filter(|p| usable_preview(p, &preview_dir))
-    {
+    // The full-size original first, pling's scaled copy if there is none (the core's list).
+    let found = rexon_core::ocs::gallery_frame_candidates(url)
+        .into_iter()
+        .find_map(|u| {
+            client
+                .get_preview_image(&u)
+                .filter(|p| usable_preview(p, &preview_dir))
+        });
+    match found {
         Some(local) => {
             let (index, local) = (index.to_string(), local);
             post(handle, move |mut object| {

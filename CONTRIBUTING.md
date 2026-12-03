@@ -69,6 +69,9 @@ the core (`SystemIo` and friends) instead.
 - Before opening a pull request: `cargo test-core-isolated` passes, the window
   builds with `cargo build-app`, and for interface strings
   `scripts/i18n-update.sh --check` passes.
+- Before a pull request that changes the interface (QML or a page's Rust side):
+  `rust/target/release/rexon-a11y-robot --all` passes every scenario of
+  `tools/robot-scenarios/` on an invisible stand (docs/testing.md, "All scenarios").
 - Rust code is formatted with `cargo fmt` (run it in `rust/`, without `--all`:
   `--all` would also reformat the vendored translation engine). CI checks it with
   `cargo fmt --check`. If your branch started before the formatting commit, run

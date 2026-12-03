@@ -228,6 +228,17 @@ shots = true                         # a screenshot after every step (default)
 [stand]                              # ignored in a live run
 env = { XDG_CURRENT_DESKTOP = "MATE" }   # the window's environment on the stand
 share = ["~/.local/share/Steam"]     # live paths shown READ-ONLY in the stand HOME
+offline = true                       # the window gets no network (bwrap --unshare-net)
+
+[[stand.file]]                       # a file written into the stand profile first
+path = "~/.config/conky/W/conky.conf"   # ~/ or $XDG_{CONFIG,DATA,CACHE,STATE}_HOME/
+text = "conky.text = [[W]]"          # {home} {config} {data} {cache} {state} → real paths
+
+[[stand.store_item]]                 # a store card in the stand's catalog cache
+section = "conky"                    # Appearance section key
+id = "9000001"                       # store number (pair it with an install log
+name = "Robot Store Clock"           # entry in $XDG_CONFIG_HOME/rexon/ocs_installed.json
+author = "rexon-robot"               # to make it "installed from the store")
 
 [[step]]
 do = "open"                          # a section tab, then a subsection (sidebar row, sub-tab)
@@ -319,9 +330,48 @@ keeps its language; give alternatives (`name = ["Special Delivery", "Специ�
 
 The first scenarios: `mate-theme-apply` (fix/mate-theme-apply), `steam-owned-movies`
 (fix/owned-startup-movies), `steam-screensaver-previews`
-(fix/steam-screensaver-previews). A scenario written for a branch runs against THAT
+(fix/steam-screensaver-previews), `conky-start-stop` (the Start/Stop button of a
+Conky widget on the installed tile, the store tile and the store item's details).
+A scenario written for a branch runs against THAT
 branch's window binary (`--window …/wt-<branch>/target-wt/release/rexon-main-window`)
 — and the robot from the same or a newer tree.
+
+Staging without the network. `[[stand.file]]` and `[[stand.store_item]]` prepare the
+stand profile before the window starts: `conky-start-stop` puts two widgets into
+`~/.config/conky`, an install log entry that ties one of them to store item 9000001,
+and that item's card into the catalog cache (`ocs_cache.db`, the first page of every
+sort order with an empty search, plus fresh details), so Conky Widgets shows the
+store tile of a widget "installed from the store" with `offline = true`. conky itself
+runs on the stand's Xvfb (the screenshots show the widget's window). ⚠️ The window
+counts running widgets by `/proc`: a conky running on the live desktop shows on the
+stand too ("On the desktop now", "Stop all"). The scenarios never press those, and a
+new one must not either.
+
+A scenario is written for a change, and it stays: one scenario per toggling action
+("Start → Stop", "Enable → Disable", "Apply → Active"), so a regression in any of
+them shows up in the next run of all of them.
+
+#### All scenarios: `--all`
+
+```bash
+R=rust/target/release/rexon-a11y-robot          # in a worktree: target-wt/release/…
+$R --all                                        # tools/robot-scenarios of this tree
+$R --all=path/to/scenarios --out ~/robot-all --window path/to/rexon-main-window
+```
+
+Every `*.toml` of the folder in name order, each by a child robot on a stand of its
+own (`--out DIR/<name>/`, the other flags passed on); one crashing does not stop the
+rest. At the end a summary (`PASS`/`FAIL`/`STOP (password prompt)`/`BAD SCENARIO`/
+`STAND FAILED` per scenario, with the path of its `report.txt`), also written to
+`DIR/summary.txt`. Exit code: 0 — every scenario passed; otherwise the most telling
+failure: 2 (a bad scenario, or none found), 1 (a stand did not start), 4 (a password
+prompt), 3 (a step failed). `--all` never runs live.
+
+⭐ This is the step before merging ANY branch that changes the interface: build
+it (`cargo build-app`), run `--all` against its window, read the FAILs. The core
+tests do not see a button whose text was not recomputed (29.11.2026: a Conky
+widget's button stayed at "Start" after starting, all core tests green); the robot
+does. Time on the stand: about 25 s for `conky-start-stop`, a few minutes for all.
 
 #### Safety
 
