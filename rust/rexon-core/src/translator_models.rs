@@ -830,6 +830,32 @@ pub fn consent_live(pair: &str) -> Consent {
         .unwrap_or(Consent::Ask)
 }
 
+/// One download at a time: what comes after `finished` (it succeeded or
+/// failed). `waiting` — the pairs translation passes wait for, oldest first;
+/// the first one that is not `finished`, is still missing (`installed`) and
+/// may be offered ([`Consent`] other than `Quiet`) is next: `(pair, true)` —
+/// download it right away, `false` — show its offer.
+pub fn next_waiting(
+    waiting: &[String],
+    finished: &str,
+    installed: &dyn Fn(&str) -> bool,
+    consent: &dyn Fn(&str) -> Consent,
+) -> Option<(String, bool)> {
+    waiting
+        .iter()
+        .filter(|p| p.as_str() != finished && !installed(p))
+        .find_map(|p| match consent(p) {
+            Consent::Quiet => None,
+            Consent::Ask => Some((p.clone(), false)),
+            Consent::Auto => Some((p.clone(), true)),
+        })
+}
+
+/// Whether `pair` is in place on this machine (downloaded or shipped).
+pub fn installed_live(pair: &str) -> bool {
+    find_pair(pair).is_some_and(|p| needs_download_live(&p.src).is_none())
+}
+
 // ============================================================================
 // Words for the person
 // ============================================================================

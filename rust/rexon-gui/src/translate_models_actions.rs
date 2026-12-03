@@ -131,7 +131,16 @@ struct Hub {
     /// The running download: its pair and cancel token.
     job: Option<(String, CancelToken)>,
     /// Translation passes to run again once their pair is installed.
-    waiting: Vec<(String, Retry)>,
+    waiting: Vec<Waiting>,
+}
+
+/// A translation pass waiting for a model: its pair, the card and place the
+/// offer stands under, and the pass itself.
+struct Waiting {
+    pair: String,
+    item_id: String,
+    place: String,
+    retry: Retry,
 }
 
 static HUB: OnceLock<Mutex<Hub>> = OnceLock::new();
@@ -188,10 +197,15 @@ pub fn untranslated(
     if h.waiting.len() >= MAX_WAITING {
         drop(h.waiting.remove(0));
     }
-    h.waiting.push((name.clone(), Box::new(retry)));
+    h.waiting.push(Waiting {
+        pair: name.clone(),
+        item_id: item_id.to_string(),
+        place: place.to_string(),
+        retry: Box::new(retry),
+    });
     if let Some((running, _)) = &h.job {
         // One download at a time. The same pair: the card just opened follows
-        // its progress; another pair waits for the next pass.
+        // its progress; another pair comes up when this download ends (`finish`).
         if *running == name {
             if let Some(offer) = h.offer.as_mut() {
                 offer.item_id = item_id.to_string();
@@ -279,10 +293,10 @@ fn finish(pair: &str, result: Result<std::path::PathBuf, tm::DownloadError>) {
             // thread, each checks itself whether its card is still open.
             let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut h.waiting)
                 .into_iter()
-                .partition(|(p, _)| p == pair);
+                .partition(|w| w.pair == pair);
             h.waiting = rest;
-            for (_, retry) in ready {
-                std::thread::spawn(retry);
+            for w in ready {
+                std::thread::spawn(w.retry);
             }
             label("installed", &name)
         }
@@ -302,6 +316,34 @@ fn finish(pair: &str, result: Result<std::path::PathBuf, tm::DownloadError>) {
             text
         }
     };
+    // One download at a time: the pairs other cards asked for meanwhile come
+    // up now — offered, or downloaded at once with the setting on.
+    if !matches!(result, Err(tm::DownloadError::Cancelled)) {
+        let pairs: Vec<String> = h.waiting.iter().map(|w| w.pair.clone()).collect();
+        if let Some((next, auto)) =
+            tm::next_waiting(&pairs, pair, &tm::installed_live, &tm::consent_live)
+        {
+            let at = h.waiting.iter().rposition(|w| w.pair == next);
+            if let Some(w) = at.map(|i| &h.waiting[i]) {
+                h.offer = Some(Offer {
+                    item_id: w.item_id.clone(),
+                    place: w.place.clone(),
+                    pair: next.clone(),
+                    phase: Phase::Ask,
+                    percent: 0,
+                    error: String::new(),
+                });
+            }
+            rexon_core::log_info!(
+                "translate",
+                "model {next} was waiting for {pair}; {}",
+                if auto { "downloads now" } else { "offered now" }
+            );
+            if auto {
+                start(&mut h, &next);
+            }
+        }
+    }
     broadcast(&mut h, None);
     broadcast(&mut h, Some(message));
 }

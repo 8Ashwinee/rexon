@@ -690,3 +690,35 @@ fn ukrainian_is_detected_and_offered_in_its_own_words() {
     });
     assert_eq!(route, Some(te::Route::Pivot));
 }
+
+/// A download of one pair does not leave the others waiting forever: after it
+/// ends (success or failure) the next pair that is still missing comes up —
+/// downloaded at once with the setting on, offered otherwise.
+#[test]
+fn the_next_waiting_pair_comes_up_after_a_download() {
+    let waiting: Vec<String> = ["de-en", "pt-en", "de-en", "fr-en", "es-en"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let installed = |p: &str| p == "pt-en";
+    let ask = |_: &str| tm::Consent::Ask;
+    assert_eq!(
+        tm::next_waiting(&waiting, "de-en", &installed, &ask),
+        Some(("fr-en".to_string(), false))
+    );
+    let auto = |p: &str| {
+        if p == "fr-en" {
+            tm::Consent::Quiet
+        } else {
+            tm::Consent::Auto
+        }
+    };
+    assert_eq!(
+        tm::next_waiting(&waiting, "de-en", &installed, &auto),
+        Some(("es-en".to_string(), true))
+    );
+    assert_eq!(
+        tm::next_waiting(&["de-en".to_string()], "de-en", &installed, &ask),
+        None
+    );
+}
