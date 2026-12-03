@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Rexon's card for software centers (Discover, GNOME Software).
-     Installed by the package into /usr/share/metainfo (packaging/aur/PKGBUILD).
+     Installed by the package into /usr/share/metainfo by scripts/package-build.
      The id matches the name of the rexon.desktop entry printed by the
-     core's generator (rust/rexon-core/src/installer.rs).
-     There are deliberately no website or bug tracker URLs: the product
-     does not have them yet. -->
+     core's generator (rust/rexon-core/src/installer.rs). -->
 <component type="desktop-application">
   <id>rexon</id>
   <metadata_license>CC0-1.0</metadata_license>
@@ -42,9 +40,20 @@
     <binary>rexon</binary>
   </provides>
 
+  <url type="homepage">https://github.com/wehrwolfmann/rexon</url>
+  <url type="vcs-browser">https://github.com/wehrwolfmann/rexon</url>
+  <url type="bugtracker">https://github.com/wehrwolfmann/rexon/issues</url>
+  <url type="contribute">https://github.com/wehrwolfmann/rexon/blob/main/CONTRIBUTING.md</url>
+
   <categories>
     <category>Graphics</category>
   </categories>
 
   <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.2" date="2026-11-27"/>
+    <release version="0.1.1" date="2026-11-02"/>
+    <release version="0.1.0" date="2026-11-01"/>
+  </releases>
 </component>
