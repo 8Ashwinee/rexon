@@ -327,6 +327,19 @@ fn directives(text: &str) -> Vec<(RiskKind, String)> {
             } else {
                 args
             };
+            // `${execbar 5,200 cmd}`, `${execgraph 30,100 cmd}`: the size before
+            // the command is not a program.
+            let mut cmd = cmd;
+            while let Some((head, rest)) = cmd.split_once(char::is_whitespace) {
+                if head.is_empty()
+                    || !head
+                        .chars()
+                        .all(|c| c.is_ascii_digit() || c == ',' || c == '.')
+                {
+                    break;
+                }
+                cmd = rest.trim_start();
+            }
             if !cmd.is_empty() {
                 out.push((RiskKind::Command, cmd.to_string()));
             }
@@ -665,68 +678,746 @@ const NETWORK_PROGRAMS: &[&str] = &["curl", "wget"];
 /// A longer line is truncated in the question.
 const SHELL_LINE_MAX: usize = 160;
 
-/// The commands of a shell script for the question: lines that run
-/// something — except plumbing only ([`QUIET_PROGRAMS`]), control words
-/// and function headers. Lines with a `\` continuation are joined. A line that
-/// calls `curl`/`wget` also "downloads from the internet".
+/// The commands of a shell script for the question: simple commands
+/// ([`simple_commands`]) that run something, write or delete files — except
+/// plumbing only ([`QUIET_PROGRAMS`]) and text tools ([`TEXT_TOOLS`]).
+/// Assignments, control words (`if … then`, `for … do`), tests (`[[ … ]]`),
+/// function headers and here-documents are not commands and are never shown.
+/// A command that calls `curl`/`wget` also "downloads from the internet".
 fn scan_shell(text: &str) -> Vec<(RiskKind, String)> {
+    let sh = ShellScript::parse(text);
     let mut out: Vec<(RiskKind, String)> = Vec::new();
-    let mut joined: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    for (i, line) in text.lines().enumerate() {
-        if i == 0 && line.starts_with("#!") {
+    for cmd in sh.commands() {
+        if !cmd.worth_showing(&sh) {
             continue;
         }
-        let t = line.trim();
-        if let Some(head) = t.strip_suffix('\\') {
-            cur.push_str(head);
-            cur.push(' ');
-            continue;
-        }
-        cur.push_str(t);
-        joined.push(std::mem::take(&mut cur));
-    }
-    if !cur.is_empty() {
-        joined.push(cur);
-    }
-    for line in joined {
-        let s = line.trim();
-        if s.is_empty() || s.starts_with('#') {
-            continue;
-        }
-        let head = s.trim_end_matches(['{', ' ']);
-        let function = head
-            .strip_suffix("()")
-            .is_some_and(|n| !n.trim().is_empty() && n.trim().bytes().all(is_ident))
-            || s.starts_with("function ");
-        if function {
-            continue;
-        }
-        let programs = command_programs(s);
-        let calls_script = s
-            .split_whitespace()
-            .map(|w| w.trim_matches(|c| c == '"' || c == '\'' || c == '&' || c == ';'))
-            .any(|w| w.contains('/') && CODE_EXTS.contains(&ext_of(w).as_str()));
-        let loud = programs
-            .iter()
-            .any(|p| !QUIET_PROGRAMS.contains(&p.as_str()));
-        if !loud && !calls_script {
-            continue;
-        }
-        let shown: String = if s.chars().count() > SHELL_LINE_MAX {
-            s.chars().take(SHELL_LINE_MAX).chain("…".chars()).collect()
+        let shown: String = if cmd.text.chars().count() > SHELL_LINE_MAX {
+            cmd.text
+                .chars()
+                .take(SHELL_LINE_MAX)
+                .chain("…".chars())
+                .collect()
         } else {
-            s.to_string()
+            cmd.text.clone()
         };
-        if programs
-            .iter()
-            .any(|p| NETWORK_PROGRAMS.contains(&p.as_str()))
-        {
-            out.push((RiskKind::Network, shown.clone()));
+        let mut push = |kind: RiskKind, what: String| {
+            if !out.iter().any(|(k, w)| *k == kind && *w == what) {
+                out.push((kind, what));
+            }
+        };
+        if NETWORK_PROGRAMS.contains(&cmd.program.as_str()) {
+            push(RiskKind::Network, shown.clone());
         }
-        out.push((RiskKind::Command, shown));
+        push(RiskKind::Command, shown);
     }
     out
+}
+
+// ============================================================================
+// Shell commands, one by one
+// ============================================================================
+
+/// Programs that only read and reshape text (`cat file | grep x | awk …`):
+/// they do nothing to the computer, so the person is not told about them.
+const TEXT_TOOLS: &[&str] = &[
+    "cat", "grep", "egrep", "fgrep", "sed", "awk", "gawk", "mawk", "tr", "head", "tail", "cut",
+    "sort", "uniq", "wc", "xargs", "paste", "column", "fold", "rev", "bc", "expr", "seq", "tac",
+    "nl", "numfmt", "jq", "column", "fmt", "iconv", "stat", "ls", "find", "which", "whoami", "id",
+    "uname", "hostname", "nproc", "free", "df", "du", "uptime", "ps", "pgrep", "pidof", "env",
+    "printenv", "tput", "cmp", "diff",
+];
+
+/// Programs that stop other programs.
+const KILLERS: &[&str] = &["kill", "pkill", "killall", "xkill"];
+
+/// Programs that delete files.
+const DELETERS: &[&str] = &["rm", "rmdir", "shred", "unlink"];
+
+/// Programs that ask for administrator rights.
+const ADMIN: &[&str] = &["sudo", "pkexec", "doas", "su"];
+
+/// Interpreters: the first argument that is not an option is the script they run.
+const INTERPRETERS: &[&str] = &[
+    "sh", "bash", "dash", "zsh", "ksh", "mksh", "python", "python3", "perl", "lua", "ruby", "node",
+    "php",
+];
+
+/// Built-in shell words that do nothing outside the script itself.
+const BUILTINS: &[&str] = &[
+    "echo", "printf", "cd", "test", "read", "source", ".", "exit", "return", "shift", "let", "set",
+    "unset", "eval", "wait", "trap", "true", "false", "continue", "break", ":", "type", "hash",
+    "shopt", "umask", "local", "export", "readonly", "declare", "typeset", "getopts", "pushd",
+    "popd", "builtin",
+];
+
+/// Words that only steer the script: they are dropped from the start of a command.
+const CONTROL_WORDS: &[&str] = &[
+    "if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time",
+];
+
+/// Words that end a block: a segment of them alone is not a command.
+const BLOCK_ENDS: &[&str] = &["fi", "done", "esac", "}", "{", ";;", "then", "do", "else"];
+
+/// Wrappers followed by the real program in a shell command (in addition to
+/// [`WRAPPERS`]): `setsid` and `timeout` start the program as is.
+const SHELL_WRAPPERS: &[&str] = &[
+    "setsid", "timeout", "nohup", "nice", "ionice", "stdbuf", "exec", "env", "chrt", "taskset",
+];
+
+/// A frame of [`simple_commands`]: the top level, `$( … )`, a subshell `( … )`,
+/// backticks or arithmetic `$(( … ))`.
+#[derive(PartialEq)]
+enum FrameKind {
+    Top,
+    Paren,
+    Backtick,
+    Arith,
+}
+
+struct Frame {
+    kind: FrameKind,
+    buf: String,
+    sq: bool,
+    dq: bool,
+    test: bool,
+    depth: usize,
+}
+
+impl Frame {
+    fn new(kind: FrameKind) -> Self {
+        Frame {
+            kind,
+            buf: String::new(),
+            sq: false,
+            dq: false,
+            test: false,
+            depth: 0,
+        }
+    }
+    fn flush(&mut self, out: &mut Vec<String>) {
+        let s = self.buf.trim();
+        if !s.is_empty() && self.kind != FrameKind::Arith {
+            out.push(s.to_string());
+        }
+        self.buf.clear();
+    }
+}
+
+/// Simple commands of a shell line: it is split at `;`, `|`, `&`, `&&`, `||`
+/// outside quotes; a command substitution (`$( … )`, backticks) or a subshell
+/// is a command of its own, and in its place the outer command keeps `$(…)`.
+/// A test `[[ … ]]` stays whole, arithmetic `$(( … ))` is not a command.
+fn simple_commands(line: &str) -> Vec<String> {
+    let c: Vec<char> = line.chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut stack: Vec<Frame> = vec![Frame::new(FrameKind::Top)];
+    // Where the current pipeline started in `out`: a `case` label
+    // (`coretemp|k10temp)`) is dropped whole when its `)` comes.
+    let mut pipeline_start = 0usize;
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        let next = c.get(i + 1).copied();
+        let f = stack.last_mut().expect("the top frame stays");
+        if f.sq {
+            f.buf.push(ch);
+            f.sq = ch != '\'';
+            i += 1;
+            continue;
+        }
+        if ch == '\\' {
+            f.buf.push(ch);
+            if let Some(n) = next {
+                f.buf.push(n);
+            }
+            i += 2;
+            continue;
+        }
+        if ch == '$' && next == Some('(') {
+            if c.get(i + 2) == Some(&'(') {
+                f.buf.push('0');
+                stack.push(Frame::new(FrameKind::Arith));
+                i += 3;
+            } else {
+                f.buf.push_str("$(…)");
+                stack.push(Frame::new(FrameKind::Paren));
+                i += 2;
+            }
+            continue;
+        }
+        if ch == '`' {
+            if f.kind == FrameKind::Backtick {
+                f.flush(&mut out);
+                stack.pop();
+            } else {
+                f.buf.push_str("$(…)");
+                stack.push(Frame::new(FrameKind::Backtick));
+            }
+            i += 1;
+            continue;
+        }
+        if f.kind == FrameKind::Arith {
+            match ch {
+                '(' => f.depth += 1,
+                ')' if f.depth == 0 && next == Some(')') => {
+                    stack.pop();
+                    i += 2;
+                    continue;
+                }
+                ')' => f.depth = f.depth.saturating_sub(1),
+                _ => {}
+            }
+            i += 1;
+            continue;
+        }
+        if ch == '\'' && !f.dq {
+            f.sq = true;
+            f.buf.push(ch);
+            i += 1;
+            continue;
+        }
+        if ch == '"' {
+            f.dq = !f.dq;
+            f.buf.push(ch);
+            i += 1;
+            continue;
+        }
+        if f.dq {
+            f.buf.push(ch);
+            i += 1;
+            continue;
+        }
+        if f.test {
+            f.buf.push(ch);
+            if ch == ']' && next == Some(']') {
+                f.buf.push(']');
+                f.test = false;
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        let word_start = f.buf.is_empty() || f.buf.ends_with(char::is_whitespace);
+        if word_start && ch == '[' && next == Some('[') {
+            f.test = true;
+            f.buf.push_str("[[");
+            i += 2;
+            continue;
+        }
+        match ch {
+            ';' | '\n' => {
+                f.flush(&mut out);
+                pipeline_start = out.len();
+            }
+            '|' => f.flush(&mut out),
+            '&' if f.buf.ends_with('>') || next == Some('>') => f.buf.push(ch),
+            '&' => {
+                f.flush(&mut out);
+                pipeline_start = out.len();
+            }
+            // An array `names=( a b )`: words, not commands.
+            '(' if f.buf.ends_with('=') => {
+                let mut depth = 0usize;
+                while i < c.len() {
+                    f.buf.push(c[i]);
+                    match c[i] {
+                        '(' => depth += 1,
+                        ')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+            }
+            '(' if next == Some(')') => {
+                // A function header `name()`.
+                f.buf.push_str("()");
+                i += 1;
+            }
+            '(' => {
+                f.flush(&mut out);
+                pipeline_start = out.len();
+                stack.push(Frame::new(FrameKind::Paren));
+            }
+            ')' if f.kind == FrameKind::Paren => {
+                f.flush(&mut out);
+                pipeline_start = out.len();
+                stack.pop();
+            }
+            // The end of a `case` label: `*a*|*b*)` — patterns, not commands.
+            ')' => {
+                f.buf.clear();
+                out.truncate(pipeline_start.min(out.len()));
+            }
+            _ => f.buf.push(ch),
+        }
+        i += 1;
+    }
+    while let Some(mut f) = stack.pop() {
+        f.flush(&mut out);
+    }
+    out
+}
+
+/// A shell word without its quotes: `"${DIR}"/x.sh` → `${DIR}/x.sh`.
+fn unquote(word: &str) -> String {
+    word.chars().filter(|&c| c != '"' && c != '\'').collect()
+}
+
+/// Shell words of a simple command: split at whitespace outside quotes.
+fn shell_words(seg: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let (mut sq, mut dq) = (false, false);
+    for ch in seg.chars() {
+        match ch {
+            '\'' if !dq => sq = !sq,
+            '"' if !sq => dq = !dq,
+            c if c.is_whitespace() && !sq && !dq => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+                continue;
+            }
+            _ => {}
+        }
+        cur.push(ch);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn is_assignment(word: &str) -> bool {
+    word.split_once('=').is_some_and(|(k, _)| {
+        !k.is_empty() && k.bytes().all(is_ident) && !k.as_bytes()[0].is_ascii_digit()
+    })
+}
+
+/// One simple command of a shell script, ready to be described.
+#[derive(Debug, Clone)]
+struct ShellCmd {
+    /// As written, without the control words in front (`if`, `do`).
+    text: String,
+    /// Run with administrator rights (`sudo`, `pkexec`).
+    admin: bool,
+    /// The program: the first word after the wrappers, without quotes.
+    program: String,
+    /// The words after the program, without quotes and redirections.
+    args: Vec<String>,
+    /// Where the output goes (`> file`), without quotes; `/dev/…` and `>&2` are left out.
+    outputs: Vec<String>,
+}
+
+/// What a segment of a shell line is.
+enum Segment {
+    Command(ShellCmd),
+    /// `for NAME in WORDS`.
+    For(String, Vec<String>),
+    /// An assignment, a control word, a test, a function header.
+    Nothing,
+}
+
+fn parse_segment(seg: &str, functions: &[String]) -> Segment {
+    let words = shell_words(seg);
+    let mut k = 0;
+    while k < words.len() && CONTROL_WORDS.contains(&words[k].as_str()) {
+        k += 1;
+    }
+    let Some(first) = words.get(k) else {
+        return Segment::Nothing;
+    };
+    if first == "for" || first == "select" {
+        let name = words.get(k + 1).cloned().unwrap_or_default();
+        let list = match words.iter().position(|w| w == "in") {
+            Some(p) => words[p + 1..].iter().map(|w| unquote(w)).collect(),
+            None => Vec::new(),
+        };
+        return Segment::For(name, list);
+    }
+    // An array `names=( a b )` holds words, not commands.
+    if is_assignment(first)
+        && first
+            .split_once('=')
+            .is_some_and(|(_, v)| v.starts_with('('))
+    {
+        return Segment::Nothing;
+    }
+    let rest = &words[k..];
+    let head = rest.join(" ");
+    let function_header = first == "function" || head.trim_end_matches(['{', ' ']).ends_with("()");
+    if function_header
+        || BLOCK_ENDS.contains(&first.as_str())
+        || first == "case"
+        || first.starts_with("[[")
+        || first == "["
+        || first.starts_with('*')
+        || first.ends_with('*')
+    {
+        return Segment::Nothing;
+    }
+    // The text as written, without the control words in front.
+    let text = {
+        let mut t = seg.trim_start();
+        for w in &words[..k] {
+            t = t.strip_prefix(w.as_str()).unwrap_or(t).trim_start();
+        }
+        t.trim_end_matches(['{', ' ']).trim().to_string()
+    };
+    let mut admin = false;
+    let mut j = k;
+    loop {
+        let Some(w) = words.get(j) else {
+            return Segment::Nothing;
+        };
+        let bare = unquote(w);
+        if is_assignment(w) || (j > k && bare.starts_with('-')) {
+            j += 1;
+        } else if ADMIN.contains(&bare.as_str()) {
+            admin = true;
+            j += 1;
+        } else if bare == "command" {
+            // `command -v x` only checks that a program exists.
+            if words.get(j + 1).is_some_and(|n| n == "-v" || n == "-V") {
+                return Segment::Nothing;
+            }
+            j += 1;
+        } else if bare == "timeout" {
+            j += 1;
+            while words.get(j).is_some_and(|n| n.starts_with('-')) {
+                j += 1;
+            }
+            j += 1; // the duration
+        } else if SHELL_WRAPPERS.contains(&bare.as_str()) || WRAPPERS.contains(&bare.as_str()) {
+            j += 1;
+        } else {
+            break;
+        }
+    }
+    let program = unquote(&words[j]);
+    let _ = functions;
+    let mut args = Vec::new();
+    let mut outputs = Vec::new();
+    let mut n = j + 1;
+    while n < words.len() {
+        let w = unquote(&words[n]);
+        let digits = w.trim_start_matches(|c: char| c.is_ascii_digit());
+        let out_op = ["&>>", "&>", ">>", ">|", ">"]
+            .iter()
+            .find(|op| digits.starts_with(**op));
+        let in_op = ["<<<", "<<-", "<<", "<"]
+            .iter()
+            .find(|op| digits.starts_with(**op));
+        if let Some(op) = out_op {
+            let mut target = digits[op.len()..].to_string();
+            if target.is_empty() {
+                n += 1;
+                target = words.get(n).map(|t| unquote(t)).unwrap_or_default();
+            }
+            if !target.is_empty() && !target.starts_with('&') && !target.starts_with("/dev/") {
+                outputs.push(target);
+            }
+        } else if let Some(op) = in_op {
+            if digits.len() == op.len() {
+                n += 1;
+            }
+        } else {
+            args.push(w);
+        }
+        n += 1;
+    }
+    Segment::Command(ShellCmd {
+        text,
+        admin,
+        program,
+        args,
+        outputs,
+    })
+}
+
+/// A shell script cut into commands, with what is known about its
+/// variables, loops and functions.
+struct ShellScript {
+    /// Logical lines: `\` continuations joined, here-documents and comments left out.
+    lines: Vec<String>,
+    functions: Vec<String>,
+    /// `NAME=value` — every value given in the script, without quotes.
+    vars: Vec<(String, String)>,
+    /// `for NAME in WORDS`.
+    loops: Vec<(String, Vec<String>)>,
+}
+
+/// The value of a variable that means "the folder of this script":
+/// `DIR="$(cd "$(dirname "$0")" && pwd)"`.
+const SCRIPT_DIR_VALUE: &str = "\u{1}script-dir";
+
+impl ShellScript {
+    fn parse(text: &str) -> Self {
+        let mut lines: Vec<String> = Vec::new();
+        let mut cur = String::new();
+        let mut heredoc: Option<String> = None;
+        let mut array = false;
+        for (i, line) in text.lines().enumerate() {
+            if i == 0 && line.starts_with("#!") {
+                continue;
+            }
+            let raw = line.trim();
+            if let Some(end) = &heredoc {
+                if raw == end {
+                    heredoc = None;
+                }
+                continue;
+            }
+            if raw.starts_with('#') {
+                continue;
+            }
+            let t = strip_hash_comment_shell(raw);
+            if let Some(head) = t.strip_suffix('\\') {
+                cur.push_str(head);
+                cur.push(' ');
+                continue;
+            }
+            // An array over several lines: `names=(` … `)`.
+            if array {
+                cur.push_str(t);
+                cur.push(' ');
+                if !t.contains(')') {
+                    continue;
+                }
+                array = false;
+            } else if t.rfind("=(").is_some_and(|p| !t[p..].contains(')')) {
+                array = true;
+                cur.push_str(t);
+                cur.push(' ');
+                continue;
+            } else {
+                cur.push_str(t);
+            }
+            let full = std::mem::take(&mut cur);
+            heredoc = heredoc_end(&full);
+            let s = full.trim();
+            if !s.is_empty() {
+                lines.push(s.to_string());
+            }
+        }
+        if !cur.trim().is_empty() {
+            lines.push(cur.trim().to_string());
+        }
+        let mut functions = Vec::new();
+        let mut vars = Vec::new();
+        for l in &lines {
+            let words = shell_words(l);
+            if let Some(name) = function_name(l) {
+                functions.push(name);
+            }
+            let mut k = 0;
+            while words.get(k).is_some_and(|w| {
+                ["local", "export", "readonly", "declare", "typeset"].contains(&w.as_str())
+            }) {
+                k += 1;
+            }
+            while let Some(w) = words.get(k).filter(|w| is_assignment(w)) {
+                let (name, value) = w.split_once('=').unwrap_or_default();
+                let value = if value.contains("dirname") || value.contains("BASH_SOURCE") {
+                    SCRIPT_DIR_VALUE.to_string()
+                } else if value.contains("$(") || value.contains('`') {
+                    UNKNOWN_PART.to_string()
+                } else {
+                    unquote(value)
+                };
+                vars.push((name.to_string(), value));
+                k += 1;
+            }
+        }
+        let mut sh = ShellScript {
+            lines,
+            functions,
+            vars,
+            loops: Vec::new(),
+        };
+        let mut loops = Vec::new();
+        for l in &sh.lines {
+            for seg in simple_commands(l) {
+                if let Segment::For(name, list) = parse_segment(&seg, &sh.functions) {
+                    loops.push((name, list));
+                }
+            }
+        }
+        sh.loops = loops;
+        sh
+    }
+
+    fn commands(&self) -> Vec<ShellCmd> {
+        let mut out = Vec::new();
+        for l in &self.lines {
+            for seg in simple_commands(l) {
+                if let Segment::Command(c) = parse_segment(&seg, &self.functions) {
+                    out.push(c);
+                }
+            }
+        }
+        out
+    }
+
+    fn values(&self, name: &str) -> Vec<&str> {
+        self.vars
+            .iter()
+            .filter(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+            .collect()
+    }
+
+    /// `$NAME`, `${NAME}`, `${NAME:-default}` replaced by what is known: the
+    /// first value from the script, the home directory, the temporary folder for
+    /// `XDG_RUNTIME_DIR`/`TMPDIR`, the default. Unknown ones stay as written.
+    fn expand(&self, word: &str, home: &str, script_dir: &str) -> String {
+        let mut s = word.to_string();
+        for _ in 0..4 {
+            let next = self.expand_once(&s, home, script_dir);
+            if next == s {
+                break;
+            }
+            s = next;
+        }
+        s
+    }
+
+    fn expand_once(&self, s: &str, home: &str, script_dir: &str) -> String {
+        let b = s.as_bytes();
+        let mut out = String::new();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] != b'$' {
+                let ch = s[i..].chars().next().unwrap_or(' ');
+                out.push(ch);
+                i += ch.len_utf8();
+                continue;
+            }
+            let (name, default, end) = if b.get(i + 1) == Some(&b'{') {
+                let Some(close) = s[i..].find('}') else {
+                    out.push_str(&s[i..]);
+                    break;
+                };
+                let inner = &s[i + 2..i + close];
+                let name_len = inner.bytes().take_while(|c| is_ident(*c)).count();
+                let rest = &inner[name_len..];
+                let default = rest
+                    .strip_prefix(":-")
+                    .or_else(|| rest.strip_prefix('-'))
+                    .map(str::to_string);
+                (inner[..name_len].to_string(), default, i + close + 1)
+            } else {
+                let name_len = s[i + 1..].bytes().take_while(|c| is_ident(*c)).count();
+                (
+                    s[i + 1..i + 1 + name_len].to_string(),
+                    None,
+                    i + 1 + name_len,
+                )
+            };
+            if name.is_empty() || name.as_bytes()[0].is_ascii_digit() {
+                out.push_str(&s[i..end.max(i + 1)]);
+                i = end.max(i + 1);
+                continue;
+            }
+            let value = match self.values(&name).first() {
+                Some(v) if *v == SCRIPT_DIR_VALUE => Some(script_dir.to_string()),
+                Some(v) => Some(v.to_string()),
+                None if name == "HOME" => Some(home.to_string()),
+                None if name == "XDG_RUNTIME_DIR" || name == "TMPDIR" => Some("/tmp".to_string()),
+                None => default,
+            };
+            match value {
+                Some(v) => out.push_str(&v),
+                None => out.push_str(&s[i..end]),
+            }
+            i = end;
+        }
+        out
+    }
+
+    /// Every known value of a word that is a bare variable (`$url`), otherwise the word itself.
+    fn alternatives(&self, word: &str) -> Vec<String> {
+        let name = word
+            .strip_prefix("${")
+            .and_then(|w| w.strip_suffix('}'))
+            .or_else(|| word.strip_prefix('$'));
+        match name.filter(|n| !n.is_empty() && n.bytes().all(is_ident)) {
+            Some(n) if !self.values(n).is_empty() => {
+                self.values(n).iter().map(|v| v.to_string()).collect()
+            }
+            _ => vec![word.to_string()],
+        }
+    }
+}
+
+/// `cat > f << 'EOF'` — the word that ends the here-document.
+fn heredoc_end(line: &str) -> Option<String> {
+    let p = line.find("<<")?;
+    let after = &line[p + 2..];
+    if after.starts_with('<') {
+        return None;
+    }
+    let after = after.trim_start_matches('-').trim_start();
+    let word: String = after
+        .chars()
+        .take_while(|c| !c.is_whitespace() && *c != ';')
+        .collect();
+    let word = unquote(&word);
+    (!word.is_empty()).then_some(word)
+}
+
+/// A shell line without a trailing ` # comment` (a `#` inside a word or quotes stays).
+fn strip_hash_comment_shell(line: &str) -> &str {
+    let (mut sq, mut dq) = (false, false);
+    let b = line.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        match c {
+            b'\'' if !dq => sq = !sq,
+            b'"' if !sq => dq = !dq,
+            b'#' if !sq && !dq && i > 0 && b[i - 1].is_ascii_whitespace() => {
+                return line[..i].trim_end()
+            }
+            _ => {}
+        }
+    }
+    line
+}
+
+/// `name() {` / `function name` — the name of the function.
+fn function_name(line: &str) -> Option<String> {
+    let t = line.trim();
+    let t = t
+        .strip_prefix("function ")
+        .map(str::trim_start)
+        .unwrap_or(t);
+    let name: String = t
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    let rest = t[name.len()..].trim_start();
+    let header = rest.starts_with("()")
+        || (line.trim().starts_with("function ") && (rest.is_empty() || rest.starts_with('{')));
+    (!name.is_empty() && header).then_some(name)
+}
+
+impl ShellCmd {
+    /// Whether the command does something the person should see: starts a
+    /// program, writes or deletes files.
+    fn worth_showing(&self, sh: &ShellScript) -> bool {
+        let p = self.program.as_str();
+        let plumbing =
+            QUIET_PROGRAMS.contains(&p) || TEXT_TOOLS.contains(&p) || BUILTINS.contains(&p);
+        let own_function = sh.functions.iter().any(|f| f == p);
+        let self_call = p == "$0" || p == "${0}";
+        !self.outputs.is_empty()
+            || self.admin
+            || (!plumbing && !own_function && !self_call && !p.is_empty())
+    }
 }
 
 /// Found in the theme's shell script (not in a settings file or Lua):
@@ -844,6 +1535,107 @@ pub fn scan_widget(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<Risk> {
 // Fingerprint and permissions
 // ============================================================================
 
+/// Extensions of data files: pictures, fonts, sounds. They are never programs, so
+/// their contents are not even read when looking for programs.
+const DATA_EXTS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "svg", "svgz", "webp", "bmp", "ico", "xpm", "tif", "tiff", "ttf",
+    "otf", "woff", "woff2", "pcf", "mp3", "ogg", "oga", "wav", "flac", "opus", "mp4", "webm",
+    "mkv", "pdf", "xcf", "psd", "kra", "md", "txt", "json", "xml", "conf", "cfg", "ini", "csv",
+    "html", "css", "desktop", "in",
+];
+
+/// What kind of program lies inside the widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProgramKind {
+    /// A compiled program (ELF, a Windows `.exe`): its code cannot be read.
+    Binary,
+    /// A script with `#!` and no code extension — it is started like a program.
+    Script,
+}
+
+/// A program shipped inside the widget folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InsideProgram {
+    /// The full path.
+    pub path: String,
+    pub kind: ProgramKind,
+}
+
+/// A compiled program by the first bytes of the file: ELF (the shared check of
+/// `.rxn` packages, [`crate::rxn_manifest::classify_file`]), and in addition a
+/// Windows program (`MZ`, it runs through Wine) and Mach-O. Only the header is
+/// looked at; nothing is run.
+fn is_binary_program(path: &str, head: &[u8]) -> bool {
+    let f = crate::rxn_manifest::ArchiveFile {
+        path,
+        head,
+        executable: false,
+    };
+    crate::rxn_manifest::classify_file(&f) == Some(crate::rxn_manifest::ExecClass::Binary)
+        || head.starts_with(b"MZ")
+        || [
+            [0xfe, 0xed, 0xfa, 0xce],
+            [0xfe, 0xed, 0xfa, 0xcf],
+            [0xcf, 0xfa, 0xed, 0xfe],
+            [0xce, 0xfa, 0xed, 0xfe],
+        ]
+        .iter()
+        .any(|m| head.starts_with(m))
+}
+
+/// Ready-made programs inside the widget folder: compiled ones (by the file header)
+/// and scripts with `#!` and no code extension (`bin/tool`). A theme may call
+/// them from Lua through a variable (`cfg.cli .. " metadata"`), so the command
+/// alone does not tell the person that a foreign program runs; this list does.
+fn inside_programs(io: &dyn LookIo, w: &Widget) -> Vec<InsideProgram> {
+    if w.path != w.base {
+        return Vec::new();
+    }
+    let mut all = Vec::new();
+    walk(io, &w.base, 1, &mut all);
+    let mut out = Vec::new();
+    for p in all {
+        let ext = ext_of(&p);
+        if DATA_EXTS.contains(&ext.as_str()) {
+            continue;
+        }
+        match io.read(&p) {
+            Some(t) => {
+                if t.starts_with("#!")
+                    && (ext.is_empty() || !CODE_EXTS.contains(&ext.as_str()))
+                    && !is_shell_ext(&ext)
+                {
+                    out.push(InsideProgram {
+                        path: p,
+                        kind: ProgramKind::Script,
+                    });
+                }
+            }
+            None => {
+                if io
+                    .read_bytes(&p)
+                    .is_some_and(|b| is_binary_program(&p, &b[..b.len().min(8)]))
+                {
+                    out.push(InsideProgram {
+                        path: p,
+                        kind: ProgramKind::Binary,
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+fn is_shell_ext(ext: &str) -> bool {
+    matches!(ext, "sh" | "bash" | "zsh" | "py" | "pl" | "rb" | "lua")
+}
+
+/// The ready-made programs inside the widget `id` (see [`inside_programs`]).
+pub fn widget_inside_programs(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<InsideProgram> {
+    inside_programs(io, &widget(io, ctx, id))
+}
+
 /// The fingerprint of the widget's code files: settings files, scripts (by extension
 /// or `#!` in the first line) and files the directives reference.
 /// Binary and other data (a cache, pictures) is not included.
@@ -876,6 +1668,24 @@ fn fingerprint(io: &dyn LookIo, w: &Widget, refs: &[String]) -> String {
         if let Some(t) = io.read(r) {
             add(r, t);
         }
+    }
+    // A compiled program inside the widget: replacing it changes what runs, so
+    // its bytes are in the fingerprint too (as hex of their hash, the text stays small).
+    let mut binaries: Vec<(String, String)> = Vec::new();
+    for p in inside_programs(io, w)
+        .into_iter()
+        .filter(|p| p.kind == ProgramKind::Binary)
+    {
+        if let Some(b) = io.read_bytes(&p.path) {
+            let digest: String = Sha256::digest(&b)
+                .iter()
+                .map(|x| format!("{x:02x}"))
+                .collect();
+            binaries.push((p.path, format!("binary:{digest}")));
+        }
+    }
+    for (p, t) in binaries {
+        add(&p, t);
     }
     files.sort();
     let mut h = Sha256::new();
@@ -1018,38 +1828,550 @@ pub fn remember(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
 // Words for the person
 // ============================================================================
 
-/// No more than this many lines of each kind in the question.
-const LIST_LIMIT: usize = 8;
+/// No more than this many files in the question.
+const FILE_LIMIT: usize = 12;
 
-fn list_block(out: &mut String, header: String, items: &[&Risk], main_file: &str) {
-    if items.is_empty() {
-        return;
-    }
-    out.push_str("\n\n");
-    out.push_str(&header);
-    for r in items.iter().take(LIST_LIMIT) {
-        out.push_str("\n• ");
-        out.push_str(&r.what);
-        if r.file != main_file && r.file != r.what {
-            out.push_str(&format!(" ({})", r.file));
-        }
-    }
-    if items.len() > LIST_LIMIT {
-        let more = (items.len() - LIST_LIMIT) as u64;
-        out.push_str("\n• ");
-        out.push_str(&ntr("…and %n more.", "…and %n more.", more));
+/// No more than this many names in one list of a file line.
+const NAME_LIMIT: usize = 6;
+
+/// No more than this many commands in the details.
+const DETAILS_LIMIT: usize = 200;
+
+/// Where a file writes or deletes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Place {
+    /// The widget's own folder.
+    Own,
+    /// The temporary folder (`/tmp`, `$XDG_RUNTIME_DIR`).
+    Temp,
+    /// A folder elsewhere: `~/.conky`, `/etc`.
+    Folder(String),
+    /// Known only at launch.
+    Unknown,
+}
+
+/// What one file of the widget does — the line of the question.
+#[derive(Debug, Default)]
+struct Deeds {
+    downloads: bool,
+    hosts: Vec<String>,
+    admin: bool,
+    stops: bool,
+    deletes: Vec<Place>,
+    scripts: Vec<String>,
+    programs: Vec<String>,
+    writes: Vec<Place>,
+    lua: Vec<String>,
+    /// Runs a command assembled while the widget works.
+    opaque: bool,
+}
+
+fn add<T: PartialEq>(list: &mut Vec<T>, item: T) {
+    if !list.contains(&item) {
+        list.push(item);
     }
 }
 
-/// The question before a launch: `(title, text)`. `None` — nothing to ask
-/// about: the widget only draws or is already allowed in its current form.
-pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, String)> {
+/// The host of an address: `https://wttr.in/?format=3` → `wttr.in`.
+fn host_of(word: &str) -> Option<String> {
+    let w = word.trim_matches(|c| c == '"' || c == '\'');
+    let (rest, scheme) = match w.split_once("://") {
+        Some((_, r)) => (r, true),
+        None => (w, false),
+    };
+    let host: String = rest
+        .chars()
+        .take_while(|c| !matches!(c, '/' | '?' | ':' | '#' | '@'))
+        .collect();
+    let host = host.to_ascii_lowercase();
+    let labels: Vec<&str> = host.split('.').collect();
+    let tld_ok = labels
+        .last()
+        .is_some_and(|t| t.len() >= 2 && t.bytes().all(|c| c.is_ascii_lowercase()));
+    let plain = host
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-');
+    // Without a scheme, `name.ext` with a file extension is a file, not a host.
+    let file_like = !scheme
+        && !rest.contains('/')
+        && CODE_EXTS
+            .iter()
+            .chain(
+                [
+                    "txt", "json", "xml", "log", "conf", "cache", "pid", "png", "jpg", "html",
+                ]
+                .iter(),
+            )
+            .any(|e| labels.last() == Some(e));
+    (labels.len() >= 2 && tld_ok && plain && !file_like && !host.starts_with('.')).then_some(host)
+}
+
+/// Options of `curl`/`wget` followed by a value that is not the address.
+const NET_VALUE_OPTIONS: &[&str] = &[
+    "-o",
+    "--output",
+    "-O",
+    "--output-document",
+    "-H",
+    "--header",
+    "-d",
+    "--data",
+    "-A",
+    "--user-agent",
+    "-u",
+    "--user",
+    "-x",
+    "--proxy",
+    "-e",
+    "--referer",
+    "-T",
+    "--upload-file",
+    "-m",
+    "--max-time",
+    "--connect-timeout",
+    "-w",
+    "--write-out",
+    "-X",
+    "--request",
+    "-b",
+    "--cookie",
+    "-c",
+    "--cookie-jar",
+    "-P",
+    "--directory-prefix",
+    "-t",
+    "--tries",
+    "-T",
+    "--timeout",
+    "-U",
+];
+
+struct Describe<'a> {
+    ctx: &'a Ctx,
+    /// The widget folder.
+    base: &'a str,
+}
+
+impl Describe<'_> {
+    /// A path for the person: inside the widget — relative, in the home directory — from `~`.
+    fn show_path(&self, path: &str) -> String {
+        let r = rel(self.base, path);
+        if r != path {
+            return r;
+        }
+        let home = self.ctx.home.trim_end_matches('/');
+        match path.strip_prefix(&format!("{home}/")) {
+            Some(rest) => format!("~/{rest}"),
+            None if path == home => "~".to_string(),
+            None => path.to_string(),
+        }
+    }
+
+    /// Where an expanded path lies; `dir` — the path is a folder itself (not a file in it).
+    fn place(&self, path: &str, work_dir: &str, dir: bool) -> Option<Place> {
+        let t = path.trim();
+        if t.is_empty() || t == "-" || t.starts_with("/dev/") {
+            return None;
+        }
+        if t.contains('$') || t.contains(UNKNOWN_PART) {
+            return Some(Place::Unknown);
+        }
+        let abs = resolve(self.ctx, work_dir, t)
+            .unwrap_or_else(|| format!("{}/{t}", work_dir.trim_end_matches('/')));
+        let base = self.base.trim_end_matches('/');
+        if abs == base || abs.starts_with(&format!("{base}/")) {
+            return Some(Place::Own);
+        }
+        let home = self.ctx.home.trim_end_matches('/');
+        let in_home = abs == home || abs.starts_with(&format!("{home}/"));
+        if !in_home
+            && (abs.starts_with("/tmp")
+                || abs.starts_with("/run/user")
+                || abs.starts_with("/var/tmp"))
+        {
+            return Some(Place::Temp);
+        }
+        let abs = abs.trim_end_matches('/');
+        let folder = if dir || path.ends_with('/') {
+            abs
+        } else {
+            abs.rsplit_once('/').map(|(d, _)| d).unwrap_or(abs)
+        };
+        Some(Place::Folder(self.show_path(if folder.is_empty() {
+            "/"
+        } else {
+            folder
+        })))
+    }
+
+    /// A script a command runs: the path for the person.
+    fn script(&self, word: &str, work_dir: &str) -> String {
+        match resolve(self.ctx, work_dir, word) {
+            Some(p) if !word.contains('$') => self.show_path(&p),
+            _ => word.to_string(),
+        }
+    }
+
+    /// One simple command → what it does. `sh` — the script it is from (its
+    /// variables, loops and functions), `None` for a command from a settings file or Lua.
+    fn command(
+        &self,
+        d: &mut Deeds,
+        cmd: &ShellCmd,
+        sh: Option<&ShellScript>,
+        work_dir: &str,
+        script_dir: &str,
+    ) {
+        let expand = |w: &str| match sh {
+            Some(sh) => sh.expand(w, &self.ctx.home, script_dir),
+            None => w.to_string(),
+        };
+        let p = cmd.program.as_str();
+        if cmd.admin {
+            d.admin = true;
+        }
+        for o in &cmd.outputs {
+            if let Some(pl) = self.place(&expand(o), work_dir, false) {
+                add(&mut d.writes, pl);
+            }
+        }
+        let positional: Vec<&String> = cmd.args.iter().filter(|a| !a.starts_with('-')).collect();
+        if p.is_empty()
+            || p == "$0"
+            || p == "${0}"
+            || sh.is_some_and(|sh| sh.functions.iter().any(|f| f == p))
+        {
+            return;
+        }
+        if p.contains(UNKNOWN_PART) && !p.contains('/') {
+            d.opaque = true;
+            return;
+        }
+        if KILLERS.contains(&p) {
+            d.stops = true;
+        } else if NETWORK_PROGRAMS.contains(&p) {
+            d.downloads = true;
+            let mut skip = false;
+            let mut found = false;
+            for (i, a) in cmd.args.iter().enumerate() {
+                if skip {
+                    skip = false;
+                    if ["-o", "--output", "-O", "--output-document"]
+                        .contains(&cmd.args[i - 1].as_str())
+                    {
+                        if let Some(pl) = self.place(&expand(a), work_dir, false) {
+                            add(&mut d.writes, pl);
+                        }
+                    }
+                    continue;
+                }
+                if a.starts_with('-') {
+                    skip = NET_VALUE_OPTIONS.contains(&a.as_str());
+                    continue;
+                }
+                let alts = sh
+                    .map(|sh| sh.alternatives(a))
+                    .unwrap_or_else(|| vec![a.clone()]);
+                for alt in alts {
+                    if found && !alt.contains("://") {
+                        continue;
+                    }
+                    if let Some(h) = host_of(&expand(&alt)) {
+                        add(&mut d.hosts, h);
+                        found = true;
+                    }
+                }
+            }
+        } else if DELETERS.contains(&p) {
+            for a in &positional {
+                if let Some(pl) = self.place(&expand(a), work_dir, true) {
+                    add(&mut d.deletes, pl);
+                }
+            }
+            if positional.is_empty() {
+                add(&mut d.deletes, Place::Unknown);
+            }
+        } else if ["mkdir", "touch", "tee"].contains(&p) {
+            for a in &positional {
+                if let Some(pl) = self.place(&expand(a), work_dir, p == "mkdir") {
+                    add(&mut d.writes, pl);
+                }
+            }
+        } else if ["cp", "mv", "install", "ln", "rsync"].contains(&p) {
+            if let Some(last) = positional.last().filter(|_| positional.len() >= 2) {
+                if let Some(pl) = self.place(&expand(last), work_dir, last.ends_with('/')) {
+                    add(&mut d.writes, pl);
+                }
+            }
+        } else if INTERPRETERS.contains(&p) {
+            if let Some(i) = cmd.args.iter().position(|a| a == "-c") {
+                if let Some(code) = cmd.args.get(i + 1) {
+                    self.line(d, code, sh, work_dir, script_dir);
+                }
+            } else if let Some(script) = positional.first() {
+                add(&mut d.scripts, self.script(&expand(script), work_dir));
+            }
+        } else if let Some(var) = p
+            .strip_prefix("${")
+            .and_then(|v| v.strip_suffix('}'))
+            .or_else(|| p.strip_prefix('$'))
+            .filter(|v| !v.is_empty() && v.bytes().all(is_ident))
+        {
+            // `"$s"` from `for s in "${DIR}"/scripts/*.sh` — the scripts of the loop.
+            let list = sh
+                .and_then(|sh| sh.loops.iter().find(|(n, _)| n == var))
+                .map(|(_, l)| l.clone())
+                .unwrap_or_default();
+            let functions_only = !list.is_empty()
+                && list
+                    .iter()
+                    .all(|w| sh.is_some_and(|sh| sh.functions.contains(w)));
+            if functions_only {
+                return;
+            }
+            let paths: Vec<&String> = list.iter().filter(|w| w.contains('/')).collect();
+            if paths.is_empty() {
+                d.opaque = true;
+            }
+            for w in paths {
+                add(&mut d.scripts, self.script(&expand(w), work_dir));
+            }
+        } else if p.contains('/') {
+            let x = expand(p);
+            let system = ["/usr/", "/bin/", "/sbin/", "/opt/"]
+                .iter()
+                .any(|s| x.starts_with(s));
+            if system {
+                let name = x.rsplit('/').next().unwrap_or(&x).to_string();
+                if !QUIET_PROGRAMS.contains(&name.as_str()) && !TEXT_TOOLS.contains(&name.as_str())
+                {
+                    add(&mut d.programs, name);
+                }
+            } else {
+                add(&mut d.scripts, self.script(&x, work_dir));
+            }
+        } else if !QUIET_PROGRAMS.contains(&p)
+            && !TEXT_TOOLS.contains(&p)
+            && !BUILTINS.contains(&p)
+            && !p.contains('$')
+        {
+            add(&mut d.programs, p.to_string());
+        }
+    }
+
+    /// A command line from a settings file or Lua (or a `bash -c` string).
+    fn line(
+        &self,
+        d: &mut Deeds,
+        text: &str,
+        sh: Option<&ShellScript>,
+        work_dir: &str,
+        script_dir: &str,
+    ) {
+        for seg in simple_commands(text) {
+            if let Segment::Command(c) = parse_segment(&seg, &[]) {
+                self.command(d, &c, sh, work_dir, script_dir);
+            }
+        }
+    }
+}
+
+/// The words of one file line: "downloads from the internet: wttr.in; starts programs: sensors".
+fn deeds_text(d: &Deeds) -> String {
+    let list = |items: &[String]| {
+        let mut shown: Vec<String> = items.iter().take(NAME_LIMIT).cloned().collect();
+        if items.len() > NAME_LIMIT {
+            shown.push("…".to_string());
+        }
+        shown.join(", ")
+    };
+    let places = |items: &[Place]| -> Option<String> {
+        let mut names: Vec<String> = Vec::new();
+        for p in items {
+            let name = match p {
+                Place::Own => tr("in its own folder"),
+                Place::Temp => tr("in the temporary folder"),
+                // TRANSLATORS: %1 is a folder path (~/.conky, /etc).
+                Place::Folder(f) => trf("in the folder %1", &[f]),
+                Place::Unknown => continue,
+            };
+            add(&mut names, name);
+        }
+        (!names.is_empty()).then(|| list(&names))
+    };
+    let mut facts: Vec<String> = Vec::new();
+    if d.downloads {
+        facts.push(if d.hosts.is_empty() {
+            tr("downloads from the internet")
+        } else {
+            // TRANSLATORS: %1 is a list of site names (wttr.in, example.org).
+            trf("downloads from the internet (%1)", &[&list(&d.hosts)])
+        });
+    }
+    if d.admin {
+        facts.push(tr("asks for administrator rights"));
+    }
+    if !d.deletes.is_empty() {
+        facts.push(match places(&d.deletes) {
+            // TRANSLATORS: %1 is a list of places: “in its own folder”, “in the folder ~/.conky”.
+            Some(p) => trf("deletes files %1", &[&p]),
+            None => tr("deletes files"),
+        });
+    }
+    if d.stops {
+        facts.push(tr("stops running programs"));
+    }
+    if !d.scripts.is_empty() {
+        // TRANSLATORS: %1 is a list of script files of the widget.
+        facts.push(trf("runs scripts: %1", &[&list(&d.scripts)]));
+    }
+    if !d.programs.is_empty() {
+        // TRANSLATORS: %1 is a list of program names (sensors, nvidia-smi).
+        facts.push(trf("starts programs: %1", &[&list(&d.programs)]));
+    }
+    if d.opaque {
+        facts.push(tr(
+            "runs a command it puts together while working (see the details)",
+        ));
+    }
+    if !d.writes.is_empty() {
+        facts.push(match places(&d.writes) {
+            // TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
+            Some(p) => trf("writes files %1", &[&p]),
+            None => tr("writes files"),
+        });
+    }
+    if !d.lua.is_empty() {
+        // TRANSLATORS: %1 is a list of Lua script files.
+        facts.push(trf("loads Lua scripts: %1", &[&list(&d.lua)]));
+    }
+    if facts.is_empty() {
+        return tr("only reads and formats data, starts no other programs");
+    }
+    facts.join("; ")
+}
+
+/// The question before a launch: the title, the text with one line per file
+/// (what it does, in words), and the details — the commands as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Question {
+    pub title: String,
+    pub text: String,
+    /// The commands as written in the files, grouped by file: for those who
+    /// want to read them. The window shows them folded.
+    pub details: String,
+}
+
+/// The widget's files with what each does (`(file, words)`) and the details.
+fn describe(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    w: &Widget,
+    risks: &[Risk],
+) -> (Vec<(String, String)>, String) {
+    let ds = Describe { ctx, base: &w.base };
+    // The files in the order the person reads them: the settings files first.
+    let mut files: Vec<String> = Vec::new();
+    for c in &w.confs {
+        let r = rel(&w.base, c);
+        if risks.iter().any(|x| x.file == r) {
+            add(&mut files, r);
+        }
+    }
+    for r in risks {
+        add(&mut files, r.file.clone());
+    }
+    let mut lines: Vec<(String, String)> = Vec::new();
+    let mut details = String::new();
+    let mut shown = 0usize;
+    for file in &files {
+        let path = if file.starts_with('/') {
+            file.clone()
+        } else {
+            format!("{}/{file}", w.base.trim_end_matches('/'))
+        };
+        let script_dir = path
+            .rsplit_once('/')
+            .map(|(d, _)| d.to_string())
+            .unwrap_or_else(|| w.base.clone());
+        let mut d = Deeds::default();
+        let mut raw: Vec<String> = Vec::new();
+        if from_shell_script(&Risk {
+            kind: RiskKind::Command,
+            what: String::new(),
+            file: file.clone(),
+        }) {
+            let text = io.read(&path).unwrap_or_default();
+            let sh = ShellScript::parse(&text);
+            // A script runs from the folder it was started in: for a theme that is the widget folder.
+            for cmd in sh.commands() {
+                ds.command(&mut d, &cmd, Some(&sh), &w.base, &script_dir);
+                if cmd.worth_showing(&sh) {
+                    add(&mut raw, cmd.text.clone());
+                }
+            }
+        } else {
+            let work_dir = w
+                .confs
+                .first()
+                .map(|c| crate::de_apply::conky_work_dir(c).to_string())
+                .unwrap_or_else(|| w.base.clone());
+            for r in risks.iter().filter(|r| &r.file == file) {
+                match r.kind {
+                    RiskKind::Command
+                        if r.what.starts_with("os.execute(") || r.what.starts_with("io.popen(") =>
+                    {
+                        d.opaque = true
+                    }
+                    RiskKind::Command => ds.line(&mut d, &r.what, None, &work_dir, &script_dir),
+                    RiskKind::LuaScript => add(&mut d.lua, ds.script(&r.what, &work_dir)),
+                    RiskKind::Network => {
+                        d.downloads = true;
+                        if let Some(h) = host_of(&r.what) {
+                            add(&mut d.hosts, h);
+                        }
+                    }
+                }
+                add(&mut raw, r.what.clone());
+            }
+        }
+        lines.push((file.clone(), deeds_text(&d)));
+        if !raw.is_empty() && shown < DETAILS_LIMIT {
+            if !details.is_empty() {
+                details.push_str("\n\n");
+            }
+            details.push_str(file);
+            details.push(':');
+            for cmd in raw {
+                if shown >= DETAILS_LIMIT {
+                    break;
+                }
+                details.push_str("\n    ");
+                details.push_str(&cmd);
+                shown += 1;
+            }
+        }
+    }
+    let total: usize = risks.len();
+    if shown >= DETAILS_LIMIT && total > shown {
+        details.push_str("\n    ");
+        details.push_str(&ntr(
+            "…and %n more.",
+            "…and %n more.",
+            (total - shown) as u64,
+        ));
+    }
+    (lines, details)
+}
+
+/// The question before a launch. `None` — nothing to ask about: the widget
+/// only draws or is already allowed in its current form.
+pub fn start_ask(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<Question> {
     let Verdict::Ask { risks, changed } = verdict(io, ctx, id) else {
         return None;
     };
-    let title = crate::conky_scan::widget_title(id);
+    let title = crate::conky_scan::widget_display_title(io, ctx, id);
     let w = widget(io, ctx, id);
-    let main_file = w.confs.first().map(|c| rel(&w.base, c)).unwrap_or_default();
     let mut text = String::new();
     if changed {
         text.push_str(&changed_since_allowed_text());
@@ -1061,31 +2383,78 @@ pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, S
          Check what it does before starting it.",
         &[&title],
     ));
-    let of = |k: RiskKind| risks.iter().filter(|r| r.kind == k).collect::<Vec<_>>();
-    list_block(
-        &mut text,
-        tr("Runs commands:"),
-        &of(RiskKind::Command),
-        &main_file,
-    );
-    list_block(
-        &mut text,
-        tr("Loads Lua scripts:"),
-        &of(RiskKind::LuaScript),
-        &main_file,
-    );
-    list_block(
-        &mut text,
-        tr("Downloads from the internet:"),
-        &of(RiskKind::Network),
-        &main_file,
-    );
+    let (lines, details) = describe(io, ctx, &w, &risks);
+    let programs = inside_programs(io, &w);
+    if !programs.is_empty() {
+        text.push_str("\n\n");
+        text.push_str(&ntr(
+            "⚠️ The widget contains a program that will run on your computer:",
+            "⚠️ The widget contains programs that will run on your computer:",
+            programs.len() as u64,
+        ));
+        for p in programs.iter().take(FILE_LIMIT) {
+            let name = p.path.rsplit('/').next().unwrap_or(&p.path);
+            let at = rel(&w.base, &p.path);
+            let words = match p.kind {
+                ProgramKind::Binary => trf(
+                    // TRANSLATORS: %1 is a program file name, %2 its path inside the widget.
+                    "%1 (%2) — a ready-made program: its code can't be read or checked",
+                    &[&name, &at],
+                ),
+                ProgramKind::Script => trf(
+                    // TRANSLATORS: %1 is a script file name, %2 its path inside the widget.
+                    "%1 (%2) — a script that starts like a program",
+                    &[&name, &at],
+                ),
+            };
+            text.push_str(&format!("\n• {words}."));
+        }
+        if programs.len() > FILE_LIMIT {
+            text.push_str("\n• ");
+            text.push_str(&ntr(
+                "…and %n more.",
+                "…and %n more.",
+                (programs.len() - FILE_LIMIT) as u64,
+            ));
+        }
+    }
+    text.push_str("\n\n");
+    text.push_str(&tr("What its files do:"));
+    for (file, words) in lines.iter().take(FILE_LIMIT) {
+        text.push_str(&format!("\n• {file}: {words}."));
+    }
+    if lines.len() > FILE_LIMIT {
+        text.push_str("\n• ");
+        text.push_str(&ntr(
+            "…and %n more.",
+            "…and %n more.",
+            (lines.len() - FILE_LIMIT) as u64,
+        ));
+    }
     text.push_str("\n\n");
     text.push_str(&tr(
         "Allow it only if you trust where the widget came from. Rexon will remember the answer \
          until the widget's files change.",
     ));
-    Some((tr("Allow the widget to run commands?"), text))
+    let details = format!(
+        "{}\n\n{details}",
+        tr("The commands as they are written in the widget's files:")
+    );
+    Some(Question {
+        title: tr("Allow the widget to run commands?"),
+        text,
+        details,
+    })
+}
+
+/// [`start_ask`] without the details: `(title, text)`.
+pub fn start_question(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<(String, String)> {
+    start_ask(io, ctx, id).map(|q| (q.title, q.text))
+}
+
+/// The label of the button that unfolds the details in the question window.
+pub fn details_label() -> String {
+    tr("Show the commands")
 }
 
 /// The refusal of the "Start" button while the widget is not allowed (the interface asks
@@ -1099,7 +2468,7 @@ pub fn start_refusal(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<String> {
         // TRANSLATORS: %1 is the widget name; “▶️ Start” is the button on its tile.
         "The widget “%1” wasn't started: it runs commands or scripts, and you haven't allowed that yet. \
          Press “▶️ Start” on its tile to see what it runs.",
-        &[&crate::conky_scan::widget_title(id)],
+        &[&crate::conky_scan::widget_display_title(io, ctx, id)],
     ))
 }
 
@@ -1155,11 +2524,15 @@ pub struct Health {
     /// written in the widget.
     pub missing_files: Vec<String>,
     pub missing_programs: Vec<MissingProgram>,
+    /// Missing programs of another desktop (`nautilus` on MATE) with their
+    /// desktop: not installed by themselves — the person's choice decides
+    /// ([`crate::conky_foreign`]).
+    pub foreign: Vec<(String, &'static str)>,
 }
 
 impl Health {
     pub fn is_fine(&self) -> bool {
-        self.missing_files.is_empty() && self.missing_programs.is_empty()
+        self.missing_files.is_empty() && self.missing_programs.is_empty() && self.foreign.is_empty()
     }
 
     /// Packages that can be installed (without repeats).
@@ -1212,10 +2585,7 @@ pub fn program_aur_package(program: &str, family: &str) -> Option<String> {
 /// Words with `$`, paths and quoted expressions are skipped: a path is
 /// a file, and `$X` is known only at launch.
 fn command_programs(cmd: &str) -> Vec<String> {
-    let mut text = cmd.to_string();
-    for sep in ["&&", "||", "$(", "`", "|", ";", "&", "(", ")"] {
-        text = text.replace(sep, "\n");
-    }
+    let text = command_segments(cmd);
     let mut out: Vec<String> = Vec::new();
     for seg in text.lines() {
         let mut words = seg.split_whitespace().peekable();
@@ -1232,13 +2602,25 @@ fn command_programs(cmd: &str) -> Vec<String> {
         let Some(first) = words.next() else { continue };
         let prog = first.trim_matches(|c| c == '"' || c == '\'');
         let plain = !prog.is_empty()
-            && !prog.contains(['/', '$', '{', '}', '<', '>', '=', '*', '"', '\'', '…'])
+            && !prog.contains([
+                '/', '$', '{', '}', '<', '>', '=', '*', '"', '\'', '…', '|', ';', '&', '(', ')',
+                '`',
+            ])
             && !prog.chars().all(|c| c.is_ascii_digit());
         if plain && !SHELL_WORDS.contains(&prog) && !out.iter().any(|p| p == prog) {
             out.push(prog.to_string());
         }
     }
     out
+}
+
+/// A shell command with each simple command on its own line — the shared
+/// splitter of the question and of the missing programs check
+/// ([`simple_commands`]): separators inside quotes are data (an argument of sed,
+/// awk or jq, `sed "s|\<.|\U&|g"`), a `$(…)` is a command of its own, tests,
+/// arithmetic and `case` labels are not commands.
+fn command_segments(cmd: &str) -> String {
+    simple_commands(cmd).join("\n")
 }
 
 /// Programs the commands of the widget `id` call (`cava`, `sensors`) —
@@ -1335,6 +2717,25 @@ pub fn health(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Health {
             RiskKind::Network => {}
         }
     }
+    // Programs and Python modules the author's install script checks for
+    // (`install.sh`: `command -v gdbus`, `python3 -c "import Xlib"`) — only
+    // those with a known package (`conky_package::requirements`).
+    if w.path == w.base {
+        for need in crate::conky_package::requirements(io, &w.base) {
+            if crate::conky_package::present(io, &ctx.home, &need)
+                || h.missing_programs.iter().any(|m| m.program == need)
+            {
+                continue;
+            }
+            let package = program_package(&need, family);
+            let aur = program_aur_package(&need, family);
+            h.missing_programs.push(MissingProgram {
+                program: need,
+                package,
+                aur,
+            });
+        }
+    }
     // Programs the theme names itself (`theme.json`, `requires`).
     for prog in theme_programs(io, &w) {
         if io.have(&prog) || h.missing_programs.iter().any(|m| m.program == prog) {
@@ -1348,6 +2749,19 @@ pub fn health(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Health {
             aur,
         });
     }
+    // Programs of another desktop go aside: what to do with them is the
+    // person's choice, not an automatic install.
+    let (foreign, own): (Vec<MissingProgram>, Vec<MissingProgram>) =
+        std::mem::take(&mut h.missing_programs)
+            .into_iter()
+            .partition(|m| crate::conky_foreign::foreign_desktop(&m.program, &ctx.de).is_some());
+    h.missing_programs = own;
+    h.foreign = foreign
+        .into_iter()
+        .filter_map(|m| {
+            crate::conky_foreign::foreign_desktop(&m.program, &ctx.de).map(|d| (m.program, d))
+        })
+        .collect();
     h
 }
 
@@ -1362,12 +2776,12 @@ fn theme_programs(io: &dyn LookIo, w: &Widget) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// What to do with launching a widget that is missing something. The owner's rule
-/// of 24.10 — "all or nothing": there are no half-working widgets.
-/// Rexon installs programs from the official repositories itself, without a
-/// "Yes/No" question (the protection is the polkit password window); if it did not install, or the program
-/// is only in the AUR or nowhere — the widget does not start, and the result says
-/// why and what to do.
+/// What to do with launching a widget that is missing something. The owner's
+/// decision of 28.11.2026: a widget always starts. Rexon installs programs
+/// from the official repositories itself, without a "Yes/No" question (the
+/// protection is the polkit password window); what did not install, or is
+/// only in the AUR or nowhere, is named in a warning next to the start result
+/// (it replaced the "all or nothing" rule of 24.10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartPlan {
     /// There are enough programs — start.
@@ -1375,8 +2789,8 @@ pub enum StartPlan {
     /// First install these packages (repositories only), then
     /// [`after_install`].
     Install(Vec<String>),
-    /// Do not start: the reason and what to do.
-    Refuse(String),
+    /// Start, with a warning: what is missing and what to do.
+    Warn(String),
 }
 
 /// The button with which the person will retry: the tile's "▶️ Start" or
@@ -1392,10 +2806,10 @@ pub enum Retry {
     Autostart,
 }
 
-/// A launch refusal: which programs keep the widget from working and what
-/// to do with each. `installable` — Rexon can install packages here;
+/// The launch warning: which programs keep the widget from working fully and
+/// what to do with each. `installable` — Rexon can install packages here;
 /// `failed` — the reason what was being installed did not install.
-fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry: Retry) -> String {
+fn warning(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry: Retry) -> String {
     let all: Vec<&str> = h
         .missing_programs
         .iter()
@@ -1421,8 +2835,8 @@ fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry:
     let mut parts = vec![crate::i18n::fill(
         // TRANSLATORS: %1 is the widget name, %2 a list of programs.
         &ntr(
-            "The widget “%1” wasn't started: without the program %2 it doesn't fully work.",
-            "The widget “%1” wasn't started: without the programs %2 it doesn't fully work.",
+            "⚠️ Without the program %2 the widget “%1” doesn't fully work.",
+            "⚠️ Without the programs %2 the widget “%1” doesn't fully work.",
             n,
         ),
         &[&crate::conky_scan::widget_title(id), &all.join(", ")],
@@ -1463,8 +2877,8 @@ fn refusal(id: &str, h: &Health, installable: bool, failed: Option<&str>, retry:
             Retry::Tile => crate::i18n::fill(
                 // TRANSLATORS: %1 is the label of the widget's start button.
                 &ntr(
-                    "Press “%1” again and enter the password to install it.",
-                    "Press “%1” again and enter the password to install them.",
+                    "Stop the widget, press “%1” again and enter the password to install it.",
+                    "Stop the widget, press “%1” again and enter the password to install them.",
                     n,
                 ),
                 &[&start],
@@ -1510,17 +2924,28 @@ fn plan_for(id: &str, h: &Health, installable: bool, retry: Retry) -> StartPlan 
     if h.missing_programs.is_empty() {
         return StartPlan::Go;
     }
-    let self_installable = installable && h.missing_programs.iter().all(|m| m.package.is_some());
-    if self_installable {
-        StartPlan::Install(h.packages())
+    // What can be installed is installed; the rest goes into the warning.
+    let mut packages: Vec<String> = Vec::new();
+    for p in h
+        .missing_programs
+        .iter()
+        .filter(|_| installable)
+        .filter_map(|m| m.package.clone())
+    {
+        if !packages.contains(&p) {
+            packages.push(p);
+        }
+    }
+    if packages.is_empty() {
+        StartPlan::Warn(warning(id, h, installable, None, retry))
     } else {
-        StartPlan::Refuse(refusal(id, h, installable, None, retry))
+        StartPlan::Install(packages)
     }
 }
 
 /// The plan after installing the [`StartPlan::Install`] packages: `fresh` — the widget
 /// check done ANEW (what got installed is decided by the disk, not the return code), `result` —
-/// the install outcome. If it did not install, the widget does not start.
+/// the install outcome. The widget starts in any case; what is still missing is a warning.
 pub fn after_install(
     id: &str,
     before: &Health,
@@ -1538,23 +2963,25 @@ fn after_install_for(
     retry: Retry,
 ) -> StartPlan {
     match result {
-        Err(why) => StartPlan::Refuse(refusal(id, before, true, Some(why), retry)),
+        Err(why) => StartPlan::Warn(warning(id, before, true, Some(why), retry)),
         Ok(()) if fresh.missing_programs.is_empty() => StartPlan::Go,
-        // The package got installed, but the program is still missing — there is nothing else to install it with.
-        Ok(()) => StartPlan::Refuse(refusal(id, fresh, false, None, retry)),
+        // Installed, but something is still missing — nothing else to install it with.
+        Ok(()) => StartPlan::Warn(warning(id, fresh, false, None, retry)),
     }
 }
 
-/// Whether the widget is ready to start: `Ok(note)` — start (the note is
-/// [`files_note`], to be appended to the result), `Err(refusal)` — do not start.
+/// Whether the widget is ready to start: `Ok(note)` — start (the note — the
+/// warning about missing programs and [`files_note`] — is appended to the
+/// result). Since 28.11.2026 missing programs never give `Err`: the widget
+/// starts in any case.
 pub type Readiness = Result<Option<String>, String>;
 
-/// The shared "all or nothing" path before launching the widgets `ids` — for the tile's "▶️
+/// The shared path before launching the widgets `ids` — for the tile's "▶️
 /// Start", a set's "Apply" and `rexon --conky-set`: checking
 /// each ([`health`]), the missing packages from the official repositories of
 /// ALL widgets — with one `install` (one password window for the whole
-/// set, without a "Yes/No" question), then a check anew: if something did not install —
-/// that widget does not start, and the refusal says why and what to do
+/// set, without a "Yes/No" question), then a check anew: what did not install
+/// is a warning next to the start result, and the widget starts anyway
 /// (`retry` — which button to retry with). The answer is one per `id`,
 /// in the same order.
 pub fn prepare_start(
@@ -1566,10 +2993,28 @@ pub fn prepare_start(
     retry: Retry,
     install: &dyn Fn(&[String]) -> Result<(), String>,
 ) -> Vec<Readiness> {
+    use crate::conky_foreign::Choice;
+    // Programs of another desktop: with the "install" answer they are
+    // missing programs like any other; otherwise stand-ins or a note.
+    let check = |id: &String| {
+        let mut h = health(io, ctx, id, family);
+        if crate::conky_foreign::effective(io, ctx, id) == Choice::Install {
+            for (program, _) in std::mem::take(&mut h.foreign) {
+                let package = program_package(&program, family);
+                let aur = program_aur_package(&program, family);
+                h.missing_programs.push(MissingProgram {
+                    program,
+                    package,
+                    aur,
+                });
+            }
+        }
+        h
+    };
     let checks: Vec<(Health, StartPlan)> = ids
         .iter()
         .map(|id| {
-            let h = health(io, ctx, id, family);
+            let h = check(id);
             let plan = plan_for(id, &h, installable, retry);
             (h, plan)
         })
@@ -1593,15 +3038,22 @@ pub fn prepare_start(
         .zip(checks)
         .map(|(id, (h, plan))| {
             let plan = match plan {
-                StartPlan::Install(_) => {
-                    after_install_for(id, &h, &health(io, ctx, id, family), &result, retry)
-                }
+                StartPlan::Install(_) => after_install_for(id, &h, &check(id), &result, retry),
                 other => other,
             };
-            match plan {
-                StartPlan::Refuse(text) => Err(text),
-                _ => Ok(files_note(&h)),
+            let mut notes: Vec<String> = Vec::new();
+            if let StartPlan::Warn(text) = plan {
+                notes.push(text);
             }
+            match crate::conky_foreign::effective(io, ctx, id) {
+                Choice::AsIs => notes.extend(crate::conky_foreign::as_is_note(&h.foreign)),
+                Choice::Native => {
+                    notes.extend(crate::conky_foreign::native_note(&h.foreign, &ctx.de))
+                }
+                Choice::Install => {}
+            }
+            notes.extend(files_note(&h));
+            Ok((!notes.is_empty()).then(|| notes.join(" ")))
         })
         .collect()
 }
@@ -1632,21 +3084,32 @@ pub fn live_prepare_start(ids: &[String], retry: Retry) -> Vec<Readiness> {
     )
 }
 
-/// A refusal for the widget part's button: it runs in the interface thread and
-/// does not install packages. `None` — there are enough programs.
-pub fn part_refusal(id: &str, h: &Health, installable: bool) -> Option<String> {
-    (!h.missing_programs.is_empty()).then(|| refusal(id, h, installable, None, Retry::Part))
+/// The warning for the widget part's button: it runs in the interface thread
+/// and does not install packages, and the part starts anyway. `None` — there
+/// are enough programs.
+pub fn part_warning(id: &str, h: &Health, installable: bool) -> Option<String> {
+    (!h.missing_programs.is_empty()).then(|| warning(id, h, installable, None, Retry::Part))
 }
 
 /// Missing widget files — appended to the launch result (a package cannot
 /// install them). `None` — everything is in place.
 pub fn files_note(h: &Health) -> Option<String> {
-    (!h.missing_files.is_empty()).then(|| {
-        trf(
+    // `@CONFIG_DIR@/panel.lua` is not a lost file but a blank of an install
+    // package that was not filled in (`conky_package`).
+    let (blanks, files): (Vec<String>, Vec<String>) = h
+        .missing_files
+        .iter()
+        .cloned()
+        .partition(|f| !crate::conky_package::placeholder_tokens(f).is_empty());
+    let mut parts: Vec<String> = Vec::new();
+    if !files.is_empty() {
+        parts.push(trf(
             "⚠️ The widget's files are missing: %1.",
-            &[&h.missing_files.join(", ")],
-        )
-    })
+            &[&files.join(", ")],
+        ));
+    }
+    parts.extend(crate::conky_package::blanks_note(&blanks));
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// THIS machine's package family and whether Rexon can install packages on it
@@ -1765,6 +3228,35 @@ mod tests {
     }
 
     #[test]
+    fn shell_lines_split_into_commands() {
+        assert_eq!(
+            simple_commands(r#"if [[ -n "$P" ]] && kill -0 "$P" 2>/dev/null; then"#),
+            vec![r#"if [[ -n "$P" ]]"#, r#"kill -0 "$P" 2>/dev/null"#, "then"]
+        );
+        assert_eq!(
+            simple_commands(r#"X="$(cat "$F" | tr a b)""#),
+            vec!["cat \"$F\"", "tr a b", "X=\"$(…)\""]
+        );
+        assert_eq!(simple_commands("echo $(( (a - b) / 2 ))"), vec!["echo 0"]);
+        assert_eq!(
+            simple_commands("coretemp|k10temp|zenpower)"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            simple_commands("*clear*|*sunny*) echo \"a|b\" ;;"),
+            vec!["echo \"a|b\""]
+        );
+        assert_eq!(
+            simple_commands("names=( a b ) ; ls"),
+            vec!["names=( a b )", "ls"]
+        );
+        assert_eq!(
+            simple_commands("cmd >/dev/null 2>&1 &"),
+            vec!["cmd >/dev/null 2>&1"]
+        );
+    }
+
+    #[test]
     fn lua_comments_are_cut_but_strings_kept() {
         let s = strip_lua_comments("a = '--x' -- y\n--[[ z\n]] b = [[--w]]\n");
         assert!(
@@ -1849,5 +3341,56 @@ mod tests {
             "{d:?}"
         );
         assert_eq!(command_programs("… -x | grep y"), vec!["grep".to_string()]);
+        // Arguments of sed/jq in quotes are data, not programs ("ShelyakDark_Modified").
+        assert_eq!(
+            command_programs(r#"whoami | sed "s|\<.|\U&|g""#),
+            ["whoami", "sed"]
+        );
+        assert_eq!(
+            command_programs(
+                r#"cat ~/.cache/weather.json | jq -r '.weather[0].description' | sed "s|\<.|\U&|g""#
+            ),
+            ["cat", "jq", "sed"]
+        );
+        assert_eq!(
+            command_programs(r#"echo "$(playerctl metadata title) | x" && curl -s 'a;b'"#),
+            ["playerctl", "curl"]
+        );
+        assert_eq!(
+            command_programs("awk '{print $1}' f | sort -r"),
+            ["awk", "sort"]
+        );
+        // A quoted separator alone is not a program ("Ridge V2": `tr '|' ' '`).
+        assert_eq!(
+            command_programs("x | tr '|' ' ' | cut -d '|' -f1 | \"|\""),
+            ["x", "tr", "cut"]
+        );
+        // Lines of the "Ridge V2" widget: awk programs, playerctl formats, a size.
+        let conf = r#"${execpi 200 ~/.config/conky/RidgeV2/scripts/gmail.sh | awk 'NR <= 10 {print} END {for(i=NR; i<10; i++) print ""}'}
+${goto 555}${voffset 5}${color1}${execbar 5,200 '~/.config/conky/RidgeV2/scripts/spot2.sh perc}
+${texeci 1 playerctl --player=spotify position --format "{{ duration(position) }}"} ${texeci 1 playerctl --player=spotify metadata --format "/ {{ duration(mpris:length) }}"}
+It's ${execi 500 cat ~/.cache/weather.json | jq '.main.temp' | awk '{print int($1+0.5)}'}°C"#;
+        let mut programs: Vec<String> = Vec::new();
+        for (kind, what) in directives(conf) {
+            if kind == RiskKind::Command {
+                for p in command_programs(&what) {
+                    if !programs.contains(&p) {
+                        programs.push(p);
+                    }
+                }
+            }
+        }
+        assert_eq!(programs, ["awk", "playerctl", "cat", "jq"], "{programs:?}");
+    }
+}
+
+#[cfg(test)]
+mod sed_expression_tests {
+    /// «The Raven» (nixsalad): the sed expression of the BTC line is not a
+    /// program — it used to come out as «.+».
+    #[test]
+    fn a_sed_expression_in_quotes_is_not_a_program() {
+        let line = r#"echo "1 BTC = $(curl -s https://api.coinbase.com/v2/prices/btc-usd/spot | jq -r ".data.amount" | sed -E 's/(.+)/$\1/')""#;
+        assert_eq!(super::command_programs(line), ["curl", "jq", "sed"]);
     }
 }

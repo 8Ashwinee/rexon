@@ -93,7 +93,9 @@ bool rexon_ext_confirm(const QString& title, const QString& text, const QString&
 ///   * `check` — the label of a box (empty — no box), unticked on opening;
 ///   * `buttons` — `[{label, accent}]` left to right;
 ///   * `cancel` — the button index a closed window or Escape means;
-///   * `focus` — the button index that has the focus on opening.
+///   * `focus` — the button index that has the focus on opening;
+///   * `details` — `null` or `{label, text}`: a folded block under the text
+///     that unfolds with a button `label` and shows `text` as is (scrolls).
 /// Returns JSON `{"button": i, "choice": j, "check": bool}`; an empty string —
 /// the window didn't come up (the caller treats it as `cancel`).
 QString rexon_ext_choose(const QString& title, const QString& text, const QString& spec, const QString& skin);

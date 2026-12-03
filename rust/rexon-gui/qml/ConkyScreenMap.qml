@@ -334,4 +334,43 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         font.pointSize: 9
     }
+
+    // A widget past the edge of its screen: the warning and "Put it on the screen"
+    // come from the core (`conky_layout::fit_note`); the button sets the position
+    // through Rexon's overlay (the same path as "Undo moves"), the author's file
+    // stays as it is.
+    Repeater {
+        model: canvas.visible ? map.widgets.filter(w => w.fit !== null && w.fit !== undefined) : []
+        delegate: RowLayout {
+            id: fitRow
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 8
+            RexonText {
+                Layout.fillWidth: true
+                text: fitRow.modelData.fit.text
+                color: map.colWarn
+                wrapMode: Text.WordWrap
+            }
+            RexonButton {
+                objectName: "conkyFitOnScreen"
+                pal: map.pal
+                enabled: !map.busy
+                text: fitRow.modelData.fit.button
+                onClicked: {
+                    if (!map.actions || !map.actions.restoreConkyPosition)
+                        return;
+                    const w = fitRow.modelData;
+                    if (map.undo[w.conf] === undefined) {
+                        const u = Object.assign({}, map.undo);
+                        u[w.conf] = { item_id: w.item_id, saved: w.saved };
+                        map.undo = u;
+                    }
+                    map.actions.restoreConkyPosition(w.item_id, w.conf, JSON.stringify(w.fit.value));
+                    map.reload();
+                    map.moved();
+                }
+            }
+        }
+    }
 }

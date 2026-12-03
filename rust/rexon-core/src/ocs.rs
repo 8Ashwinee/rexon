@@ -1098,6 +1098,13 @@ pub fn full_preview_url(url: &str) -> String {
 /// An unknown value (including an empty one) → `"new"`, like `dict.get` with a
 /// default.
 pub fn sort_mode(sort: &str) -> &'static str {
+    // "Recently updated" (the site's "Latest" tab): the API key is `update`,
+    // by the item's last change. Checked on the live API 29.11.2026: category
+    // 124 starts with Mimod (made 17.10.2025, changed 28.11.2026), as on the site;
+    // an unknown `sortmode` is silently answered as `new`.
+    if sort == "updated" {
+        return "update";
+    }
     SORT_MODES
         .iter()
         .copied()

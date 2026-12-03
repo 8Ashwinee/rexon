@@ -362,6 +362,10 @@ pub fn preview_retry_allowed(status: Option<u16>, tries: u32) -> bool {
 /// years, and the showcase looks dead on every visit.
 pub const SORTS: &[(&str, &str)] = &[
     (n_("🆕 Newest"), "new"),
+    // By the item's last update, like the site's "Latest" tab; the same key and
+    // label as the GNOME extensions store (`gnome_ego::SORTS`), so the choice
+    // survives a change of store. Wallhaven has no such order and does not list it.
+    (n_("🔄 Recently Updated"), "updated"),
     (n_("⬇️ Most Downloaded"), "down"),
     (n_("⭐ Top Rated"), "high"),
     (n_("🔤 Alphabetical"), "alpha"),
@@ -960,6 +964,17 @@ pub fn stamp_installed_from_log<F: FnMut() -> Map<String, Value>>(
     }
     for it in items.iter_mut() {
         let Some(rec) = log.get(&it.id) else { continue };
+        // A record left with only a folder Rexon made for the item (a removed
+        // Conky widget's fonts) does not make the item installed.
+        let only_companions = rec.get("paths").and_then(Value::as_array).is_some_and(|a| {
+            !a.is_empty()
+                && a.iter()
+                    .filter_map(Value::as_str)
+                    .all(crate::theme_removal::is_companion)
+        });
+        if only_companions {
+            continue;
+        }
         it.installed = true;
         it.applied = false;
         let Some(rec) = rec.as_object() else { continue };
@@ -3473,6 +3488,17 @@ pub fn preview_candidates(preview_url: &str, preview_urls: &[String]) -> Vec<Str
 }
 
 /// The next picture after the one that did not load; `None` means the reserve is exhausted.
+/// The sign drawn on a store tile whose picture can't be shown (every
+/// candidate failed or the file is not a picture): its section's icon, so the
+/// tile does not stand as an empty grey square (the owner's check of
+/// 28.11.2026, "Ouranos [ III ]").
+pub fn broken_preview_sign(home: &Path, item: &ThemeItem) -> String {
+    categories::category_by_id(home, item.category_id)
+        .map(|c| c.icon.trim().to_string())
+        .filter(|i| !i.is_empty())
+        .unwrap_or_else(|| "🖼️".to_string())
+}
+
 pub fn next_preview_candidate(candidates: &[String], failed: &str) -> Option<String> {
     let pos = candidates.iter().position(|u| u == failed)?;
     candidates.get(pos + 1).cloned()
@@ -3771,7 +3797,7 @@ pub fn logged_theme_name(
         .as_array()?
         .iter()
         .filter_map(Value::as_str)
-        .filter(|p| exists(p))
+        .filter(|p| exists(p) && !crate::theme_removal::is_companion(p))
         .map(str::to_string)
         .collect();
     log_theme_names(&paths).into_iter().next()
@@ -4599,12 +4625,45 @@ pub const ACTION_APPLY: &str = "apply";
 /// copying go uncounted); the label is the same as for installation.
 pub const ACTION_LOCAL: &str = "local";
 
+/// Starting/stopping a Conky widget or enabling/disabling an add-on with the
+/// button of an installed store item.
+pub const ACTION_SWITCH: &str = "switch";
+
 /// The status line label for the duration of a long action.
 pub fn action_busy_status(kind: &str, name: &str) -> String {
     match kind {
         ACTION_AUR => trf("🔨 Building “%1” from AUR…", &[&name]),
         ACTION_APPLY => trf("🎨 Applying “%1”…", &[&name]),
+        // TRANSLATORS: %1 is the item name; the button starts or stops it (Conky), or
+        // enables or disables it (an add-on).
+        ACTION_SWITCH => trf("⏳ Working on “%1”…", &[&name]),
         _ => trf("⬇️ Installing “%1”…", &[&name]),
+    }
+}
+
+/// The kind of the long action the store item's button starts. The page asks
+/// for "install" for every store button, but an installed item that is
+/// applied, started or toggled is not installed again (`store_card_action`):
+/// "⬇️ Installing “Skyrim…”…" stood on the line while the button was starting
+/// the installed widget and the permission window was open (the owner's
+/// check of 28.11.2026).
+pub fn store_begin_kind(home: &Path, item: &ThemeItem, kind: &str) -> &'static str {
+    let asked = match kind {
+        ACTION_AUR => ACTION_AUR,
+        ACTION_APPLY => ACTION_APPLY,
+        ACTION_LOCAL => ACTION_LOCAL,
+        ACTION_SWITCH => ACTION_SWITCH,
+        _ => ACTION_INSTALL,
+    };
+    if asked != ACTION_INSTALL || !item.installed {
+        return asked;
+    }
+    let switch = store_item_switch(home, item).is_some();
+    let can_apply = store_item_can_apply(home, item) || switch;
+    match store_card_action(true, can_apply) {
+        StoreCardAction::ApplyInstalled if switch => ACTION_SWITCH,
+        StoreCardAction::ApplyInstalled => ACTION_APPLY,
+        StoreCardAction::Install => ACTION_INSTALL,
     }
 }
 
@@ -4638,6 +4697,32 @@ pub fn install_percent(pct: i64) -> i64 {
     pct.clamp(0, 100)
 }
 
+/// The section's status line on the screen `screen`. On an item page only
+/// what concerns the item is shown: the progress of a running action and a
+/// held outcome. The catalog counts ("Found: 1036 · shown 20") belong to the
+/// grid (the owner's check of 28.11.2026).
+pub fn status_for_screen(screen: &str, status: &str, held: bool, busy: bool) -> String {
+    if screen == "detail" && !held && !busy {
+        String::new()
+    } else {
+        status.to_string()
+    }
+}
+
+/// The line under the item page buttons: empty when the section's status line
+/// at the top already says the same. Both get the installer's steps and the
+/// outcome, and the top line stays visible over the item page, so the same
+/// "✅ Installed: Batman" stood twice — at the top and over the description
+/// (the owner's check of 28.11.2026). A line of its own (the top one was
+/// replaced by a later message) is still shown.
+pub fn detail_status_line(detail: &str, status: &str) -> String {
+    if detail.trim() == status.trim() {
+        String::new()
+    } else {
+        detail.to_string()
+    }
+}
+
 /// The action result with an icon in front.
 ///
 /// ⚠ The icon is added only if the message does not already start with
@@ -4648,12 +4733,11 @@ pub fn install_percent(pct: i64) -> i64 {
 ///
 /// A partial outcome ("⚠️ Theme applied, except: …") keeps its warning
 /// sign: a "✅" in front of it hid the warning colour of the line.
+///
+/// The rule is shared ([`crate::utils::with_status_icon`]): any own icon of the
+/// message ("⏹️ Stopped: …", "▶️ Started: …") keeps the message as it is.
 pub fn action_result_status(ok: bool, msg: &str) -> String {
-    let text = msg.trim_start();
-    if text.starts_with('✅') || text.starts_with('❌') || text.starts_with('⚠') {
-        return msg.to_string();
-    }
-    format!("{}{msg}", status_prefix(ok))
+    crate::utils::with_status_icon(status_prefix(ok), msg)
 }
 
 /// The outcome of the user's action on the status line, kept over re-reads
@@ -4678,19 +4762,50 @@ pub struct HeldNotice {
     text: String,
     key: String,
     under: String,
+    /// The item the outcome is about (empty — the outcome is about the grid).
+    item: String,
 }
 
 impl HeldNotice {
     /// Hold `text` for the view with the request `key`; an empty text lets
     /// the line go.
     pub fn hold(&mut self, text: &str, key: &str) {
+        self.hold_for(text, key, "");
+    }
+
+    /// [`Self::hold`] for an outcome about the item `item` (an action on its tile
+    /// or page). Such an outcome is the item's own: it goes when another item
+    /// is opened ([`Self::opened`]) and does not follow a move to another view
+    /// even as an error. "❌ The widget “ShelyakDark_Modified” wasn't started"
+    /// stood over the page of "Ridge V2" (the owner's check of 28.11.2026).
+    pub fn hold_for(&mut self, text: &str, key: &str, item: &str) {
         if text.trim().is_empty() {
             self.text.clear();
             self.key.clear();
+            self.item.clear();
             return;
         }
         self.text = text.to_string();
         self.key = key.to_string();
+        self.item = item.to_string();
+    }
+
+    /// The item `item` is opened. An outcome about another item lets go; the
+    /// return value says the line changed — then it shows [`Self::over`]'s
+    /// computed line.
+    pub fn opened(&mut self, item: &str) -> bool {
+        if self.text.is_empty() || self.item.is_empty() || self.item == item {
+            return false;
+        }
+        self.text.clear();
+        self.key.clear();
+        self.item.clear();
+        true
+    }
+
+    /// What the section itself says under the outcome.
+    pub fn under(&self) -> &str {
+        &self.under
     }
 
     /// Whether an outcome is held (the ✕ button is shown).
@@ -4698,10 +4813,11 @@ impl HeldNotice {
         !self.text.is_empty()
     }
 
-    /// The outcome survives a move to another view.
+    /// The outcome survives a move to another view: a warning or an error
+    /// about the section itself, not about one item.
     fn sticky(&self) -> bool {
         let t = self.text.trim_start();
-        crate::qt_settings::status_is_warning(t) || t.starts_with('❌')
+        self.item.is_empty() && (crate::qt_settings::status_is_warning(t) || t.starts_with('❌'))
     }
 
     /// The status line for the view `key` whose own line is `computed`
@@ -4717,6 +4833,7 @@ impl HeldNotice {
         if failed || (self.key != key && !self.sticky()) {
             self.text.clear();
             self.key.clear();
+            self.item.clear();
             return computed;
         }
         self.text.clone()
@@ -4726,6 +4843,7 @@ impl HeldNotice {
     pub fn dismiss(&mut self) -> String {
         self.text.clear();
         self.key.clear();
+        self.item.clear();
         self.under.clone()
     }
 }
@@ -6550,6 +6668,32 @@ mod held_notice_tests {
             assert_eq!(n.over("local:icons:", "Installed: 9".into(), false), text);
             assert_eq!(n.dismiss(), "Installed: 9");
         }
+    }
+
+    /// The defect of 28.11.2026: "❌ The widget “ShelyakDark_Modified” wasn't
+    /// started" stood over the page of "Ridge V2". An item's outcome belongs to
+    /// the item.
+    #[test]
+    fn an_item_outcome_goes_when_another_item_is_opened() {
+        let mut n = HeldNotice::default();
+        let why = "❌ The widget “ShelyakDark_Modified” wasn't started: …";
+        n.hold_for(why, "conky:", "2201");
+        assert_eq!(n.over("conky:", "Found: 1036".into(), false), why);
+        // The same item again (its page reopened) — it stays.
+        assert!(!n.opened("2201"));
+        assert_eq!(n.over("conky:", "Found: 1036".into(), false), why);
+        // Another item — it goes, the line is the section's own again.
+        assert!(n.opened("2202"));
+        assert!(!n.is_held());
+        assert_eq!(n.under(), "Found: 1036");
+        // An item's error does not follow a move to another section either.
+        n.hold_for(why, "conky:", "2201");
+        assert_eq!(n.over("icons:", "Loading…".into(), false), "Loading…");
+        assert!(!n.is_held());
+        // A section outcome (no item) is not dropped by opening an item.
+        n.hold("⚠️ Couldn't load the store", "conky:");
+        assert!(!n.opened("2202"));
+        assert!(n.is_held());
     }
 
     #[test]

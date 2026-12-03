@@ -958,3 +958,43 @@ fn settings_view_and_changes() {
     let v2 = ov::settings_view(&io, &ctx(), &p2, "/h/x.conf", &m);
     assert!(!v2.available && !v2.reason.is_empty());
 }
+
+/// A widget that redraws itself many times a second gets a warning and a
+/// button to update once a second (the owner's check of 28.11.2026: Batman,
+/// 0.02 s, the processor at 90 %). The button goes through the overlay.
+#[test]
+fn very_short_update_interval_is_warned_about() {
+    rexon_core::i18n::set_language(Some("en"));
+    assert_eq!(ov::interval_note(1.0, false), None);
+    assert_eq!(ov::interval_note(0.5, false), None);
+    assert_eq!(
+        ov::interval_note(0.02, true),
+        None,
+        "unknown value — no warning"
+    );
+    let n = ov::interval_note(0.02, false).expect("warning");
+    assert!(n.text.contains("50 times a second"), "{}", n.text);
+    assert_eq!((n.button.as_str(), n.value), ("Update once a second", 1.0));
+    assert!(ov::interval_note(0.3, false)
+        .unwrap()
+        .text
+        .contains("3 times a second"));
+
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
+    let conf = "/h/.config/conky/Batman/conky.conf";
+    io.write(
+        conf,
+        "conky.config = {\n  update_interval = 0.02,\n}\nconky.text = [[x]]\n",
+    );
+    let p = ov::paths(&ctx(), None, conf);
+    let m = ov::Machine::default();
+    assert!(ov::settings_view(&io, &ctx(), &p, conf, &m)
+        .interval_note
+        .is_some());
+    let mut o = Overrides::default();
+    ov::set_value(&mut o, "update_interval", &serde_json::json!(n.value)).unwrap();
+    assert_eq!(o.update_interval, Some(1.0));
+}

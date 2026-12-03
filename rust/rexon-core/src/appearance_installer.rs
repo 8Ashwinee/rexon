@@ -7758,7 +7758,13 @@ impl LiveInstaller {
         };
         let (applied_ok, apply_msg) = self.apply(item, &first);
         if applied_ok {
-            (true, format!("✅ {msg}. {apply_msg}"))
+            (
+                true,
+                format!(
+                    "{}. {apply_msg}",
+                    crate::utils::with_status_icon("✅ ", &msg)
+                ),
+            )
         } else {
             (true, format!("{msg}. ⚠️ {apply_msg}"))
         }

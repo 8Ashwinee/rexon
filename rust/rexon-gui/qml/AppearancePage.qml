@@ -2598,11 +2598,20 @@ Item {
             }
 
             // ── Sub-chips and the status line ─────────────────────────────
+            //
+            // The strip takes the height of its content, and the column below gives
+            // way: without its own height in the layout a two-line status line (an
+            // error with a list of missing programs) was drawn over the item page —
+            // its title, picture and "← Back" were covered (the owner's check of
+            // 28.11.2026).
             Flow {
+                id: statusStrip
                 Layout.fillWidth: true
                 Layout.leftMargin: page.headerMarginH
                 Layout.rightMargin: page.headerMarginH
                 Layout.bottomMargin: 4
+                Layout.preferredHeight: implicitHeight
+                Layout.minimumHeight: implicitHeight
                 spacing: 6
 
                 Row {
@@ -2751,6 +2760,14 @@ Item {
                     width: Math.min(implicitWidth, parent.width
                                     - (statusDismiss.visible ? statusDismiss.width + 6 : 0))
                     wrapMode: Text.WordWrap
+                    // A very long line is cut after three lines; the whole text is in
+                    // the tooltip.
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    ToolTip.text: truncated ? text : ""
+                    ToolTip.visible: statusHover.hovered && truncated
+                    ToolTip.delay: 300
+                    HoverHandler { id: statusHover }
                 }
 
                 // ✕ next to an action outcome: the outcome stays over re-reads of the
@@ -3805,6 +3822,12 @@ Item {
                     clip: true
                     contentWidth: availableWidth
 
+                    // Another item opens at its top: the page kept the scroll of the
+                    // previous one, and the new item's title, picture and "← Back"
+                    // were above the view (the owner's check of 28.11.2026).
+                    readonly property string shownItem: page.detailItemId
+                    onShownItemChanged: ScrollBar.vertical.position = 0
+
                     ColumnLayout {
                         width: detailView.availableWidth
                         // A layout inside an ORDINARY element gets its height from nobody and
@@ -3825,10 +3848,20 @@ Item {
 
                         // Item picture. It opens the full-screen view — the gallery overlay
                         // controls arrive in the next slice.
+                        //
+                        // The height is fixed, not only preferred: when the column is
+                        // shorter than its content for a moment (the Conky blocks below
+                        // re-read after "Stop"), a layout shrinks the items that have no
+                        // minimum, and the picture was the only one — it stayed a thin
+                        // strip (the owner's check of 28.11.2026). The width may still
+                        // give way to a narrow window.
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.preferredWidth: page.detailPreviewWidth
+                            Layout.maximumWidth: parent.width - 32
                             Layout.preferredHeight: page.detailPreviewHeight
+                            Layout.minimumHeight: page.detailPreviewHeight
+                            Layout.maximumHeight: page.detailPreviewHeight
                             color: root.colSecondary
                             radius: 4
 
@@ -4393,8 +4426,11 @@ Item {
                                 }
                             }
 
+                            // "☆ Favourite" — the same as on the tile, for a store item
+                            // and a local one (empty for an AUR package: its tile has none).
                             RexonButton {
-                                visible: page.detailIsLocal
+                                objectName: "detailFavorite"
+                                visible: page.detailFavoriteText !== ""
                                 pal: root.pal
                                 tone: root.toneSecondary
                                 text: page.detailFavoriteText
@@ -4577,21 +4613,29 @@ Item {
 
                             Repeater {
                                 model: detailConky.parts.length > 1 ? detailConky.parts : []
+                                // The button stands right next to its part's name (a
+                                // stretched name pushed it to the far edge of the window),
+                                // and a running part is marked. The file is in the tooltip.
                                 delegate: RowLayout {
                                     id: partRow
                                     required property var modelData
-                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     RexonText {
-                                        Layout.fillWidth: true
-                                        text: partRow.modelData.label
+                                        Layout.maximumWidth: detailConky.width * 0.6
+                                        text: partRow.modelData.title || partRow.modelData.label
                                         color: root.colText
                                         elide: Text.ElideMiddle
-                                        ToolTip.text: partRow.modelData.conf
+                                        ToolTip.text: partRow.modelData.label
                                         ToolTip.visible: partHover.hovered
                                         ToolTip.delay: 600
                                         HoverHandler { id: partHover }
+                                    }
+
+                                    RexonText {
+                                        visible: partRow.modelData.running === true
+                                        text: detailConky.texts.part_running || ""
+                                        color: root.colAccent
                                     }
 
                                     RexonButton {
@@ -4627,6 +4671,54 @@ Item {
                             Connections {
                                 target: page
                                 function onDetailChanged() { detailConky.chosenConf = ""; }
+                            }
+
+                            // The answer about programs of another desktop is asked once
+                            // before the first start; here it can be changed (core:
+                            // `conky_foreign::choice_view`).
+                            RowLayout {
+                                id: conkyForeignRow
+                                objectName: "conkyForeignRow"
+                                property var v: null
+                                function reload() {
+                                    if (!detailConky.visible || !root.actions || !root.actions.conkyForeignChoice) {
+                                        conkyForeignRow.v = null;
+                                        return;
+                                    }
+                                    try {
+                                        conkyForeignRow.v = JSON.parse(root.actions.conkyForeignChoice(page.detailConkyId));
+                                    } catch (e) {
+                                        conkyForeignRow.v = null;
+                                    }
+                                }
+                                visible: conkyForeignRow.v !== null
+                                spacing: 8
+                                Component.onCompleted: reload()
+                                Connections {
+                                    target: detailConky
+                                    function onPartsChanged() { conkyForeignRow.reload(); }
+                                }
+                                RexonText {
+                                    text: conkyForeignRow.v ? conkyForeignRow.v.note : ""
+                                    color: root.colTextSecondary
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: detailConky.width * 0.6
+                                }
+                                RexonButton {
+                                    objectName: "conkyForeignChange"
+                                    pal: root.pal
+                                    tone: root.toneSecondary
+                                    enabled: !page.actionBusy
+                                    text: conkyForeignRow.v ? conkyForeignRow.v.button : ""
+                                    ToolTip.text: conkyForeignRow.v ? conkyForeignRow.v.tooltip : ""
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    onClicked: {
+                                        if (root.actions && root.actions.changeConkyForeignChoice)
+                                            root.actions.changeConkyForeignChoice(page.detailConkyId);
+                                        conkyForeignRow.reload();
+                                    }
+                                }
                             }
 
                             // «Start at login»: delay and "only in this environment" (core:
@@ -4692,16 +4784,25 @@ Item {
                                 }
                             }
 
-                            RexonComboBox {
-                                id: conkySettingsPart
-                                objectName: "conkySettingsPart"
+                            // Which part "Widget settings" below are for — only when there is
+                            // more than one; named like the parts above.
+                            RowLayout {
                                 visible: detailConky.parts.length > 1
-                                pal: root.pal
-                                textRole: "label"
-                                valueRole: "conf"
-                                model: detailConky.parts
-                                selectedValue: detailConky.settingsConf
-                                onActivated: detailConky.chosenConf = currentValue
+                                spacing: 8
+                                RexonText {
+                                    text: detailConky.texts.settings_part || ""
+                                    color: root.colTextSecondary
+                                }
+                                RexonComboBox {
+                                    id: conkySettingsPart
+                                    objectName: "conkySettingsPart"
+                                    pal: root.pal
+                                    textRole: "title"
+                                    valueRole: "conf"
+                                    model: detailConky.parts
+                                    selectedValue: detailConky.settingsConf
+                                    onActivated: detailConky.chosenConf = currentValue
+                                }
                             }
 
                             ConkySettings {
@@ -4893,13 +4994,15 @@ Item {
 
                         // Result of the last action — also the line-by-line work log: the
                         // installer writes each of its steps here. The "✅"/"❌" icon is set by the
-                        // core — the markup has no branching of its own.
+                        // core — the markup has no branching of its own. Empty while the
+                        // status line at the top says the same (`detail_status_line`); the
+                        // binding reads `statusText` so it is re-read when the top line changes.
                         RexonText {
                             Layout.fillWidth: true
                             Layout.leftMargin: 16
                             Layout.rightMargin: 16
                             visible: text !== ""
-                            text: page.detailStatus
+                            text: page.statusText !== undefined ? page.detailStatus : ""
                             color: root.colText
                             wrapMode: Text.WordWrap
                         }
@@ -5480,6 +5583,10 @@ Item {
                                         // A sound theme has the "Listen:" row in this place (below): a placeholder
                                         // picture with a bell would cover it.
                                         visible: source !== "" && cell.soundTheme === ""
+                                        // The file arrived but is not a picture: the model takes the
+                                        // item's next picture or puts the section's sign here.
+                                        onStatusChanged: if (status === Image.Error && source !== "")
+                                                             page.tilePreviewBroken(cell.itemId, String(source))
                                     }
 
                                     // A click on the tile is taken by the theme card, so the large view of its

@@ -437,6 +437,38 @@ pub fn widget_title(name: &str) -> String {
         .to_string()
 }
 
+/// The widget's name for the person: the `name` of its `theme.json`, otherwise
+/// the store title it was installed under (the install journal entry whose
+/// paths hold the widget folder), otherwise the folder name ([`widget_title`]).
+/// "youtube-music-conky-1.0.0" on the screen map was the folder of the store's
+/// "YouTube Conky" (the owner's check of 28.11.2026).
+pub fn widget_display_title(io: &dyn LookIo, ctx: &Ctx, name: &str) -> String {
+    if let Some(n) = crate::conky_theme::widget_meta(io, ctx, name).and_then(|m| m.name) {
+        return n;
+    }
+    let path = widget_path(ctx, name);
+    let log = crate::ocs_store::install_log_path_xdg(ctx.xdg_config_home.as_deref(), &ctx.home);
+    let from_store = io
+        .read(&log)
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| {
+            v.as_object()?.values().find_map(|e| {
+                let owns = e
+                    .get("paths")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|p| p.as_str())
+                    .any(|p| {
+                        let p = p.trim_end_matches('/');
+                        p == path || path.starts_with(&format!("{p}/"))
+                    });
+                let title = e.get("name")?.as_str()?.trim();
+                (owns && !title.is_empty()).then(|| title.to_string())
+            })
+        });
+    from_store.unwrap_or_else(|| widget_title(name))
+}
+
 /// The widget's parts — its settings files; `primary` (the main one, chosen by
 /// the button by file name) — first, the rest — by contents
 /// ([`config_files`]). A widget-file is one part, itself.

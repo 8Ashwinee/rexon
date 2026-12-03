@@ -41,10 +41,14 @@ pub mod compositor_autostart;
 pub mod conky_autostart;
 /// Palette of colors found in a Conky widget: replacing them everywhere and reverting.
 pub mod conky_colors;
+/// Programs of another desktop in a Conky widget: stand-ins, installing or running as is.
+pub mod conky_foreign;
 pub mod conky_layout;
 pub mod conky_log;
 /// Conky widget settings on top of the author's file (the `rexon.conf` overlay).
 pub mod conky_overlay;
+/// Conky widgets shipped as an install package: set up without running the author's script.
+pub mod conky_package;
 pub mod conky_preview;
 pub mod conky_procs;
 /// Dangerous Conky widget directives: a question before the first run, approval by file fingerprint.

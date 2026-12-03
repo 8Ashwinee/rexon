@@ -36,7 +36,7 @@ use std::collections::BTreeMap;
 
 use crate::animations::LookIo;
 use crate::de_apply::Ctx;
-use crate::i18n::{tr, trf};
+use crate::i18n::{ntr, tr, trf};
 
 /// Part of the overlay path: `…/rexon/conky/overlay/<key>.rexon.conf`.
 pub const OVERLAY_SEGMENT: &str = "/rexon/conky/overlay/";
@@ -2094,7 +2094,50 @@ pub struct SettingsView {
     pub clock: Option<bool>,
     pub clock_24h: bool,
     pub nets: Vec<NetRow>,
+    /// The widget redraws itself too often ([`interval_note`]).
+    pub interval_note: Option<IntervalNote>,
     pub t: SettingsTexts,
+}
+
+/// A warning next to "Update every, seconds" and the button that sets a calm
+/// value through the overlay (the author's file is not touched).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct IntervalNote {
+    pub text: String,
+    pub button: String,
+    /// The value the button sets, seconds.
+    pub value: f64,
+}
+
+/// Below this many seconds the warning is shown: the widget then redraws
+/// itself more than twice a second. Conky's own default is 3 s and most
+/// widgets use 1 s; the Batman theme's 0.02 s (50 redraws a second) kept the
+/// processor at 90 % and 85 °C (the owner's check of 28.11.2026).
+pub const BUSY_INTERVAL_BELOW: f64 = 0.5;
+
+/// The calm value the button offers, seconds.
+pub const CALM_INTERVAL: f64 = 1.0;
+
+/// The warning for the update interval `seconds`; `None` — it is calm enough or
+/// Rexon does not know the value (`locked`).
+pub fn interval_note(seconds: f64, locked: bool) -> Option<IntervalNote> {
+    if locked || !(seconds > 0.0 && seconds < BUSY_INTERVAL_BELOW) {
+        return None;
+    }
+    let per_second = (1.0 / seconds).round().max(2.0) as u64;
+    Some(IntervalNote {
+        text: ntr(
+            "⚠️ The widget redraws itself %n time a second. This keeps the processor busy, and the \
+             computer may get hot and noisy. Once a second is enough for most widgets; only animations \
+             become less smooth.",
+            "⚠️ The widget redraws itself %n times a second. This keeps the processor busy, and the \
+             computer may get hot and noisy. Once a second is enough for most widgets; only animations \
+             become less smooth.",
+            per_second,
+        ),
+        button: tr("Update once a second"),
+        value: CALM_INTERVAL,
+    })
 }
 
 /// What is known about the machine for the settings block.
@@ -2131,6 +2174,7 @@ pub fn settings_view(
         clock: None,
         clock_24h: false,
         nets: Vec::new(),
+        interval_note: None,
         t: settings_texts(),
     };
     let Some(text) = io.read(conf) else {
@@ -2205,6 +2249,7 @@ pub fn settings_view(
             choices,
         });
     }
+    v.interval_note = interval_note(cur.update_interval.value, cur.update_interval.locked);
     v.cur = Some(cur);
     v.available = true;
     v

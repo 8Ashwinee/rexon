@@ -941,11 +941,7 @@ fn completeness_note_after(outcome: &dx::DeOpOutcome, results: &[(String, String
         return qs::compliance_summary(results);
     }
     let first = outcome.message.lines().next().unwrap_or("").trim();
-    if outcome.ok {
-        format!("✅ {first}")
-    } else {
-        format!("⚠️ {first}")
-    }
+    rexon_core::utils::with_status_icon(if outcome.ok { "✅ " } else { "⚠️ " }, first)
 }
 
 /// The question window "the look stopped working": the core's texts and

@@ -409,6 +409,13 @@ fn start_once(
     if xwayland {
         crate::conky_overlay::apply_xwayland(&mut cmd);
     }
+    // Programs of another desktop and a script that stops every conky:
+    // Rexon's stand-ins come first in `PATH` (`conky_foreign`).
+    if let Some(path) = crate::de_apply::conky_widget_of_conf(io, ctx, conf)
+        .and_then(|id| crate::conky_foreign::launch_path(io, ctx, &id))
+    {
+        cmd.env("PATH", path);
+    }
     if let Err(e) = cmd.status() {
         return Err(trf("Couldn't start “%1”: %2", &[&title, &e.to_string()]));
     }
@@ -452,7 +459,34 @@ pub struct Part {
     pub conf: String,
     /// The file path relative to the widget directory (`variants/small.conf`).
     pub label: String,
+    /// The part's name for the person ([`part_title`]): `Shelyak Dark Original`
+    /// for `Shelyak-Dark-Original.conf`.
+    pub title: String,
     pub running: bool,
+}
+
+/// A part's name for the person: the file name without the folder and the
+/// settings extension, with `-`/`_` as spaces. Files with no extension
+/// (`conkyrc`) and names that would be empty keep the file name.
+pub fn part_title(label: &str) -> String {
+    let file = label.rsplit('/').next().unwrap_or(label);
+    let stem = ["conf", "conkyrc", "rc", "lua", "cfg"]
+        .iter()
+        .find_map(|e| file.strip_suffix(&format!(".{e}")))
+        .unwrap_or(file);
+    let stem = if stem.is_empty() {
+        file.trim_start_matches('.')
+    } else {
+        stem
+    };
+    let words: Vec<&str> = stem
+        .split(['-', '_', '.'])
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words.is_empty() {
+        return file.to_string();
+    }
+    words.join(" ")
 }
 
 /// The parts of widget `name` (the tile name): the main one first.
@@ -466,13 +500,17 @@ pub fn parts(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Vec<Part> {
     let running = running_confs(io, ctx);
     crate::conky_scan::widget_confs(io, ctx, name, primary)
         .into_iter()
-        .map(|conf| Part {
-            label: conf
+        .map(|conf| {
+            let label = conf
                 .strip_prefix(&format!("{base}/"))
                 .map(str::to_string)
-                .unwrap_or_else(|| crate::conky_scan::widget_title(&conf)),
-            running: running.contains(&conf),
-            conf,
+                .unwrap_or_else(|| crate::conky_scan::widget_title(&conf));
+            Part {
+                title: part_title(&label),
+                label,
+                running: running.contains(&conf),
+                conf,
+            }
         })
         .collect()
 }
@@ -538,6 +576,10 @@ pub struct SectionTexts {
     pub parts_title: String,
     pub part_start: String,
     pub part_stop: String,
+    /// The mark of a running part next to its name.
+    pub part_running: String,
+    /// The label of the choice which part "Widget settings" are for.
+    pub settings_part: String,
     pub log_title: String,
     pub ribbon_title: String,
     pub ribbon_open_tooltip: String,
@@ -561,6 +603,8 @@ pub fn section_texts() -> SectionTexts {
         // The same words as on the tile button (`appearance_page::card_local_button_for`).
         part_start: tr("▶️ Start"),
         part_stop: tr("⏹️ Stop"),
+        part_running: tr("● running"),
+        settings_part: tr("Settings below are for the part:"),
         log_title: tr("What Conky reported at the last start"),
         ribbon_title: tr("On the desktop now"),
         ribbon_open_tooltip: tr("Open the widget's card: settings, parts, log"),
@@ -654,6 +698,24 @@ pub fn stop_confs(io: &dyn LookIo, ctx: &Ctx, title: &str, confs: &[String]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A part is called by its name, not by its file (the owner's check of
+    /// 28.11.2026: "Shelyak-Dark-Original.conf" and "ShelyakDark_Modified.conf").
+    #[test]
+    fn parts_have_names_for_the_person() {
+        assert_eq!(
+            part_title("Shelyak-Dark-Original.conf"),
+            "Shelyak Dark Original"
+        );
+        assert_eq!(
+            part_title("ShelyakDark_Modified.conf"),
+            "ShelyakDark Modified"
+        );
+        assert_eq!(part_title("variants/small.conf"), "small");
+        assert_eq!(part_title("conkyrc"), "conkyrc");
+        assert_eq!(part_title(".conkyrc"), "conkyrc");
+        assert_eq!(part_title("---.conf"), "---.conf");
+    }
     use std::cell::RefCell;
     use std::collections::HashMap;
 

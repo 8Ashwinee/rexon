@@ -2238,6 +2238,10 @@ msgid "🆕 Newest"
 msgstr "🆕 最新"
 
 #: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/gnome_ego.rs
+msgid "🔄 Recently Updated"
+msgstr "🔄 最近更新"
+
+#: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/gnome_ego.rs
 msgid "⬇️ Most Downloaded"
 msgstr "⬇️ 下载最多"
 
@@ -2644,6 +2648,14 @@ msgstr "🔨 正在从 AUR 构建“%1”…"
 #: rust/rexon-core/src/appearance_page.rs
 msgid "🎨 Applying “%1”…"
 msgstr "🎨 正在应用“%1”…"
+
+#. TRANSLATORS: %1 is the item name; the button starts or stops it (Conky), or
+#. enables or disables it (an add-on).
+#: rust/rexon-core/src/appearance_page.rs
+#, fuzzy
+#| msgid "⏳ Removing “%1”…"
+msgid "⏳ Working on “%1”…"
+msgstr "⏳ 正在移除“%1”…"
 
 #: rust/rexon-core/src/appearance_page.rs
 msgid "⬇️ Installing “%1”…"
@@ -5770,6 +5782,113 @@ msgstr ""
 msgid "↩️ “%1”: colours restored"
 msgstr "↩️ “%1”：颜色已恢复"
 
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "this desktop"
+msgctxt "conky widget buttons"
+msgid "this desktop"
+msgstr "此桌面环境"
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "Copies of other desktops (%1)"
+msgid "Programs of another desktop"
+msgstr "其他桌面的副本（%1）"
+
+#. TRANSLATORS: %1 is the widget name, %2 desktops with programs ("GNOME (nautilus, geary)"), %3 this desktop.
+#: rust/rexon-core/src/conky_foreign.rs
+msgid ""
+"The widget “%1” was made for another desktop: its buttons start %2, and this "
+"computer doesn't have them. What should its buttons do on %3?"
+msgstr ""
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "%1 (recommended)"
+msgid "Use the programs of %1 (recommended)"
+msgstr "%1（推荐）"
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "Install the missing parts?"
+msgid "Install the widget's programs"
+msgstr "安装缺少的组件？"
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "As the widget says"
+msgid "Run the widget as it is"
+msgstr "按小部件设定"
+
+#: rust/rexon-core/src/conky_foreign.rs
+msgid "this desktop's programs are used instead"
+msgstr ""
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "Fonts the widgets use that aren't installed: %1"
+msgid "the widget's own programs are installed"
+msgstr "系统中缺少的小部件字体：%1"
+
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "As the widget says"
+msgid "the widget runs as it is"
+msgstr "按小部件设定"
+
+#. TRANSLATORS: %1 is what is in effect, e.g. "this desktop's programs are used instead".
+#: rust/rexon-core/src/conky_foreign.rs
+#, fuzzy
+#| msgid "Copies of other desktops (%1)"
+msgid "Programs of another desktop: %1."
+msgstr "其他桌面的副本（%1）"
+
+#: rust/rexon-core/src/conky_foreign.rs
+msgid "🔄 Change the choice of programs"
+msgstr ""
+
+#: rust/rexon-core/src/conky_foreign.rs
+msgid ""
+"Ask again what the widget's buttons should do with the programs of another "
+"desktop."
+msgstr ""
+
+#. TRANSLATORS: %1 is the widget name.
+#: rust/rexon-core/src/conky_foreign.rs
+msgid "✅ “%1”: the new choice of programs applies at the widget's next start."
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of desktops with programs ("GNOME (nautilus, geary)").
+#: rust/rexon-core/src/conky_foreign.rs
+msgid "⚠️ The widget's buttons that start %1 won't work here."
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of desktops with programs, %2 this desktop.
+#: rust/rexon-core/src/conky_foreign.rs
+msgid "ℹ️ The widget's buttons for %1 open the programs of %2 instead."
+msgstr ""
+
+#. TRANSLATORS: %1 is the widget name; %2 × %3 its size, %4 × %5 the screen size, in pixels.
+#: rust/rexon-core/src/conky_layout.rs
+msgid ""
+"⚠️ “%1” is bigger than this screen (%2 × %3, the screen is %4 × %5): its "
+"author made it for a bigger one. Rexon can put it into the corner, but part "
+"of it will stay past the edge."
+msgstr ""
+
+#. TRANSLATORS: %1 is the widget name.
+#: rust/rexon-core/src/conky_layout.rs
+msgid ""
+"⚠️ “%1” doesn't fit on this screen: its author made it for a bigger one, and "
+"it stands past the edge, where you won't see it."
+msgstr ""
+
+#: rust/rexon-core/src/conky_layout.rs
+#, fuzzy
+#| msgid "Larger than the screen"
+msgid "Put it on the screen"
+msgstr "大于屏幕"
+
 #: rust/rexon-core/src/conky_layout.rs
 msgid "Where the widgets are on the screen"
 msgstr "小部件在屏幕上的位置"
@@ -5981,6 +6100,23 @@ msgid "Bottom right"
 msgstr "右下"
 
 #: rust/rexon-core/src/conky_overlay.rs
+msgid ""
+"⚠️ The widget redraws itself %n time a second. This keeps the processor busy, "
+"and the computer may get hot and noisy. Once a second is enough for most "
+"widgets; only animations become less smooth."
+msgid_plural ""
+"⚠️ The widget redraws itself %n times a second. This keeps the processor "
+"busy, and the computer may get hot and noisy. Once a second is enough for "
+"most widgets; only animations become less smooth."
+msgstr[0] ""
+
+#: rust/rexon-core/src/conky_overlay.rs
+#, fuzzy
+#| msgid "Update every, seconds"
+msgid "Update once a second"
+msgstr "更新间隔（秒）"
+
+#: rust/rexon-core/src/conky_overlay.rs
 msgid "This widget builds its settings with code, so Rexon can't change them."
 msgstr "此小部件通过代码生成其设置，因此 Rexon 无法更改。"
 
@@ -6027,6 +6163,127 @@ msgstr "此值在这里不可用。"
 #: rust/rexon-core/src/conky_overlay.rs rust/rexon-core/src/conky_procs.rs
 msgid "This file isn't part of the widget."
 msgstr "此文件不属于该小部件。"
+
+#. TRANSLATORS: %1 is a program name (curl, wget, git).
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "Downloads from the internet:"
+msgid "downloading files from the Internet (%1)"
+msgstr "从互联网下载："
+
+#. TRANSLATORS: %1 is a list of package names.
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "📦 Installing packages: %1"
+msgid "installing packages (%1)"
+msgstr "📦 正在安装软件包：%1"
+
+#: rust/rexon-core/src/conky_package.rs
+msgid "setting up a background service (%1)"
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+msgid "building a program (%1)"
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+msgid "running another script (%1)"
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "Widget settings: %n"
+#| msgid_plural "Widget settings: %n"
+msgid "changing desktop settings (%1)"
+msgstr "小部件设置：%n"
+
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "📂 Copying files to the system folder"
+msgid "copying files into a system folder (%1)"
+msgstr "📂 正在将文件复制到系统文件夹"
+
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "Installing %1"
+msgid "filling in %1"
+msgstr "正在安装 %1"
+
+#. TRANSLATORS: %1 is a file name.
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "From the set file %1"
+msgid "writing the file %1"
+msgstr "来自组合文件 %1"
+
+#: rust/rexon-core/src/conky_package.rs
+msgid "the installer's questions (Rexon took the default answers)"
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+#, fuzzy
+#| msgid "empty command"
+msgid "the command %1"
+msgstr "命令为空"
+
+#. TRANSLATORS: %1 is the installer file name (install.sh), %2 a list of steps.
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"⚠️ Rexon set this widget up by itself, without running the author's installer "
+"(%1), and skipped what it doesn't do: %2. If something in the widget doesn't "
+"work, this may be why."
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of programs or Python modules.
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"⚠️ The widget's installer checks for %1, and Rexon didn't find it on this "
+"computer and doesn't know which package has it."
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"⚠️ The author made this widget for an X11 session. In a Wayland session it "
+"runs through XWayland, and some of its parts (for example clickable buttons) "
+"may not work."
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of a browser extension (WebNowPlaying).
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"ℹ️ The widget takes its data from the %1 browser extension: install it in "
+"your browser, otherwise the widget has nothing to show."
+msgstr ""
+
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"ℹ️ The widget takes its data from a browser extension (see the widget's "
+"description): install it in your browser, otherwise the widget has nothing "
+"to show."
+msgstr ""
+
+#. TRANSLATORS: %1 is a processor type (x86_64), %2 this computer's one.
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"⚠️ The widget comes with a program built for %1 processors, and this computer "
+"is %2: that part of the widget won't work."
+msgstr ""
+
+#. TRANSLATORS: %1 is the installer file name (install.sh), %2 a list of blanks like @CONFIG_DIR@.
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"This widget is an installation package: its files still have blanks (%2) "
+"that the author's installer (%1) fills in, and Rexon couldn't fill them in "
+"by itself. Tell the widget's author, or look in the widget's description for "
+"how to set it up."
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of blanks like @CONFIG_DIR@.
+#: rust/rexon-core/src/conky_package.rs
+msgid ""
+"⚠️ The widget isn't fully set up: its files still have blanks (%1) that only "
+"the author's installer fills in."
+msgstr ""
 
 #: rust/rexon-core/src/conky_preview.rs
 msgid "Don't show this hint again"
@@ -6152,6 +6409,16 @@ msgid "Parts of the widget"
 msgstr "小部件组成"
 
 #: rust/rexon-core/src/conky_procs.rs
+#, fuzzy
+#| msgid "▶️ Running"
+msgid "● running"
+msgstr "▶️ 正在运行"
+
+#: rust/rexon-core/src/conky_procs.rs
+msgid "Settings below are for the part:"
+msgstr ""
+
+#: rust/rexon-core/src/conky_procs.rs
 msgid "What Conky reported at the last start"
 msgstr "Conky 上次启动时的输出"
 
@@ -6193,6 +6460,102 @@ msgstr ""
 "此主题由 Conky 小部件的可视化编辑器 Conky Studio 制作。请在其中打开；要查看更"
 "改，请重新启动小部件。"
 
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Files in this folder:"
+msgid "in its own folder"
+msgstr "此文件夹中的文件："
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "couldn't create a temporary folder: %1"
+msgid "in the temporary folder"
+msgstr "无法创建临时文件夹：%1"
+
+#. TRANSLATORS: %1 is a folder path (~/.conky, /etc).
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Cannot create the folder: %1"
+msgid "in the folder %1"
+msgstr "无法创建文件夹：%1"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Downloads from the internet:"
+msgid "downloads from the internet"
+msgstr "从互联网下载："
+
+#. TRANSLATORS: %1 is a list of site names (wttr.in, example.org).
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Downloads from the internet:"
+msgid "downloads from the internet (%1)"
+msgstr "从互联网下载："
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Rexon will ask for the administrator password."
+msgid "asks for administrator rights"
+msgstr "Rexon 将要求输入管理员密码。"
+
+#. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the folder ~/.conky”.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Font files (%1)"
+msgid "deletes files %1"
+msgstr "字体文件（%1）"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "All files"
+msgid "deletes files"
+msgstr "所有文件"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "stops running programs"
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of script files of the widget.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Scripts: %n"
+#| msgid_plural "Scripts: %n"
+msgid "runs scripts: %1"
+msgstr "脚本：%n"
+
+#. TRANSLATORS: %1 is a list of program names (sensors, nvidia-smi).
+#: rust/rexon-core/src/conky_safety.rs
+msgid "starts programs: %1"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "runs a command it puts together while working (see the details)"
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Supported files (%1)"
+msgid "writes files %1"
+msgstr "支持的文件（%1）"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Audio files"
+msgid "writes files"
+msgstr "音频文件"
+
+#. TRANSLATORS: %1 is a list of Lua script files.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Loads Lua scripts:"
+msgid "loads Lua scripts: %1"
+msgstr "加载 Lua 脚本："
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "only reads and formats data, starts no other programs"
+msgstr ""
+
 #: rust/rexon-core/src/conky_safety.rs rust/rexon-core/src/plugin_journal.rs
 msgid "…and %n more."
 msgid_plural "…and %n more."
@@ -6208,16 +6571,28 @@ msgstr ""
 "它会做什么。"
 
 #: rust/rexon-core/src/conky_safety.rs
-msgid "Runs commands:"
-msgstr "运行命令："
+#, fuzzy
+#| msgid "%n widget of this set runs commands on your computer:"
+#| msgid_plural "%n widgets of this set run commands on your computer:"
+msgid "⚠️ The widget contains a program that will run on your computer:"
+msgid_plural "⚠️ The widget contains programs that will run on your computer:"
+msgstr[0] "此组合中有 %n 个小部件会在你的电脑上运行命令："
+
+#. TRANSLATORS: %1 is a program file name, %2 its path inside the widget.
+#: rust/rexon-core/src/conky_safety.rs
+msgid "%1 (%2) — a ready-made program: its code can't be read or checked"
+msgstr ""
+
+#. TRANSLATORS: %1 is a script file name, %2 its path inside the widget.
+#: rust/rexon-core/src/conky_safety.rs
+msgid "%1 (%2) — a script that starts like a program"
+msgstr ""
 
 #: rust/rexon-core/src/conky_safety.rs
-msgid "Loads Lua scripts:"
-msgstr "加载 Lua 脚本："
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid "Downloads from the internet:"
-msgstr "从互联网下载："
+#, fuzzy
+#| msgid "What gets copied: %1"
+msgid "What its files do:"
+msgstr "复制的内容：%1"
 
 #: rust/rexon-core/src/conky_safety.rs
 msgid ""
@@ -6228,8 +6603,18 @@ msgstr ""
 "择。"
 
 #: rust/rexon-core/src/conky_safety.rs
+msgid "The commands as they are written in the widget's files:"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
 msgid "Allow the widget to run commands?"
 msgstr "允许该小部件运行命令？"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Show the clock"
+msgid "Show the commands"
+msgstr "显示时钟"
 
 #. TRANSLATORS: %1 is the widget name; “▶️ Start” is the button on its tile.
 #: rust/rexon-core/src/conky_safety.rs
@@ -6250,11 +6635,15 @@ msgid "The widget “%1” wasn't started: you didn't allow it to run commands."
 msgstr "小部件“%1”未启动：你未允许它运行命令。"
 
 #: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"The widget “%1” wasn't started: without the program %2 it doesn't fully work."
-msgid_plural ""
-"The widget “%1” wasn't started: without the programs %2 it doesn't fully "
-"work."
+#, fuzzy
+#| msgid ""
+#| "The widget “%1” wasn't started: without the program %2 it doesn't fully "
+#| "work."
+#| msgid_plural ""
+#| "The widget “%1” wasn't started: without the programs %2 it doesn't fully "
+#| "work."
+msgid "⚠️ Without the program %2 the widget “%1” doesn't fully work."
+msgid_plural "⚠️ Without the programs %2 the widget “%1” doesn't fully work."
 msgstr[0] "小部件“%1”未启动：缺少程序 %2，它无法完整工作。"
 
 #: rust/rexon-core/src/conky_safety.rs
@@ -6276,8 +6665,12 @@ msgid "Install %1 yourself and start the widget again."
 msgstr "请自行安装 %1，然后重新启动该小部件。"
 
 #: rust/rexon-core/src/conky_safety.rs
-msgid "Press “%1” again and enter the password to install it."
-msgid_plural "Press “%1” again and enter the password to install them."
+#, fuzzy
+#| msgid "Press “%1” again and enter the password to install it."
+#| msgid_plural "Press “%1” again and enter the password to install them."
+msgid "Stop the widget, press “%1” again and enter the password to install it."
+msgid_plural ""
+"Stop the widget, press “%1” again and enter the password to install them."
 msgstr[0] "再次点击“%1”并输入密码进行安装。"
 
 #: rust/rexon-core/src/conky_safety.rs
@@ -9367,10 +9760,6 @@ msgstr "🔍 搜索 GNOME 扩展…"
 #: rust/rexon-core/src/gnome_ego.rs
 msgid "🔥 Popular"
 msgstr "🔥 热门"
-
-#: rust/rexon-core/src/gnome_ego.rs
-msgid "🔄 Recently Updated"
-msgstr "🔄 最近更新"
 
 #: rust/rexon-core/src/gnome_ego.rs
 msgid "Only for your GNOME version"
@@ -28838,6 +29227,27 @@ msgstr ""
 #| msgid "There's no set “%1”"
 msgid "✅ Every panel has its previous menu back."
 msgstr "没有组合“%1”"
+
+#~ msgid "Runs commands:"
+#~ msgstr "运行命令："
+
+#~ msgid "Loads Lua scripts:"
+#~ msgstr "加载 Lua 脚本："
+
+#~ msgid "Downloads from the internet:"
+#~ msgstr "从互联网下载："
+
+#~ msgid ""
+#~ "The widget “%1” wasn't started: without the program %2 it doesn't fully "
+#~ "work."
+#~ msgid_plural ""
+#~ "The widget “%1” wasn't started: without the programs %2 it doesn't fully "
+#~ "work."
+#~ msgstr[0] "小部件“%1”未启动：缺少程序 %2，它无法完整工作。"
+
+#~ msgid "Press “%1” again and enter the password to install it."
+#~ msgid_plural "Press “%1” again and enter the password to install them."
+#~ msgstr[0] "再次点击“%1”并输入密码进行安装。"
 
 #~ msgid "About"
 #~ msgstr "关于"
