@@ -583,6 +583,18 @@ pub mod qobject {
             on: bool,
         ) -> bool;
 
+        /// The "programs of another desktop" answer of a Conky widget (JSON
+        /// `conky_foreign::ChoiceView`, `null` — not answered yet).
+        #[qinvokable]
+        #[cxx_name = "conkyForeignChoice"]
+        fn conky_foreign_choice(self: &AppearanceActions, item_id: &QString) -> QString;
+
+        /// Forget that answer and ask the question again now. The outcome comes
+        /// with the `actionDone` signal.
+        #[qinvokable]
+        #[cxx_name = "changeConkyForeignChoice"]
+        fn change_conky_foreign_choice(self: Pin<&mut AppearanceActions>, item_id: &QString);
+
         /// Autostart settings of a Conky widget (JSON `conky_autostart::View`): the
         /// delay, "only here".
         #[qinvokable]
@@ -1256,9 +1268,10 @@ impl qobject::AppearanceActions {
         }
         // At login the widget will start without Rexon — check it now by the same
         // path as "▶️ Start": permission for the commands (the question is in the
-        // window's thread), then the programs "all or nothing" (installation in
-        // the background, without a question). If it is not ready, autostart is not
-        // enabled, and it is said why; the toggle is re-read by `actionDone`.
+        // window's thread), then the programs (installation in the background,
+        // without a question; what is still missing is a warning). Without the
+        // permission autostart is not enabled, and it is said why; the toggle is
+        // re-read by `actionDone`.
         if ask_conky_safety(&name, None) == Some(false) {
             self.as_mut().action_done(
                 QString::from(&rexon_core::conky_safety::declined_text(&name)),
@@ -1266,6 +1279,7 @@ impl qobject::AppearanceActions {
             );
             return rexon_core::de_apply::conky_autostart(&io, &ctx, &name);
         }
+        ask_conky_foreign(&name);
         let state = self.as_ref().get_ref().rust().state.clone();
         let handle = self.as_mut().qt_thread();
         let widget = name.clone();
@@ -1292,6 +1306,43 @@ impl qobject::AppearanceActions {
             finish_action(&state, &handle, ap::action_result_status(ok, &msg), ok);
         });
         rexon_core::de_apply::conky_autostart(&io, &ctx, &name)
+    }
+
+    fn conky_foreign_choice(&self, item_id: &QString) -> QString {
+        let name = ap::local_theme_name(&item_id.to_string(), "");
+        let v = rexon_core::conky_foreign::choice_view(
+            &rexon_core::animations::SystemIo,
+            &rexon_core::de_apply::Ctx::live(),
+            &name,
+        );
+        QString::from(&serde_json::to_string(&v).unwrap_or_else(|_| "null".into()))
+    }
+
+    fn change_conky_foreign_choice(mut self: Pin<&mut Self>, item_id: &QString) {
+        use rexon_core::conky_foreign as cf;
+        let name = ap::local_theme_name(&item_id.to_string(), "");
+        let io = rexon_core::animations::SystemIo;
+        let ctx = rexon_core::de_apply::Ctx::live();
+        let before = cf::choice(&io, &ctx, &name);
+        if !cf::set_choice(&io, &ctx, &name, None) {
+            rexon_core::log_warn!(
+                "appearance",
+                "Conky widget \"{name}\": the answer wasn't forgotten: {}",
+                cf::choices_path(&ctx)
+            );
+        }
+        // The same window as before the first start; it remembers the new answer.
+        ask_conky_foreign(&name);
+        if cf::choice(&io, &ctx, &name).is_none() {
+            // Nothing to ask about any more (the programs got installed) — keep
+            // the old answer rather than lose it.
+            if let Some(b) = before {
+                cf::set_choice(&io, &ctx, &name, Some(b));
+            }
+        }
+        let title = rexon_core::conky_scan::widget_display_title(&io, &ctx, &name);
+        self.as_mut()
+            .action_done(QString::from(&cf::changed_text(&title)), true);
     }
 
     fn conky_autostart_options(&self, item_id: &QString) -> QString {
@@ -1346,26 +1397,24 @@ impl qobject::AppearanceActions {
         let io = rexon_core::animations::SystemIo;
         let ctx = rexon_core::de_apply::Ctx::live();
         let conf = conf.to_string();
-        // "All or nothing", as for the tile: a part without the needed programs
-        // does not start. Packages are not installed from here (the part's button
-        // works in the interface thread) — the tile's "Start" will install them.
+        // A part without the needed programs starts anyway (the owner's decision
+        // of 28.11.2026), with a warning. Packages are not installed from here
+        // (the part's button works in the interface thread) — the tile's
+        // "Start" installs them.
         let starting = !rexon_core::conky_procs::running_confs(&io, &ctx)
             .iter()
             .any(|c| *c == conf);
         let (family, installable) = rexon_core::conky_safety::live_family();
         let h = rexon_core::conky_safety::health(&io, &ctx, &name, &family);
         if starting {
-            if let Some(text) = rexon_core::conky_safety::part_refusal(&name, &h, installable) {
-                self.as_mut().action_done(
-                    QString::from(&ap::action_result_status(false, &text)),
-                    false,
-                );
-                return self.conky_parts(item_id);
-            }
+            ask_conky_foreign(&name);
         }
         let (ok, mut msg) = rexon_core::conky_procs::press_part(&io, &ctx, &name, &conf);
         if ok && starting {
-            if let Some(n) = rexon_core::conky_safety::files_note(&h) {
+            let notes = rexon_core::conky_safety::part_warning(&name, &h, installable)
+                .into_iter()
+                .chain(rexon_core::conky_safety::files_note(&h));
+            for n in notes {
                 msg = format!("{msg} {n}");
             }
         }
@@ -1562,10 +1611,10 @@ impl qobject::AppearanceActions {
         // background work; "No" means the set is not applied at all (half a set is
         // worse than none).
         let trusted = match question {
-            Some((title, text)) => {
-                if !crate::extensions_actions::ask_confirm(
-                    &QString::from(&title),
-                    &QString::from(&text),
+            Some(q) => {
+                let label = rexon_core::conky_safety::details_label();
+                if !crate::extensions_actions::ask_confirm_details(
+                    &q.title, &q.text, &label, &q.details,
                 ) {
                     return;
                 }
@@ -2719,9 +2768,13 @@ impl qobject::AppearanceActions {
             );
             return;
         }
+        // Programs of another desktop: the person's choice, asked once.
+        if de_apply::is_conky_item(&item) && conky_will_start(&name) {
+            ask_conky_foreign(&name);
+        }
         // What the widget lacks: programs with a package in the repositories are
         // installed without a question (the protection is the polkit password
-        // window); for what cannot be installed, the widget does not start.
+        // window); what cannot be installed is a warning, the widget starts anyway.
         let check_programs = de_apply::is_conky_item(&item) && conky_will_start(&name);
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
@@ -2731,11 +2784,11 @@ impl qobject::AppearanceActions {
                     return;
                 }
             }
-            // "All or nothing": missing programs from the repositories are installed
-            // by themselves (the protection is the password window); if they did not
-            // install or Rexon cannot install them, the widget does not start, and the
-            // outcome says what to do. A shared path with "Apply" of a set
-            // (`conky_safety::prepare_start`).
+            // Missing programs from the repositories are installed by themselves
+            // (the protection is the password window); what did not install or
+            // cannot be installed is a warning next to the outcome, and the widget
+            // starts anyway (the owner's decision of 28.11.2026). A shared path
+            // with "Apply" of a set (`conky_safety::prepare_start`).
             let mut files_note = None;
             if check_programs {
                 use rexon_core::conky_safety as cs;
@@ -4761,8 +4814,13 @@ fn ask_conky_safety(name: &str, part: Option<&str>) -> Option<bool> {
     // Repairing the paths edits the widget's files — before the fingerprint,
     // not after.
     de_apply::conky_prepare(&ctx, name);
-    let (title, text) = cs::start_question(&io, &ctx, name)?;
-    let yes = crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&text));
+    let q = cs::start_ask(&io, &ctx, name)?;
+    let yes = crate::extensions_actions::ask_confirm_details(
+        &q.title,
+        &q.text,
+        &cs::details_label(),
+        &q.details,
+    );
     if yes && !cs::remember(&io, &ctx, name) {
         rexon_core::log_warn!(
             "appearance",
@@ -4771,6 +4829,46 @@ fn ask_conky_safety(name: &str, part: Option<&str>) -> Option<bool> {
         );
     }
     Some(yes)
+}
+
+/// The question about programs of another desktop in a Conky widget
+/// (`conky_foreign`: Nautilus and Geary in a GNOME widget on MATE) — before
+/// the start, in the interface thread, once per widget: the answer is
+/// remembered. A closed window takes the recommended answer (this desktop's
+/// programs). The widget starts with any answer.
+fn ask_conky_foreign(name: &str) {
+    use rexon_core::conky_foreign as cf;
+    let io = rexon_core::animations::SystemIo;
+    let ctx = de_apply::Ctx::live();
+    if cf::choice(&io, &ctx, name).is_some() {
+        return;
+    }
+    let foreign = cf::missing_foreign(&io, &ctx, name);
+    if foreign.is_empty() {
+        return;
+    }
+    let (title, text, buttons) = cf::question(
+        &rexon_core::conky_scan::widget_title(name),
+        &foreign,
+        &ctx.de,
+    );
+    // The first button is the recommended one; a closed window means it too.
+    let choice = match crate::extensions_actions::ask_buttons(&title, &text, &buttons, 0) {
+        1 => cf::Choice::Install,
+        2 => cf::Choice::AsIs,
+        _ => cf::Choice::Native,
+    };
+    rexon_core::log_info!(
+        "appearance",
+        "Conky widget \"{name}\": programs of another desktop — {choice:?}"
+    );
+    if !cf::set_choice(&io, &ctx, name, Some(choice)) {
+        rexon_core::log_warn!(
+            "appearance",
+            "Conky widget \"{name}\": the answer wasn't saved: {}",
+            cf::choices_path(&ctx)
+        );
+    }
 }
 
 /// Whether the button will start the Conky widget (rather than stop a

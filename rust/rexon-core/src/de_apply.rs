@@ -1669,7 +1669,26 @@ fn conky_start(io: &dyn LookIo, ctx: &Ctx, id: &str) -> (bool, String) {
     }
     // Start from the widget folder, errors go to the log; if it did not
     // start, the reason in conky's words (`conky_procs::start_conf`).
-    crate::conky_procs::start_conf(io, ctx, &crate::conky_scan::widget_title(id), &conf)
+    let (ok, mut msg) =
+        crate::conky_procs::start_conf(io, ctx, &crate::conky_scan::widget_title(id), &conf);
+    // An install package: what Rexon did not do of its script and what the
+    // widget needs (`conky_package`); a failure caused by unfilled blanks is
+    // explained in plain words.
+    if !crate::conky_scan::is_found_name(id) {
+        let dir = format!("{}/{id}", conky_root(ctx));
+        let extra: Vec<String> = if ok {
+            crate::conky_package::start_notes(io, ctx, &dir)
+        } else {
+            crate::conky_package::failure_hint(io, &dir, &msg)
+                .into_iter()
+                .collect()
+        };
+        for note in extra {
+            msg.push(' ');
+            msg.push_str(&note);
+        }
+    }
+    (ok, msg)
 }
 
 /// Preparing a widget for start: paths under `~/.conky/<Name>/` are
@@ -1686,7 +1705,11 @@ pub fn conky_prepare(ctx: &Ctx, id: &str) {
     }
     let io = crate::animations::SystemIo;
     let trusted = crate::conky_safety::trusted_as_is(&io, ctx, id);
-    let changed = conky_repair_paths(&ctx.home, &format!("{}/{id}", conky_root(ctx)));
+    let dir = format!("{}/{id}", conky_root(ctx));
+    // An install package first: its blanks and install paths point into the
+    // widget folder, then the generic path repair finds them in place.
+    let mut changed = crate::conky_package::prepare(&ctx.home, &dir);
+    changed.extend(conky_repair_paths(&ctx.home, &dir));
     if trusted && !changed.is_empty() {
         crate::conky_safety::remember(&io, ctx, id);
     }
@@ -2103,7 +2126,14 @@ pub fn set_conky_autostart_options(
     };
     // At login the widget will start without Rexon, so the paths are repaired in advance.
     conky_prepare(ctx, id);
-    let built = conky_autostart_built(io, ctx, id, &conf, opts);
+    let mut built = conky_autostart_built(io, ctx, id, &conf, opts);
+    // Programs of another desktop at login: the stand-ins first in `PATH`.
+    // A theme whose script stops every conky: the guard first in `PATH` too.
+    let dirs = crate::conky_foreign::launch_dirs(io, ctx, id);
+    if !dirs.is_empty() {
+        built.desktop =
+            crate::conky_foreign::autostart_with_path(&built.desktop, ctx, &dirs.join(":"));
+    }
     if !io.write(&path, &built.desktop) {
         return (false, trf("Couldn't change autostart of “%1”", &[&id]));
     }

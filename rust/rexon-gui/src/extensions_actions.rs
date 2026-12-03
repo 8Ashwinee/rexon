@@ -243,6 +243,30 @@ pub fn ask_confirm_labeled(title: &str, text: &str, yes: &str, no: &str) -> bool
     )
 }
 
+/// A "yes/no" question with folded details: `details` unfold with the button
+/// `details_label` (the commands of a Conky widget as written). The focus is on
+/// "No"; `false` means "No", a closed window, or a window that did not come up.
+pub fn ask_confirm_details(title: &str, text: &str, details_label: &str, details: &str) -> bool {
+    let spec = serde_json::json!({
+        "buttons": [
+            { "label": rexon_core::i18n::tr("Yes"), "accent": true },
+            { "label": rexon_core::i18n::tr("No"), "accent": false },
+        ],
+        "cancel": 1,
+        "focus": 1,
+        "details": { "label": details_label, "text": details },
+    });
+    let raw = qobject::ask_choice_skinned(
+        &QString::from(title),
+        &QString::from(text),
+        &QString::from(&spec.to_string()),
+        &QString::from(&confirm_skin()),
+    )
+    .to_string();
+    let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+    answer.get("button").and_then(serde_json::Value::as_i64) == Some(0)
+}
+
 /// The theme parts AUR window ([`rexon_core::themes::DepsQuestion`]): the parts
 /// from the AUR as lines, the icons choice (if asked; «Keep mine» is selected —
 /// nothing changes without a click), «Don't ask about the AUR again», and
@@ -294,6 +318,35 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
         icons,
         remember,
     }
+}
+
+/// A question with several buttons in a Rexon-skinned window: the index of
+/// the pressed button. `default` is accented and focused, and a closed window
+/// (or one that did not come up) answers with it too.
+pub fn ask_buttons(title: &str, text: &str, buttons: &[String], default: usize) -> usize {
+    let spec = serde_json::json!({
+        "buttons": buttons
+            .iter()
+            .enumerate()
+            .map(|(i, b)| serde_json::json!({ "label": b, "accent": i == default }))
+            .collect::<Vec<_>>(),
+        "cancel": default,
+        "focus": default,
+    });
+    let raw = qobject::ask_choice_skinned(
+        &QString::from(title),
+        &QString::from(text),
+        &QString::from(&spec.to_string()),
+        &QString::from(&confirm_skin()),
+    )
+    .to_string();
+    let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+    answer
+        .get("button")
+        .and_then(serde_json::Value::as_u64)
+        .map(|b| b as usize)
+        .filter(|b| *b < buttons.len())
+        .unwrap_or(default)
 }
 
 impl qobject::ExtensionsActions {

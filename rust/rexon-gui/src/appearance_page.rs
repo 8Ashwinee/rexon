@@ -1367,6 +1367,17 @@ pub mod qobject {
         #[cxx_name = "previewFailed"]
         fn preview_failed(self: Pin<&mut AppearanceModel>, job: &QString, status: &QString);
 
+        /// The tile picture of item `item_id` (the file `source`) arrived but can't
+        /// be shown (not a picture, a broken file): the next picture of the item,
+        /// or the section's sign on the tile.
+        #[qinvokable]
+        #[cxx_name = "tilePreviewBroken"]
+        fn tile_preview_broken(
+            self: Pin<&mut AppearanceModel>,
+            item_id: &QString,
+            source: &QString,
+        );
+
         /// The pause before a repeat is over — return the request to the queue if
         /// the section has not changed since.
         #[qinvokable]
@@ -2451,6 +2462,8 @@ pub struct AppearanceModelRust {
     cards: Vec<Card>,
     /// Item identifier → path to the ready preview.
     previews: BTreeMap<String, String>,
+    /// Store tiles whose every picture failed to show: they get the section's sign.
+    broken_previews: std::collections::BTreeSet<String>,
     /// Local theme tiles whose picture is being drawn in the background right
     /// now (the tile number): re-entering the section does not order them a
     /// second time.
@@ -2646,6 +2659,7 @@ impl Default for AppearanceModelRust {
             requests: ap::CatalogRequests::new(),
             cards: Vec::new(),
             previews: BTreeMap::new(),
+            broken_previews: std::collections::BTreeSet::new(),
             drawing: Default::default(),
             deco_config_gen: BTreeMap::new(),
             preview: ap::PreviewQueue::new(),
@@ -3320,11 +3334,18 @@ impl qobject::AppearanceModel {
     }
 
     fn status_text(&self) -> QString {
-        QString::from(&self.rust().status)
+        QString::from(&self.shown_status())
+    }
+
+    /// The status line as shown: on an item page without the catalog counts
+    /// (the core's decision).
+    fn shown_status(&self) -> String {
+        let me = self.rust();
+        ap::status_for_screen(&me.screen, &me.status, me.notice.is_held(), me.action_busy)
     }
 
     fn status_warn(&self) -> bool {
-        rexon_core::qt_settings::status_is_warning(&self.rust().status)
+        rexon_core::qt_settings::status_is_warning(&self.shown_status())
     }
 
     fn status_held(&self) -> bool {
@@ -3463,8 +3484,12 @@ impl qobject::AppearanceModel {
                     String::new()
                 },
             ),
-            // A theme has no fallback sign: the original left the picture place empty,
-            // and inventing something of our own here would be making things up.
+            // A theme has no fallback sign while its picture is on the way or shown;
+            // only a picture that can't be shown at all gives way to the section's
+            // sign (an empty grey square read as "still loading").
+            "previewText" if self.rust().broken_previews.contains(&item.id) => {
+                qstr(&ap::broken_preview_sign(&self.rust().home, item))
+            }
             "previewText" => qstr(""),
             // A local theme has no source — the line is empty.
             "metaLine" | "metaTooltip" => qstr(""),
@@ -4809,7 +4834,16 @@ impl qobject::AppearanceModel {
         {
             let mut me = self.as_mut().rust_mut();
             let key = request_key(&me.view);
-            me.notice.hold(&text, &key);
+            // On an item page the message is about that item.
+            let item = if me.screen == "detail" {
+                me.detail
+                    .as_ref()
+                    .map(|it| it.id.clone())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            me.notice.hold_for(&text, &key, &item);
             me.status = text;
         }
         self.as_mut().status_changed();
@@ -5285,11 +5319,12 @@ impl qobject::AppearanceModel {
 
     fn detail_favorite_text(&self) -> QString {
         let me = self.rust();
-        let on = me
-            .detail
-            .as_ref()
-            .is_some_and(|it| me.favorites.contains(&it.id));
-        QString::from(&ap::favorite_button(on).text)
+        // The same button as on the tile: a theme tile (store or local) has it,
+        // an AUR package tile does not.
+        let Some(it) = me.detail.as_ref().filter(|_| me.aur_detail.is_none()) else {
+            return QString::default();
+        };
+        QString::from(&ap::favorite_button(me.favorites.contains(&it.id)).text)
     }
 
     fn detail_apply_local_enabled(&self) -> bool {
@@ -5452,7 +5487,10 @@ impl qobject::AppearanceModel {
         self.rust().install_percent as i32
     }
     fn detail_status(&self) -> QString {
-        QString::from(&self.rust().detail_status)
+        QString::from(&ap::detail_status_line(
+            &self.rust().detail_status,
+            &self.shown_status(),
+        ))
     }
 
     fn detail_site_url(&self) -> QString {
@@ -5675,6 +5713,10 @@ impl qobject::AppearanceModel {
             }
             me.detail = Some(Box::new(item));
             me.screen = "detail".to_string();
+            // An outcome about another item does not stand over this one.
+            if me.notice.opened(&id) {
+                me.status = me.notice.under().to_string();
+            }
         }
         self.as_mut().comments_changed();
         self.as_mut().detail_changed();
@@ -5682,6 +5724,7 @@ impl qobject::AppearanceModel {
         self.as_mut().detail_status_changed();
         self.as_mut().install_changed();
         self.as_mut().screen_changed();
+        self.as_mut().status_changed();
         // A local theme lies on disk whole — we do not go to the store for it.
         if !local {
             self.as_mut().detail_wanted(QString::from(&id));
@@ -5723,6 +5766,8 @@ impl qobject::AppearanceModel {
         }
         self.as_mut().detail_changed();
         self.as_mut().screen_changed();
+        // The grid shows its counts again.
+        self.as_mut().status_changed();
     }
 
     fn detail_answer(mut self: Pin<&mut Self>, payload: &QString) {
@@ -5901,6 +5946,28 @@ impl qobject::AppearanceModel {
                 // An action without a tile is named by its own number.
                 .unwrap_or_else(|| id.clone())
         };
+        // An installed item's button applies or starts it: the label says so
+        // (the core's decision).
+        let kind = {
+            let me = self.rust();
+            let item = me
+                .cards
+                .iter()
+                .find_map(|c| match c {
+                    Card::Theme(it) if it.id == id => Some((**it).clone()),
+                    _ => None,
+                })
+                .or_else(|| {
+                    me.detail
+                        .as_ref()
+                        .filter(|it| it.id == id)
+                        .map(|it| (**it).clone())
+                });
+            match item {
+                Some(it) => ap::store_begin_kind(&me.home, &it, &kind).to_string(),
+                None => kind,
+            }
+        };
         self.begin_action(&id, &kind, &name);
     }
 
@@ -5998,7 +6065,9 @@ impl qobject::AppearanceModel {
                 } else {
                     String::new()
                 };
-                me.notice.hold(if outcome { &line } else { "" }, &key);
+                let item = finished.last().map(|j| j.name.clone()).unwrap_or_default();
+                me.notice
+                    .hold_for(if outcome { &line } else { "" }, &key, &item);
                 me.aur_status = line.clone();
                 me.status = line;
                 status_changed = true;
@@ -6077,9 +6146,10 @@ impl qobject::AppearanceModel {
             me.action_kind.clear();
             me.install_percent = 0;
             if !message.is_empty() {
-                // The outcome outlives the re-read that a theme apply asks for.
+                // The outcome outlives the re-read that a theme apply asks for,
+                // and belongs to the item it is about.
                 let key = request_key(&me.view);
-                me.notice.hold(&message, &key);
+                me.notice.hold_for(&message, &key, &item_id);
                 me.status = message;
             }
         }
@@ -6623,6 +6693,7 @@ impl qobject::AppearanceModel {
             let mut me = self.as_mut().rust_mut();
             me.preview.finished(&req.url, req.low);
             me.preview.succeeded(&req.cid, &req.url, req.low, &path);
+            me.broken_previews.remove(&req.cid);
         }
         self.as_mut().pump_previews();
     }
@@ -6665,6 +6736,45 @@ impl qobject::AppearanceModel {
         }
         let code: Option<u16> = status.parse().ok();
         let verdict = self.as_mut().rust_mut().preview.failed(&req.url, code);
+        // Every picture of a live tile failed: the tile gets its section's sign
+        // instead of staying an empty dark square, and the log says why.
+        if let ap::PreviewRetry::GiveUp { fatal, attempts } = verdict {
+            if !req.low {
+                let what = if status.is_empty() {
+                    "no answer".to_string()
+                } else {
+                    format!("HTTP {status}")
+                };
+                if fatal {
+                    rexon_core::log_info!(
+                        "appearance",
+                        "tile picture of \"{}\" is not on the server ({what}): {}",
+                        req.cid,
+                        req.url
+                    );
+                } else {
+                    rexon_core::log_warn!(
+                        "appearance",
+                        "tile picture of \"{}\" didn't load after {attempts} attempts ({what}): {}",
+                        req.cid,
+                        req.url
+                    );
+                }
+                let row = self.rust().cards.iter().position(|c| c.id() == req.cid);
+                self.as_mut()
+                    .rust_mut()
+                    .broken_previews
+                    .insert(req.cid.clone());
+                if let Some(row) = row {
+                    let index = self.as_ref().index(row as i32, 0, &QModelIndex::default());
+                    self.as_mut().data_changed(
+                        &index,
+                        &index,
+                        &cxx_qt_lib::QVector::<i32>::default(),
+                    );
+                }
+            }
+        }
         if let ap::PreviewRetry::Again { delay_ms, .. } = verdict {
             let (generation, id) = {
                 let mut me = self.as_mut().rust_mut();
@@ -6679,6 +6789,57 @@ impl qobject::AppearanceModel {
                 QString::from(&delay_ms.to_string()),
             );
         }
+        self.as_mut().pump_previews();
+    }
+
+    fn tile_preview_broken(mut self: Pin<&mut Self>, item_id: &QString, source: &QString) {
+        let id = item_id.to_string();
+        let source = source.to_string();
+        let path = source
+            .strip_prefix("file://")
+            .unwrap_or(&source)
+            .to_string();
+        let Some(row) = self.rust().cards.iter().position(|c| c.id() == id) else {
+            return;
+        };
+        let candidates = self.rust().cards[row].preview_candidates();
+        // Which address the broken file came from: the same cache path.
+        let home = self.rust().home.to_string_lossy().to_string();
+        let from = candidates
+            .iter()
+            .find(|u| ap::preview_cache_path(&home, u) == path)
+            .cloned();
+        rexon_core::log_warn!(
+            "appearance",
+            "tile picture of \"{id}\" can't be shown (not an image or broken): {path} from {}",
+            from.as_deref().unwrap_or("?")
+        );
+        // A broken file in the cache would be taken again next time.
+        if path.contains("/ocs_previews/") || from.is_some() {
+            let _ = std::fs::remove_file(&path);
+        }
+        {
+            let mut me = self.as_mut().rust_mut();
+            me.previews.remove(&id);
+        }
+        let next = from
+            .as_deref()
+            .and_then(|u| ap::next_preview_candidate(&candidates, u));
+        match next {
+            Some(url) => {
+                let cached = self.cached_preview(&url);
+                self.as_mut()
+                    .rust_mut()
+                    .preview
+                    .want(&id, &url, false, cached.as_deref(), true);
+            }
+            None => {
+                self.as_mut().rust_mut().broken_previews.insert(id.clone());
+            }
+        }
+        let index = self.as_ref().index(row as i32, 0, &QModelIndex::default());
+        self.as_mut()
+            .data_changed(&index, &index, &cxx_qt_lib::QVector::<i32>::default());
         self.as_mut().pump_previews();
     }
 

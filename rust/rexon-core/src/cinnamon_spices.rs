@@ -378,6 +378,8 @@ pub fn filter_sort_page(
     match sort {
         "high" | "down" => hits.sort_by(|a, b| b.0.score.cmp(&a.0.score)),
         "alpha" => hits.sort_by_cached_key(|(_, name)| name.to_lowercase()),
+        // "Recently updated" — the site's `last_edited`.
+        "updated" => hits.sort_by(|a, b| b.0.last_edited.cmp(&a.0.last_edited)),
         _ => hits.sort_by(|a, b| b.0.last_edited.cmp(&a.0.last_edited)),
     }
     let total = hits.len();

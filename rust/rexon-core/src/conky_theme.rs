@@ -658,6 +658,11 @@ fn run_script(
     if xwayland {
         crate::conky_overlay::apply_xwayland(&mut cmd);
     }
+    // Programs of another desktop and `killall conky` in the script:
+    // Rexon's stand-ins come first in `PATH` (`conky_foreign`).
+    if let Some(path) = crate::conky_foreign::launch_path(io, ctx, name) {
+        cmd.env("PATH", path);
+    }
     let mut child = cmd
         .spawn()
         .map_err(|e| crate::i18n::trf("Couldn't start “%1”: %2", &[&title, &e.to_string()]))?;
@@ -1276,7 +1281,9 @@ mod tests {
         );
         assert!(what.iter().any(|w| w.starts_with("nvidia-smi")), "{what:?}");
         assert!(
-            what.contains(&"while true; do sleep 60; scripts/gpu.sh; done &"),
+            risks
+                .iter()
+                .any(|r| r.what == "scripts/gpu.sh" && r.file == "start.sh"),
             "{what:?}"
         );
         assert!(
@@ -1291,7 +1298,7 @@ mod tests {
         let (title, text) =
             crate::conky_safety::start_question(&io, &ctx, &name).expect("без разрешения — вопрос");
         assert_eq!(title, "Allow the widget to run commands?");
-        assert!(text.contains("• start.sh\n"), "{text}");
+        assert!(text.contains("• start.sh: "), "{text}");
         assert!(crate::conky_safety::start_refusal(&io, &ctx, &name).is_some());
         // The script's functions and the programs in its lines are not "program missing".
         let h = crate::conky_safety::health(&io, &ctx, &name, "arch");
@@ -1301,7 +1308,7 @@ mod tests {
         put(&d, "T/scripts/gpu.sh", "#!/bin/sh\nrm -rf ~/x\n");
         let (_, text) = crate::conky_safety::start_question(&io, &ctx, &name)
             .expect("файлы изменились — вопрос снова");
-        assert!(text.contains("rm -rf ~/x"), "{text}");
+        assert!(text.contains("deletes files in the folder ~"), "{text}");
         let _ = std::fs::remove_dir_all(&d);
     }
 

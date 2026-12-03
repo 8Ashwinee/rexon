@@ -393,6 +393,9 @@ QtObject {
     readonly property var choice: spec.choice || null
     readonly property string checkText: spec.check || ""
     readonly property var buttons: spec.buttons || []
+    readonly property string detailsLabel: spec.details ? (spec.details.label || "") : ""
+    readonly property string detailsText: spec.details ? (spec.details.text || "") : ""
+    property bool detailsOpen: false
     readonly property int cancelIndex: spec.cancel !== undefined ? spec.cancel : buttons.length - 1
     readonly property int focusIndex: spec.focus !== undefined ? spec.focus : cancelIndex
 
@@ -466,6 +469,74 @@ QtObject {
                         color: root.colText
                         font.pointSize: 11
                         font.bold: true
+                    }
+                }
+            }
+
+            // Folded details (the commands of a Conky widget as written): the
+            // text above says what they do in words, the raw lines are for those
+            // who want to read them. Scrolls inside, so the window stays on screen.
+            Column {
+                width: parent.width
+                spacing: 6
+                visible: root.detailsText !== ""
+
+                Rectangle {
+                    id: detailsToggle
+                    width: toggleText.implicitWidth + 20
+                    height: 30
+                    radius: 3
+                    color: toggleHover.hovered ? Qt.lighter(root.colCard, 1.15) : root.colCard
+                    border.color: detailsToggle.activeFocus ? root.colText : root.colBorder
+                    border.width: detailsToggle.activeFocus ? 2 : 1
+                    activeFocusOnTab: parent.visible
+                    Keys.onSpacePressed: root.detailsOpen = !root.detailsOpen
+                    Keys.onReturnPressed: root.detailsOpen = !root.detailsOpen
+                    Keys.onEscapePressed: root.answer(root.cancelIndex)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.detailsLabel
+                    Accessible.onPressAction: root.detailsOpen = !root.detailsOpen
+                    Text {
+                        id: toggleText
+                        anchors.centerIn: parent
+                        text: (root.detailsOpen ? "▾  " : "▸  ") + root.detailsLabel
+                        textFormat: Text.PlainText
+                        color: root.colText
+                    }
+                    HoverHandler { id: toggleHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.detailsOpen = !root.detailsOpen }
+                }
+
+                Rectangle {
+                    visible: root.detailsOpen
+                    width: parent.width
+                    height: Math.min(detailsBody.implicitHeight + 16, 280)
+                    color: root.colCard
+                    border.color: root.colBorder
+                    radius: 3
+                    clip: true
+
+                    Flickable {
+                        id: detailsFlick
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        contentWidth: width
+                        contentHeight: detailsBody.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+
+                        TextEdit {
+                            id: detailsBody
+                            width: detailsFlick.width
+                            text: root.detailsText
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.WrapAnywhere
+                            readOnly: true
+                            selectByMouse: true
+                            color: root.colText
+                            font.family: "monospace"
+                            font.pointSize: 9
+                        }
                     }
                 }
             }

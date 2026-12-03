@@ -276,6 +276,11 @@ fn scripts_match_python_verbatim() {
     // (`app_menu::all_packages`) — kdeplasma-addons, the Whisker menu and the
     // GNOME Applications menu packages added to the install allowlists of the
     // four families (names already there are not repeated), nothing else.
+    // Updated 2026-11-29 (pkg helper, by hand): Conky widget programs joined the
+    // tool table (`utils::TOOL_PACKAGES`): trash-cli, xmlstarlet, Python and
+    // its modules from install scripts, gdbus (glib2) and the programs of one
+    // desktop a widget may start (`conky_foreign`: nautilus, geary, caja…) —
+    // words added to the four install allowlists, nothing else.
     assert_eq!(
         json!(de_helper_pkg_table()),
         s["de_helper_pkg_table"],

@@ -9770,11 +9770,7 @@ pub fn blur_result(action: &str, ok: bool) -> String {
 /// Blur result for the status line.
 pub fn blur_done(ok: bool, msg: &str) -> String {
     let msg = clip(msg, 160);
-    if ok {
-        format!("✅ {msg}")
-    } else {
-        format!("⚠️ {msg}")
-    }
+    crate::utils::with_status_icon(if ok { "✅ " } else { "⚠️ " }, &msg)
 }
 
 // ── Background sounds ───────────────────────────────────────────────
@@ -10036,11 +10032,7 @@ pub fn panel_restore_confirm(
 
 /// The copy engine's answer as a status line: an icon by success + its message.
 pub fn panel_status(ok: bool, msg: &str) -> String {
-    if ok {
-        format!("✅ {msg}")
-    } else {
-        format!("⚠️ {msg}")
-    }
+    crate::utils::with_status_icon(if ok { "✅ " } else { "⚠️ " }, msg)
 }
 
 // ── Other results ───────────────────────────────────────────────────
@@ -10048,11 +10040,7 @@ pub fn panel_status(ok: bool, msg: &str) -> String {
 /// Status line after restoring the environment's native applications:
 /// the icon depends on whether everything was found.
 pub fn restore_native_status(msg: &str, has_missing: bool) -> String {
-    if has_missing {
-        format!("⚠️ {msg}")
-    } else {
-        format!("✅ {msg}")
-    }
+    crate::utils::with_status_icon(if has_missing { "⚠️ " } else { "✅ " }, msg)
 }
 
 /// Completeness check result for the popup line: without checks, «ℹ️».

@@ -105,6 +105,8 @@ fn sorts_match_the_original() {
         sorts,
         [
             ("🆕 Новые", "new"),
+            // The owner's decision of 29.11.2026: the site's "Latest" tab.
+            ("🔄 Недавно обновлённые", "updated"),
             ("⬇️ Скачивания", "down"),
             ("⭐ Рейтинг", "high"),
             ("🔤 Алфавит", "alpha"),
@@ -4070,4 +4072,205 @@ fn stamp_marks_running_conky_widget() {
     assert_eq!(stamp("Jhalak\nskyrim"), (true, true));
     assert_eq!(stamp("Jhalak"), (true, false));
     assert_eq!(stamp(""), (true, false));
+}
+
+/// The line while a store button works says what the button does: an installed
+/// Conky widget is started, an installed theme applied, only the rest is
+/// installed (the owner's check of 28.11.2026: "⬇️ Установка «Skyrim…»…" stood
+/// while the button was starting the installed widget).
+#[test]
+fn busy_line_of_an_installed_store_item_is_not_installing() {
+    let _lang = i18n_pin::ru();
+    let home = Path::new("/home/u");
+    let item = |cat: i64, installed: bool| ThemeItem {
+        id: "9".into(),
+        category_id: cat,
+        installed,
+        ..Default::default()
+    };
+    let conky = rexon_core::categories::CONKY_SECTION_ID;
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, false), "install"),
+        ap::ACTION_INSTALL
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "install"),
+        ap::ACTION_SWITCH
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(125, true), "install"),
+        ap::ACTION_APPLY
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(125, false), "install"),
+        ap::ACTION_INSTALL
+    );
+    // What the page asked for otherwise stays.
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "apply"),
+        ap::ACTION_APPLY
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "aur"),
+        ap::ACTION_AUR
+    );
+    let line = ap::action_busy_status(ap::ACTION_SWITCH, "Skyrim");
+    assert!(
+        line.contains("Skyrim") && !line.contains("Установка"),
+        "{line}"
+    );
+    // No progress bar: nothing is downloaded.
+    assert!(!ap::action_shows_progress(ap::ACTION_SWITCH));
+}
+
+/// A message with its own icon gets no result icon in front, in every section
+/// (the owner's check of 28.11.2026: "✅ ⏹️ Остановлен: skyrim").
+#[test]
+fn a_message_with_its_own_icon_gets_no_second_one() {
+    let _lang = i18n_pin::ru();
+    for msg in [
+        "⏹️ Остановлен: skyrim",
+        "▶️ Запущен: skyrim",
+        "🎨 Применено",
+        "⬇️ Скачано",
+        "ℹ️ Уже стоит",
+    ] {
+        assert_eq!(ap::action_result_status(true, msg), msg);
+        assert_eq!(ap::action_result_status(false, msg), msg);
+        assert_eq!(rexon_core::qt_settings::panel_status(true, msg), msg);
+        assert_eq!(
+            rexon_core::qt_settings::restore_native_status(msg, true),
+            msg
+        );
+    }
+    // Plain text and Cyrillic still get the icon; quotes are not icons.
+    assert_eq!(ap::action_result_status(true, "Готово"), "✅ Готово");
+    assert_eq!(
+        ap::action_result_status(true, "«Тема» применена"),
+        "✅ «Тема» применена"
+    );
+    assert_eq!(
+        rexon_core::qt_settings::panel_status(false, "Нет"),
+        "⚠️ Нет"
+    );
+}
+
+/// The item page shows the outcome once: at the top (the owner's check of
+/// 28.11.2026: "✅ Установлено: Batman" stood at the top and over the description).
+#[test]
+fn item_page_does_not_repeat_the_top_status_line() {
+    assert_eq!(
+        ap::detail_status_line("✅ Установлено: Batman", "✅ Установлено: Batman"),
+        ""
+    );
+    assert_eq!(ap::detail_status_line("Распаковка…", "Распаковка…"), "");
+    // The top line has moved on to another message — the page keeps its own.
+    assert_eq!(
+        ap::detail_status_line("✅ Установлено: Batman", "Загрузка…"),
+        "✅ Установлено: Batman"
+    );
+    assert_eq!(ap::detail_status_line("", "✅ Готово"), "");
+}
+
+/// An item page shows no catalog counts at the top: only the progress and the
+/// outcome of an action (the owner's check of 28.11.2026: "Найдено: 1036 ·
+/// показано 20" over one item).
+#[test]
+fn item_page_status_line_is_about_the_item() {
+    let counts = "Найдено: 1036 · показано 20";
+    assert_eq!(ap::status_for_screen("detail", counts, false, false), "");
+    assert_eq!(ap::status_for_screen("grid", counts, false, false), counts);
+    assert_eq!(
+        ap::status_for_screen("detail", "✅ Установлено: Batman", true, false),
+        "✅ Установлено: Batman"
+    );
+    assert_eq!(
+        ap::status_for_screen("detail", "Распаковка…", false, true),
+        "Распаковка…"
+    );
+}
+
+/// A store tile whose picture can't be shown gets its section's sign, not an
+/// empty grey square (the owner's check of 28.11.2026).
+#[test]
+fn a_broken_tile_picture_gets_the_section_sign() {
+    let home = Path::new("/home/u");
+    let conky = ThemeItem {
+        id: "1".into(),
+        category_id: rexon_core::categories::CONKY_SECTION_ID,
+        ..Default::default()
+    };
+    let sign = ap::broken_preview_sign(home, &conky);
+    assert!(!sign.is_empty() && !sign.is_ascii(), "{sign}");
+    let unknown = ThemeItem {
+        id: "2".into(),
+        category_id: 999_999,
+        ..Default::default()
+    };
+    assert_eq!(ap::broken_preview_sign(home, &unknown), "🖼️");
+    // The next picture of the item is tried first.
+    let c = vec!["a".to_string(), "b".to_string()];
+    assert_eq!(ap::next_preview_candidate(&c, "a").as_deref(), Some("b"));
+    assert_eq!(ap::next_preview_candidate(&c, "b"), None);
+}
+
+/// A Conky widget removed with the bin left only its fonts folder in the
+/// journal; the store tile must offer "Install", not "▶️ Start" (28.11.2026:
+/// Ridge V2 kept by `~/.local/share/fonts/rexon-conky-RidgeV2`).
+#[test]
+fn a_fonts_folder_alone_does_not_make_an_item_installed() {
+    let home = Path::new("/home/u");
+    let mut log = Map::new();
+    log.insert(
+        "2328802".into(),
+        json!({"name": "Ridge V2", "rexon_type": "theme-conky", "paths": ["/home/u/.local/share/fonts/rexon-conky-RidgeV2"]}),
+    );
+    log.insert("1".into(), json!({"name": "Keep", "rexon_type": "theme-conky", "paths": ["/home/u/.config/conky/Keep"]}));
+    let item = |id: &str| ThemeItem {
+        id: id.into(),
+        category_id: rexon_core::categories::CONKY_SECTION_ID,
+        ..Default::default()
+    };
+    let mut items = vec![item("2328802"), item("1")];
+    let mut active = ap::LazyActiveMap::new(Map::new);
+    ap::stamp_installed_from_log(home, &log, &mut items, &mut active);
+    assert!(
+        !items[0].installed,
+        "only the fonts are left — not installed"
+    );
+    assert!(items[1].installed);
+    assert_eq!(ap::logged_theme_name(&log, "2328802", |_| true), None);
+    assert_eq!(
+        ap::logged_theme_name(&log, "1", |_| true).as_deref(),
+        Some("Keep")
+    );
+}
+
+/// "🔄 Recently Updated" is one item for every store that can sort so: the
+/// KDE Store asks the API for `sortmode=update` (the site's "Latest"), GNOME
+/// extensions for `-updated`, Cinnamon Spices sorts by `last_edited`;
+/// Wallhaven has no such order and does not list it.
+#[test]
+fn recently_updated_maps_to_each_store() {
+    assert!(ap::SORTS.iter().any(|(_, k)| *k == "updated"));
+    assert_eq!(rexon_core::ocs::sort_mode("updated"), "update");
+    assert_eq!(rexon_core::ocs::sort_mode("new"), "new");
+    assert!(
+        rexon_core::ocs::search_url("124", 0, 20, rexon_core::ocs::sort_mode("updated"), "")
+            .contains("sortmode=update")
+    );
+    assert!(rexon_core::gnome_ego::SORTS
+        .iter()
+        .any(|(_, k)| *k == "updated"));
+    assert_eq!(rexon_core::gnome_ego::api_ordering("updated"), "-updated");
+    assert!(!rexon_core::wallhaven::SORTS
+        .iter()
+        .any(|(_, k)| *k == "updated"));
+    // One label for the same order everywhere.
+    let label = |list: &[(&str, &str)]| {
+        list.iter()
+            .find(|(_, k)| *k == "updated")
+            .map(|(l, _)| l.to_string())
+    };
+    assert_eq!(label(ap::SORTS), label(rexon_core::gnome_ego::SORTS));
 }

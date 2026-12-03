@@ -25,9 +25,9 @@
 //! scripts does not start without permission ([`crate::conky_safety`]); the window
 //! asks once for the whole set ([`apply_question`]), the command line
 //! skips such widgets and says so. Programs are also as with
-//! "Start" ("all or nothing", [`crate::conky_safety::prepare_start`]):
-//! missing ones from the repositories are installed without a question with one password window for
-//! the whole set, a widget that still lacks them does not start.
+//! "Start" ([`crate::conky_safety::prepare_start`]): missing ones from the
+//! repositories are installed without a question with one password window for
+//! the whole set, and a widget that still lacks them starts with a warning.
 
 use std::path::Path;
 
@@ -529,21 +529,32 @@ pub fn plan(io: &dyn LookIo, ctx: &Ctx, extra: &[String], mut set: ConkySet) -> 
     }
 }
 
-/// One question for the whole set: which widgets run commands. `None` —
+/// One question for the whole set: which widgets run commands, each with what
+/// its files do; the details are the commands of all of them. `None` —
 /// nothing to ask about.
-pub fn apply_question(io: &dyn LookIo, ctx: &Ctx, p: &Plan) -> Option<(String, String)> {
+pub fn apply_question(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    p: &Plan,
+) -> Option<crate::conky_safety::Question> {
     if p.needs_trust.is_empty() {
         return None;
     }
     let mut parts: Vec<String> = Vec::new();
+    let mut details: Vec<String> = Vec::new();
     for name in &p.needs_trust {
-        if let Some((_, text)) = crate::conky_safety::start_question(io, ctx, name) {
-            parts.push(text);
+        if let Some(q) = crate::conky_safety::start_ask(io, ctx, name) {
+            parts.push(q.text);
+            details.push(format!(
+                "{}\n\n{}",
+                crate::conky_scan::widget_title(name),
+                q.details
+            ));
         }
     }
-    Some((
-        trf("Apply the set “%1”?", &[&p.set.name]),
-        format!(
+    Some(crate::conky_safety::Question {
+        title: trf("Apply the set “%1”?", &[&p.set.name]),
+        text: format!(
             "{}\n\n{}",
             ntr(
                 "%n widget of this set runs commands on your computer:",
@@ -552,7 +563,8 @@ pub fn apply_question(io: &dyn LookIo, ctx: &Ctx, p: &Plan) -> Option<(String, S
             ),
             parts.join("\n\n")
         ),
-    ))
+        details: details.join("\n\n"),
+    })
 }
 
 /// The result of applying.
@@ -578,7 +590,7 @@ pub fn live_start(name: &str, title: &str, conf: &str) -> (bool, String) {
 }
 
 /// The readiness of the set's widgets to start — widget names → one answer for
-/// each, in the same order. Live — the shared "all or nothing" path of the
+/// each, in the same order. Live — the shared path of the
 /// "▶️ Start" button ([`crate::conky_safety::live_prepare_start`]: missing
 /// programs from the repositories are installed without a question with one password window);
 /// checks substitute their own.
@@ -728,7 +740,7 @@ pub fn live_remove(name: &str) -> (bool, String) {
 }
 
 /// The plan and the question for the window. `Err` — there is no such set.
-pub fn live_plan(name: &str) -> Result<(Plan, Option<(String, String)>), String> {
+pub fn live_plan(name: &str) -> Result<(Plan, Option<crate::conky_safety::Question>), String> {
     let (io, ctx, extra) = live();
     let Some(set) = find(&io, &ctx, &extra, name, &live_exists) else {
         return Err(trf("There's no set “%1”", &[&name]));
@@ -1816,10 +1828,12 @@ mod tests {
         let set = find(&io, &c, &[], "S", &|p| io.read(p).is_some()).unwrap();
         let p = plan(&io, &c, &[], set);
         assert_eq!(p.needs_trust, ["Weather"]);
-        let (title, text) = apply_question(&io, &c, &p).expect("вопрос");
+        let q = apply_question(&io, &c, &p).expect("вопрос");
         assert!(
-            title.contains('S') && text.contains("curl"),
-            "{title}\n{text}"
+            q.title.contains('S')
+                && q.text.contains("wttr.in")
+                && q.details.contains("curl -s wttr.in"),
+            "{q:?}"
         );
         let started = RefCell::new(0);
         let starter = |_: &str, _: &str, _: &str| {

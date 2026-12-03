@@ -803,7 +803,13 @@ fn forget_in_journal(log_path: &str, removed: &HashSet<String>) -> Result<(), St
         });
         if paths.len() != before {
             changed = true;
-            let left = paths.iter().filter_map(Value::as_str).any(present);
+            // A folder Rexon made only to serve the item (a Conky widget's fonts)
+            // does not keep the item installed: otherwise the store tile of a
+            // widget removed with the bin still said "▶️ Start" (28.11.2026).
+            let left = paths
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|p| present(p) && !is_companion(p));
             if !left {
                 forget.push(id.clone());
             }
@@ -816,6 +822,12 @@ fn forget_in_journal(log_path: &str, removed: &HashSet<String>) -> Result<(), St
         crate::ocs_store::forget_installed(&mut data, &id);
     }
     crate::install_journal::put_store_log(log_path, &data).map_err(|e| e.to_string())
+}
+
+/// A folder Rexon makes only to serve an installed item — a Conky widget's own
+/// fonts (`~/.local/share/fonts/rexon-conky-<name>`): it goes with the item.
+pub fn is_companion(p: &str) -> bool {
+    p.contains("/.local/share/fonts/rexon-conky-")
 }
 
 /// Whether the path `p` was removed — by itself or together with the folder it was in.
@@ -1112,6 +1124,44 @@ pub fn live_store_blocked(content_id: &str, de: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Conky widget removed with the bin leaves only its fonts folder in the
+    /// journal: the item is forgotten, so the store tile offers "Install" again
+    /// (28.11.2026: Ridge V2, ShelyakDark_Modified). The fonts folder itself is
+    /// not touched here.
+    #[test]
+    fn widget_fonts_do_not_keep_a_removed_widget_installed() {
+        let dir = std::env::temp_dir().join(format!("rexon-removal-fonts-{}", std::process::id()));
+        let home = dir.to_string_lossy().into_owned();
+        let widget = format!("{home}/.config/conky/RidgeV2");
+        let fonts = format!("{home}/.local/share/fonts/rexon-conky-RidgeV2");
+        let other = format!("{home}/.config/conky/Keep");
+        for d in [&widget, &fonts, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let log = format!("{home}/.config/rexon/ocs_installed.json");
+        std::fs::create_dir_all(format!("{home}/.config/rexon")).unwrap();
+        std::fs::write(
+            &log,
+            serde_json::json!({
+                "2328802": {"name": "Ridge V2", "rexon_type": "theme-conky", "paths": [widget.clone(), fonts.clone()]},
+                "1": {"name": "Keep", "rexon_type": "theme-conky", "paths": [other.clone()]},
+            })
+            .to_string(),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&widget).unwrap();
+        forget_in_journal(&log, &HashSet::from([widget.clone()])).unwrap();
+        let view = crate::install_journal::store_log_view(&log);
+        assert!(!view.contains_key("2328802"), "{view:?}");
+        assert!(view.contains_key("1"));
+        assert!(
+            std::path::Path::new(&fonts).exists(),
+            "nothing is deleted by forgetting"
+        );
+        assert!(std::path::Path::new(&other).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use std::collections::HashMap;
     use std::path::PathBuf;
 
