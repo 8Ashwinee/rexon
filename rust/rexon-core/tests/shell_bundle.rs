@@ -107,12 +107,11 @@ fn remove_keeps_what_another_compositor_needs() {
         vec!["noctalia"]
     );
     assert!(sb::packages_to_remove(Noctalia, "niri", a, &["sway"]).is_empty());
-    assert_eq!(
-        sb::packages_to_remove(DankMaterialShell, "niri", a, &[]),
-        vec!["dux-shell"]
+    // DMS stays in Hyprland: one package for every compositor, it stays (only
+    // the old per-compositor part of an earlier install may go).
+    assert!(
+        !sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]).contains(&"dux-shell")
     );
-    // DMS stays in Hyprland: one package for every compositor, it stays.
-    assert!(sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]).is_empty());
 }
 
 /// An install by an earlier Rexon (before Dux Shell) has `dms-shell` and
@@ -124,10 +123,7 @@ fn removal_takes_the_old_dms_packages() {
     let a = PkgFamily::Arch;
     assert_eq!(
         sb::packages_to_remove(DankMaterialShell, "niri", a, &[]),
-        vec!["dux-shell", "dms-shell-niri", "dms-shell"]
-            .into_iter()
-            .rev()
-            .collect::<Vec<_>>()
+        vec!["dms-shell-niri", "dms-shell", "dux-shell"]
     );
     assert_eq!(
         sb::packages_to_remove(DankMaterialShell, "niri", a, &["hyprland"]),
