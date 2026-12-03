@@ -435,7 +435,13 @@ impl PayloadSource {
     /// Unpacked archive: layout [`InstallLayout::bundle`], icons at the root. The
     /// archive layout is a proposal for block H.
     pub fn from_bundle<IO: SystemIo + ?Sized>(io: &IO, root: &str) -> Self {
-        let l = InstallLayout::bundle(root);
+        Self::from_layout(io, &InstallLayout::bundle(root))
+    }
+
+    /// The payload of a Rexon layout `l`: an unpacked archive, or the FHS
+    /// layout of an AppImage / AppDir (`$APPDIR/usr/lib/rexon` with the window,
+    /// `$APPDIR/usr/bin` with the wallpaper host and the splash).
+    pub fn from_layout<IO: SystemIo + ?Sized>(io: &IO, l: &InstallLayout) -> Self {
         let file = |p: String| io.is_file(&p).then_some(p);
         let qml = l.qml_modules();
         PayloadSource {
@@ -498,6 +504,13 @@ impl PayloadSource {
     ) -> Self {
         if !repo_root.is_empty() {
             return Self::from_dev_tree(io, repo_root, home, xdg_data_home);
+        }
+        // The layout the binary really belongs to (the same rule every other
+        // lookup of Rexon's own files uses): from an AppImage the window lies in
+        // `usr/lib/rexon` and the host and splash in `usr/bin`, not in a `bin/`
+        // next to the window.
+        if let Some(l) = InstallLayout::of_exe(own_exe, &|p| io.exists(p)) {
+            return Self::from_layout(io, &l);
         }
         let dir = own_exe.rsplit_once('/').map(|(d, _)| d).unwrap_or(".");
         Self::from_bundle(io, dir)
@@ -4543,6 +4556,50 @@ mod tests {
             "EXT_SRC=/usr/local/lib/rexon/rexon/\"$DE_DIR\"/{}",
             inst::EXT_ID
         )));
+    }
+
+    /// From an AppImage (or an unpacked AppDir) the window runs from
+    /// `$APPDIR/usr/lib/rexon`, the host and the splash lie in `$APPDIR/usr/bin`:
+    /// the installed copy takes them from there.
+    #[test]
+    fn payload_of_an_appimage_takes_the_host_and_splash_from_usr_bin() {
+        let mut io = FakeIo::ok();
+        let app = "/tmp/.mount_RexonX/usr";
+        for f in [
+            format!("{app}/lib/rexon/rexon-main-window"),
+            format!("{app}/bin/rexon-wallpaper-host"),
+            format!("{app}/bin/rexon-splash-overlay"),
+            format!("{app}/lib/rexon/qml_modules/waywallen/control/librexon_qt_filter.so"),
+        ] {
+            io.files.insert(f);
+        }
+        for d in [
+            format!("{app}/lib/rexon/rexon"),
+            format!("{app}/lib/rexon/qml_modules"),
+        ] {
+            io.dirs.insert(d);
+        }
+        let p = PayloadSource::for_running(
+            &io,
+            &format!("{app}/lib/rexon/rexon-main-window"),
+            "",
+            "/h",
+            None,
+        );
+        assert_eq!(
+            p.main_window.as_deref(),
+            Some(format!("{app}/lib/rexon/rexon-main-window").as_str())
+        );
+        assert_eq!(
+            p.wallpaper_host.as_deref(),
+            Some(format!("{app}/bin/rexon-wallpaper-host").as_str())
+        );
+        assert_eq!(
+            p.splash_overlay.as_deref(),
+            Some(format!("{app}/bin/rexon-splash-overlay").as_str())
+        );
+        assert_eq!(p.package_dir, format!("{app}/lib/rexon/rexon"));
+        assert!(p.qml_modules.is_some() && p.filter_lib.is_some());
     }
 
     #[test]
