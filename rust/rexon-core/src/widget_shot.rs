@@ -322,9 +322,16 @@ impl ShotSetup {
     /// Live machine: the helper, `kdeglobals` and `gtk-3.0/settings.ini` from
     /// `$XDG_CONFIG_HOME` (otherwise `~/.config`), the session display.
     pub fn live(home: &str) -> Self {
-        let exe_dir = std::env::current_exe()
-            .ok()
-            .and_then(|e| e.parent().map(Path::to_path_buf));
+        // The own layout's directory first (the binary may be the wallpaper
+        // host in `bin/`, the helper lies next to the window in `lib/rexon`),
+        // otherwise the binary's directory (the developer tree).
+        let exe_dir = crate::self_locate::own_layout()
+            .map(|l| PathBuf::from(&l.lib_dir))
+            .or_else(|| {
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|e| e.parent().map(Path::to_path_buf))
+            });
         let helper = find_helper(
             exe_dir.as_deref(),
             &is_exec_file,

@@ -162,7 +162,7 @@ impl UpdateEnv {
             home: we_env::home(),
             xdg_config_home: we_env::xdg_config_home(),
             xdg_data_home: we_env::xdg_data_home(),
-            engine_dir: rexon_core::we_client::ENGINE_DIR.to_string(),
+            engine_dir: rexon_core::we_client::bundled_engine_dir(),
             system_daemon: rexon_core::we_client::SYSTEM_DAEMON.to_string(),
             system_engine_dir: rexon_core::we_client::SYSTEM_ENGINE_DIR.to_string(),
         }

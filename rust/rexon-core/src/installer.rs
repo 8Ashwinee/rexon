@@ -753,11 +753,27 @@ pub fn package_data_dir() -> &'static str {
 ///
 /// The right directory is the one where the vendored interface actually lies —
 /// the executor decides that (it has the live file system).
+///
+/// ⭐ The data of the running copy itself goes right after the developer tree
+/// ([`crate::self_locate::own_layout`]): an AppImage, `/opt/rexon` or a Steam
+/// depot would otherwise take the data of an installed package — another build.
 pub fn package_data_dir_candidates(repo_root: &str, home: &str) -> Vec<String> {
+    package_data_dir_candidates_with(crate::self_locate::own_layout(), repo_root, home)
+}
+
+/// [`package_data_dir_candidates`] with an explicit own layout (for checks).
+pub fn package_data_dir_candidates_with(
+    own: Option<&crate::installer_exec::InstallLayout>,
+    repo_root: &str,
+    home: &str,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let root = repo_root.trim_end_matches('/');
     if !root.is_empty() {
         out.push(format!("{root}/{DEV_TREE_DATA_DIR}"));
+    }
+    if let Some(own) = own {
+        out.push(own.package_dir());
     }
     out.push(format!("{}/rexon", package_data_dir()));
     out.push(format!("{}/rexon", LIB_DIR.trim_end_matches('/')));
@@ -765,7 +781,8 @@ pub fn package_data_dir_candidates(repo_root: &str, home: &str) -> Vec<String> {
     if let Some(lib) = user_install_lib_dir(home) {
         out.push(format!("{lib}/rexon"));
     }
-    out.dedup();
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|p| seen.insert(p.clone()));
     out
 }
 
@@ -880,6 +897,16 @@ pub fn main_window_candidates(
     home: &str,
     dev_roots: &[String],
 ) -> Vec<String> {
+    main_window_candidates_with(crate::self_locate::own_layout(), path_env, home, dev_roots)
+}
+
+/// [`main_window_candidates`] with an explicit own layout (for checks).
+pub fn main_window_candidates_with(
+    own: Option<&crate::installer_exec::InstallLayout>,
+    path_env: Option<&str>,
+    home: &str,
+    dev_roots: &[String],
+) -> Vec<String> {
     let bin = crate::window_menu::MAIN_WINDOW_BIN;
     let mut out: Vec<String> = Vec::new();
     for dir in path_env.unwrap_or("").split(':') {
@@ -896,6 +923,12 @@ pub fn main_window_candidates(
     // install the desktop entry went to the classic window.
     if let Some(lib) = user_install_lib_dir(home) {
         out.push(format!("{lib}/{bin}"));
+    }
+    // The running copy itself where it lies outside the fixed places
+    // (`/opt/rexon`, a Steam depot). An AppImage mount is dropped later by
+    // [`entry_candidates_for_appimage`]: it dies with the process.
+    if let Some(own) = own {
+        out.push(own.main_window());
     }
     for root in dev_roots.iter().filter(|r| !r.is_empty()) {
         out.push(format!(
@@ -962,11 +995,32 @@ pub fn launch_entry_live() -> LaunchEntry {
         .filter_map(|d| dev_root_behind(&d))
         .collect();
     let path_env = std::env::var("PATH").ok();
+    let candidates = entry_candidates_for_appimage(
+        main_window_candidates(path_env.as_deref(), &home, &dev_roots),
+        crate::self_locate::appimage(),
+    );
     choose_launch_entry(
         std::env::var(ENTRY_ENV).ok().as_deref(),
-        &main_window_candidates(path_env.as_deref(), &home, &dev_roots),
+        &candidates,
         is_executable_file,
     )
+}
+
+/// Window candidates for a launch from an AppImage: the mount
+/// (`/tmp/.mount_…`) disappears when the image exits, so no menu entry,
+/// autostart or unit may name a path inside it — the `.AppImage` file itself
+/// goes last instead (after any installed copy: an installed Rexon wins, the
+/// image is the entry only while nothing is installed). Without an AppImage
+/// the list is unchanged.
+pub fn entry_candidates_for_appimage(
+    mut candidates: Vec<String>,
+    appimage: Option<&crate::self_locate::AppImage>,
+) -> Vec<String> {
+    if let Some(a) = appimage {
+        candidates.retain(|p| !crate::self_locate::is_inside(p, &a.appdir));
+        candidates.push(a.image.clone());
+    }
+    candidates
 }
 
 /// Open the Rexon window as a separate process with arguments `args` (a
@@ -3804,6 +3858,100 @@ pub fn uninstall_summary(
 mod package_data_dir_tests {
     use super::*;
     use std::path::Path;
+
+    /// The running copy's own layout goes first after the developer tree, in
+    /// every list that looks for Rexon's own files: data, QML modules, the
+    /// window for entries, the engine. Every delivery: package, /usr/local,
+    /// ~/.local, an AppImage mount, a Steam depot.
+    #[test]
+    fn own_layout_leads_every_lookup() {
+        use crate::installer_exec::InstallLayout as L;
+        let cases = [
+            L::package(),
+            L::system(),
+            L::for_mode(InstallMode::User, "/h", None).unwrap(),
+            L::under_prefix("/tmp/.mount_Rx1/usr", "lib"),
+            L::bundle("/h/.steam/steam/steamapps/common/Rexon"),
+        ];
+        for own in &cases {
+            let data = package_data_dir_candidates_with(Some(own), "", "/h");
+            assert_eq!(data[0], own.package_dir(), "{own:?}");
+            // The fixed places stay behind as a fallback, without repeats.
+            assert!(data.contains(&"/usr/lib/rexon/rexon".to_string()));
+            let uniq: std::collections::HashSet<_> = data.iter().collect();
+            assert_eq!(uniq.len(), data.len(), "{data:?}");
+            // The developer tree still comes first.
+            assert_eq!(
+                package_data_dir_candidates_with(Some(own), "/t", "/h")[0],
+                "/t/data"
+            );
+
+            let qml =
+                crate::qml_modules::module_dirs_with(Some(own), None, "/h", "/usr/share", &[]);
+            let user = crate::qml_modules::user_module_dirs(None, "/h");
+            let first_system = qml.iter().position(|d| !user.contains(d)).unwrap();
+            assert_eq!(qml[first_system], own.qml_modules(), "{qml:?}");
+
+            let win = main_window_candidates_with(Some(own), None, "/h", &[]);
+            assert!(win.contains(&own.main_window()), "{win:?}");
+
+            let with_engine =
+                |p: &str| p == crate::we_client::engine_appimage_path(&own.engine_dir());
+            assert_eq!(
+                crate::we_client::bundled_engine_dir_with(Some(own), &with_engine),
+                own.engine_dir()
+            );
+            // No engine image next to the copy: the package's engine directory.
+            assert_eq!(
+                crate::we_client::bundled_engine_dir_with(Some(own), &|_| false),
+                crate::we_client::ENGINE_DIR
+            );
+        }
+        // Without an own layout (developer tree) the lists are the old ones.
+        assert_eq!(
+            package_data_dir_candidates_with(None, "", "/h"),
+            package_data_dir_candidates("", "/h")
+        );
+    }
+
+    /// From an AppImage the entries name the `.AppImage` file, never the mount;
+    /// an installed copy wins over the image.
+    #[test]
+    fn appimage_entry_is_the_image_file() {
+        let a = crate::self_locate::AppImage {
+            image: "/h/Apps/Rexon.AppImage".into(),
+            appdir: "/tmp/.mount_Rx1".into(),
+        };
+        let own = crate::installer_exec::InstallLayout::under_prefix("/tmp/.mount_Rx1/usr", "lib");
+        let path = "/tmp/.mount_Rx1/usr/bin:/usr/bin";
+        let cands = entry_candidates_for_appimage(
+            main_window_candidates_with(Some(&own), Some(path), "/h", &[]),
+            Some(&a),
+        );
+        assert!(
+            cands.iter().all(|c| !c.starts_with("/tmp/.mount_Rx1")),
+            "{cands:?}"
+        );
+        assert_eq!(
+            cands.last().map(String::as_str),
+            Some("/h/Apps/Rexon.AppImage")
+        );
+        // Nothing installed: the image is the entry.
+        let only_image = |p: &str| p == "/h/Apps/Rexon.AppImage";
+        assert_eq!(
+            choose_launch_entry(None, &cands, only_image),
+            LaunchEntry::MainWindow("/h/Apps/Rexon.AppImage".into())
+        );
+        // A system install exists: it wins.
+        let installed = |p: &str| p == "/usr/local/lib/rexon/rexon-main-window" || only_image(p);
+        assert_eq!(
+            choose_launch_entry(None, &cands, installed),
+            LaunchEntry::MainWindow("/usr/local/lib/rexon/rexon-main-window".into())
+        );
+        // Not an AppImage: unchanged.
+        let plain = main_window_candidates_with(None, Some("/usr/bin"), "/h", &[]);
+        assert_eq!(entry_candidates_for_appimage(plain.clone(), None), plain);
+    }
 
     /// Lay out a layout: `<base>/<rel>/qt_wallpaper_engine/qml_ui/PageHost.qml`.
     fn lay_out(base: &Path, rel: &str) {

@@ -36,7 +36,7 @@ qt_add_protobuf(waywallen-control QML QML_URI waywallen.control
     PROTO_INCLUDES "${PROTO_DIR}")
 CM
 cmake -S "$WORK" -B "$WORK/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+    -DCMAKE_CXX_COMPILER="${QML_CXX:-g++}" -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
     -DCMAKE_INSTALL_RPATH='$ORIGIN'
 cmake --build "$WORK/build"
 mkdir -p "$DEST/waywallen"

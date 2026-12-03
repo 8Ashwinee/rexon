@@ -1521,7 +1521,8 @@ pub(crate) fn queue_notice_live(
 /// (and the `timeout` around the guard) neither waits for it nor kills it.
 fn spawn_notice_live(out: &mut dyn FnMut(&str)) {
     use std::os::unix::process::CommandExt;
-    let Ok(exe) = std::env::current_exe() else {
+    // A process of its own group that outlives us: from an AppImage — the image file.
+    let Some(exe) = crate::self_locate::own_entry_program() else {
         return;
     };
     let r = std::process::Command::new(exe)

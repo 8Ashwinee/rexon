@@ -279,7 +279,130 @@ impl InstallLayout {
     pub fn extra_bin_paths(&self) -> Vec<String> {
         vec![self.wallpaper_host(), self.splash_overlay()]
     }
+
+    /// FHS layout under `prefix`: `<prefix>/<lib>/rexon` + `<prefix>/bin`. The
+    /// package (`/usr`), the system install (`/usr/local`), the home folder
+    /// install (`~/.local`), an AppImage (`$APPDIR/usr`) and an unpacked AppDir
+    /// (`/opt/rexon/usr`) are all this one shape.
+    pub fn under_prefix(prefix: &str, lib: &str) -> Self {
+        let prefix = prefix.trim_end_matches('/');
+        Self::new(
+            &format!("{prefix}/{lib}/{LIB_SUBDIR}"),
+            &format!("{prefix}/{BUNDLE_BIN_DIR}"),
+        )
+    }
+
+    /// `<prefix>` of an FHS layout ([`Self::under_prefix`]); `None` for the flat
+    /// layout of an unpacked archive ([`Self::bundle`]).
+    pub fn prefix(&self) -> Option<String> {
+        let (parent, name) = self.lib_dir.rsplit_once('/')?;
+        let (prefix, lib) = parent.rsplit_once('/')?;
+        let fhs = name == LIB_SUBDIR
+            && LIB_DIR_NAMES.contains(&lib)
+            && self.bin_dir == format!("{prefix}/{BUNDLE_BIN_DIR}");
+        fhs.then(|| prefix.to_string())
+    }
+
+    /// The bundled wallpaper engine (`waywallen.AppImage` + `plugins/`) of this
+    /// layout — the package's one is `we_client::ENGINE_DIR`.
+    pub fn engine_dir(&self) -> String {
+        format!("{}/{ENGINE_DIR_NAME}", self.lib_dir)
+    }
+
+    /// The window icon file next to the window binary.
+    pub fn icon(&self) -> String {
+        format!("{}/{ICON_FILE_NAME}", self.lib_dir)
+    }
+
+    /// The "login rescue" binary of this layout (the package's one is
+    /// `login_rescue::RESCUE_BIN_PACKAGE`).
+    pub fn login_rescue(&self) -> String {
+        format!("{}/{}", self.lib_dir, crate::login_rescue::RESCUE_BIN_NAME)
+    }
+
+    /// Translation directories of this layout, most specific first:
+    /// `<lib_dir>/locale` (an install made by Rexon itself) and
+    /// `<prefix>/share/locale` (where `scripts/package-build` puts `.mo`, the
+    /// AppDir included). A flat layout has only the first.
+    pub fn locale_dirs(&self) -> Vec<String> {
+        let mut out = vec![format!("{}/locale", self.lib_dir)];
+        if let Some(prefix) = self.prefix() {
+            out.push(format!("{prefix}/share/locale"));
+        }
+        out
+    }
+
+    /// The layouts a Rexon binary at `exe` may belong to, in order. Pure: the
+    /// caller picks the one that exists ([`Self::of_exe`]).
+    ///
+    /// ONE rule for every place that looks for Rexon's own files (rule #12):
+    ///   * `<lib>/rexon/<binary>` — the window, the tiles helper, the login
+    ///     rescue: the directory of the binary is `lib_dir`;
+    ///   * `<prefix>/bin/<binary>` — the wallpaper host, the splash: the FHS
+    ///     layout of that prefix (`lib`, then `lib64`), then an unpacked
+    ///     archive whose `bin/` this is;
+    ///   * `<prefix>/lib/rexon-*` — the root helpers: the FHS layout of that prefix;
+    ///   * anything else — a flat directory (an unpacked archive, a Steam
+    ///     depot): the binary's own directory with `bin/` inside.
+    ///
+    /// The kernel's ` (deleted)` mark (the file was replaced by an update while
+    /// running) is dropped. A relative path gives nothing: it would depend on
+    /// the current directory.
+    pub fn candidates_of_exe(exe: &str) -> Vec<Self> {
+        let exe = exe
+            .strip_suffix(crate::single_instance::DELETED_EXE_SUFFIX)
+            .unwrap_or(exe);
+        if !exe.starts_with('/') || exe.chars().any(char::is_control) {
+            return Vec::new();
+        }
+        let Some((dir, file)) = exe.rsplit_once('/') else {
+            return Vec::new();
+        };
+        let (parent, name) = dir.rsplit_once('/').unwrap_or(("", dir));
+        let parent_name = parent.rsplit_once('/').map(|(_, n)| n).unwrap_or(parent);
+        if name == LIB_SUBDIR && LIB_DIR_NAMES.contains(&parent_name) {
+            let prefix = parent.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+            return vec![Self::under_prefix(prefix, parent_name)];
+        }
+        if name == BUNDLE_BIN_DIR {
+            let mut out: Vec<Self> = LIB_DIR_NAMES
+                .iter()
+                .map(|lib| Self::under_prefix(parent, lib))
+                .collect();
+            if !parent.is_empty() {
+                out.push(Self::bundle(parent));
+            }
+            return out;
+        }
+        if LIB_DIR_NAMES.contains(&name) && file.starts_with("rexon-") {
+            return vec![Self::under_prefix(parent, name)];
+        }
+        if dir.is_empty() {
+            return Vec::new();
+        }
+        vec![Self::bundle(dir)]
+    }
+
+    /// The layout of a Rexon binary at `exe`: the first candidate
+    /// ([`Self::candidates_of_exe`]) where the data directory or the window
+    /// binary really lies. `None` — the binary is not part of a Rexon layout
+    /// (and the fixed system paths stay the only answer).
+    pub fn of_exe(exe: &str, exists: &dyn Fn(&str) -> bool) -> Option<Self> {
+        Self::candidates_of_exe(exe)
+            .into_iter()
+            .find(|l| exists(&l.package_dir()) || exists(&l.main_window()))
+    }
 }
+
+/// The Rexon directory name under `<prefix>/lib` (`/usr/lib/rexon`).
+pub const LIB_SUBDIR: &str = "rexon";
+/// Library directory names an FHS prefix may use (Arch and Debian: `lib`,
+/// Fedora and openSUSE: `lib64`).
+pub const LIB_DIR_NAMES: [&str; 2] = ["lib", "lib64"];
+/// The bundled engine directory inside the Rexon directory.
+pub const ENGINE_DIR_NAME: &str = "engine";
+/// The window icon file inside the Rexon directory.
+pub const ICON_FILE_NAME: &str = "rexon_icon.png";
 
 // ============================================================================
 // What we install: the payload source
@@ -4228,6 +4351,119 @@ mod tests {
                 .0,
             inst::system_launcher(&target.lib_dir)
         );
+    }
+
+    // ── The layout of one's own binary (self-location) ──────────────
+
+    /// One rule for every delivery: the binary's directory gives the whole
+    /// layout. Each case is a real delivery path.
+    #[test]
+    fn own_layout_from_the_binary_covers_every_delivery() {
+        let one = |exe: &str| {
+            let c = InstallLayout::candidates_of_exe(exe);
+            assert!(!c.is_empty(), "{exe}");
+            c[0].clone()
+        };
+        // Package, system install, home folder install: the same as the
+        // layouts the installer writes.
+        assert_eq!(one(inst::PACKAGE_MAIN_WINDOW), InstallLayout::package());
+        assert_eq!(
+            one("/usr/local/lib/rexon/rexon-main-window"),
+            InstallLayout::system()
+        );
+        let user = InstallLayout::for_mode(InstallMode::User, "/h", None).unwrap();
+        assert_eq!(one(&user.main_window()), user);
+        // Fedora/openSUSE lib64.
+        assert_eq!(
+            one("/usr/lib64/rexon/rexon-main-window"),
+            InstallLayout::new("/usr/lib64/rexon", "/usr/bin")
+        );
+        // AppImage mount and unpacked AppDir in /opt: the package layout under `usr`.
+        let app = one("/tmp/.mount_Rx1/usr/lib/rexon/rexon-main-window");
+        assert_eq!(
+            app,
+            InstallLayout::new("/tmp/.mount_Rx1/usr/lib/rexon", "/tmp/.mount_Rx1/usr/bin")
+        );
+        assert_eq!(app.package_dir(), "/tmp/.mount_Rx1/usr/lib/rexon/rexon");
+        assert_eq!(
+            app.qml_modules(),
+            "/tmp/.mount_Rx1/usr/lib/rexon/qml_modules"
+        );
+        assert_eq!(app.engine_dir(), "/tmp/.mount_Rx1/usr/lib/rexon/engine");
+        assert_eq!(
+            app.wallpaper_host(),
+            "/tmp/.mount_Rx1/usr/bin/rexon-wallpaper-host"
+        );
+        assert_eq!(
+            app.locale_dirs(),
+            [
+                "/tmp/.mount_Rx1/usr/lib/rexon/locale",
+                "/tmp/.mount_Rx1/usr/share/locale"
+            ]
+        );
+        assert_eq!(app.prefix().as_deref(), Some("/tmp/.mount_Rx1/usr"));
+        assert_eq!(
+            one("/opt/rexon/usr/lib/rexon/rexon-theme-shot").lib_dir,
+            "/opt/rexon/usr/lib/rexon"
+        );
+        // Steam depot: flat (binary at the depot root) — the unpacked archive layout.
+        let depot = "/home/u/.local/share/Steam/steamapps/common/Rexon";
+        assert_eq!(
+            one(&format!("{depot}/rexon-main-window")),
+            InstallLayout::bundle(depot)
+        );
+        assert_eq!(InstallLayout::bundle(depot).prefix(), None);
+        assert_eq!(
+            InstallLayout::bundle(depot).locale_dirs(),
+            [format!("{depot}/locale")]
+        );
+        // …or the AppDir shape inside the depot.
+        assert_eq!(
+            one(&format!("{depot}/usr/lib/rexon/rexon-main-window")).bin_dir,
+            format!("{depot}/usr/bin")
+        );
+        // The kernel's mark of a replaced binary does not change the answer.
+        assert_eq!(
+            one("/usr/lib/rexon/rexon-main-window (deleted)"),
+            InstallLayout::package()
+        );
+        // Root helpers next to `lib/rexon`.
+        assert_eq!(
+            one("/usr/local/lib/rexon-priv-helper"),
+            InstallLayout::system()
+        );
+    }
+
+    /// The wallpaper host and the splash live in `bin/`: either an FHS prefix
+    /// or an unpacked archive — the file system decides.
+    #[test]
+    fn own_layout_of_a_bin_binary_is_picked_by_what_exists() {
+        let c = InstallLayout::candidates_of_exe("/usr/bin/rexon-wallpaper-host");
+        assert_eq!(c[0], InstallLayout::package());
+        assert_eq!(c[1].lib_dir, "/usr/lib64/rexon");
+        let fs = |have: &'static [&'static str]| move |p: &str| have.contains(&p);
+        let pkg = fs(&["/usr/lib/rexon/rexon"]);
+        assert_eq!(
+            InstallLayout::of_exe("/usr/bin/rexon-wallpaper-host", &pkg),
+            Some(InstallLayout::package())
+        );
+        let fedora = fs(&["/usr/lib64/rexon/rexon-main-window"]);
+        assert_eq!(
+            InstallLayout::of_exe("/usr/bin/rexon-splash-overlay", &fedora).map(|l| l.lib_dir),
+            Some("/usr/lib64/rexon".to_string())
+        );
+        let archive = fs(&["/srv/rx/rexon"]);
+        assert_eq!(
+            InstallLayout::of_exe("/srv/rx/bin/rexon-wallpaper-host", &archive),
+            Some(InstallLayout::bundle("/srv/rx"))
+        );
+        // A binary outside any Rexon layout: no answer, the fixed lists stay.
+        assert_eq!(
+            InstallLayout::of_exe("/usr/bin/rexon-wallpaper-host", &|_: &str| false),
+            None
+        );
+        assert!(InstallLayout::candidates_of_exe("rexon-main-window").is_empty());
+        assert!(InstallLayout::candidates_of_exe("/a\nb/rexon-main-window").is_empty());
     }
 
     // ── The layout is one (fix 6) ───────────────────────────────────

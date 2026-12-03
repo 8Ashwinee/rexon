@@ -1408,9 +1408,8 @@ impl AppDefaultsIo for LiveAppDefaultsIo {
     }
 
     fn self_exe(&self) -> Option<String> {
-        std::env::current_exe()
-            .ok()
-            .map(|p| p.to_string_lossy().into_owned())
+        // Written into autostart: from an AppImage — the image file, not the mount.
+        crate::self_locate::own_entry_program()
     }
 
     fn launch_entry(&self) -> crate::installer::LaunchEntry {

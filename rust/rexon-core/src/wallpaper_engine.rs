@@ -2463,10 +2463,13 @@ pub fn video_host_missing_message() -> String {
 /// ([`crate::session_splash::splash_overlay_candidates`]).
 pub fn host_candidates(repo_root: &str, binary: &str) -> Vec<String> {
     let root = repo_root.trim_end_matches('/');
-    vec![
+    let mut out = vec![
         format!("{root}/rust/target/release/{binary}"),
         format!("{root}/rust/target/debug/{binary}"),
-    ]
+    ];
+    // The running copy's own `bin/` (an AppImage, `/opt/rexon`, a depot).
+    out.extend(crate::self_locate::own_bin(binary));
+    out
 }
 
 /// The built wallpaper host or `None` — nothing to show with. ONE lookup for

@@ -157,7 +157,7 @@ rust/rexon-core/src/wincursor.rs 8
 rust/rexon-core/src/window_buttons.rs 9
 rust/rexon-core/src/window_menu.rs 14
 rust/rexon-core/src/youtube_wallpaper.rs 10
-rust/rexon-gui/build.rs 10
+rust/rexon-gui/build.rs 9
 rust/rexon-gui/examples/crash_probe.rs 4
 rust/rexon-gui/probe-tab-host/build.rs 1
 rust/rexon-gui/probe-tab-host/src/main.rs 13

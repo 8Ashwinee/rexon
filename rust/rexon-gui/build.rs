@@ -5,6 +5,8 @@
 // next to the binary (a limitation documented in cxx-qt-build).
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
+include!("../build-support/qt_env.rs");
+
 // The lists below are the single source of truth about the module's
 // composition. They are moved into constants not for looks: their snapshot
 // goes into OUT_DIR, and a guard in the crate's tests (`src/lib.rs`, the
@@ -353,14 +355,9 @@ fn main() {
     // migration the Rust models live in one process with Python, and the ABI
     // must match. Without a hint cxx-qt may pick qmake from Qt5, which is also
     // present in the system (the same reason as in rexon-qt-filter).
-    if std::env::var_os("QMAKE").is_none() {
-        for cand in ["/usr/bin/qmake6", "/usr/lib/qt6/bin/qmake"] {
-            if std::path::Path::new(cand).exists() {
-                std::env::set_var("QMAKE", cand);
-                break;
-            }
-        }
-    }
+    // `QMAKE` (the AppImage environment) wins; see build-support/qt_env.rs.
+    qt_env::ensure_qmake_env();
+    qt_env::bundle_rpath();
 
     // LayerShellQt is a KDE library (the layer-shell-qt package) with no Rust
     // bindings, so it is linked as an ordinary C++ dependency of the
@@ -370,14 +367,21 @@ fn main() {
     //
     // The presence check is here rather than "some day at link time": without
     // it a missing package would surface as a wall of compiler errors.
-    let layer_shell_header = ["/usr/include/LayerShellQt/window.h"]
-        .iter()
-        .find(|p| std::path::Path::new(p).exists());
-    assert!(
-        layer_shell_header.is_some(),
-        "не найден заголовок LayerShellQt (/usr/include/LayerShellQt/window.h). \
-         Слой обоев без него собрать нельзя — поставьте пакет layer-shell-qt"
-    );
+    //
+    // The prefix is `LAYER_SHELL_QT_PREFIX`, the Qt prefix or `/usr`
+    // (qt_env::layer_shell_prefix): the AppImage build has its own.
+    let layer_shell_prefix = qt_env::layer_shell_prefix().unwrap_or_else(|| {
+        panic!(
+            "LayerShellQt header not found (include/LayerShellQt/window.h under {:?}). \
+             The wallpaper layer cannot be built without it — install the layer-shell-qt \
+             package or set LAYER_SHELL_QT_PREFIX",
+            qt_env::layer_shell_prefixes()
+        )
+    });
+    let layer_shell_paths = qt_env::prefix_paths(&layer_shell_prefix);
+    if let Some((_, lib)) = &layer_shell_paths {
+        println!("cargo:rustc-link-search=native={}", lib.display());
+    }
     println!("cargo:rustc-link-lib=LayerShellQtInterface");
 
     // SAFETY (`cc_builder`): the callback only ADDS Qt header directories and
@@ -429,6 +433,9 @@ fn main() {
         .cc_builder(|cc| {
             for dir in qt_private_include_dirs() {
                 cc.include(dir);
+            }
+            if let Some((include, _)) = &layer_shell_paths {
+                cc.include(include);
             }
         })
         // The gadget shim is ONE per project: the source lives in rexon-qt-filter,
@@ -493,7 +500,8 @@ fn main() {
 /// version is taken from the directory itself, not from qmake: there is
 /// only one in the header tree.
 fn qt_private_include_dirs() -> Vec<std::path::PathBuf> {
-    let root = std::path::Path::new("/usr/include/qt6");
+    let root = qt_env::headers();
+    let root = root.as_path();
     let mut dirs = Vec::new();
     for module in ["QtCore", "QtGui"] {
         let Ok(entries) = std::fs::read_dir(root.join(module)) else {
@@ -542,17 +550,7 @@ fn bake_preview_shader() -> std::path::PathBuf {
         std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("screen-effects.frag.qsb");
     // qsb lies next to the other Qt tools: we ask qmake, then the usual places.
     let mut cands: Vec<std::path::PathBuf> = Vec::new();
-    for qmake in ["/usr/bin/qmake6", "/usr/lib/qt6/bin/qmake"] {
-        if let Ok(o) = std::process::Command::new(qmake)
-            .args(["-query", "QT_HOST_BINS"])
-            .output()
-        {
-            let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            if !dir.is_empty() {
-                cands.push(std::path::Path::new(&dir).join("qsb"));
-            }
-        }
-    }
+    cands.extend(qt_env::host_bins().map(|dir| dir.join("qsb")));
     cands.extend(
         ["/usr/lib/qt6/bin/qsb", "/usr/bin/qsb6", "/usr/bin/qsb"].map(std::path::PathBuf::from),
     );

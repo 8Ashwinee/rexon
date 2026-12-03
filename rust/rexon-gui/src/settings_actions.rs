@@ -5639,6 +5639,8 @@ fn spawn_restart_with(new_args: &[String]) -> Result<(), String> {
     let pid = std::process::id();
     let raw = std::env::current_exe().map_err(|e| e.to_string())?;
     let raw = raw.to_string_lossy().into_owned();
+    // From an AppImage the new copy is started from the image file: the mount
+    // of this process disappears as soon as it exits.
     let exe = restart_exe_path(&raw);
     if exe != raw {
         log_warn!(
@@ -5646,6 +5648,7 @@ fn spawn_restart_with(new_args: &[String]) -> Result<(), String> {
             "исполняемый файл заменён обновлением, беру путь {exe}"
         );
     }
+    let exe = rexon_core::self_locate::entry_program(&exe, rexon_core::self_locate::appimage());
     log_info!(
         "restart",
         "шаг 1: проверка новой копии {exe} (язык: выбор {}, станет {})",
