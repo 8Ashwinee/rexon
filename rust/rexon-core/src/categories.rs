@@ -1531,6 +1531,18 @@ pub fn display_name(cat: &ThemeCategory, de_id: &str) -> String {
     }
 }
 
+/// What the section is for, in plain words — a caption under the title for
+/// sections whose name alone says nothing to a person who came from Windows
+/// (rule #13). `None` — the name is enough.
+pub fn section_purpose(key: &str) -> Option<String> {
+    match key {
+        "nemoactions" => Some(tr(
+            "Extra items in the right-click menu for files and folders in the Nemo file manager (Cinnamon).",
+        )),
+        _ => None,
+    }
+}
+
 /// The human name of the login screen by the systemd unit
 /// (`appearance_installer::active_login_manager`). Empty — an unknown one.
 pub fn login_manager_label(unit: &str) -> &'static str {

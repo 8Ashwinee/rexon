@@ -198,7 +198,11 @@ pub fn shell_fields(info: &ExtInfo, shell: &str) -> Map<String, Value> {
     m.insert("gnomeCanChange".into(), Value::from(info.can_change));
     m.insert("gnomeHasPrefs".into(), Value::from(info.has_prefs));
     m.insert("gnomeSystem".into(), Value::from(info.is_system));
-    m.insert("gnomeCanRemove".into(), Value::from(!info.is_system));
+    // Rexon's own extension, when it is the only copy, stays: without it the
+    // wallpapers and screen effects of the shell stop working.
+    let can_remove =
+        !info.is_system && !crate::theme_removal::live_own_extension_locked(&info.uuid, &info.path);
+    m.insert("gnomeCanRemove".into(), Value::from(can_remove));
     m.insert("gnomeHasUpdate".into(), Value::from(info.has_update));
     m.insert("gnomeError".into(), Value::from(error));
     m.insert("gnomeErrorText".into(), Value::from(info.error.clone()));

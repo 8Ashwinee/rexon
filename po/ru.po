@@ -2398,9 +2398,12 @@ msgid "Open Login Screen Settings"
 msgstr "Открыть настройки экрана входа"
 
 #: rust/rexon-core/src/appearance_page.rs
-msgid ""
-"Looking for login screen themes from the store? They only work with SDDM."
-msgstr "Хотите темы экрана входа из магазина? Они работают только со SDDM."
+msgid "Login screen themes from the store only work with SDDM."
+msgstr "Темы экрана входа из магазина работают только с SDDM."
+
+#: rust/rexon-core/src/appearance_page.rs
+msgid "Switch to SDDM…"
+msgstr "Переключиться на SDDM…"
 
 #: rust/rexon-core/src/appearance_page.rs
 msgid "Couldn't open the login screen settings."
@@ -4869,6 +4872,14 @@ msgstr "Рамки окон"
 msgctxt "appearance section"
 msgid "Panel Layout"
 msgstr "Раскладка панели"
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
+"Extra items in the right-click menu for files and folders in the Nemo file "
+"manager (Cinnamon)."
+msgstr ""
+"Дополнительные пункты в меню правой кнопки мыши для файлов и папок в "
+"файловом менеджере Nemo (Cinnamon)."
 
 #
 #: rust/rexon-core/src/categories.rs
@@ -10900,6 +10911,10 @@ msgid "couldn't unpack %1: %2"
 msgstr "не распаковать %1: %2"
 
 #: rust/rexon-core/src/installed_scan.rs
+msgid "Built into Cinnamon"
+msgstr "Встроено в Cinnamon"
+
+#: rust/rexon-core/src/installed_scan.rs
 msgid "⚠️ the theme's icons and cursor are missing"
 msgstr "⚠️ нет значков и курсора темы"
 
@@ -10923,6 +10938,18 @@ msgstr "🗂️ Установлена вручную"
 #: rust/rexon-core/src/installed_scan.rs
 msgid "🪟 From Windows"
 msgstr "🪟 Из Windows"
+
+#: rust/rexon-core/src/installed_scan.rs
+msgid "🏠 Over the system copy"
+msgstr "🏠 Поверх системной"
+
+#: rust/rexon-core/src/installed_scan.rs
+msgid ""
+"Your copy in the home folder is used instead of the system copy of the same "
+"name. Removing it brings the system copy back."
+msgstr ""
+"Работает ваша копия из домашней папки, а не системная с тем же именем. "
+"Если удалить её, снова заработает системная."
 
 #: rust/rexon-core/src/installed_scan.rs
 msgctxt "theme kind"
@@ -17604,7 +17631,9 @@ msgstr "🌍 Перевод"
 msgid ""
 "Descriptions and comments in other languages are translated right on your "
 "computer. Models for new languages are downloaded once, when you agree."
-msgstr "Описания и комментарии на других языках переводятся прямо на вашем компьютере. Модели для новых языков скачиваются один раз — с вашего согласия."
+msgstr ""
+"Описания и комментарии на других языках переводятся прямо на вашем "
+"компьютере. Модели для новых языков скачиваются один раз — с вашего согласия."
 
 #: rust/rexon-core/src/qt_settings.rs
 msgid ""
@@ -26285,6 +26314,15 @@ msgstr ""
 "Это часть системы (лежит в /usr/share), поэтому Rexon это не удаляет: оно "
 "уйдёт вместе со своим пакетом."
 
+#. TRANSLATORS: %1 is a distribution package name, e.g. mate-themes.
+#: rust/rexon-core/src/theme_removal.rs
+msgid "Comes with the “%1” package"
+msgstr "Входит в пакет «%1»"
+
+#: rust/rexon-core/src/theme_removal.rs
+msgid "Comes with the system"
+msgstr "Входит в систему"
+
 #: rust/rexon-core/src/theme_removal.rs
 msgid ""
 "This is outside your personal appearance folders, so Rexon doesn't remove it."
@@ -26337,6 +26375,14 @@ msgid ""
 msgstr ""
 "В папке «%1» лежит и «%2», поставленное отдельно (рамки окон или тема "
 "оболочки). Удаление темы унесёт и их."
+
+#: rust/rexon-core/src/theme_removal.rs
+msgid ""
+"Rexon needs this extension for live wallpapers and screen effects here. It "
+"is removed together with Rexon."
+msgstr ""
+"Это расширение нужно Rexon для живых обоев и эффектов экрана в этом "
+"окружении. Оно удаляется вместе с Rexon."
 
 #. TRANSLATORS: part of a sentence, %1 is an icon set name.
 #: rust/rexon-core/src/theme_watch.rs
@@ -26935,7 +26981,8 @@ msgstr "Сервер Mozilla ответил ошибкой %1 — модель �
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "Couldn't reach the Mozilla server — check your internet connection"
-msgstr "Не удалось связаться с сервером Mozilla — проверьте подключение к интернету"
+msgstr ""
+"Не удалось связаться с сервером Mozilla — проверьте подключение к интернету"
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "The download was cancelled"
@@ -26981,6 +27028,43 @@ msgstr "Польский"
 #: rust/rexon-core/src/translator_models.rs
 msgid "Ukrainian"
 msgstr "Украинский"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "English"
+msgstr "английский"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Russian"
+msgstr "русский"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Ukrainian"
+msgstr "украинский"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "German"
+msgstr "немецкий"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "French"
+msgstr "французский"
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Spanish"
+msgstr "испанский"
+
+#. TRANSLATORS: a translation direction, %1 the source language
+#. ("Portuguese"), %2 the target one ("Russian"). The arrows ← → point the
+#. way they should in your language: in right-to-left languages swap them.
+#: rust/rexon-core/src/translator_models.rs
+msgid "%1 → %2"
+msgstr "%1 → %2"
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "Translate from Portuguese?"
@@ -27056,7 +27140,9 @@ msgstr "Обновить"
 msgid ""
 "Delete the %1 translation model? Text in this language will stay "
 "untranslated until you download it again."
-msgstr "Удалить модель перевода: %1? Текст на этом языке останется без перевода, пока вы не скачаете её снова."
+msgstr ""
+"Удалить модель перевода: %1? Текст на этом языке останется без перевода, "
+"пока вы не скачаете её снова."
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "Yes, delete"

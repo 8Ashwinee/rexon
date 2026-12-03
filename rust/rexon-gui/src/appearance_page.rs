@@ -292,6 +292,10 @@ pub mod qobject {
                     READ = plm_open_visible, NOTIFY = screen_changed)]
         #[qproperty(QString, plm_store_hint, cxx_name = "plmStoreHint",
                     READ = plm_store_hint, NOTIFY = screen_changed)]
+        #[qproperty(QString, plm_switch_label, cxx_name = "plmSwitchLabel",
+                    READ = plm_switch_label, NOTIFY = screen_changed)]
+        #[qproperty(QString, plm_switch_unit, cxx_name = "plmSwitchUnit",
+                    READ = plm_switch_unit, CONSTANT)]
         // The login screen section: above the shelf and the panel — the "Login
         // manager" block (the data is the `loginScreenReady` probe).
         #[qproperty(bool, login_section, cxx_name = "loginSection",
@@ -374,6 +378,16 @@ pub mod qobject {
                     READ = detail_preview_width, CONSTANT)]
         #[qproperty(i32, detail_preview_height, cxx_name = "detailPreviewHeight",
                     READ = detail_preview_height, CONSTANT)]
+        /// A picture smaller than this (`local_preview::is_small_picture`) is shown
+        /// at its own size where it fits, not stretched.
+        #[qproperty(i32, small_picture_width, cxx_name = "smallPictureWidth",
+                    READ = small_picture_width, CONSTANT)]
+        #[qproperty(i32, small_picture_height, cxx_name = "smallPictureHeight",
+                    READ = small_picture_height, CONSTANT)]
+        /// The open system item: which package it comes with — in place of
+        /// «Remove» (empty — not a system item, or still asking).
+        #[qproperty(QString, detail_system_note, cxx_name = "detailSystemNote",
+                    READ = detail_system_note, NOTIFY = detail_changed)]
         #[qproperty(bool, detail_is_local, cxx_name = "detailIsLocal",
                     READ = detail_is_local, NOTIFY = detail_changed)]
         #[qproperty(QString, detail_name, cxx_name = "detailName",
@@ -968,6 +982,10 @@ pub mod qobject {
         fn plm_open_visible(self: &AppearanceModel) -> bool;
         #[cxx_name = "plmStoreHint"]
         fn plm_store_hint(self: &AppearanceModel) -> QString;
+        #[cxx_name = "plmSwitchLabel"]
+        fn plm_switch_label(self: &AppearanceModel) -> QString;
+        #[cxx_name = "plmSwitchUnit"]
+        fn plm_switch_unit(self: &AppearanceModel) -> QString;
         #[cxx_name = "loginSection"]
         fn login_section(self: &AppearanceModel) -> bool;
         #[cxx_name = "statusText"]
@@ -1035,6 +1053,12 @@ pub mod qobject {
         fn detail_preview_width(self: &AppearanceModel) -> i32;
         #[cxx_name = "detailPreviewHeight"]
         fn detail_preview_height(self: &AppearanceModel) -> i32;
+        #[cxx_name = "smallPictureWidth"]
+        fn small_picture_width(self: &AppearanceModel) -> i32;
+        #[cxx_name = "smallPictureHeight"]
+        fn small_picture_height(self: &AppearanceModel) -> i32;
+        #[cxx_name = "detailSystemNote"]
+        fn detail_system_note(self: &AppearanceModel) -> QString;
         #[cxx_name = "detailIsLocal"]
         fn detail_is_local(self: &AppearanceModel) -> bool;
         #[cxx_name = "detailName"]
@@ -1926,6 +1950,9 @@ pub struct RemovalUi {
     pub visible: bool,
     pub enabled: bool,
     pub tooltip: String,
+    /// A system item (`Verdict::System`, the row field `removeSystem`): no
+    /// button, the details panel names its package instead.
+    pub system: bool,
 }
 
 impl RemovalUi {
@@ -1944,6 +1971,10 @@ impl RemovalUi {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string(),
+            system: raw
+                .get("removeSystem")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         })
     }
 }
@@ -2355,7 +2386,6 @@ fn draw_native_picture(
     big: &str,
 ) -> bool {
     use rexon_core::local_preview as lp;
-    use rexon_core::widget_shot as ws;
     let Some(theme) = theme else {
         let stub = lp::card_picture(
             &lp::SampleInput {
@@ -2367,9 +2397,38 @@ fn draw_native_picture(
         );
         return crate::local_preview_render::render_picture_to_png(&stub, dest);
     };
-    let mut whole = rexon_core::native_global::whole_theme_live(theme, home);
+    let whole = rexon_core::native_global::whole_theme_live(theme, home);
     // The variant the programs will have after «Apply» (MATE: by the theme itself).
     let gtk_dark = rexon_core::native_global::picture_dark_live(de, theme, home, gtk_dark);
+    let (drawn, shot) =
+        draw_whole_picture(whole, &theme.gtk, helper, gtk_dark, glyph, dest, big, false);
+    rexon_core::log_info!(
+        "appearance",
+        "whole theme picture {}: drawn {drawn} (widgets shot: {shot})",
+        theme.key
+    );
+    drawn
+}
+
+/// Draw a whole-theme picture (`local_preview::whole_theme_picture`): the
+/// widgets of GTK theme `gtk_name` (in `whole.gtk_dir`) shot by `helper`, the
+/// tile into `dest`, the same frame twice as large into `big`. With
+/// `require_shot` nothing is drawn when the shot fails (the tile keeps the
+/// theme's own picture). Returns whether the tile was written and whether the
+/// shot was taken.
+#[allow(clippy::too_many_arguments)]
+fn draw_whole_picture(
+    mut whole: rexon_core::local_preview::WholeTheme,
+    gtk_name: &str,
+    helper: Option<&str>,
+    gtk_dark: bool,
+    glyph: &str,
+    dest: &str,
+    big: &str,
+    require_shot: bool,
+) -> (bool, bool) {
+    use rexon_core::local_preview as lp;
+    use rexon_core::widget_shot as ws;
     let shot_png = format!("{dest}.shot.png");
     let work = std::path::Path::new(dest)
         .parent()
@@ -2379,7 +2438,7 @@ fn draw_native_picture(
     let kind = whole
         .gtk_dir
         .as_deref()
-        .and_then(|dir| ws::shot_kind(&format!("local:gtk:{}", theme.gtk), dir, true, gtk_dark));
+        .and_then(|dir| ws::shot_kind(&format!("local:gtk:{gtk_name}"), dir, true, gtk_dark));
     let shot = match (helper, kind) {
         (Some(helper), Some(kind)) => {
             let req = ws::ShotRequest {
@@ -2392,6 +2451,9 @@ fn draw_native_picture(
     };
     if shot {
         whole.widgets_shot = Some(shot_png.clone());
+    } else if require_shot {
+        let _ = std::fs::remove_file(&shot_png);
+        return (false, false);
     }
     let picture = lp::whole_theme_picture(&whole, glyph);
     let drawn = crate::local_preview_render::render_picture_to_png(&picture, dest);
@@ -2403,21 +2465,18 @@ fn draw_native_picture(
         let _ = std::fs::remove_file(big);
     }
     let _ = std::fs::remove_file(&shot_png);
-    rexon_core::log_info!(
-        "appearance",
-        "whole theme picture {}: {} (widgets shot: {shot})",
-        theme.key,
-        if picture.what.is_empty() {
-            "placeholder"
-        } else {
-            picture.what
-        }
-    );
-    drawn
+    (drawn, shot)
 }
 
 fn tile_picture(previews: &BTreeMap<String, String>, item: &ThemeItem) -> String {
     if !item.preview_local.is_empty() {
+        // A flawed own picture (too small, or the same as another theme's) gives
+        // way to the real picture drawn for it, once there is one.
+        if item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None {
+            if let Some(drawn) = previews.get(&drawn_key(&item.id, &item.install_path)) {
+                return drawn.clone();
+            }
+        }
         return item.preview_local.clone();
     }
     previews
@@ -2443,6 +2502,12 @@ struct PictureJob {
     /// A Qt style, a Kvantum or GTK 3 theme: take a form from real widgets
     /// (`widget_shot::take_shot`).
     widget_shot: Option<rexon_core::widget_shot::ShotRequest>,
+    /// The tile has a flawed own picture: the drawn one replaces it only when it
+    /// is a real picture of the theme (`local_preview::drawn_replaces_own`).
+    flawed: bool,
+    /// A Cinnamon/GNOME Shell theme with a flawed own picture: the window of its
+    /// borders around real widgets of the same directory.
+    whole: Option<rexon_core::local_preview::WholeTheme>,
 }
 
 pub struct AppearanceModelRust {
@@ -2468,6 +2533,10 @@ pub struct AppearanceModelRust {
     /// now (the tile number): re-entering the section does not order them a
     /// second time.
     drawing: std::collections::HashSet<String>,
+    /// Tiles with a flawed own picture (`ThemeItem::preview_flaw`) whose
+    /// replacement could not be made (the picture key, `drawn_key`): they keep
+    /// the own picture at its own size and are not retried in this session.
+    unsharpened: std::collections::HashSet<String>,
     /// How many times the KDE border settings window was closed (the tile
     /// number): the number is part of the snapshot cache key, so that the tile
     /// shows a new frame rather than the same file from Qt's image cache.
@@ -2575,6 +2644,9 @@ pub struct AppearanceModelRust {
     detail_frame: String,
     /// The label instead of the picture when there is nothing to show.
     detail_frame_text: String,
+    /// The package the open system item comes with: `None` — not asked yet (or
+    /// not a system item), `Some("")` — the package manager could not say.
+    detail_package: Option<String>,
 
     // ── Screenshot gallery ──
     /// Addresses of the carousel frames (the first slot is "the face of the
@@ -2661,6 +2733,7 @@ impl Default for AppearanceModelRust {
             previews: BTreeMap::new(),
             broken_previews: std::collections::BTreeSet::new(),
             drawing: Default::default(),
+            unsharpened: Default::default(),
             deco_config_gen: BTreeMap::new(),
             preview: ap::PreviewQueue::new(),
             preview_jobs: BTreeMap::new(),
@@ -2698,6 +2771,7 @@ impl Default for AppearanceModelRust {
             install_percent: 0,
             detail_frame: String::new(),
             detail_frame_text: ap::detail_preview_loading(),
+            detail_package: None,
             gallery_src: Vec::new(),
             gallery_loaded: BTreeMap::new(),
             gallery_failed: BTreeSet::new(),
@@ -3327,6 +3401,12 @@ impl qobject::AppearanceModel {
     }
     fn plm_store_hint(&self) -> QString {
         QString::from(&self.plm_panel().store_hint)
+    }
+    fn plm_switch_label(&self) -> QString {
+        QString::from(&self.plm_panel().switch_label)
+    }
+    fn plm_switch_unit(&self) -> QString {
+        QString::from(ap::PLASMA_LOGIN_THEMES_UNIT)
     }
     fn login_section(&self) -> bool {
         let me = self.rust();
@@ -4549,6 +4629,9 @@ impl qobject::AppearanceModel {
                     if let Some(big) = raw.get("previewBig").and_then(Value::as_str) {
                         item.preview_big = big.to_string();
                     }
+                    if let Some(flaw) = raw.get("previewFlaw").and_then(Value::as_str) {
+                        item.preview_flaw = rexon_core::local_preview::PreviewFlaw::from_key(flaw);
+                    }
                     if let Some(ui) = RemovalUi::from_row(raw) {
                         self.as_mut().rust_mut().removal.insert(item.id.clone(), ui);
                     }
@@ -5062,6 +5145,27 @@ impl qobject::AppearanceModel {
     }
     fn detail_preview_height(&self) -> i32 {
         ap::DETAIL_PREVIEW_H
+    }
+    fn small_picture_width(&self) -> i32 {
+        rexon_core::local_preview::SMALL_PICTURE_WIDTH as i32
+    }
+    fn small_picture_height(&self) -> i32 {
+        rexon_core::local_preview::SMALL_PICTURE_HEIGHT as i32
+    }
+    fn detail_system_note(&self) -> QString {
+        let me = self.rust();
+        let system = me
+            .detail
+            .as_ref()
+            .filter(|it| it.local_kind.is_some())
+            .and_then(|it| me.removal.get(&it.id))
+            .is_some_and(|r| r.system);
+        match (&me.detail_package, system) {
+            (Some(p), true) => QString::from(&rexon_core::theme_removal::system_package_note(
+                Some(p.as_str()),
+            )),
+            _ => QString::default(),
+        }
     }
 
     // ── Contents of the opened item ─────────────────────────────────────
@@ -5639,7 +5743,10 @@ impl qobject::AppearanceModel {
         // The tile's ready preview becomes the first frame — otherwise the details
         // panel would for a moment show emptiness where the picture is already on
         // disk.
-        if item.preview_local.is_empty() {
+        // A flawed own picture gives way to the real one drawn for it.
+        if item.preview_local.is_empty()
+            || item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None
+        {
             item.preview_local = tile_picture(&self.rust().previews, &item);
         }
         // For a font tile the "picture" is the font file (the sample is drawn with
@@ -5669,6 +5776,7 @@ impl qobject::AppearanceModel {
             });
             me.detail_show_original = false;
             me.detail_translating = false;
+            me.detail_package = None;
             // The outcome of the previous item does not belong to the new one — we
             // clear it (a defect of the original: the message hung on someone else's
             // panel). The progress bar and the locked buttons — likewise.
@@ -5729,6 +5837,43 @@ impl qobject::AppearanceModel {
         if !local {
             self.as_mut().detail_wanted(QString::from(&id));
         }
+        // A system item: which package it comes with — the package manager is
+        // asked in the background (up to a second on Arch).
+        let system_path = self
+            .rust()
+            .removal
+            .get(&id)
+            .filter(|r| local && r.system)
+            .and_then(|_| {
+                self.rust()
+                    .detail
+                    .as_ref()
+                    .map(|it| it.install_path.clone())
+            })
+            .filter(|p| !p.is_empty());
+        if let Some(path) = system_path {
+            let handle = self.as_ref().get_ref().qt_thread();
+            let _ = std::thread::Builder::new()
+                .name("rexon-owner-package".into())
+                .spawn(move || {
+                    let package =
+                        rexon_core::theme_removal::live_owner_package(&path).unwrap_or_default();
+                    let _ = handle.queue(move |object| object.detail_package_ready(&id, package));
+                });
+        }
+    }
+
+    /// The package manager answered which package the open system item comes
+    /// with (empty — it could not say).
+    fn detail_package_ready(mut self: Pin<&mut Self>, id: &str, package: String) {
+        {
+            let mut me = self.as_mut().rust_mut();
+            if me.detail.as_ref().is_none_or(|it| it.id != id) {
+                return; // another card is open by now
+            }
+            me.detail_package = Some(package);
+        }
+        self.as_mut().detail_changed();
     }
 
     fn refresh_conky_detail_picture(mut self: Pin<&mut Self>) {
@@ -6294,25 +6439,41 @@ impl qobject::AppearanceModel {
     fn draw_local_placeholders(mut self: Pin<&mut Self>) {
         use rexon_core::local_preview as lp;
         let home = self.rust().home.to_string_lossy().to_string();
-        let wants: Vec<(String, i64, String, String, String)> = {
+        // A tile without its own picture, or with a flawed one (too small, or the
+        // same as another theme's) that the kind can do better than
+        // (`local_preview::wants_replacement`).
+        let wants: Vec<(String, i64, String, String, String, lp::PreviewFlaw)> = {
             let me = self.rust();
             me.cards
                 .iter()
                 .filter_map(|c| match c {
                     Card::Theme(it)
                         if it.local_kind.is_some()
-                            && it.preview_local.is_empty()
                             && !me
                                 .previews
                                 .contains_key(&drawn_key(&it.id, &it.install_path))
                             && !me.drawing.contains(&it.id) =>
                     {
+                        let flaw = if it.preview_local.is_empty() {
+                            lp::PreviewFlaw::None
+                        } else {
+                            let kind =
+                                rexon_core::de_apply::apply_kind_of_local_id(&it.id).unwrap_or("");
+                            let key = drawn_key(&it.id, &it.install_path);
+                            if !lp::wants_replacement(it.preview_flaw, kind)
+                                || me.unsharpened.contains(&key)
+                            {
+                                return None;
+                            }
+                            it.preview_flaw
+                        };
                         Some((
                             it.id.clone(),
                             it.category_id,
                             it.install_path.clone(),
                             it.name.clone(),
                             it.author.clone(),
+                            flaw,
                         ))
                     }
                     _ => None,
@@ -6344,13 +6505,33 @@ impl qobject::AppearanceModel {
                 ]
                 .iter()
                 .any(|p| w.0.starts_with(p))
+                    // A flawed own picture of a Cinnamon/GNOME Shell theme gives way to a
+                    // window with real widgets of the same theme directory.
+                    || (w.5 != lp::PreviewFlaw::None
+                        && lp::WHOLE_SHOT_KINDS
+                            .iter()
+                            .any(|k| w.0.starts_with(&format!("local:{k}:"))))
             })
             .then(|| rexon_core::widget_shot::ShotSetup::live(&home));
         let de_now = self.rust().view.de.clone();
-        for (id, category_id, install_path, name, author) in wants {
+        // Flawed own pictures that nothing on this machine can replace (no helper,
+        // no display, no GTK 3 part): they stay as they are.
+        let mut keep_own: Vec<String> = Vec::new();
+        for (id, category_id, install_path, name, author, flaw) in wants {
             let kind = rexon_core::de_apply::apply_kind_of_local_id(&id)
                 .unwrap_or("")
                 .to_string();
+            let flawed = flaw != lp::PreviewFlaw::None;
+            // A Cinnamon/GNOME Shell theme: the window of its own borders around
+            // real GTK widgets of the same directory (`local_preview::whole_theme_of_dir`).
+            let whole = (flawed && lp::WHOLE_SHOT_KINDS.contains(&kind.as_str()))
+                .then(|| {
+                    widget_shots
+                        .as_ref()
+                        .filter(|s| s.helper.is_some() && s.gtk_display)?;
+                    lp::whole_theme_of_dir(&name, &install_path)
+                })
+                .flatten();
             let glyph = lp::type_emoji(&author);
             let shot = shots.as_ref().and_then(|s| s.request(&id, &name));
             // A border snapshot also depends on the border size and the KDE colours.
@@ -6391,6 +6572,26 @@ impl qobject::AppearanceModel {
                 ),
                 _ => shot_tag,
             };
+            // A snapshot kind with nothing to take the snapshot with: the flawed own
+            // picture stays (a picture "in the theme's colours" is no better).
+            if flawed
+                && lp::replacement_for(&kind) == lp::Replacement::Shot
+                && shot.is_none()
+                && widget_shot.is_none()
+                && whole.is_none()
+            {
+                keep_own.push(drawn_key(&id, &install_path));
+                continue;
+            }
+            let shot_tag = match (&whole, widget_shots.as_ref()) {
+                (Some(_), Some(s)) => format!(
+                    "{shot_tag}\u{0}whole\u{0}{}\u{0}{}",
+                    rexon_core::widget_shot::style_tag(),
+                    s.gtk_dark
+                ),
+                _ if flawed => format!("{shot_tag}\u{0}sharp"),
+                _ => shot_tag,
+            };
             // For a colour scheme the scan gives the path without the extension; the
             // timestamp needed is that of its file — the frame is drawn from its
             // contents.
@@ -6429,8 +6630,13 @@ impl qobject::AppearanceModel {
                     dest,
                     shot,
                     widget_shot,
+                    flawed,
+                    whole,
                 });
             }
+        }
+        if !keep_own.is_empty() {
+            self.as_mut().rust_mut().unsharpened.extend(keep_own);
         }
         if !ready.is_empty() {
             {
@@ -6504,6 +6710,36 @@ impl qobject::AppearanceModel {
                         }
                         continue;
                     }
+                    // A flawed own picture of a Cinnamon/GNOME Shell theme: the window of
+                    // its own borders around real widgets — only with the snapshot taken.
+                    if let Some(whole) = job.whole {
+                        let gtk_name = std::path::Path::new(&job.install_path)
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        let big = format!("{}{BIG_PICTURE_SUFFIX}", job.dest);
+                        let (drawn, _) = draw_whole_picture(
+                            whole,
+                            &gtk_name,
+                            widget_helper.as_deref().filter(|_| gtk_shots),
+                            gtk_dark,
+                            &job.glyph,
+                            &job.dest,
+                            &big,
+                            true,
+                        );
+                        let key = drawn_key(&job.id, &job.install_path);
+                        let (id, dest) = (job.id, job.dest);
+                        if handle
+                            .queue(move |object| {
+                                object.local_picture_ready(&id, &key, drawn.then_some(dest))
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                        continue;
+                    }
                     // A KDE border is drawn by its module in a separate process; if it failed
                     // — the previous picture (a sample from SVG or a placeholder).
                     let shot_png = format!("{}.shot.png", job.dest);
@@ -6541,8 +6777,17 @@ impl qobject::AppearanceModel {
                             &job.glyph,
                         )
                     };
-                    let drawn =
-                        crate::local_preview_render::render_picture_to_png(&picture, &job.dest);
+                    // A flawed own picture gives way only to a real picture of the theme
+                    // (`local_preview::drawn_replaces_own`); otherwise nothing is written
+                    // and the tile keeps its own picture at its own size.
+                    let replaces = !job.flawed
+                        || lp::drawn_replaces_own(
+                            &job.kind,
+                            shot_taken || widget_taken,
+                            picture.source,
+                        );
+                    let drawn = replaces
+                        && crate::local_preview_render::render_picture_to_png(&picture, &job.dest);
                     if shot_taken || widget_taken {
                         let _ = std::fs::remove_file(&shot_png);
                     }
@@ -6573,16 +6818,32 @@ impl qobject::AppearanceModel {
         let row = {
             let mut me = self.as_mut().rust_mut();
             me.drawing.remove(id);
-            let Some(path) = path else { return };
+            let Some(path) = path else {
+                // Consulted for flawed own pictures only: they stay as they are.
+                me.unsharpened.insert(key.to_string());
+                return;
+            };
             me.previews.insert(key.to_string(), path.clone());
             if let Some(big) = big_picture_path(&path) {
                 set_card_big_picture(&mut me.cards, id, &big);
             }
             // The open details panel is waiting for this frame (the border snapshot
-            // after the "Configure…" window).
-            let for_detail =
-                me.detail.as_ref().is_some_and(|it| it.id == id) && me.detail_frame.is_empty();
+            // after the "Configure…" window), or shows the flawed own picture this
+            // frame replaces.
+            let flawed_shown = me.detail.as_ref().is_some_and(|it| {
+                it.preview_flaw != rexon_core::local_preview::PreviewFlaw::None
+                    && me.detail_frame == it.preview_local
+            });
+            let for_detail = me.detail.as_ref().is_some_and(|it| it.id == id)
+                && (me.detail_frame.is_empty() || flawed_shown);
             if for_detail {
+                let big = big_picture_path(&path);
+                if let Some(it) = me.detail.as_mut() {
+                    it.preview_local = path.clone();
+                    if let Some(big) = big {
+                        it.preview_big = big;
+                    }
+                }
                 me.detail_frame = path;
                 me.detail_frame_text = String::new();
             }

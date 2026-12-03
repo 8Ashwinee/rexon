@@ -58,6 +58,11 @@ Popup {
     property var items: []
     /// Number of the card being shown.
     property int index: 0
+    /// A picture smaller than this in either direction is not enlarged to fit
+    /// the window (it would only blur): it opens at its own size, the wheel still
+    /// zooms. 0 — every picture is fitted.
+    property real nativeBelowWidth: 0
+    property real nativeBelowHeight: 0
     /// Late addresses: card key → { source, video, done }.
     property var sources: ({})
     /// Viewer backdrop. Darker than the common dimming of modal windows: the
@@ -303,9 +308,13 @@ Popup {
             stage.naturalHeight = w > 0 && h > 0 ? h : 900;
             viewer.clampPan();
         }
+        readonly property bool smallPicture:
+            stage.naturalWidth < viewer.nativeBelowWidth
+            || stage.naturalHeight < viewer.nativeBelowHeight
         readonly property real fitScale: stage.width > 0 && stage.height > 0
             ? Math.min(stage.width / Math.max(1, stage.naturalWidth),
-                       stage.height / Math.max(1, stage.naturalHeight))
+                       stage.height / Math.max(1, stage.naturalHeight),
+                       stage.smallPicture ? 1 : Infinity)
             : 1
 
         onWidthChanged: viewer.clampPan()

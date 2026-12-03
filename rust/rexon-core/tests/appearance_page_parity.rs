@@ -3869,8 +3869,10 @@ fn plasma_login_panel_texts_en_and_ru() {
         assert_eq!(p.open_label, "Open Login Screen Settings");
         assert_eq!(
             p.store_hint,
-            "Looking for login screen themes from the store? They only work with SDDM."
+            "Login screen themes from the store only work with SDDM."
         );
+        assert_eq!(p.switch_label, "Switch to SDDM…");
+        assert_eq!(ap::PLASMA_LOGIN_THEMES_UNIT, "sddm");
         assert_eq!(
             p.open_failed,
             "Couldn't open the login screen settings. Open “System Settings → Login Screen”."
@@ -3894,8 +3896,9 @@ fn plasma_login_panel_texts_en_and_ru() {
     assert_eq!(p.open_label, "Открыть настройки экрана входа");
     assert_eq!(
         p.store_hint,
-        "Хотите темы экрана входа из магазина? Они работают только со SDDM."
+        "Темы экрана входа из магазина работают только с SDDM."
     );
+    assert_eq!(p.switch_label, "Переключиться на SDDM…");
     assert_eq!(
         p.open_failed,
         "Не удалось открыть настройки экрана входа. Откройте «Параметры системы → Экран входа»."

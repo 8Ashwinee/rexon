@@ -1166,6 +1166,19 @@ pub const GLOSSARY_TERM_FIXES: &[TermFix] = &[
         ],
         collapse_repeats: false,
     },
+    // icons — «иконы» (church icons), the nominative plural the engine
+    // gives for a lone `icons` («the icons do not change» → «иконы не
+    // меняются», uk→en→ru, 29.11.2026). Same gate as the «иконки» rule in
+    // `translator::TERM_FIXES`: with a singular `icon` around, «иконы» may
+    // be a genitive singular.
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["icons"],
+        gate: |s| !s.split(|c: char| !c.is_alphanumeric()).any(|w| w == "icon"),
+        forms: &[TermForm::Word("иконы", "значки")],
+        collapse_repeats: false,
+    },
     // requirements — the engine's echo «требования к требованиям».
     TermFix {
         src: "en",
@@ -1360,6 +1373,391 @@ const INFORMAL_ABBREVIATIONS: &[(&str, &str)] = &[
     ("plz", "please"),
     ("thx", "thanks"),
 ];
+
+/// The text the engine is asked with, for a `src` source: English informal
+/// abbreviations written out ([`expand_informal_abbreviations`] — ONLY for
+/// English: the French «le temps» went to the engine as «le temperatures»,
+/// and «Je n'ai pas le temps» came back «У меня нет температуры», 29.11.2026),
+/// then the domain fixes of the source ([`SOURCE_PHRASE_FIXES`]).
+pub fn prepare_for_engine(src: &str, text: &str) -> String {
+    let text = if src == "en" {
+        expand_informal_abbreviations(text)
+    } else {
+        text.to_string()
+    };
+    apply_source_phrase_fixes(src, &text)
+}
+
+/// A source phrase the X→en model reads in the wrong sense in reviews and
+/// descriptions of widgets, and the phrase it reads right.
+#[derive(Debug, Clone, Copy)]
+pub struct SourcePhraseFix {
+    pub src: &'static str,
+    /// Whole words, matched without regard to case.
+    pub from: &'static str,
+    pub to: &'static str,
+    /// Words of which one must stand among the [`NEAR_WORDS`] words before
+    /// `from` (empty — always). «a hora e o tempo» is the time and the
+    /// weather; «não tenho tempo» is time.
+    pub after_one_of: &'static [&'static str],
+    /// Words of which one must stand RIGHT before `from` (empty — any): the
+    /// weather is listed next to the clock («a hora e o tempo», «a hora, a
+    /// data e o tempo»), while «uma hora depois o tempo de resposta» is time.
+    pub joined_by: &'static [&'static str],
+}
+
+/// How far back [`SourcePhraseFix::after_one_of`] looks: «Mostra a hora, a
+/// data e o tempo» has «hora» five words before «tempo».
+const NEAR_WORDS: usize = 6;
+
+/// Fixes of the SOURCE before the first leg of X→en→ru. Measured on the
+/// review corpus (`tests/translator_engine.rs`, `live_review_corpus`,
+/// 29.11.2026): «a hora e o tempo» → «the time and time» → «время и время»
+/// (pt, es, it alike); «le temps qu'il fait» → «the time it is». The weather
+/// word the model knows («clima», «meteo», «météo») gives «weather».
+pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
+    SourcePhraseFix {
+        src: "pt",
+        from: "o tempo",
+        to: "o clima",
+        after_one_of: &["hora", "horas"],
+        joined_by: &["e"],
+    },
+    SourcePhraseFix {
+        src: "es",
+        from: "el tiempo",
+        to: "el clima",
+        after_one_of: &["hora", "horas"],
+        joined_by: &["y"],
+    },
+    SourcePhraseFix {
+        src: "it",
+        from: "il tempo",
+        to: "il meteo",
+        // «ora» alone is also «now»; the clock hour comes with an article.
+        after_one_of: &["l'ora", "l’ora"],
+        joined_by: &["e"],
+    },
+    SourcePhraseFix {
+        src: "fr",
+        from: "le temps qu'il fait",
+        to: "la météo",
+        after_one_of: &[],
+        joined_by: &[],
+    },
+    SourcePhraseFix {
+        src: "fr",
+        from: "le temps",
+        to: "la météo",
+        after_one_of: &["l'heure", "l’heure", "heure"],
+        joined_by: &["et"],
+    },
+];
+
+/// Word spans of a text: letters, digits and the apostrophes inside a word
+/// («l'ora» is one word).
+fn phrase_words(text: &str) -> Vec<(usize, usize)> {
+    runs_by(text, |c| c.is_alphanumeric() || c == '\'' || c == '’')
+}
+
+/// Where the whole-word phrase `words` stands in `spans` of `text`
+/// (case-insensitive): indices of its first and last span.
+fn find_phrase(
+    text: &str,
+    spans: &[(usize, usize)],
+    words: &[&str],
+    from: usize,
+) -> Option<(usize, usize)> {
+    if words.is_empty() || spans.len() < words.len() {
+        return None;
+    }
+    (from..=spans.len() - words.len()).find_map(|i| {
+        words
+            .iter()
+            .enumerate()
+            .all(|(k, w)| {
+                let (s, e) = spans[i + k];
+                text[s..e].to_lowercase() == *w
+            })
+            .then_some((i, i + words.len() - 1))
+    })
+}
+
+/// [`SOURCE_PHRASE_FIXES`] of `src` applied to a sentence.
+pub fn apply_source_phrase_fixes(src: &str, text: &str) -> String {
+    let mut out = text.to_string();
+    for fix in SOURCE_PHRASE_FIXES.iter().filter(|f| f.src == src) {
+        let words: Vec<&str> = fix.from.split_whitespace().collect();
+        let mut from = 0;
+        loop {
+            let spans = phrase_words(&out);
+            let Some((first, last)) = find_phrase(&out, &spans, &words, from) else {
+                break;
+            };
+            let near = spans[first.saturating_sub(NEAR_WORDS)..first]
+                .iter()
+                .any(|(s, e)| {
+                    fix.after_one_of
+                        .contains(&out[*s..*e].to_lowercase().as_str())
+                });
+            let joined = first > 0 && {
+                let (s, e) = spans[first - 1];
+                fix.joined_by.contains(&out[s..e].to_lowercase().as_str())
+            };
+            if (!fix.after_one_of.is_empty() && !near) || (!fix.joined_by.is_empty() && !joined) {
+                from = first + 1;
+                continue;
+            }
+            let (s, e) = (spans[first].0, spans[last].1);
+            let upper = out[s..].chars().next().is_some_and(char::is_uppercase);
+            let mut to = fix.to.to_string();
+            if upper {
+                to = to
+                    .chars()
+                    .next()
+                    .map(|c| c.to_uppercase().chain(to.chars().skip(1)).collect())
+                    .unwrap_or_default();
+            }
+            out.replace_range(s..e, &to);
+            from = first + to.split_whitespace().count();
+        }
+    }
+    out
+}
+
+/// A word of the intermediate English (first leg X→en) the model picked in
+/// the wrong sense, and the word it means in reviews of widgets and themes.
+#[derive(Debug, Clone, Copy)]
+pub struct PivotEnglishFix {
+    pub src: &'static str,
+    /// The beginning of the source word that was misread (any case):
+    /// «godzin» is «godzina», «godzinę», «godziny».
+    pub source_word: &'static str,
+    /// Beginnings of source words of which one must be in the sentence
+    /// (empty — always): «a fonte é pequena» is a font, «código fonte» is not.
+    pub context: &'static [&'static str],
+    /// Beginnings of source words that rule the fix out.
+    pub unless: &'static [&'static str],
+    /// The English word or phrase (whole words, any case) and its replacement.
+    pub english: &'static str,
+    pub to: &'static str,
+    /// Only at the very start of the sentence.
+    pub at_start: bool,
+}
+
+/// Fixes of the intermediate English, after the first leg and before the
+/// second one sees it — so that the second leg, its names and its term
+/// fixes work on what the author meant. Measured on the review corpus
+/// (29.11.2026).
+pub const PIVOT_ENGLISH_FIXES: &[PivotEnglishFix] = &[
+    // «A fonte é muito pequena» → «The source is very small» → «Источник
+    // очень маленький».
+    PivotEnglishFix {
+        src: "pt",
+        source_word: "fonte",
+        context: &[
+            "pequen", "grand", "taman", "legív", "ilegív", "letra", "texto", "negrito",
+        ],
+        unless: &["código", "codigo"],
+        english: "source",
+        to: "font",
+        at_start: false,
+    },
+    PivotEnglishFix {
+        src: "pt",
+        source_word: "fonte",
+        context: &[
+            "pequen", "grand", "taman", "legív", "ilegív", "letra", "texto", "negrito",
+        ],
+        unless: &["código", "codigo"],
+        english: "sources",
+        to: "fonts",
+        at_start: false,
+    },
+    // «pokazuje godzinę i pogodę» → «shows the hour and weather» → «час и
+    // погоду»: next to a date, the weather or a clock it is the time.
+    PivotEnglishFix {
+        src: "pl",
+        source_word: "godzin",
+        context: &["pogod", "dat", "zegar", "pokazuj", "wyświetl"],
+        unless: &[],
+        english: "hour",
+        to: "time",
+        at_start: false,
+    },
+    // «La police est trop petite» → «the police are too small» → «Полиция
+    // слишком мала».
+    PivotEnglishFix {
+        src: "fr",
+        source_word: "police",
+        context: &[
+            "petit",
+            "grand",
+            "taille",
+            "lisib",
+            "illisib",
+            "écriture",
+            "texte",
+            "gras",
+        ],
+        unless: &[],
+        english: "police",
+        to: "font",
+        at_start: false,
+    },
+    // «Il carattere è troppo piccolo» → «the character is too small» →
+    // «Персонаж слишком мал».
+    PivotEnglishFix {
+        src: "it",
+        source_word: "carattere",
+        context: &[
+            "piccol",
+            "grand",
+            "dimension",
+            "leggib",
+            "illeggib",
+            "testo",
+            "grassetto",
+        ],
+        unless: &[],
+        english: "character",
+        to: "font",
+        at_start: false,
+    },
+    // «…erscheint nicht in der Leiste» → «in the bar» → «в баре».
+    PivotEnglishFix {
+        src: "de",
+        source_word: "leiste",
+        context: &[],
+        unless: &[],
+        english: "bar",
+        to: "panel",
+        at_start: false,
+    },
+    // The weather word put in by [`SOURCE_PHRASE_FIXES`] reads «climate»
+    // in a list: «a hora, a data e o clima» → «the time, date and climate»
+    // → «климат». The original sentence still has the clock word.
+    PivotEnglishFix {
+        src: "pt",
+        source_word: "tempo",
+        context: &["hora"],
+        unless: &[],
+        english: "climate",
+        to: "weather",
+        at_start: false,
+    },
+    PivotEnglishFix {
+        src: "es",
+        source_word: "tiempo",
+        context: &["hora"],
+        unless: &[],
+        english: "climate",
+        to: "weather",
+        at_start: false,
+    },
+    // A description that opens «Mostra a hora…» («shows») came back as the
+    // imperative «Show the time…» → «Укажите время…».
+    PivotEnglishFix {
+        src: "pt",
+        source_word: "mostra",
+        context: &[],
+        unless: &[],
+        english: "show",
+        to: "shows",
+        at_start: true,
+    },
+    PivotEnglishFix {
+        src: "es",
+        source_word: "muestra",
+        context: &[],
+        unless: &[],
+        english: "show",
+        to: "shows",
+        at_start: true,
+    },
+    PivotEnglishFix {
+        src: "it",
+        source_word: "mostra",
+        context: &[],
+        unless: &[],
+        english: "show",
+        to: "shows",
+        at_start: true,
+    },
+    // «Affiche l'heure…» → «Display the time…» → «Покажите время…».
+    PivotEnglishFix {
+        src: "fr",
+        source_word: "affiche",
+        context: &[],
+        unless: &[],
+        english: "display",
+        to: "displays",
+        at_start: true,
+    },
+    PivotEnglishFix {
+        src: "fr",
+        source_word: "affiche",
+        context: &[],
+        unless: &[],
+        english: "show",
+        to: "shows",
+        at_start: true,
+    },
+];
+
+/// [`PIVOT_ENGLISH_FIXES`] of `src` applied to the English answer of the
+/// first leg; `source` is the sentence that leg was given.
+pub fn apply_pivot_english_fixes(src: &str, source: &str, english: &str) -> String {
+    let source_spans = phrase_words(source);
+    let source_words: Vec<String> = source_spans
+        .iter()
+        .map(|(s, e)| source[*s..*e].to_lowercase())
+        .collect();
+    let has_start = |starts: &[&str]| {
+        source_words
+            .iter()
+            .any(|w| starts.iter().any(|p| w.starts_with(p)))
+    };
+    let mut out = english.to_string();
+    for fix in PIVOT_ENGLISH_FIXES.iter().filter(|f| f.src == src) {
+        let Some(at) = source_words
+            .iter()
+            .position(|w| w.starts_with(fix.source_word))
+        else {
+            continue;
+        };
+        if fix.at_start && at != 0 {
+            continue;
+        }
+        if (!fix.context.is_empty() && !has_start(fix.context)) || has_start(fix.unless) {
+            continue;
+        }
+        let words: Vec<&str> = fix.english.split_whitespace().collect();
+        let mut from = 0;
+        loop {
+            let spans = runs_by(&out, |c| c.is_alphanumeric());
+            let Some((first, last)) = find_phrase(&out, &spans, &words, from) else {
+                break;
+            };
+            if fix.at_start && (first != 0 || !out[..spans[first].0].trim().is_empty()) {
+                break;
+            }
+            let (s, e) = (spans[first].0, spans[last].1);
+            let upper = out[s..].chars().next().is_some_and(char::is_uppercase);
+            let to: String = if upper {
+                let mut c = fix.to.chars();
+                c.next()
+                    .map(|f| f.to_uppercase().chain(c).collect())
+                    .unwrap_or_default()
+            } else {
+                fix.to.to_string()
+            };
+            out.replace_range(s..e, &to);
+            from = first + to.split_whitespace().count();
+        }
+    }
+    out
+}
 
 /// The text the engine is asked with: informal abbreviations
 /// ([`INFORMAL_ABBREVIATIONS`]) written out in full. A word glued to `/`,

@@ -2503,8 +2503,11 @@ msgid "Open Login Screen Settings"
 msgstr "Ouvrir les réglages de l'écran de connexion"
 
 #: rust/rexon-core/src/appearance_page.rs
-msgid ""
-"Looking for login screen themes from the store? They only work with SDDM."
+msgid "Login screen themes from the store only work with SDDM."
+msgstr ""
+
+#: rust/rexon-core/src/appearance_page.rs
+msgid "Switch to SDDM…"
 msgstr ""
 "Vous voulez des thèmes d'écran de connexion de la boutique ? Ils ne "
 "fonctionnent qu'avec SDDM."

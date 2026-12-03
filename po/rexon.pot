@@ -2163,8 +2163,11 @@ msgid "Open Login Screen Settings"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_page.rs
-msgid ""
-"Looking for login screen themes from the store? They only work with SDDM."
+msgid "Login screen themes from the store only work with SDDM."
+msgstr ""
+
+#: rust/rexon-core/src/appearance_page.rs
+msgid "Switch to SDDM…"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_page.rs
@@ -4424,6 +4427,12 @@ msgstr ""
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Panel Layout"
+msgstr ""
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
+"Extra items in the right-click menu for files and folders in the Nemo file "
+"manager (Cinnamon)."
 msgstr ""
 
 #: rust/rexon-core/src/categories.rs
@@ -9810,6 +9819,10 @@ msgid "couldn't unpack %1: %2"
 msgstr ""
 
 #: rust/rexon-core/src/installed_scan.rs
+msgid "Built into Cinnamon"
+msgstr ""
+
+#: rust/rexon-core/src/installed_scan.rs
 msgid "⚠️ the theme's icons and cursor are missing"
 msgstr ""
 
@@ -9832,6 +9845,16 @@ msgstr ""
 #. TRANSLATORS: badge on a cursor theme tile: the theme was converted from Windows cursors.
 #: rust/rexon-core/src/installed_scan.rs
 msgid "🪟 From Windows"
+msgstr ""
+
+#: rust/rexon-core/src/installed_scan.rs
+msgid "🏠 Over the system copy"
+msgstr ""
+
+#: rust/rexon-core/src/installed_scan.rs
+msgid ""
+"Your copy in the home folder is used instead of the system copy of the same "
+"name. Removing it brings the system copy back."
 msgstr ""
 
 #: rust/rexon-core/src/installed_scan.rs
@@ -23776,6 +23799,15 @@ msgid ""
 "It goes away together with its package."
 msgstr ""
 
+#. TRANSLATORS: %1 is a distribution package name, e.g. mate-themes.
+#: rust/rexon-core/src/theme_removal.rs
+msgid "Comes with the “%1” package"
+msgstr ""
+
+#: rust/rexon-core/src/theme_removal.rs
+msgid "Comes with the system"
+msgstr ""
+
 #: rust/rexon-core/src/theme_removal.rs
 msgid ""
 "This is outside your personal appearance folders, so Rexon doesn't remove it."
@@ -23822,6 +23854,12 @@ msgstr ""
 msgid ""
 "The folder of “%1” also holds “%2”, installed separately (window borders or "
 "a shell theme). Removing the theme removes them too."
+msgstr ""
+
+#: rust/rexon-core/src/theme_removal.rs
+msgid ""
+"Rexon needs this extension for live wallpapers and screen effects here. It "
+"is removed together with Rexon."
 msgstr ""
 
 #. TRANSLATORS: part of a sentence, %1 is an icon set name.
@@ -24415,6 +24453,43 @@ msgid "Ukrainian"
 msgstr ""
 
 #: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "English"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Russian"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Ukrainian"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "German"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "French"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgctxt "translation target language"
+msgid "Spanish"
+msgstr ""
+
+#. TRANSLATORS: a translation direction, %1 the source language
+#. ("Portuguese"), %2 the target one ("Russian"). The arrows ← → point the
+#. way they should in your language: in right-to-left languages swap them.
+#: rust/rexon-core/src/translator_models.rs
+msgid "%1 → %2"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
 msgid "Translate from Portuguese?"
 msgstr ""
 
@@ -24455,6 +24530,7 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+#. TRANSLATORS: %1 is a percentage of the translation model download.
 #: rust/rexon-core/src/translator_models.rs
 msgid "Downloading the translation model… %1%"
 msgstr ""
@@ -24493,14 +24569,17 @@ msgstr ""
 msgid "Yes, delete"
 msgstr ""
 
+#. TRANSLATORS: %1 is a language name ("Portuguese").
 #: rust/rexon-core/src/translator_models.rs
 msgid "The %1 translation model was deleted"
 msgstr ""
 
+#. TRANSLATORS: %1 is a language name ("Portuguese").
 #: rust/rexon-core/src/translator_models.rs
 msgid "The %1 translation model is ready"
 msgstr ""
 
+#. TRANSLATORS: %1 is the system's error text.
 #: rust/rexon-core/src/translator_models.rs
 msgid "Couldn't delete the translation model: %1"
 msgstr ""

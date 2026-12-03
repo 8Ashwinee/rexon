@@ -391,12 +391,14 @@ inside_deploy_qt() {
   cp -a "$appdir/usr/share/applications/rexon.desktop" "$aside/rexon.desktop"
 
   local qml_src="$tree/rust/rexon-gui/qml:$tree/data/qt_wallpaper_engine/qml_ui"
+  # networkinformation: QNetworkInformation's NetworkManager/GLib backends,
+  # the «network is back» report a translation model download waits for.
   APPIMAGE_EXTRACT_AND_RUN=1 \
   PATH="$tools:$PATH" \
   LD_LIBRARY_PATH="$CONDA_PREFIX/lib" \
   QMAKE="$CONDA_PREFIX/bin/qmake6" \
   EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so" \
-  EXTRA_QT_PLUGINS="wayland-decoration-client;wayland-shell-integration;wayland-graphics-integration-client;platforminputcontexts;iconengines;imageformats;tls;multimedia" \
+  EXTRA_QT_PLUGINS="wayland-decoration-client;wayland-shell-integration;wayland-graphics-integration-client;platforminputcontexts;iconengines;imageformats;tls;networkinformation;multimedia" \
   QML_SOURCES_PATHS="$qml_src" \
   QML_MODULES_PATHS="$appdir/usr/lib/rexon/qml_modules" \
     "$tools/linuxdeploy-x86_64.AppImage" --appdir "$appdir" "${deps[@]}" \

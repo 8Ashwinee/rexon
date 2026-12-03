@@ -457,7 +457,15 @@ pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<
         let mut out = Vec::new();
         for dir in object_dirs(ctx, row) {
             for f in io.list_dir(&dir) {
-                if f.ends_with(suffix) && !disabled.contains(&f) && !out.contains(&f) {
+                if !f.ends_with(suffix) || disabled.contains(&f) || out.contains(&f) {
+                    continue;
+                }
+                // `Active=false` in the file itself: Nemo ignores the action, so
+                // it is not "enabled" whatever the disabled list says.
+                let inactive = io
+                    .read(&format!("{dir}/{f}"))
+                    .is_some_and(|t| crate::installed_scan::nemo_action_info(&t, "").inactive);
+                if !inactive {
                     out.push(f);
                 }
             }

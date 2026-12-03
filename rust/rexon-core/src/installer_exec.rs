@@ -2477,15 +2477,33 @@ pub fn detect_distro_package<IO: SystemIo + ?Sized>(
             candidates.extend(io.realpath(bin));
         }
     }
-    candidates.into_iter().find_map(|path| {
-        let mut argv = owner.clone();
-        argv.push(path);
-        let out = io.run(&argv, Some(OWNER_QUERY_TIMEOUT_SECS), true);
-        if out.returncode != Some(0) {
-            return None;
-        }
-        inst::parse_owner_output(&tool, &out.stdout).map(|name| DistroPackage { family, name })
-    })
+    candidates
+        .into_iter()
+        .find_map(|path| owner_package(io, family, &path))
+        .map(|name| DistroPackage { family, name })
+}
+
+/// Which distribution package owns `path` (a file or a directory): the
+/// family's query ([`inst::distro_pkg_owner`]) and its answer parsed
+/// ([`inst::parse_owner_output`]). `None` — a family without the query, no
+/// package manager, or nobody owns the path. Also names the package of a
+/// system theme in «Appearance» (`theme_removal::live_owner_package`).
+pub fn owner_package<IO: SystemIo + ?Sized>(
+    io: &IO,
+    family: PkgFamily,
+    path: &str,
+) -> Option<String> {
+    let mut argv = inst::distro_pkg_owner(family)?;
+    let tool = argv.first()?.clone();
+    if !io.which(&tool) {
+        return None;
+    }
+    argv.push(path.to_string());
+    let out = io.run(&argv, Some(OWNER_QUERY_TIMEOUT_SECS), true);
+    if out.returncode != Some(0) {
+        return None;
+    }
+    inst::parse_owner_output(&tool, &out.stdout)
 }
 
 /// What to remove.

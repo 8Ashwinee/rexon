@@ -259,7 +259,7 @@ pub enum ShadeDirection {
 
 /// A mark of the kind of drawn pictures: it is part of the cache key, so that
 /// frames drawn by previous rules are not served instead of the current ones.
-pub const PICTURE_STYLE: &str = "v6";
+pub const PICTURE_STYLE: &str = "v7";
 
 /// Where the tile picture came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -392,17 +392,14 @@ pub struct CardPicture {
 /// kind's placeholder with glyph `glyph`.
 pub fn card_picture(input: &SampleInput, glyph: &str) -> CardPicture {
     let mut ops = vec![backdrop()];
-    // The theme's own thumbnails (the window frame and GTK widgets) are more
-    // honest than a drawn sample — but at their own size, fitted in, not
-    // stretched over the tile.
-    let sampled = thumbnails_sample(input)
-        .map(|sample| ("миниатюры темы", sample))
-        .or_else(|| {
-            PREVIEW_RULES
-                .iter()
-                .find(|r| r.kind == input.kind)
-                .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)))
-        });
+    // The theme's own subdirectory thumbnails are not composed here any more:
+    // stretched twice on the tile and four times in the details they were a
+    // blur. A theme that has them keeps them as its own picture
+    // ([`mark_flawed_previews`]).
+    let sampled = PREVIEW_RULES
+        .iter()
+        .find(|r| r.kind == input.kind)
+        .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)));
     let (source, what) = match sampled {
         Some((what, sample)) => {
             ops.extend(sample);
@@ -430,105 +427,192 @@ pub fn card_picture(input: &SampleInput, glyph: &str) -> CardPicture {
     }
 }
 
-// ── small theme thumbnails ────────────────────────────────────────────────
+// ── own pictures that are too small or shared ─────────────────────────────
 //
-// GTK and frame themes put tiny `thumbnail.png` files into subdirectories:
-// B00merang has 120×35 (a button and checkboxes) and 100×32 (a window title
-// bar), Dracula 133×32. Stretched "over the whole tile with cropping" they
-// turned into a huge blurry "tton" and a check mark. Such thumbnails are no
-// good as the whole tile picture: a frame is assembled from them — the window
-// title bar above the widgets, each in its own proportions and no larger than
-// twice its size, on the shared background.
+// mate-themes ships a 64×36 `cinnamon/thumbnail.png` for Menta and the
+// Submarine themes: the tile, the details (600×340) and the full-screen view
+// stretched it into a blur. Materia ships one and the same 847×388 picture
+// for all six of its variants, so the variants could not be told apart.
+// Such an own picture is "flawed" ([`PreviewFlaw`]): the window replaces it
+// with a real picture of the theme — a snapshot by the helper where the kind
+// has one, a sample drawn from the theme's own files where it does not
+// ([`replacement_for`]). Until the replacement is ready, or when there is
+// none, the own picture is shown at its own size, centred, never stretched
+// ([`keeps_native_size`]).
 
-/// A thumbnail smaller than this in width or height is "small": it cannot cover
-/// the whole tile (the tile is [`PREVIEW_WIDTH`]×[`PREVIEW_HEIGHT`]).
-pub const SMALL_THUMB_WIDTH: f64 = 200.0;
-/// See [`SMALL_THUMB_WIDTH`].
-pub const SMALL_THUMB_HEIGHT: f64 = 100.0;
-/// By how many times at most a small thumbnail is enlarged: beyond that it blurs
-/// into mush.
-pub const SMALL_THUMB_MAX_SCALE: f64 = 2.0;
+/// An own picture narrower than the tile (or lower than it) is "small": even
+/// the tile, the smallest place a picture is shown in, would have to stretch it,
+/// and the details panel ([`crate::appearance_page::DETAIL_PREVIEW_W`], twice
+/// the tile) and the full-screen view would blur it further.
+pub const SMALL_PICTURE_WIDTH: f64 = PREVIEW_WIDTH as f64;
+/// See [`SMALL_PICTURE_WIDTH`].
+pub const SMALL_PICTURE_HEIGHT: f64 = PREVIEW_HEIGHT as f64;
+/// Files larger than this are not read for the "shared picture" check: theme
+/// pictures are a few hundred kilobytes, a bigger file is not a thumbnail.
+const SHARED_CHECK_MAX_BYTES: u64 = 16 << 20;
 
-/// Window frame thumbnails in the theme's subdirectories — in order of preference.
-const FRAME_THUMBS: &[&str] = &["metacity-1/thumbnail.png", "xfwm4/thumbnail.png"];
-/// Widget thumbnails (buttons, checkboxes, a panel) — in order of preference.
-const WIDGET_THUMBS: &[&str] = &[
-    "gtk-3.0/thumbnail.png",
-    "gtk-3.20/thumbnail.png",
-    "gtk-4.0/thumbnail.png",
-    "gtk-2.0/thumbnail.png",
-    "cinnamon/thumbnail.png",
-    "gnome-shell/thumbnail.png",
-];
-/// Theme kinds whose tile is assembled from subdirectory thumbnails.
-const THUMB_KINDS: &[&str] = &["gtk", "marco", "xfwm4", "cinnamontheme", "gnomeshell"];
-
-/// Whether a theme subdirectory's thumbnail (`…/<subdir>/thumbnail.png`) is small.
-pub fn is_small_thumbnail(path: &str) -> bool {
-    path.ends_with("/thumbnail.png")
-        && image_size(std::path::Path::new(path))
-            .is_some_and(|(w, h)| w < SMALL_THUMB_WIDTH || h < SMALL_THUMB_HEIGHT)
+/// Whether a picture of `w`×`h` pixels is small ([`SMALL_PICTURE_WIDTH`]).
+pub fn is_small_picture(w: f64, h: f64) -> bool {
+    w < SMALL_PICTURE_WIDTH || h < SMALL_PICTURE_HEIGHT
 }
 
-/// Remove small thumbnails from local tiles: for such a tile the window will
-/// assemble a frame from the thumbnails ([`card_picture`]) rather than stretch a
-/// single one over the whole size.
-pub fn drop_small_thumbnails(items: &mut [crate::models::ThemeItem]) {
-    for it in items.iter_mut() {
-        // A local tile — by the `local:…` id: the scan does not set the kind
-        // (`local_kind`) for all, the window adds it later.
-        if it.id.starts_with("local:") && is_small_thumbnail(&it.preview_local) {
-            it.preview_local.clear();
+/// What is wrong with a tile's own picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum PreviewFlaw {
+    /// Nothing: the picture is shown as it is.
+    #[default]
+    None,
+    /// Smaller than the tile ([`is_small_picture`]).
+    Small,
+    /// The very same file contents as the picture of another theme on disk.
+    Shared,
+}
+
+impl PreviewFlaw {
+    /// The word the flaw travels under between the tab's threads.
+    pub fn key(self) -> &'static str {
+        match self {
+            PreviewFlaw::None => "",
+            PreviewFlaw::Small => "small",
+            PreviewFlaw::Shared => "shared",
+        }
+    }
+    /// Back from [`PreviewFlaw::key`]; anything else — no flaw.
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "small" => PreviewFlaw::Small,
+            "shared" => PreviewFlaw::Shared,
+            _ => PreviewFlaw::None,
         }
     }
 }
 
-/// A frame from the theme's thumbnails: the window frame on top, widgets below
-/// it. `None` — there are no thumbnails or the theme kind is not the right one.
-fn thumbnails_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
-    if !THUMB_KINDS.contains(&input.kind) {
+/// The flaw of a picture of size `size` (`None` — unreadable) that `shared`
+/// with another theme. Small wins: a small picture is replaced even where a
+/// shared big one is kept.
+pub fn preview_flaw(size: Option<(f64, f64)>, shared: bool) -> PreviewFlaw {
+    match size {
+        Some((w, h)) if is_small_picture(w, h) => PreviewFlaw::Small,
+        _ if shared => PreviewFlaw::Shared,
+        _ => PreviewFlaw::None,
+    }
+}
+
+/// Mark the flawed own pictures of local tiles ([`crate::models::ThemeItem::preview_flaw`]).
+/// "Shared" means: the same contents under two or more different paths in this
+/// list (one theme shown in two sections keeps one path — that is not two
+/// themes with one picture). Only files of equal length are read and compared.
+pub fn mark_flawed_previews(items: &mut [crate::models::ThemeItem]) {
+    use std::collections::{HashMap, HashSet};
+    let local =
+        |it: &crate::models::ThemeItem| it.id.starts_with("local:") && !it.preview_local.is_empty();
+    let paths: HashSet<String> = items
+        .iter()
+        .filter(|it| local(it))
+        .map(|it| it.preview_local.clone())
+        .collect();
+    let mut by_len: HashMap<u64, Vec<String>> = HashMap::new();
+    for p in paths {
+        if let Ok(meta) = std::fs::metadata(&p) {
+            if meta.is_file() && meta.len() > 0 && meta.len() <= SHARED_CHECK_MAX_BYTES {
+                by_len.entry(meta.len()).or_default().push(p);
+            }
+        }
+    }
+    let mut shared: HashSet<String> = HashSet::new();
+    for group in by_len.into_values().filter(|g| g.len() > 1) {
+        let mut by_bytes: HashMap<Vec<u8>, Vec<String>> = HashMap::new();
+        for p in group {
+            if let Ok(bytes) = std::fs::read(&p) {
+                by_bytes.entry(bytes).or_default().push(p);
+            }
+        }
+        shared.extend(by_bytes.into_values().filter(|g| g.len() > 1).flatten());
+    }
+    for it in items.iter_mut().filter(|it| local(it)) {
+        let size = image_size(std::path::Path::new(&it.preview_local));
+        it.preview_flaw = preview_flaw(size, shared.contains(&it.preview_local));
+    }
+}
+
+/// How the window gets a better picture of a theme kind than a flawed own one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replacement {
+    /// A snapshot taken by a helper: a Qt style, a Kvantum or GTK 3 theme
+    /// (`widget_shot`), a KDE window border (`kdecoration`), and a Cinnamon or
+    /// GNOME Shell theme — a window of the theme's own borders around real
+    /// GTK widgets of the same theme directory ([`whole_theme_of_dir`]); the
+    /// helper cannot draw a desktop shell, the window from the same package is
+    /// what the theme looks like in programs.
+    Shot,
+    /// A sample drawn from the theme's own files ([`PREVIEW_RULES`]): window
+    /// borders drawn by the theme's own commands, icons, cursors…
+    Sample,
+    /// Nothing better: the own picture stays, at its own size.
+    Keep,
+}
+
+/// Theme kinds whose own picture gives way to a whole-theme window
+/// ([`whole_theme_of_dir`]) with a snapshot of real widgets.
+pub const WHOLE_SHOT_KINDS: &[&str] = &["cinnamontheme", "gnomeshell"];
+
+/// Theme kinds whose sample ([`PREVIEW_RULES`]) is drawn from what the theme
+/// itself looks like. The package-icon samples (applets, extensions, KWin
+/// scripts, Nemo actions) are not: a screenshot, even a small one, says more
+/// than an icon.
+pub const SAMPLE_REPLACES_KINDS: &[&str] = &[
+    "colors", "cursor", "icons", "plasma", "marco", "xfwm4", "openbox", "sddm", "plymouth",
+];
+
+/// See [`Replacement`].
+pub fn replacement_for(kind: &str) -> Replacement {
+    match kind {
+        "gtk" | "kvantum" | "widgetstyle" | "aurorae" => Replacement::Shot,
+        k if WHOLE_SHOT_KINDS.contains(&k) => Replacement::Shot,
+        k if SAMPLE_REPLACES_KINDS.contains(&k) => Replacement::Sample,
+        _ => Replacement::Keep,
+    }
+}
+
+/// Whether the window should try to replace an own picture with `flaw` of a
+/// theme of `kind`.
+pub fn wants_replacement(flaw: PreviewFlaw, kind: &str) -> bool {
+    flaw != PreviewFlaw::None && replacement_for(kind) != Replacement::Keep
+}
+
+/// Whether a drawn picture replaces the flawed own one: a snapshot kind only
+/// with a snapshot actually taken (a picture "in the theme's colours" instead of
+/// the theme's own is no better), a sample kind only with a real sample, never
+/// with the kind's placeholder.
+pub fn drawn_replaces_own(kind: &str, shot_taken: bool, drawn: PreviewSource) -> bool {
+    match replacement_for(kind) {
+        Replacement::Shot => shot_taken,
+        Replacement::Sample => drawn == PreviewSource::Sample,
+        Replacement::Keep => false,
+    }
+}
+
+/// Whether a picture of natural size `pic` is shown at that size, centred, in
+/// a box of `bx` instead of being fitted: a small picture
+/// ([`is_small_picture`]) that fits into the box. Stretching only blurs it.
+pub fn keeps_native_size(pic: (f64, f64), bx: (f64, f64)) -> bool {
+    pic.0 > 0.0 && pic.1 > 0.0 && is_small_picture(pic.0, pic.1) && pic.0 <= bx.0 && pic.1 <= bx.1
+}
+
+/// A whole-theme window ([`whole_theme_picture`]) of one theme directory: its
+/// GTK 3 part for the widgets, its `metacity-1` part for the borders. `None`
+/// — the directory has no GTK 3 part, there is nothing to snapshot.
+pub fn whole_theme_of_dir(name: &str, dir: &str) -> Option<WholeTheme> {
+    let path = std::path::Path::new(dir);
+    if !crate::widget_shot::has_gtk3(path) {
         return None;
     }
-    let dir = std::path::Path::new(input.install_path);
-    let first = |list: &[&str]| {
-        list.iter().map(|rel| dir.join(rel)).find_map(|p| {
-            let size = image_size(&p)?;
-            Some((p.to_string_lossy().into_owned(), size))
-        })
-    };
-    let pictures: Vec<(String, (f64, f64))> = [first(FRAME_THUMBS), first(WIDGET_THUMBS)]
-        .into_iter()
-        .flatten()
-        .collect();
-    if pictures.is_empty() {
-        return None;
-    }
-    const MARGIN: f64 = 20.0;
-    const GAP: f64 = 12.0;
-    let room_w = PREVIEW_WIDTH as f64 - 2.0 * MARGIN;
-    let room_h = (PREVIEW_HEIGHT as f64 - 2.0 * MARGIN - GAP * (pictures.len() as f64 - 1.0))
-        / pictures.len() as f64;
-    let sized: Vec<(String, f64, f64)> = pictures
-        .into_iter()
-        .map(|(path, (w, h))| {
-            let k = SMALL_THUMB_MAX_SCALE.min(room_w / w).min(room_h / h);
-            (path, w * k, h * k)
-        })
-        .collect();
-    let total: f64 =
-        sized.iter().map(|(_, _, h)| h).sum::<f64>() + GAP * (sized.len() as f64 - 1.0);
-    let mut y = (PREVIEW_HEIGHT as f64 - total) / 2.0;
-    let mut ops = Vec::new();
-    for (path, w, h) in sized {
-        let x = (PREVIEW_WIDTH as f64 - w) / 2.0;
-        ops.push(DrawOp::Image {
-            rect: (x.round(), y.round(), w.round(), h.round()),
-            path,
-            cover: false,
-        });
-        y += h + GAP;
-    }
-    Some(ops)
+    Some(WholeTheme {
+        name: name.to_string(),
+        gtk_dir: Some(dir.to_string()),
+        borders_dir: path.join("metacity-1").is_dir().then(|| dir.to_string()),
+        ..WholeTheme::default()
+    })
 }
 
 /// The shared background of drawn pictures.
@@ -2288,6 +2372,10 @@ pub fn icon_theme_dirs(home: &str, usr_root: &str) -> Vec<String> {
     out
 }
 
+/// The shared icon of a Nemo action that names none (freedesktop
+/// `system-run`, present in Adwaita, Breeze and the other common themes).
+const NEMO_ACTION_FALLBACK_ICON: &str = "system-run-symbolic";
+
 /// A package (a window switcher, a KWin effect and script, an extension, an
 /// applet) or a Nemo action: its icon is the `icon.png` file in the package or an
 /// icon named by the metadata (`metadata.json`, `metadata.desktop`, for an action
@@ -2295,6 +2383,12 @@ pub fn icon_theme_dirs(home: &str, usr_root: &str) -> Vec<String> {
 fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
     let own = dir.join("icon.png");
+    let find_icon = |name: &str| {
+        input.icon_themes.iter().find_map(|theme| {
+            let theme = std::path::Path::new(theme);
+            icon_file(theme, &icon_dirs(theme, 96), name)
+        })
+    };
     let named = || -> Option<String> {
         let from_json = read_text(&dir.join("metadata.json")).and_then(|t| {
             let data: serde_json::Value = serde_json::from_str(&t).ok()?;
@@ -2317,15 +2411,21 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         if name.starts_with('/') {
             return std::path::Path::new(&name).is_file().then_some(name);
         }
-        input.icon_themes.iter().find_map(|theme| {
-            let theme = std::path::Path::new(theme);
-            icon_file(theme, &icon_dirs(theme, 96), &name)
-        })
+        find_icon(&name)
+    };
+    // A Nemo action without an icon of its own (or naming one no theme has)
+    // gets one shared "run an action" icon rather than the bare type emoji.
+    let nemo_fallback = || {
+        input
+            .install_path
+            .ends_with(crate::installed_scan::NEMO_ACTION_EXT)
+            .then(|| find_icon(NEMO_ACTION_FALLBACK_ICON))
+            .flatten()
     };
     let path = if own.is_file() {
         own.to_string_lossy().into_owned()
     } else {
-        named()?
+        named().or_else(nemo_fallback)?
     };
     let mut ops = Vec::new();
     // A monochrome icon (`…-symbolic`) is drawn dark on transparent: it cannot be
@@ -3511,6 +3611,20 @@ mod card_picture_tests {
             PreviewSource::Placeholder,
             "значок не назван"
         );
+        // With the shared "run" icon in the theme, an action without an icon of
+        // its own — or naming one no theme has — gets it instead of the emoji.
+        put(&theme.join("scalable/actions/system-run-symbolic.svg"), "");
+        put(
+            &root.join("ghost.nemo_action"),
+            "[Nemo Action]\nName=Ghost\nIcon-Name=no-such-icon\n",
+        );
+        for file in ["bare.nemo_action", "ghost.nemo_action"] {
+            let got = of(file);
+            assert!(
+                matches!(got.ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/system-run-symbolic.svg")),
+                "{file}"
+            );
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

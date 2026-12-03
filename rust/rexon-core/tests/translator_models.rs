@@ -1,6 +1,8 @@
 //! Downloaded translation models: the embedded manifest, the verified atomic
 //! download (on a fake transport — no network here), listing and removal.
 
+mod i18n_pin;
+
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -555,6 +557,50 @@ fn a_success_clears_the_offline_mark_and_the_pair() {
 }
 
 #[test]
+fn network_back_resumes_only_an_asked_download_once() {
+    // Nothing failed offline: the network report starts nothing.
+    let mut m = tm::FailureMemory::default();
+    assert_eq!(m.network_back(), None);
+    m.note("pten", &Err(DownloadError::Cancelled));
+    assert_eq!(m.network_back(), None, "a cancel is not resumed");
+
+    // The person's download failed for want of a network: resumed once.
+    let mut m = tm::FailureMemory::default();
+    m.note("fren", &Err(transport()));
+    assert_eq!(m.pending.as_deref(), Some("fren"));
+    assert_eq!(tm::consent(true, &m, "fren"), tm::Consent::Quiet);
+    assert_eq!(m.network_back().as_deref(), Some("fren"));
+    assert!(!m.offline && m.failed.is_empty(), "{m:?}");
+    assert_eq!(m.network_back(), None, "a second report starts nothing");
+    // Offline again later, but nothing asked since: nothing to resume.
+    m.offline = true;
+    assert_eq!(m.network_back(), None);
+    assert!(!m.offline, "the mark is cleared all the same");
+
+    // A later outcome of the same pair that is not «offline» drops the
+    // request: the server answered, so it is the person's to retry.
+    let mut m = tm::FailureMemory::default();
+    m.note("deen", &Err(transport()));
+    m.note(
+        "deen",
+        &Err(DownloadError::Corrupt {
+            file: "model.deen.intgemm.alphas.bin".into(),
+        }),
+    );
+    assert_eq!(m.pending, None);
+    // A success drops it too; the last offline pair is the one kept.
+    m.note("pten", &Err(transport()));
+    m.note("itan", &Err(transport()));
+    assert_eq!(m.pending.as_deref(), Some("itan"));
+    m.note("itan", &Ok(PathBuf::from("/x/itan")));
+    assert_eq!(m.pending, None);
+    // A press forgets the request with the rest.
+    m.note("pten", &Err(transport()));
+    m.forget();
+    assert_eq!(m.network_back(), None);
+}
+
+#[test]
 fn mirror_replaces_only_scheme_and_host() {
     let url = "https://storage.googleapis.com/bucket/models/pt-en/x/model.pten.bin.gz";
     assert_eq!(tm::mirrored_url(url, None), url);
@@ -608,6 +654,7 @@ fn every_manifest_language_has_its_own_words() {
 
 #[test]
 fn model_rows_keep_the_builtin_one_undeletable() {
+    let _lang = i18n_pin::en();
     let installed = vec![
         tm::InstalledModel {
             pair: "pten".into(),
@@ -635,6 +682,17 @@ fn model_rows_keep_the_builtin_one_undeletable() {
         "an outdated manifest pair"
     );
     assert!(!rows[2].updatable, "a pair the manifest no longer lists");
+    // Headlines name the direction the person gets: the built-in en→ru one,
+    // and a downloaded pt→en one leading on to Russian through it.
+    assert_eq!(rows[0].label, "English → Russian");
+    assert_eq!(rows[1].label, "Portuguese → Russian");
+    assert_eq!(
+        rows[1].name, "Portuguese",
+        "the bare name stays for «Delete …?»"
+    );
+    // Without an en→Y model a pt→en one only reaches English, and says so.
+    let alone = tm::model_rows(&installed[..1], None);
+    assert_eq!(alone[0].label, "Portuguese → English");
     // A downloaded copy of the built-in pair is not listed twice.
     let dup = vec![tm::InstalledModel {
         pair: "enru".into(),
@@ -645,6 +703,18 @@ fn model_rows_keep_the_builtin_one_undeletable() {
         current: true,
     }];
     assert_eq!(tm::model_rows(&dup, Some(("en", "ru", 1))).len(), 1);
+}
+
+#[test]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
+fn model_row_headlines_read_naturally_in_russian() {
+    let _lang = i18n_pin::ru();
+    assert_eq!(tm::pair_label("en", "ru"), "Английский → русский");
+    assert_eq!(tm::pair_label("pt", "ru"), "Португальский → русский");
+    assert_eq!(tm::pair_label("pt", "en"), "Португальский → английский");
 }
 
 #[test]

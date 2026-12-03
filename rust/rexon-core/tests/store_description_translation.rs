@@ -1730,3 +1730,227 @@ fn players_after_a_version_are_names() {
     assert!(out.contains("Темы в комплекте:"), "{out}");
     assert!(!seen.iter().any(|s| s.contains("sudo apt-get")), "{seen:?}");
 }
+
+/// Source phrase fixes of the X→en leg (29.11.2026): «o tempo» is the
+/// weather only next to the clock hour; elsewhere it stays time.
+#[test]
+fn source_phrase_fixes_only_where_tempo_is_the_weather() {
+    let cases = [
+        (
+            "pt",
+            "Este widget mostra a hora e o tempo na área de trabalho.",
+            "Este widget mostra a hora e o clima na área de trabalho.",
+        ),
+        (
+            "pt",
+            "Mostra a hora, a data e o tempo da sua cidade.",
+            "Mostra a hora, a data e o clima da sua cidade.",
+        ),
+        (
+            "es",
+            "Este widget muestra la hora y el tiempo en el escritorio.",
+            "Este widget muestra la hora y el clima en el escritorio.",
+        ),
+        (
+            "it",
+            "Questo widget mostra l'ora e il tempo sul desktop.",
+            "Questo widget mostra l'ora e il meteo sul desktop.",
+        ),
+        (
+            "fr",
+            "Affiche l'heure et le temps qu'il fait dans votre ville.",
+            "Affiche l'heure et la météo dans votre ville.",
+        ),
+        (
+            "fr",
+            "L'heure et le temps sur le bureau.",
+            "L'heure et la météo sur le bureau.",
+        ),
+        ("fr", "Le temps qu'il fait à Paris.", "La météo à Paris."),
+    ];
+    for (src, text, want) in cases {
+        assert_eq!(
+            g::apply_source_phrase_fixes(src, text),
+            want,
+            "{src}: {text}"
+        );
+    }
+    // No false hits: «tempo» as time, a clock word too far away, the rule of
+    // another language, Italian «ora» = «now».
+    for (src, text) in [
+        ("pt", "Não tenho tempo para configurar tudo, mas ficou lindo."),
+        ("pt", "O tempo de carregamento do tema é muito longo."),
+        ("pt", "Uma hora depois de instalar tudo, o painel ficou lento e o tempo de resposta piorou muito."),
+        ("es", "No tengo tiempo para configurarlo todo."),
+        ("it", "Non ho tempo per configurare tutto."),
+        ("it", "Ora il tempo di avvio è più breve."),
+        ("fr", "Je n'ai pas le temps de tout configurer."),
+        ("es", "Este widget mostra a hora e o tempo."),
+        ("en", "the time and o tempo hora"),
+        // The clock word near, but «tempo» is not listed next to it (live:
+        // «Через час погода отреагировала»).
+        ("pt", "Uma hora depois o tempo de resposta piorou."),
+        ("fr", "Depuis une heure, le temps de chargement est long."),
+    ] {
+        assert_eq!(g::apply_source_phrase_fixes(src, text), text, "{src}: {text}");
+    }
+    // English abbreviations are English only: French «le temps» is not
+    // «temps» = temperatures.
+    assert_eq!(
+        g::prepare_for_engine("fr", "Je n'ai pas le temps."),
+        "Je n'ai pas le temps."
+    );
+    assert_eq!(
+        g::prepare_for_engine("en", "cpu temps and pics"),
+        "cpu temperatures and pictures"
+    );
+}
+
+/// Fixes of the intermediate English (29.11.2026): each one fires only on
+/// its source word in its context.
+#[test]
+fn pivot_english_fixes_need_their_source_word() {
+    let cases = [
+        (
+            "pt",
+            "A fonte é muito pequena e o fundo transparente fica ilegível.",
+            "The source is very small and the transparent background is unreadable.",
+            "The font is very small and the transparent background is unreadable.",
+        ),
+        (
+            "pt",
+            "As fontes são grandes demais.",
+            "The sources are too big.",
+            "The fonts are too big.",
+        ),
+        (
+            "fr",
+            "La police est trop petite et le fond transparent est illisible.",
+            "the police are too small and the transparent background is unreadable.",
+            "the font are too small and the transparent background is unreadable.",
+        ),
+        (
+            "it",
+            "Il carattere è troppo piccolo.",
+            "the character is too small.",
+            "the font is too small.",
+        ),
+        (
+            "de",
+            "Funktioniert nicht, die Uhr erscheint nicht in der Leiste.",
+            "isn't working, the clock doesn't appear in the bar.",
+            "isn't working, the clock doesn't appear in the panel.",
+        ),
+        (
+            "pt",
+            "Mostra a hora, a data e o tempo da sua cidade.",
+            "Show the time, date and weather of your city.",
+            "Shows the time, date and weather of your city.",
+        ),
+        (
+            "es",
+            "Muestra la hora y la fecha.",
+            "show the time and date.",
+            "shows the time and date.",
+        ),
+        (
+            "pt",
+            "Mostra a hora, a data e o tempo.",
+            "Shows the time, date and climate.",
+            "Shows the time, date and weather.",
+        ),
+        (
+            "es",
+            "La hora, la fecha y el tiempo.",
+            "Time, date and climate.",
+            "Time, date and weather.",
+        ),
+        (
+            "fr",
+            "Affiche l'heure et la météo.",
+            "Display the time and weather.",
+            "Displays the time and weather.",
+        ),
+        (
+            "pl",
+            "Ten widżet pokazuje godzinę i pogodę.",
+            "this widget shows the hour and weather.",
+            "this widget shows the time and weather.",
+        ),
+    ];
+    for (src, source, english, want) in cases {
+        assert_eq!(
+            g::apply_pivot_english_fixes(src, source, english),
+            want,
+            "{src}: {source}"
+        );
+    }
+    for (src, source, english) in [
+        // «código fonte» is source code; a «fonte» without a text context.
+        (
+            "pt",
+            "O código fonte está no GitHub, a letra é pequena.",
+            "The source code is on GitHub, the lettering is small.",
+        ),
+        (
+            "pt",
+            "Qual é a fonte da imagem?",
+            "What is the source of the image?",
+        ),
+        // The police of a French sentence about the police.
+        ("fr", "La police est arrivée.", "The police arrived."),
+        (
+            "it",
+            "Il carattere del personaggio è forte.",
+            "The character of the character is strong.",
+        ),
+        // «Taskleiste» is another word, and «taskbar» is not «bar».
+        ("de", "Passt zur Taskleiste.", "Fits the taskbar bar."),
+        ("pt", "O widget mostra a hora.", "Show the time widget."),
+        ("pt", "Mostra a hora.", "It shows the time."),
+        ("fr", "A fonte é pequena.", "The source is small."),
+        // «climate» is the weather only for a sentence about the clock.
+        (
+            "pt",
+            "O tempo aqui tem um clima frio.",
+            "The weather here has a cold climate.",
+        ),
+        (
+            "fr",
+            "Le widget affiche l'heure.",
+            "Display the widget time.",
+        ),
+        ("pl", "Wrócę za godzinę.", "I'll be back in an hour."),
+        (
+            "de",
+            "Die Leistung ist gut.",
+            "The performance is good at the bar.",
+        ),
+    ] {
+        assert_eq!(
+            g::apply_pivot_english_fixes(src, source, english),
+            english,
+            "{src}: {source}"
+        );
+    }
+}
+
+/// «icons» → «иконы» (church icons) after the uk→en→ru chain (29.11.2026).
+#[test]
+fn icons_are_not_church_icons() {
+    assert_eq!(
+        apply_term_fixes(
+            "en",
+            "ru",
+            "The theme is very beautiful, but the icons do not change.",
+            "Тема очень красивая, но иконы не меняются."
+        ),
+        "Тема очень красивая, но значки не меняются."
+    );
+    // With a singular «icon» around, «иконы» may be its genitive: left alone.
+    let source = "The color of the icon and the icons";
+    assert_eq!(
+        apply_term_fixes("en", "ru", source, "цвет иконы и иконы"),
+        "цвет иконы и иконы"
+    );
+}

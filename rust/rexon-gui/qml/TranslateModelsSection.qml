@@ -78,7 +78,7 @@ ColumnLayout {
                 RexonText {
                     objectName: "translateModelRow"
                     Layout.fillWidth: true
-                    text: row.modelData.name + " · "
+                    text: row.modelData.label + " · "
                           + (section.t.size || "%1").replace("%1", row.modelData.sizeMb)
                           + (row.modelData.builtin ? " · " + (section.t.builtin || "") : "")
                           + (row.modelData.updatable ? " · " + (section.t.outdated || "") : "")
