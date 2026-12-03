@@ -706,6 +706,23 @@ impl OpView {
         Some(update.log_line.map(|line| (line, update.step)))
     }
 
+    /// [`OpView::apply_progress`] in place, plus whether what the window shows
+    /// (the bar, the status, the counter line) changed. The tracker's memory
+    /// ("Packages (86)", the last step) is kept even when nothing visible
+    /// changes, so the caller stores the state always and notifies the markup
+    /// only on `true`.
+    pub(crate) fn progress_in_place(
+        &mut self,
+        stage: &str,
+        message: &str,
+        fraction: Option<f64>,
+    ) -> Option<(Option<(String, bool)>, bool)> {
+        let before = (self.bar, self.status.clone(), self.current.clone());
+        let log_line = self.apply_progress(stage, message, fraction)?;
+        let changed = before.0 != self.bar || before.1 != self.status || before.2 != self.current;
+        Some((log_line, changed))
+    }
+
     /// The outcome of the operation. `result` is the note under the log on
     /// success. Returns a line for the window's log, if there is one.
     pub(crate) fn apply_done(
@@ -1784,19 +1801,24 @@ impl qobject::DesktopsActions {
         if self.as_mut().rust_mut().op.note_marker(&stage) {
             return;
         }
-        let mut op = self.rust().op.clone();
-        let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
+        // The state is updated in place always (the tracker counts lines that
+        // change nothing visible, such as "Packages (86)"); most pacman lines do
+        // not touch the bar and the labels, and the `operation` notification
+        // recomputes all bindings of the window, so it is sent only when what is
+        // visible has really changed.
+        let Some((log_line, changed)) = self
+            .as_mut()
+            .rust_mut()
+            .op
+            .progress_in_place(&stage, &message, fraction)
+        else {
             return;
         };
         if let Some((line, step)) = log_line {
             self.as_mut().operation_log_line(QString::from(&line), step);
         }
-        // Most pacman lines do not touch the bar and the labels; the `operation`
-        // notification recomputes all bindings of the window, so it is sent only
-        // when what is visible has really changed.
-        let old = &self.rust().op;
-        if op.bar != old.bar || op.status != old.status || op.current != old.current {
-            self.set_op(op);
+        if changed {
+            self.as_mut().operation_changed();
         }
     }
 
@@ -2979,6 +3001,48 @@ fn repo_is_newer(installed: &str, available: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The progress window keeps the tracker's memory across lines that change
+    /// nothing visible: "Package (86)" alone sets the total, so the package
+    /// counter says "of 86", and the next transaction counts from zero again
+    /// (review of 0.1.3: the total was lost and the count went on from 87).
+    #[test]
+    fn progress_keeps_the_package_total_of_an_invisible_line() {
+        let lines: &[(&str, &str)] = &[
+            (dp::STAGE_RAW, "Package (86)   New Version   Net Change"),
+            (dp::STAGE_PKG_INSTALL, "📦 Installing: granite7"),
+            (dp::STAGE_PKG_INSTALL, "📦 Installing: gala"),
+            (dp::STAGE_RAW, "Package (3)   New Version   Net Change"),
+            (dp::STAGE_PKG_INSTALL, "📦 Installing: wingpanel"),
+        ];
+        let mut op = OpView::running("t");
+        let mut reference = dp::ProgressTracker::new();
+        for (stage, message) in lines {
+            let expected = reference.on_progress(stage, message, None);
+            op.progress_in_place(stage, message, None)
+                .expect("the window is running");
+            if let Some(current) = expected.current {
+                assert_eq!(op.current, current, "after {message:?}");
+            }
+        }
+        assert!(op.current.contains('3'), "{:?}", op.current);
+        assert!(!op.current.contains("87"), "{:?}", op.current);
+        // The summary line alone shows nothing new: no notification for it.
+        let mut fresh = OpView::running("t");
+        let (_, changed) = fresh
+            .progress_in_place(
+                dp::STAGE_RAW,
+                "Package (86)   New Version   Net Change",
+                None,
+            )
+            .unwrap();
+        assert!(!changed);
+        let (_, changed) = fresh
+            .progress_in_place(dp::STAGE_PKG_INSTALL, "📦 Installing: granite7", None)
+            .unwrap();
+        assert!(changed);
+        assert!(fresh.current.contains("86"), "{:?}", fresh.current);
+    }
 
     // Panel answer samples are taken from the same place the product takes
     // them.

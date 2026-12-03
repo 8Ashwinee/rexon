@@ -3373,17 +3373,21 @@ impl qobject::SettingsActions {
         if self.as_mut().rust_mut().op.note_marker(&stage) {
             return;
         }
-        let mut op = self.rust().op.clone();
-        let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
+        // As in "Desktops": the state (and the tracker in it) is kept always, a
+        // notification only on a visible change.
+        let Some((log_line, changed)) = self
+            .as_mut()
+            .rust_mut()
+            .op
+            .progress_in_place(&stage, &message, fraction)
+        else {
             return;
         };
         if let Some((line, step)) = log_line {
             self.as_mut().operation_log_line(QString::from(&line), step);
         }
-        // As in "Desktops": a notification only on a visible change.
-        let old = &self.rust().op;
-        if op.bar != old.bar || op.status != old.status || op.current != old.current {
-            self.set_op(op);
+        if changed {
+            self.as_mut().operation_changed();
         }
     }
 
