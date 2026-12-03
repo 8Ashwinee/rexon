@@ -189,6 +189,8 @@ pub mod translator;
 /// Live machine translation: the engine, model lookup and the "text → translation" pairing.
 pub mod translator_engine;
 pub mod translator_glossary;
+/// Translation models downloaded on request: embedded manifest, verified atomic download.
+pub mod translator_models;
 /// The Rexon icon in the system tray and autostart on login.
 pub mod tray;
 pub mod ui_base;

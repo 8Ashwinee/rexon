@@ -24332,6 +24332,34 @@ msgid ""
 "aren't installed."
 msgstr ""
 
+#: rust/rexon-core/src/translator_models.rs
+msgid "There is no translation model for this language"
+msgstr ""
+
+#. TRANSLATORS: %1 is an HTTP status code (404, 503…).
+#: rust/rexon-core/src/translator_models.rs
+msgid ""
+"The Mozilla server returned error %1 — the translation model is not "
+"available right now"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Couldn't reach the Mozilla server — check your internet connection"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "The download was cancelled"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "The downloaded translation model is damaged — try again later"
+msgstr ""
+
+#. TRANSLATORS: %1 is the system's error text.
+#: rust/rexon-core/src/translator_models.rs
+msgid "Couldn't save the translation model: %1"
+msgstr ""
+
 #. TRANSLATORS: submenu of the tray icon listing the tabs of the main window.
 #: rust/rexon-core/src/tray.rs
 msgid "Sections"

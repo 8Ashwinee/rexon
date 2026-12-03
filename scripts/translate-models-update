@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Regenerate data/translate-models.json — the embedded manifest of translation
+# models Rexon downloads on request (rexon-core::translator_models) — from
+# Mozilla's model registry. Run before a release, review the diff, commit.
+#
+#   scripts/translate-models-update            # keep the current language set
+#   scripts/translate-models-update pt es nl   # exactly these X→en pairs
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$ROOT/scripts/build-queue" run -q -p rexon-core --example translate_models_manifest -- \
+  "$ROOT/data/translate-models.json" "$@"

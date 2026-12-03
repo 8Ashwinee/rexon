@@ -2915,10 +2915,264 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
         ],
         "ğış",
     ),
+    (
+        "cs",
+        &[
+            "je", "se", "na", "pro", "ale", "jak", "není", "soubor", "složka",
+        ],
+        "ěřů",
+    ),
+];
+
+/// Words people write in short store comments — thanks, praise, «doesn't
+/// work», «how to install». A function-word list alone rarely gets a
+/// two-word comment past the threshold: «Muito obrigado», «Grazie mille»,
+/// «Vielen Dank!» have no articles at all. These words weigh double.
+///
+/// Words several languages share (`tema`, `funciona`, `excelente`) are listed
+/// for each of them, as in [`LATIN_LANGUAGES`].
+const LATIN_COMMENT_WORDS: &[(&str, &[&str])] = &[
+    (
+        "en",
+        &[
+            "thanks",
+            "thank",
+            "thx",
+            "great",
+            "nice",
+            "awesome",
+            "love",
+            "beautiful",
+            "cool",
+            "pretty",
+            "good",
+            "job",
+            "works",
+            "working",
+            "work",
+            "doesn",
+            "don",
+            "didn",
+            "can",
+            "how",
+            "where",
+            "what",
+            "perfect",
+            "amazing",
+            "man",
+            "dude",
+            "wow",
+            "very",
+            "theme",
+            "install",
+            "please",
+            "help",
+            "gorgeous",
+            "fantastic",
+            "get",
+            "i",
+            "me",
+            "it's",
+        ],
+    ),
+    (
+        "pt",
+        &[
+            "obrigado",
+            "obrigada",
+            "valeu",
+            "muito",
+            "lindo",
+            "linda",
+            "ficou",
+            "parabéns",
+            "trabalho",
+            "funciona",
+            "demais",
+            "adorei",
+            "baixo",
+            "baixar",
+            "relógio",
+            "ótimo",
+            "ótima",
+            "aparece",
+            "onde",
+            "instalar",
+            "pelo",
+            "pela",
+            "excelente",
+            "amigo",
+            "fonte",
+        ],
+    ),
+    (
+        "es",
+        &[
+            "gracias",
+            "muchas",
+            "muchos",
+            "mucho",
+            "muy",
+            "bonito",
+            "bonita",
+            "encanta",
+            "excelente",
+            "trabajo",
+            "amigo",
+            "funciona",
+            "instalo",
+            "instalar",
+            "cómo",
+            "dónde",
+            "descargo",
+            "descargar",
+            "gusta",
+            "qué",
+            "buen",
+            "bueno",
+            "buena",
+            "reloj",
+            "compartir",
+            "sistema",
+            "mi",
+            "me",
+            "lo",
+            "aparece",
+            "fuente",
+        ],
+    ),
+    (
+        "fr",
+        &[
+            "merci",
+            "beaucoup",
+            "magnifique",
+            "superbe",
+            "génial",
+            "joli",
+            "jolie",
+            "thème",
+            "travail",
+            "bonjour",
+            "marche",
+            "chez",
+            "moi",
+            "adore",
+            "partage",
+            "manque",
+            "où",
+            "trouver",
+            "installer",
+            "icônes",
+        ],
+    ),
+    (
+        "de",
+        &[
+            "danke",
+            "vielen",
+            "dank",
+            "sehr",
+            "schön",
+            "schönes",
+            "schöne",
+            "tolle",
+            "toll",
+            "arbeit",
+            "funktioniert",
+            "leider",
+            "wie",
+            "installiere",
+            "gefällt",
+            "gut",
+            "wo",
+            "finde",
+            "schrift",
+            "geht",
+            "mir",
+            "bei",
+        ],
+    ),
+    (
+        "it",
+        &[
+            "grazie",
+            "mille",
+            "bellissimo",
+            "bellissima",
+            "ottimo",
+            "ottima",
+            "lavoro",
+            "funziona",
+            "complimenti",
+            "molto",
+            "bello",
+            "bella",
+            "bel",
+            "vedo",
+            "orologio",
+        ],
+    ),
+    (
+        "nl",
+        &[
+            "bedankt", "mooi", "mooie", "heel", "werkt", "thema", "dank", "bij", "mij", "werk",
+            "prima",
+        ],
+    ),
+    (
+        "pl",
+        &[
+            "dzięki",
+            "dziękuję",
+            "świetny",
+            "świetna",
+            "motyw",
+            "działa",
+            "bardzo",
+            "ładne",
+            "ikony",
+            "moim",
+            "systemie",
+            "robota",
+            "gdzie",
+            "znajdę",
+            "czcionkę",
+        ],
+    ),
+    (
+        "tr",
+        &[
+            "teşekkürler",
+            "teşekkür",
+            "çok",
+            "güzel",
+            "harika",
+            "iş",
+            "çalışmıyor",
+            "olmuş",
+            "iyi",
+        ],
+    ),
+    (
+        "cs",
+        &[
+            "díky",
+            "děkuji",
+            "moc",
+            "pěkné",
+            "pěkný",
+            "krásné",
+            "nefunguje",
+            "skvělá",
+            "skvělé",
+            "práce",
+        ],
+    ),
 ];
 
 /// The language of a Latin-script text: `en` unless another language's
-/// function words clearly win, or `None` without any words to judge by.
+/// words clearly win, or `None` without any words to judge by.
 ///
 /// ⭐ WHY (OCS 2132097 «Karen», 28.11). The core's script heuristic calls
 /// any Latin text English, and with no `pt→ru` model the decision fell back
@@ -2926,6 +3180,11 @@ const LATIN_LANGUAGES: &[(&str, &[&str], &str)] = &[
 /// back as «Копия пасты Karen para ~/…» — half Russian, half Portuguese.
 /// Now the source language is judged by the text; a language without a
 /// model is not translated at all.
+///
+/// The mistakes are not equal. Another language taken for English goes to
+/// the English model and comes back as a mix; English taken for another
+/// language with no model just stays English. So the threshold leans
+/// towards «another language».
 pub fn latin_language(text: &str) -> Option<&'static str> {
     let lower = text.to_lowercase();
     let words: Vec<&str> = lower
@@ -2935,24 +3194,115 @@ pub fn latin_language(text: &str) -> Option<&'static str> {
     if words.is_empty() {
         return None;
     }
-    let score = |list: &[&str], letters: &str| -> usize {
-        words.iter().filter(|w| list.contains(w)).count()
+    let comment_words = |code: &str| -> &[&str] {
+        LATIN_COMMENT_WORDS
+            .iter()
+            .find(|(c, _)| *c == code)
+            .map_or(&[], |(_, list)| *list)
+    };
+    let score = |code: &str, list: &[&str], letters: &str| -> usize {
+        let comment = comment_words(code);
+        words
+            .iter()
+            .map(|w| usize::from(list.contains(w)) + 2 * usize::from(comment.contains(w)))
+            .sum::<usize>()
             + 2 * lower.chars().filter(|c| letters.contains(*c)).count()
     };
-    let en = score(LATIN_LANGUAGES[0].1, LATIN_LANGUAGES[0].2);
+    let (en_code, en_list, en_letters) = LATIN_LANGUAGES[0];
+    let en = score(en_code, en_list, en_letters);
     let best = LATIN_LANGUAGES[1..]
         .iter()
-        .map(|(code, list, letters)| (*code, score(list, letters)))
+        .map(|(code, list, letters)| (*code, score(code, list, letters)))
         .max_by_key(|(_, s)| *s)?;
-    // Another language wins only clearly: at least three signs and half again
-    // as many as English has. A short comment without a single English
-    // function word needs two: «Merci pour ce beau conky» went to the
-    // English model as «Мерси налых се beau conky» (OCS 1115388 comments,
-    // 29.11.2026).
-    if (best.1 >= 3 && best.1 * 2 > en * 3) || (en == 0 && best.1 >= 2) {
+    // A long text: at least three signs and half again as many as English
+    // has, so a stray «de» or «a» in an English description does not flip it.
+    // A short comment (up to six words) has room for only one or two signs:
+    // two and more than English are enough. «Merci beaucoup ce beau conky»
+    // went to the English model as «Мерси налых се beau conky» (OCS 1115388
+    // comments, 29.11.2026).
+    // A text without a single English sign needs two signs whatever its
+    // length: «el cursor antiguo de roblox para linux».
+    let short = words.len() <= 6;
+    if (best.1 >= 3 && best.1 * 2 > en * 3)
+        || (short && best.1 >= 2 && best.1 > en)
+        || (en == 0 && best.1 >= 2)
+    {
         Some(best.0)
     } else {
         Some("en")
     }
+}
+
+/// Frequent Ukrainian words written without і ї є ґ — none of them is a
+/// Russian word.
+const UKRAINIAN_WORDS: &[&str] = &[
+    "дякую",
+    "дуже",
+    "гарна",
+    "гарний",
+    "гарне",
+    "чудова",
+    "чудово",
+    "чудовий",
+    "працює",
+    "також",
+    "що",
+    "бачу",
+    "годинника",
+    "вже",
+    "якщо",
+];
+
+/// The language of a text by its script alone, for the scripts the core's
+/// heuristic does not tell apart: Japanese kana, Korean hangul, Chinese
+/// characters, and Ukrainian among Cyrillic texts. `None` — the script
+/// says nothing more than [`crate::translator::detect_lang_heuristic`].
+///
+/// Without this, «ありがとうございます» had no language at all and
+/// «Дуже гарна тема, дякую» was taken for Russian and shown untranslated as
+/// if the reader could read it.
+pub fn script_language(text: &str) -> Option<&'static str> {
+    let count = |f: &dyn Fn(char) -> bool| text.chars().filter(|&c| f(c)).count();
+    let kana = count(&|c| ('\u{3040}'..='\u{30ff}').contains(&c));
+    let hangul = count(&|c| {
+        ('\u{ac00}'..='\u{d7af}').contains(&c)
+            || ('\u{1100}'..='\u{11ff}').contains(&c)
+            || ('\u{3130}'..='\u{318f}').contains(&c)
+    });
+    let han = count(&|c| ('\u{4e00}'..='\u{9fff}').contains(&c));
+    let latin = count(&|c| c.is_ascii_alphabetic());
+    let cjk = kana + hangul + han;
+    if cjk > 0 && cjk >= latin {
+        return Some(if kana > 0 {
+            "ja"
+        } else if hangul > 0 {
+            "ko"
+        } else {
+            "zh"
+        });
+    }
+    // Ukrainian has і ї є ґ, Russian has ы э ъ ё; a text with the first and
+    // none of the second is Ukrainian. A short comment may have neither
+    // («Дуже гарна тема, дякую»), so frequent Ukrainian words count too.
+    // Only for a text that is mostly Cyrillic: an English description with
+    // a Ukrainian paragraph below is still English for the reader.
+    let cyrillic = count(&|c| ('\u{0400}'..='\u{04ff}').contains(&c));
+    if cyrillic == 0 || cyrillic < latin {
+        return None;
+    }
+    let lower = text.to_lowercase();
+    let ru = lower.chars().filter(|c| "ыэъё".contains(*c)).count();
+    if ru > 0 {
+        return None;
+    }
+    let uk_letters = lower.chars().filter(|c| "іїєґ".contains(*c)).count();
+    let uk_words = lower
+        .split(|c: char| !c.is_alphabetic() && c != '\'')
+        .filter(|w| UKRAINIAN_WORDS.contains(w))
+        .count();
+    if uk_letters > 0 || uk_words > 0 {
+        return Some("uk");
+    }
+    None
 }
 // i18n-exempt-end
