@@ -8,7 +8,7 @@
 #
 # The daemon is a separate process and the OWE renderers are started by it,
 # so the GPL-2.0-only plugin is only aggregated with Rexon (GPL-2 §2); its
-# complete source of the same tag ships in /usr/share/rexon/sources (§3(a)).
+# complete source of the same commit ships in /usr/share/rexon/sources (§3(a)).
 
 . "${startdir:-.}/PKGBUILD"
 # makepkg -p writes the pkgver() result into this file, not into ./PKGBUILD.
@@ -23,21 +23,41 @@ _ww_appimage="waywallen-${_ww_ver}-${CARCH}.AppImage"
 # (data/kpackage/org.waywallen.kde/vendor.toml), installed per user by Rexon.
 _wwd_ver=0.4.8
 _wwd_zip="waywallen-kde-${_wwd_ver}-${CARCH}.zip"
-# OWE stays at 0.3.4 until the CEF 158 first-frame fix (waywallen/open-wallpaper-engine#203)
-# is released: 0.4.x shows no web wallpapers under Wayland (open-wallpaper-engine#200).
-_owe_ver=0.3.4
-_owe_commit=5dd7b4cfb38fe21c64e9c036bbd89ae5b866b49e   # tag v0.3.4
+# OWE main after v0.4.1: the CEF ozone/X11 first-frame fix and AMD DCC off for
+# the GPU process (open-wallpaper-engine#203) and web frame pacing (#204) are
+# not released yet. The plugin zip is built from this commit exactly as upstream
+# CI does (scripts/build_waywallen_plugin.sh, waywallen bridge v0.6.3) with two
+# changes: the workspace version in lito.toml is "$_owe_ver" (see _owe_set_version),
+# and owe-web-x11-session.patch: on an X11 session (no WAYLAND_DISPLAY) the
+# waywallen web renderer takes the helper's ozone platform detection
+# (BrowserHost::SessionOzonePlatform) and reads frames back on the CPU on X11;
+# without it web wallpapers fail with "Failed to connect to Wayland display" on
+# MATE/XFCE. The same commit is proposed upstream.
+# makepkg takes the zip from SRCDEST or next to this file when it is there;
+# otherwise it downloads it from the Rexon release page.
+_owe_base=0.4.1
+_owe_commit=fb25f983551a14ac3d1eb33c7e28bdea60de5a7e
+# Our build of that commit: the suffix changes with every change of ours.
+_owe_local=rexon2
+_owe_ver="${_owe_base}+git${_owe_commit:0:8}.${_owe_local}"
+# File names avoid "+" (release pages rename it).
+_owe_file_ver="${_owe_base}.git${_owe_commit:0:8}.${_owe_local}"
 _owe_id=org.waywallen.open-wallpaper-engine
-_owe_zip="${_owe_id}-${_owe_ver}-linux-${CARCH}.zip"
-# What lito compiles into the plugin, from the tag's lito.lock.
+_owe_zip="open-wallpaper-engine-${_owe_file_ver}-linux-${CARCH}.zip"
+# Rexon release that carries this zip and its source bundle (GPL-2 §3(a)).
+_owe_release=v0.1.3
+_owe_zip_url="https://github.com/wehrwolfmann/rexon/releases/download/${_owe_release}/${_owe_zip}"
+# What lito compiles into the plugin, from the commit's lito.lock.
 # git: name|url|commit|directory in lito's source bundle
 _owe_git=(
-  'glslang|https://github.com/KhronosGroup/glslang.git|275822a6261ee689aadb1da5f09a0ec2f058685c|c395e2aaa9cb8d8fb93b07b4c4d577edfa6e698ecff8b9495da8e176be545138'
-  'wavsen|https://github.com/hypengw/wavsen.git|fe27f752e29a94565b6a33083d90df9a020ee76f|c04565f5a2032d9c0edaedbaf9e609a875514f0d9646695709b1522f3a080e79'
-  'quickjs|https://github.com/quickjs-ng/quickjs.git|3c051980ab7e783dfbfb1c70c014ce5e05ecf24c|331b9bd81fcec183b71723ba4f8b3c47ed128fe90f9e2095beff407999fe4283'
-  'vectext|https://github.com/vecren/vectext.git|36fc965d8cb418f9dc17d31683dc268dabb52cb2|21970ad8a7f3b1c43ee2acdaf92336ce20163dc1ec66cfbb3bdaa7a05b1dff35'
-  'vrento|https://github.com/vecren/vrento.git|02101d93c5fd76d8d4892910ba16765892d197c0|dd545781aaa95b1ccd52e4193abedb3430e5ba9553c3ec5b6724e959cc7ffa15'
   'eigen|https://chromium.googlesource.com/external/gitlab.com/libeigen/eigen.git|bc3b39870ecb690a623a3f49149a358b95c5781d|b8200cc545ec10dd9086947f174b97b20d038960af0922e188a78f5b750992ef'
+  'glslang|https://github.com/KhronosGroup/glslang.git|275822a6261ee689aadb1da5f09a0ec2f058685c|c395e2aaa9cb8d8fb93b07b4c4d577edfa6e698ecff8b9495da8e176be545138'
+  'freetype|https://github.com/freetype/freetype.git|37515cf56ba3349656049edbed89ffc6f6466f2d|1657870c7c8d9e9e3f73b88573376f19d7c08c26f958b33e5e840fd6b97a8363'
+  'wavsen|https://github.com/hypengw/wavsen.git|a93fbd8f61a8dcaccbd817bcffc38db2ddf3d119|a103649d3a8653d05a35421e8148a794a77f5374f9cbc559062b0389acf34730'
+  'quickjs|https://github.com/quickjs-ng/quickjs.git|3c051980ab7e783dfbfb1c70c014ce5e05ecf24c|331b9bd81fcec183b71723ba4f8b3c47ed128fe90f9e2095beff407999fe4283'
+  'vectext|https://github.com/vecren/vectext.git|4b371daf184a8067327d95ceee5a46efdd1f3f72|62252e064199e3d0c455cf30240ebe16bb2f14771cfa83b4966f02b9971e7b10'
+  'vrento|https://github.com/vecren/vrento.git|ff4a7890d42c6fe15561e951194273f6ec7d71f9|3b5fbd275f587f41646526cb5526beeb876e28b1a1dc29607be5119b909ce845'
+  'vui|https://github.com/vecren/vui.git|8dc96c204bf0554476063974fa66b6cba6abd19c|6cac1f44bdea0544b3e57a79fec656f0ed8108ddb342b6b7352455e08613fa58'
 )
 # lito registry: name|version|archive sha256 (= checksum in lito.lock)
 _owe_reg=(
@@ -46,29 +66,29 @@ _owe_reg=(
   'ligraph|0.1.1|dca11b780cc1952352ed904ab98f4a87f028ecde645b820044b96513f8b0f10e'
   'lito-spirv|0.1.0|feeeeb78f97962e7414f1f9170c8bcabd9396d3c77a416b3962d5a4225b3699d'
   'liunicode|0.1.1|6b99808201e17df098c037acdc01906052310a89c329e65a982bb57e2d6896f2'
-  'rstd-alloc|0.1.14|faa993c306623aebf193b35d95a13eaa8e103f27468e1781bfb6fbe77ed4d859'
-  'rstd-argparse|0.1.14|30fcb186882a3110237460878d549ea12ccebfe4b891a6799a2e4e526e2d5069'
-  'rstd-basic|0.1.14|7d87f101b79dee64ff091d93eff9917d1ac2711aabd9d690ca89944aaa02d917'
-  'rstd-bench|0.1.14|2b8989b0e206f1965b088b217c705a7237c2ab6987cf1449d14d642525917d06'
-  'rstd-core|0.1.14|fc8c3fb298d4eaf1819d3cd646c178a49a6859343ed879e75bc1b58540f1b8f8'
-  'rstd-cppstd|0.1.14|5c73b2629459d44493478f4994352edba91e1200daddcf079cfb537f01a16aa4'
-  'rstd-dlopn|0.1.14|dad3e0240944d9d10484c20804b8d9fc9e0e9042d34bdc5e6cbbbe8d6f0d77e0'
-  'rstd-json|0.1.14|1b55959397720b4770796beae5894fa5d0cea571d76eea884708cf2d97050ecc'
-  'rstd-log|0.1.14|6565f5aa4332b73ae5f57b3a1262fa077faa1318a175fd0bf329a092a31069ae'
-  'rstd-nostd|0.1.14|4a21ffaa80a5d74e40d776ae48be1ae0fe1062b2b025ec7884199bdf652e8105'
-  'rstd-parse|0.1.14|bfa88bc16a181e014bc0e65323aa94436bb8450a1f0e9c1f8ba36f639650e96b'
-  'rstd-runtime|0.1.14|4f7b50c34af632192a05e9ad708885930ca37df97ad67c3f64f618974138e282'
-  'rstd-serde|0.1.14|a086e99c1eb958e46c2f275ec76fb6f9642a4455f3ee7e3c2e1fdf10762f14b2'
-  'rstd-std|0.1.14|86190265f1f4d95589954c8e151a0e6efebb20f010da6d8bc7a01eb8fb7fbc68'
-  'rstd-test|0.1.14|310407e6517a01ba64600f0b8a5f8e880db522dc99a7285a4f1590273b64380e'
+  'rstd-alloc|0.1.16|44ea1b24cad3aa6dc1f9c5b20591d40b459fdae11102e7586982ec477c7e4149'
+  'rstd-argparse|0.1.16|f41e826b079ba7d47660f6a9bba25aa9cfcb959e04e8ef6bfd74a142abadbb11'
+  'rstd-basic|0.1.16|2a46514549767bab052b56fbe230628c5678cef752f128e0764c56e5b125f4d6'
+  'rstd-bench|0.1.16|4b449334ebcefff9c851c0fd6c1cc61dcb614af5d5ce2bdee0b7651266942551'
+  'rstd-core|0.1.16|e1995ba881900ffef1b92b21122c2ece563943d3eb15fec1c613e7147f1d6036'
+  'rstd-cppstd|0.1.16|914fd17b3f74a681be81e170cc4ce5539c7bcea420b628cddbf0f8cca586622a'
+  'rstd-dlopn|0.1.16|8a5d9faef79d1ae8febfcfc822ee3002651df895ae42cd510f85871b0695131f'
+  'rstd-json|0.1.16|6ac0e9d0ec70c969a0306e796df541571f2ca7bf09a472177997c25df8009fd6'
+  'rstd-log|0.1.16|14d1c9163a34040892412993550b5e36012e464515b26471fafcde9d34d9a705'
+  'rstd-nostd|0.1.16|6d151fd9defa6d78ce55b4ae93ca98c144964c9cedc31bfff33fdce1be4c6067'
+  'rstd-parse|0.1.16|f789651d4466ce8ac102aad6969eefab7e12310caa678aadb53ef4f9033dba79'
+  'rstd-runtime|0.1.16|61bededc3eb6dc7292475f8381533c903897a87f3f56414c2b8f3627ba6da941'
+  'rstd-serde|0.1.16|b90b937664745eecd01158803cabb7302f89a6a9f9d510c1a6a318e9c5651c3d'
+  'rstd-std|0.1.16|4203a240c7f78d9f2a5a8ce9bb6a31b8dd3d65ccb34a7ed0149a7b9e831187f5'
+  'rstd-test|0.1.16|e4ad1fb6e8de10c8ac0f3d4e401b154a8abd966b594a12e2c427e579cad09f02'
   'spirvto|0.1.0|331b447bb6ba8e08d5bdb58958dce5dd894f09d1b99d54276dc5403d44aac324'
-  'vvk|0.1.2|5342ef810782acabfd73f14469294faefa594fc0696fdacddd8de7978a2ef177'
+  'vvk|0.1.3|0cf54b98e7a9ded5ec6c1df22a759d24fa5df21b7bf0be8f91ea8023d06174b8'
 )
 # Only the libcef_dll_wrapper sources of this archive are compiled into the
 # plugin; libcef.so itself ships inside the plugin zip.
-_cef_archive='cef_binary_149.0.4+g2f1bfd8+chromium-149.0.7827.156_linux64_minimal.tar.bz2'
+_cef_archive='cef_binary_158.0.3+g8c29be2+chromium-158.0.8127.18_linux64_minimal.tar.bz2'
 _cef_url="https://cef-builds.spotifycdn.com/${_cef_archive//+/%2B}"
-_cef_sha=6d43607675e47ed6bfa40d1cfce136d04e7720529f8f1c4435d4ba1dcd1839b2
+_cef_sha=2c5dfc7c1073f61f2511ab0183e835e0810d6ace7e17811ae9d375faa838fd25
 
 # The plasmoid states MIT (LICENSE) and GPL-2.0-or-later (metadata.json);
 # both texts ship until upstream clarifies (waywallen/waywallen-display#70).
@@ -88,16 +108,18 @@ optdepends+=('plasma-workspace: the bundled Plasma wallpaper plugin (org.kde.tas
 options=('!lto' '!strip' '!debug')
 source+=("${_ww_appimage}::https://github.com/waywallen/waywallen/releases/download/v${_ww_ver}/${_ww_appimage}"
          "waywallen-${_ww_ver}-LICENSE::https://raw.githubusercontent.com/waywallen/waywallen/v${_ww_ver}/LICENSE"
-         "${_owe_zip}::https://github.com/waywallen/open-wallpaper-engine/releases/download/v${_owe_ver}/${_owe_zip}"
+         "${_owe_zip}::${_owe_zip_url}"
          "open-wallpaper-engine::git+https://github.com/waywallen/open-wallpaper-engine.git#commit=${_owe_commit}"
          "${_cef_archive}::${_cef_url}"
-         "${_wwd_zip}::https://github.com/waywallen/waywallen-display/releases/download/v${_wwd_ver}/${_wwd_zip}")
+         "${_wwd_zip}::https://github.com/waywallen/waywallen-display/releases/download/v${_wwd_ver}/${_wwd_zip}"
+         "owe-web-x11-session.patch")
 sha256sums+=('148cffac6a744e7b28e7d421ac9a069283a270ca5f5652365855149b00c2a238'
              '2d1edaf74e77c63e166ed948c2fee17a50dd15f73d8e9db249117e5fde8bef24'
-             '94db107147c62ca29a1b44ca99a32d809ed9f0f889f381ca268f66e9cd087ae2'
+             'c260f2511651af35aefdb7d64073711438623db330ac4ccfc61dd9856131ff4f'
              'SKIP'
              "$_cef_sha"
-             'ed0438b4789d3987fca7cc844387b3b69916f07e06ecf794d933a377f2aa659f')
+             'ed0438b4789d3987fca7cc844387b3b69916f07e06ecf794d933a377f2aa659f'
+             'c69ebf658d5f8adb2380af2ea73a725f65d96a5e28153e4c768c453932200471')
 noextract+=("${_owe_zip}" "${_cef_archive}" "${_wwd_zip}")
 for _x in "${_owe_git[@]}"; do
   IFS='|' read -r _n _u _c _ <<<"$_x"
@@ -133,7 +155,7 @@ prepare() {
   bsdtar --no-same-owner -xf "$srcdir/$_owe_zip" -C "$srcdir/owe-plugin"
   grep -qx "id = \"$_owe_id\"" "$srcdir/owe-plugin/plugin.toml" \
     && grep -qx "version = \"$_owe_ver\"" "$srcdir/owe-plugin/plugin.toml" \
-    && grep -q "^version = \"$_owe_ver\"" "$srcdir/open-wallpaper-engine/lito.toml" || {
+    && grep -q "^version = \"$_owe_base\"" "$srcdir/open-wallpaper-engine/lito.toml" || {
     echo "$_owe_zip or the OWE source is not $_owe_id $_owe_ver" >&2
     return 1
   }
@@ -152,8 +174,8 @@ package() {
   cp -a --no-preserve=ownership "$srcdir/owe-plugin" "$eng/plugins/$_owe_id"
   chmod -R u+rwX,go+rX,go-w "$eng/plugins/$_owe_id"
   _owe_fix_runpath "$eng/plugins/$_owe_id"
-  install -Dm644 "$srcdir/owe-src/open-wallpaper-engine-${_owe_ver}-src.tar.xz" \
-    "$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_ver}-src.tar.xz"
+  install -Dm644 "$srcdir/owe-src/open-wallpaper-engine-${_owe_file_ver}-src.tar.xz" \
+    "$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_file_ver}-src.tar.xz"
   local kpkg="$pkgdir/usr/lib/rexon/rexon/kpackage"
   install -d "$kpkg"
   bsdtar --no-same-owner -xf "$srcdir/$_wwd_zip" -C "$kpkg"
@@ -164,7 +186,7 @@ package() {
   install -Dm644 "$srcdir/rexon/packaging/licenses/GPL-2.0.txt" "$lic/LICENSE.waywallen-kde-GPL-2.0"
   install -Dm644 "$srcdir/open-wallpaper-engine/LICENSE" "$lic/LICENSE.open-wallpaper-engine-GPL-2.0"
   install -Dm644 "$srcdir/waywallen-${_ww_ver}-LICENSE" "$lic/LICENSE.waywallen-MIT"
-  install -Dm644 "$srcdir/owe-src/open-wallpaper-engine-${_owe_ver}/third_party-cef/"*/LICENSE.txt \
+  install -Dm644 "$srcdir/owe-src/open-wallpaper-engine-${_owe_file_ver}/third_party-cef/"*/LICENSE.txt \
     "$lic/LICENSE.CEF-BSD-3-Clause"
   _strip_own_binaries
 }
@@ -172,12 +194,15 @@ package() {
 # Complete source of the OWE plugin: the tag, everything lito builds into it
 # (lito's source-bundle layout) and the CEF wrapper sources. Reproducible.
 _owe_source_bundle() {
-  local top="open-wallpaper-engine-${_owe_ver}"
+  local top="open-wallpaper-engine-${_owe_file_ver}"
   local root="$srcdir/owe-src/$top" e n u c d v
   local bundle="$root/.lito/source-bundle/v1"
   rm -rf "$srcdir/owe-src"
   install -d "$bundle/git" "$bundle/registry/source" "$root/third_party-cef"
   git -C "$srcdir/open-wallpaper-engine" archive --format=tar "$_owe_commit" | tar -x -C "$root"
+  _owe_set_version "$root/lito.toml"
+  patch -d "$root" -p1 -N --no-backup-if-mismatch -i "$srcdir/owe-web-x11-session.patch"
+  install -Dm644 "$srcdir/owe-web-x11-session.patch" "$root/rexon-patches/owe-web-x11-session.patch"
   for e in "${_owe_git[@]}"; do
     IFS='|' read -r n u c d <<<"$e"
     install -d "$bundle/git/$d"
@@ -193,8 +218,12 @@ _owe_source_bundle() {
   {
     echo "Open Wallpaper Engine ${_owe_ver}: complete source of the ${_owe_id} plugin"
     echo "shipped in /usr/lib/rexon/engine/plugins/. License: GPL-2.0-only (LICENSE)."
-    echo "Source: https://github.com/waywallen/open-wallpaper-engine commit ${_owe_commit}."
-    echo "Build dependencies (the tag's lito.lock) in .lito/source-bundle/v1/:"
+    echo "Source: https://github.com/waywallen/open-wallpaper-engine commit ${_owe_commit}"
+    echo "  (main after v${_owe_base}), with the [workspace.package] version in lito.toml"
+    echo "  set to ${_owe_ver} and rexon-patches/owe-web-x11-session.patch applied (web"
+    echo "  wallpapers on X11 sessions); the plugin was built with scripts/build_waywallen_plugin.sh"
+    echo "  (waywallen bridge: https://github.com/waywallen/waywallen tag v${_ww_ver})."
+    echo "Build dependencies (the commit's lito.lock) in .lito/source-bundle/v1/:"
     for e in "${_owe_git[@]}"; do
       IFS='|' read -r n u c d <<<"$e"
       echo "  git/$d  $u @ $c"
@@ -209,6 +238,12 @@ _owe_source_bundle() {
   } > "$root/SOURCES.txt"
   tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' \
     -C "$srcdir/owe-src" -cf - "$top" | xz -T0 -9 > "$srcdir/owe-src/$top-src.tar.xz"
+}
+
+# The plugin version (the other change, the X11 patch, is a file of its own).
+_owe_set_version() {
+  sed -i "0,/^version = \"${_owe_base}\"\$/s//version = \"${_owe_ver}\"/" "$1"
+  grep -qx "version = \"${_owe_ver}\"" "$1"
 }
 
 # The renderers carry upstream CI's RUNPATH (/home/runner/...), which any

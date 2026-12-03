@@ -156,9 +156,7 @@ fn observe(scrub: bool) -> Start {
     // image's libraries in our children's path break them just the same.
     let appdir = std::env::var(APPDIR_ENV).ok().and_then(|d| clean_abs(&d));
     if let (true, Some(appdir)) = (scrub, appdir) {
-        let vars: Vec<(String, String)> = std::env::vars_os()
-            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
-            .collect();
+        let vars = crate::utils::env_vars_utf8();
         for (name, value) in env_scrub(&vars, &appdir) {
             match value {
                 Some(v) => std::env::set_var(&name, v),

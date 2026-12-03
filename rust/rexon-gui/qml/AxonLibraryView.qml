@@ -193,6 +193,7 @@ Item {
         // ── Grid ──────────────────────────────────────────────────────
         ScrollView {
             id: scroll
+            ScrollBar.vertical: RexonScrollBar { pal: view.pal }
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: view.v.screen === "grid"
@@ -626,6 +627,7 @@ Item {
         onOpened: detailClose.forceActiveFocus()
 
         ScrollView {
+            ScrollBar.vertical: RexonScrollBar { pal: view.pal }
             anchors.fill: parent
             clip: true
             contentWidth: availableWidth

@@ -234,6 +234,7 @@ offline = true                       # the window gets no network (bwrap --unsha
 [[stand.file]]                       # a file written into the stand profile first
 path = "~/.config/conky/W/conky.conf"   # ~/ or $XDG_{CONFIG,DATA,CACHE,STATE}_HOME/
 text = "conky.text = [[W]]"          # {home} {config} {data} {cache} {state} → real paths
+exec = false                         # true: mode 0755 — a stub of an outside program
 
 [[stand.store_item]]                 # a store card in the stand's catalog cache
 section = "conky"                    # Appearance section key
@@ -273,7 +274,9 @@ Steps (`do`): `open` (`section`, `sub`), `press`, `choose` (an option: radio
 button, list item, check box; the robot reports whether it shows as selected),
 `type` (`text`, then Enter), `key` (`Escape`, `Return`, `Tab`, `space`, arrows),
 `wait` (until the element appears; `gone = true` — until it disappears), `assert`
-(on screen now, `state = ["checked", "!selected", …]`), `order` (`first`, optional
+(on screen now, `state = ["checked", "!selected", …]`; `min_width`/`max_width`/
+`min_height`/`max_height` — limits of its rectangle in pixels, measured over
+AT-SPI: a combo box that must not run across a wide window), `order` (`first`, optional
 `names`), `shot`, `sleep` (`seconds`), `note` (`message` — a line into the report
 for what the robot cannot check). Every step may have `label`, `timeout`,
 `settle` (the pause after its action; `0` when the next step must catch a

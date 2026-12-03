@@ -588,7 +588,7 @@ ColumnLayout {
                 clip: true
                 model: section.shown
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: RexonScrollBar { pal: section.pal }
                 keyNavigationEnabled: true
                 onActiveFocusChanged: if (activeFocus) section.focused(familyList)
 
@@ -923,7 +923,7 @@ ColumnLayout {
                     clip: true
                     spacing: 8
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: RexonScrollBar { pal: section.pal }
                     model: section.current ? section.current.styles : []
 
                     delegate: ColumnLayout {
@@ -1075,7 +1075,7 @@ ColumnLayout {
                         cellWidth: charGrid.cell
                         cellHeight: charGrid.cell
                         boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: ScrollBar {}
+                        ScrollBar.vertical: RexonScrollBar { pal: section.pal }
                         model: section.blockChars
                         keyNavigationEnabled: true
                         onCurrentIndexChanged: if (charGrid.activeFocus && currentIndex >= 0)
@@ -1199,7 +1199,7 @@ ColumnLayout {
                 clip: true
                 spacing: 10
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: RexonScrollBar { pal: section.pal }
                 model: section.dups.groups || []
 
                 delegate: ColumnLayout {

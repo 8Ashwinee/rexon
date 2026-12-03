@@ -956,7 +956,7 @@ pub fn preflight_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
         .rev()
         .find(|(k, _)| k == "VULKAN_ADAPTER")
         .map(|(_, v)| v.clone());
-    let mut all_env: Vec<(String, String)> = std::env::vars().collect();
+    let mut all_env = crate::utils::env_vars_utf8();
     all_env.extend(env_d.iter().cloned());
     let adapter = std::env::var("VULKAN_ADAPTER").ok();
     let input = PreflightInput {

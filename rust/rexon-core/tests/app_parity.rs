@@ -1130,7 +1130,7 @@ fn bundled_engine_variant_ships_where_core_looks() {
         "_strip_own_binaries не обходит каталог движка — strip отрежет squashfs AppImage"
     );
     assert!(pkgbuild.contains(
-        "\"$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_ver}-src.tar.xz\""
+        "\"$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_file_ver}-src.tar.xz\""
     ));
     // The bundled AppImage is checked against the protocol tag at build time too.
     assert!(

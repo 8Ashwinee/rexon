@@ -1,0 +1,77 @@
+# The amber «Installed partially» badge of a Conky widget whose program is
+# missing (commit 15854f61); a complete widget keeps no badge.
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "conky-partial-install"
+description = """
+Appearance → Conky Widgets: RobotPartial calls a program that exists nowhere,
+RobotWhole only shows text. RobotPartial's tile says «Installed partially»
+and its details name the missing program; RobotWhole has no badge."""
+branch = "master (partial installs, 29.11.2026)"
+language = "en"
+allow = []
+settle = 1.5
+
+[stand]
+offline = true
+
+[[stand.file]]
+path = "~/.config/conky/RobotPartial/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[${execi 60 rexon-robot-missing-tool --now}]]
+"""
+
+[[stand.file]]
+path = "~/.config/conky/RobotWhole/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot whole widget]]
+"""
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the RobotPartial tile"
+name = "RobotPartial"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "RobotPartial: Installed partially"
+contains = "Installed partially"
+in = "RobotPartial"
+timeout = 20
+
+[[step]]
+do = "assert"
+label = "RobotWhole: no partial badge"
+contains = "partially"
+in = "RobotWhole"
+gone = true
+
+[[step]]
+do = "press"
+label = "open the details of RobotPartial"
+name = "RobotPartial"
+role = "list item"
+
+[[step]]
+do = "wait"
+label = "details name the missing program"
+contains = "rexon-robot-missing-tool"
+window = "main"
+timeout = 20
