@@ -783,6 +783,13 @@ Item {
         return true;
     }
 
+    /// «Complete installation» of a tile installed partially (`partial_install`).
+    function completeInstall(itemId) {
+        page.actionBegin(itemId, "apply");
+        if (root.actions && root.actions.completeInstallById)
+            root.actions.completeInstallById(itemId);
+    }
+
     function applyLocal(itemId) {
         if (root.askGlobal(itemId))
             return;
@@ -4098,6 +4105,34 @@ Item {
                             }
                         }
 
+                        // Installed partially (`partial_install`): what is missing, why
+                        // (the author of the theme or package, not Rexon), and «Complete
+                        // installation» once the part can be installed.
+                        ColumnLayout {
+                            objectName: "detailPartial"
+                            visible: page.detailPartial !== ""
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            spacing: 8
+
+                            RexonText {
+                                Layout.fillWidth: true
+                                text: page.detailPartial
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                                color: root.colStar
+                            }
+
+                            RexonButton {
+                                visible: page.detailPartialFix !== ""
+                                pal: root.pal
+                                text: page.detailPartialFix
+                                enabled: !page.actionBusy
+                                onClicked: root.completeInstall(page.detailItemId)
+                            }
+                        }
+
                         // Actions. The set depends on where the item comes from: a local theme
                         // has no store at all.
                         Flow {
@@ -5582,6 +5617,7 @@ Item {
                         required property string metaTooltip
                         required property bool metaWarn
                         required property string buttonText
+                        required property string partialFix
                         required property string buttonState
                         required property bool buttonEnabled
                         required property string buttonTooltip
@@ -6022,7 +6058,9 @@ Item {
                                             // A GNOME extension that the shell knows is enabled and disabled by the
                                             // shell itself.
                                             onClicked: {
-                                                if (cell.gnomeUuid !== "")
+                                                if (cell.partialFix !== "")
+                                                    root.completeInstall(cell.itemId);
+                                                else if (cell.gnomeUuid !== "")
                                                     root.gnomeAction(cell.itemId, "toggle");
                                                 else
                                                     root.actOnCard(cell.kind, cell.itemId);

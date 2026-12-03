@@ -20,8 +20,11 @@
 //!    download, unpack, apply silently and say so in one short notification
 //!    (setting [`AUTO_HOME_KEY`]; off — a question instead);
 //! 2. the set exists only as a system package or in the AUR — a notification
-//!    with an «Install» button (the shared installer path
-//!    `LiveInstaller::apply_dep_items`, the same as «Apply» in Rexon);
+//!    with an «Install all» button (the shared installer path
+//!    `LiveInstaller::apply_dep_items`, the same as «Apply» in Rexon). The
+//!    AUR rule is the one of «Apply» (decision 29.11.2026): the text names
+//!    what comes from the AUR, the button is the consent to build it, and
+//!    without an AUR builder such a set is not offered for installing;
 //! 3. the set exists nowhere — an honest notification, «Use standard» (if
 //!    those are installed) and «Keep as is».
 //!
@@ -238,7 +241,7 @@ impl Asked {
 
 // ── notification ────────────────────────────────────────────────────────────
 
-/// The «Install» button.
+/// The «Install all» button.
 pub const ACTION_INSTALL: &str = "install";
 /// The «Use standard» button.
 pub const ACTION_STANDARD: &str = "standard";
@@ -290,20 +293,52 @@ pub fn notice_title_done() -> String {
     tr("Icons and cursor downloaded")
 }
 
+/// Where the packages of the needs come from: the same facts as the theme
+/// parts window of «Apply» (`themes::deps_ask`).
+pub struct PkgFacts<'a> {
+    /// Whether the package is in the official repositories.
+    pub in_official: &'a dyn Fn(&str) -> bool,
+    /// An AUR package builder (paru, yay…) is installed.
+    pub aur_builder: bool,
+    /// No builder, but the repositories have this one (paru): «Install all»
+    /// installs it first, and the notification says so.
+    pub builder_pkg: Option<&'a str>,
+}
+
+impl PkgFacts<'_> {
+    fn aur(&self, n: &Need) -> bool {
+        matches!(&n.item.state, DepState::Installable(p) if !(self.in_official)(p))
+    }
+
+    /// The need can be installed by the «Install all» button: into the home
+    /// folder, from the repositories, or from the AUR with a builder.
+    pub fn installable(&self, n: &Need) -> bool {
+        n.home
+            || (matches!(n.item.state, DepState::Installable(_))
+                && (self.aur_builder || self.builder_pkg.is_some() || !self.aur(n)))
+    }
+}
+
 /// Notification about `needs` of theme `theme`. `None` — nothing to say.
 ///
-/// Three groups: what goes into the home directory without a password (items
-/// get here only when the silent download is off or failed —
-/// [`auto_home_enabled`]), what is installed as a package (password, for the
-/// AUR a build), and what exists nowhere.
-pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
+/// Groups: what goes into the home directory without a password (items get
+/// here only when the silent download is off or failed —
+/// [`auto_home_enabled`]), what is installed as a package (password; from the
+/// AUR — said so, the «Install all» button is the consent to build it, as in
+/// the theme parts window of «Apply»), what is only in the AUR without a
+/// builder, and what exists nowhere.
+pub fn notice(theme: &str, needs: &[Need], pkgs: &PkgFacts) -> Option<Notice> {
     if needs.is_empty() {
         return None;
     }
     let home: Vec<&Need> = needs.iter().filter(|n| n.home).collect();
     let package: Vec<&Need> = needs
         .iter()
-        .filter(|n| !n.home && matches!(n.item.state, DepState::Installable(_)))
+        .filter(|n| !n.home && pkgs.installable(n))
+        .collect();
+    let no_builder: Vec<&Need> = needs
+        .iter()
+        .filter(|n| !n.home && !pkgs.installable(n) && pkgs.aur(n))
         .collect();
     let missing: Vec<&Need> = needs
         .iter()
@@ -337,10 +372,12 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
     }
     ask(&package, &mut parts);
     let mut packages: Vec<String> = Vec::new();
+    let mut aur: Vec<String> = Vec::new();
     for n in &package {
         if let DepState::Installable(p) = &n.item.state {
-            if !packages.contains(p) {
-                packages.push(p.clone());
+            let list = if pkgs.aur(n) { &mut aur } else { &mut packages };
+            if !list.contains(p) {
+                list.push(p.clone());
             }
         }
     }
@@ -348,6 +385,27 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
         parts.push(trf(
             "Packages: %1 (an administrator password may be requested).",
             &[&packages.join(", ")],
+        ));
+    }
+    if let (false, Some(builder)) = (aur.is_empty() || pkgs.aur_builder, pkgs.builder_pkg) {
+        parts.push(trf(
+            // TRANSLATORS: %1 a package (paru).
+            "To build them, Rexon first installs the AUR package builder %1 from your system's repositories.",
+            &[&builder],
+        ));
+    }
+    if !aur.is_empty() {
+        parts.push(trf(
+            // TRANSLATORS: %1 is a list of packages.
+            "From the AUR: %1 — packages made by the community, not checked by your distribution; they are built from source, which may take a few minutes.",
+            &[&aur.join(", ")],
+        ));
+    }
+    if !no_builder.is_empty() {
+        parts.push(trf(
+            // TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
+            "%1 is only in the AUR, and no AUR package builder (paru or yay) is installed.",
+            &[&join_labels(&labels(no_builder.iter().copied()))],
         ));
     }
     if !missing.is_empty() {
@@ -367,12 +425,12 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
             "You can switch to the standard ones (%1) or keep the current ones.",
             &[&join_labels(&fallbacks)],
         ));
-    } else if !missing.is_empty() {
+    } else if !missing.is_empty() || !no_builder.is_empty() {
         parts.push(tr("Your current icons and cursor stay."));
     }
     let mut actions = Vec::new();
     if !home.is_empty() || !package.is_empty() {
-        actions.push((ACTION_INSTALL.to_string(), tr("Install")));
+        actions.push((ACTION_INSTALL.to_string(), tr("Install all")));
     }
     if !fallbacks.is_empty() {
         actions.push((ACTION_STANDARD.to_string(), tr("Use standard")));
@@ -749,7 +807,7 @@ fn live_ask(notice: &Notice) -> Option<&'static str> {
 }
 
 /// Carry out the person's answer for `asked_needs` of theme `theme`.
-fn live_act(answer: &str, theme: &str, asked_needs: &[Need]) {
+fn live_act(answer: &str, theme: &str, asked_needs: &[Need], pkgs: &PkgFacts) {
     let now = live_looks(&live_de());
     if now.gtk != theme {
         crate::log_info!(
@@ -765,10 +823,13 @@ fn live_act(answer: &str, theme: &str, asked_needs: &[Need]) {
         ACTION_INSTALL => {
             let items: Vec<DepItem> = asked_needs
                 .iter()
-                .filter(|n| n.home || matches!(n.item.state, DepState::Installable(_)))
+                .filter(|n| pkgs.installable(n))
                 .map(|n| n.item.clone())
                 .collect();
             installer.allow_deps_install(true);
+            // «Install all» under a text that names the AUR packages is the
+            // consent to build them, as in the theme parts window of «Apply».
+            installer.set_aur_choice(Some(true));
             if asked_needs.iter().any(is_theme_icons) {
                 remember_icons_choice(theme, true);
             }
@@ -906,7 +967,14 @@ fn live_check(last: &mut Option<Looks>) {
         ask
     };
     let ask = live_silent_downloads(&de, &looks.gtk, ask);
-    let Some(notice) = notice(&looks.gtk, &ask) else {
+    let in_official = |p: &str| crate::appearance_installer::live_in_official(p);
+    let builder = crate::appearance_installer::live_builder_package();
+    let pkgs = PkgFacts {
+        in_official: &in_official,
+        aur_builder: crate::appearance_installer::live_aur_builder(),
+        builder_pkg: builder.as_deref(),
+    };
+    let Some(notice) = notice(&looks.gtk, &ask, &pkgs) else {
         return;
     };
     crate::log_info!(
@@ -917,7 +985,7 @@ fn live_check(last: &mut Option<Looks>) {
     );
     if let Some(answer) = live_ask(&notice) {
         crate::log_info!("theme", "сторож оформления: ответ «{answer}»");
-        live_act(answer, &looks.gtk, &ask);
+        live_act(answer, &looks.gtk, &ask, &pkgs);
     }
 }
 
@@ -1108,7 +1176,7 @@ mod tests {
         let Silent::Ask(left) = silent_step(n, Err("network".into())) else {
             panic!("неудача докачки должна остаться вопросом");
         };
-        let note = notice("WhiteSur-Dark", &[left]).expect("есть о чём сказать");
+        let note = notice("WhiteSur-Dark", &[left], &repo()).expect("есть о чём сказать");
         assert!(
             note.actions.iter().any(|(id, _)| id == ACTION_INSTALL),
             "{note:?}"
@@ -1176,7 +1244,7 @@ mod tests {
         assert_eq!(n.len(), 2);
         assert!(n.iter().all(|n| n.from_theme));
         assert_eq!(n[0].fallback.as_deref(), Some("menta"));
-        let note = notice("WhiteSur-Dark-nord", &n).unwrap();
+        let note = notice("WhiteSur-Dark-nord", &n, &repo()).unwrap();
         let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, [ACTION_INSTALL, ACTION_STANDARD, ACTION_KEEP]);
         assert!(note.body.contains("WhiteSur-Dark-nord"), "{}", note.body);
@@ -1211,10 +1279,75 @@ mod tests {
         let n = needs(&theme, &[], &no_standard);
         assert_eq!(n.len(), 1);
         assert!(!n[0].home);
-        let note = notice("Arc-Dark", &n).unwrap();
+        let note = notice("Arc-Dark", &n, &repo()).unwrap();
         assert!(note.body.contains("papirus-icon-theme"), "{}", note.body);
         let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, [ACTION_INSTALL, ACTION_KEEP]);
+    }
+
+    fn in_repo(_: &str) -> bool {
+        true
+    }
+
+    fn in_aur(_: &str) -> bool {
+        false
+    }
+
+    /// Everything is in the official repositories.
+    fn repo() -> PkgFacts<'static> {
+        PkgFacts {
+            in_official: &in_repo,
+            aur_builder: true,
+            builder_pkg: None,
+        }
+    }
+
+    /// A theme set not by Rexon, its cursor only in the AUR: the notification
+    /// says it comes from the AUR, and «Install all» is the consent; without a
+    /// builder there is no button for it, and the text says why.
+    #[test]
+    fn aur_only_set_names_the_aur_and_needs_a_builder() {
+        let theme = [item(DepRole::Cursor, "Yaru", pkg("yaru-cursor-theme"))];
+        let n = needs(&theme, &[], &no_standard);
+        let aur = PkgFacts {
+            in_official: &in_aur,
+            aur_builder: true,
+            builder_pkg: None,
+        };
+        let note = notice("Yaru-MATE-dark", &n, &aur).unwrap();
+        assert!(
+            note.body.contains("yaru-cursor-theme") && note.body.contains("AUR"),
+            "{}",
+            note.body
+        );
+        assert!(!note.body.contains("Packages:"), "{}", note.body);
+        let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, [ACTION_INSTALL, ACTION_KEEP]);
+        assert_eq!(note.actions[0].1, tr("Install all"));
+        let none = PkgFacts {
+            in_official: &in_aur,
+            aur_builder: false,
+            builder_pkg: None,
+        };
+        assert!(!none.installable(&n[0]));
+        let note = notice("Yaru-MATE-dark", &n, &none).unwrap();
+        let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, [ACTION_KEEP]);
+        assert!(note.body.contains("paru"), "{}", note.body);
+        // No builder, but paru is in the repositories: offered, and said so.
+        let repo_builder = PkgFacts {
+            in_official: &in_aur,
+            aur_builder: false,
+            builder_pkg: Some("paru"),
+        };
+        let note = notice("Yaru-MATE-dark", &n, &repo_builder).unwrap();
+        let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, [ACTION_INSTALL, ACTION_KEEP]);
+        assert!(
+            note.body.contains("paru") && note.body.contains("yaru-cursor-theme"),
+            "{}",
+            note.body
+        );
     }
 
     /// Home sources of WhiteSur are in the table, the others have none.
@@ -1253,7 +1386,7 @@ mod tests {
         let theme = [item(DepRole::Icons, "Papirus", installed("Papirus"))];
         let setting = [item(DepRole::Icons, "Papirus", installed("Papirus"))];
         assert!(needs(&theme, &setting, &no_standard).is_empty());
-        assert!(notice("Arc", &[]).is_none());
+        assert!(notice("Arc", &[], &repo()).is_none());
     }
 
     /// The person chose working icons themselves, the theme asks for missing ones:
@@ -1270,7 +1403,7 @@ mod tests {
         let n = needs(&theme, &setting, &|_| Some("menta".into()));
         assert_eq!(n.len(), 1);
         assert_eq!(n[0].fallback, None);
-        let note = notice("WhiteSur-Dark-nord", &n).unwrap();
+        let note = notice("WhiteSur-Dark-nord", &n, &repo()).unwrap();
         assert!(!note.actions.iter().any(|(k, _)| k == ACTION_STANDARD));
     }
 
@@ -1281,13 +1414,13 @@ mod tests {
         let setting = [item(DepRole::Cursor, "Foo-cursors", DepState::Missing)];
         let n = needs(&[], &setting, &|_| Some("Adwaita".into()));
         assert_eq!(n[0].fallback.as_deref(), Some("Adwaita"));
-        let note = notice("", &n).unwrap();
+        let note = notice("", &n, &repo()).unwrap();
         let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, [ACTION_STANDARD, ACTION_KEEP]);
         assert!(note.body.contains("Foo-cursors"));
 
         let n = needs(&[], &setting, &no_standard);
-        let note = notice("", &n).unwrap();
+        let note = notice("", &n, &repo()).unwrap();
         let keys: Vec<&str> = note.actions.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, [ACTION_KEEP]);
     }

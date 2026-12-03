@@ -1132,13 +1132,12 @@ pub fn find_studio(io: &dyn LookIo, ctx: &Ctx) -> Option<Vec<String>> {
 }
 
 /// The first Conky Studio release that opens a project passed on the command
-/// line (`conky-studio THEME.cstudio`, as "Project → Open Project…" does).
-/// No release does yet: up to 1.1.2.3 the editor ignores its arguments and
-/// opens empty, so the project path is not passed and the card does not
-/// promise to open the theme. Set it to the release that ships this (for
-/// example `Some(&[1, 2])`) once it is out; older editors keep the current
-/// behaviour, as their `--version` is checked before every start.
-const STUDIO_OPENS_PROJECT_SINCE: Option<&[u32]> = None;
+/// line (`conky-studio THEME.cstudio`, as "Project → Open Project…" does):
+/// 1.1.3. Up to 1.1.2.3 the editor ignores its arguments and opens empty, so
+/// the project path is passed only to 1.1.3 or newer; an older editor still
+/// starts, and the message says how to open the theme there by hand. The
+/// `--version` is checked before every start.
+const STUDIO_OPENS_PROJECT_SINCE: Option<&[u32]> = Some(&[1, 1, 3]);
 
 /// The version from the output of `conky-studio --version`
 /// (`Conky Studio 1.1.2.3`): the first word that starts with a digit.
@@ -1214,7 +1213,7 @@ pub fn studio_edit_argv(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<Vec<St
     studio_launch(io, ctx, name, STUDIO_OPENS_PROJECT_SINCE).map(|(argv, _)| argv)
 }
 
-/// "Open Conky Studio": starts the editor. Returns `(succeeded, message)`; the
+/// "Edit in Conky Studio": starts the editor. Returns `(succeeded, message)`; the
 /// message says that the theme opens only when its project was passed,
 /// otherwise how to open it there by hand.
 pub fn edit_in_studio(io: &dyn LookIo, ctx: &Ctx, name: &str) -> (bool, String) {
@@ -2321,6 +2320,12 @@ mod tests {
             msg.starts_with("✏️ Opening “Proj” in Conky Studio"),
             "{msg}"
         );
+        // The real threshold: 1.1.3 opens the project, 1.1.2.3 does not.
+        let real = STUDIO_OPENS_PROJECT_SINCE;
+        assert!(
+            studio_launch(&io("Conky Studio 1.1.3"), &ctx, "Proj", real).is_some_and(|(_, o)| o)
+        );
+        assert!(studio_launch(&old, &ctx, "Proj", real).is_some_and(|(_, o)| !o));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

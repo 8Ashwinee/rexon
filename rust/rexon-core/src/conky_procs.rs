@@ -785,12 +785,10 @@ pub fn section_texts() -> SectionTexts {
         open_file_tooltip: tr(
             "Open the widget's settings file in your text editor. Restart the widget to see your changes."
         ),
-        // "Open", not "Edit": no released Conky Studio opens a project passed
-        // to it yet (`conky_theme::STUDIO_OPENS_PROJECT_SINCE`).
-        edit_in_studio: tr("✏️ Open Conky Studio"),
+        edit_in_studio: tr("✏️ Edit in Conky Studio"),
         edit_in_studio_tooltip: tr(
             // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-            "This theme was made in Conky Studio, a visual editor for Conky widgets. Open its project there (Project → Open Project…); restart the widget to see your changes."
+            "Open this theme's project in Conky Studio, a visual editor for Conky widgets; restart the widget to see your changes. Conky Studio older than 1.1.3 opens empty: open the project there with Project → Open Project…"
         ),
     }
 }

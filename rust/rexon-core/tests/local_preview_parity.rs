@@ -264,15 +264,42 @@ fn whole_theme_of_one_directory() {
     let dir = root.join("Menta");
     std::fs::create_dir_all(dir.join("cinnamon")).unwrap();
     let path = dir.to_string_lossy().into_owned();
-    assert!(lp::whole_theme_of_dir("Menta", &path).is_none());
+    assert!(lp::whole_theme_of_dir("cinnamontheme", "Menta", &path, "mate").is_none());
     std::fs::create_dir_all(dir.join("gtk-3.0")).unwrap();
     std::fs::write(dir.join("gtk-3.0/gtk.css"), "").unwrap();
-    let w = lp::whole_theme_of_dir("Menta", &path).unwrap();
+    let w = lp::whole_theme_of_dir("cinnamontheme", "Menta", &path, "mate").unwrap();
     assert_eq!(w.gtk_dir.as_deref(), Some(path.as_str()));
     assert_eq!(w.borders_dir, None);
     std::fs::create_dir_all(dir.join("metacity-1")).unwrap();
-    let w = lp::whole_theme_of_dir("Menta", &path).unwrap();
+    let w = lp::whole_theme_of_dir("cinnamontheme", "Menta", &path, "mate").unwrap();
     assert_eq!(w.borders_dir.as_deref(), Some(path.as_str()));
     assert_eq!(w.name, "Menta");
+    // A Cinnamon theme stands on the Cinnamon desktop with its own panel colors.
+    assert_eq!(w.layout, lp::DeskLayout::Cinnamon);
+    assert_eq!(w.shell_css, None);
+    std::fs::write(
+        dir.join("cinnamon/cinnamon.css"),
+        "#panel { background-color: #101010; }",
+    )
+    .unwrap();
+    let w = lp::whole_theme_of_dir("cinnamontheme", "Menta", &path, "mate").unwrap();
+    assert!(w
+        .shell_css
+        .as_deref()
+        .is_some_and(|c| c.ends_with("cinnamon/cinnamon.css")));
+    // Window borders need their border part, not controls; a GTK theme stands
+    // on the person's desktop.
+    let borders = root.join("Frames");
+    std::fs::create_dir_all(borders.join("xfwm4")).unwrap();
+    let bpath = borders.to_string_lossy().into_owned();
+    assert!(lp::whole_theme_of_dir("marco", "Frames", &bpath, "xfce").is_none());
+    let x = lp::whole_theme_of_dir("xfwm4", "Frames", &bpath, "mate").unwrap();
+    assert_eq!((x.gtk_dir, x.layout), (None, lp::DeskLayout::Xfce));
+    assert_eq!(x.xfwm4_dir.as_deref(), Some(bpath.as_str()));
+    let g = lp::whole_theme_of_dir("gtk", "Menta", &path, "xfce").unwrap();
+    assert_eq!(g.layout, lp::DeskLayout::Xfce);
+    assert!(lp::desktop_kind("gtk", false) && lp::desktop_kind("marco", false));
+    assert!(!lp::desktop_kind("cinnamontheme", false) && lp::desktop_kind("cinnamontheme", true));
+    assert!(!lp::desktop_kind("icons", true));
     let _ = std::fs::remove_dir_all(&root);
 }

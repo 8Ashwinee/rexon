@@ -870,6 +870,10 @@ pub const TOOL_SUBCOMMANDS: &[(&str, &[&str])] = &[("identify", &["magick", "ide
 /// family `debian` is taken, and if that is missing too — the FIRST value of
 /// the entry.
 pub const TOOL_PACKAGES: &[(&str, &[(&str, &str)])] = &[
+    // The AUR package builder Rexon installs when a theme part is only in the
+    // AUR and no builder is there (`appearance_installer::live_builder_package`;
+    // in the official repositories of CachyOS, not of plain Arch).
+    ("paru", &[("arch", "paru")]),
     // The compositor for «Screen effects» on MATE, Xfce and LXQt
     // (`screen_effects::install_packages`).
     (

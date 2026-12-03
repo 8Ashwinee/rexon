@@ -529,13 +529,23 @@ impl<'t> Theme<'t> {
     /// set → `<frame focus="yes" state="normal">` (first with resizing in both
     /// directions, then any) → the style chain from it to its ancestors.
     fn focused_style(&self) -> Option<Vec<&'t Node>> {
+        self.style_for(true)
+    }
+
+    /// Frame style of a normal window with focus `focus` (`<frame focus="yes|no"
+    /// state="normal">`); a theme without an unfocused frame gets its focused one.
+    fn style_for(&self, focus: bool) -> Option<Vec<&'t Node>> {
         let sets = self.chain(&self.style_sets, self.normal_set?);
         let frames = || sets.iter().flat_map(|set| set.children_named("frame"));
-        let focused =
-            |f: &&Node| f.attr("focus") == Some("yes") && f.attr("state") == Some("normal");
+        let want = if focus { "yes" } else { "no" };
+        let matching = |f: &&Node, focus: &str| {
+            f.attr("focus") == Some(focus) && f.attr("state") == Some("normal")
+        };
         let frame = frames()
-            .find(|f| focused(f) && f.attr("resize") == Some("both"))
-            .or_else(|| frames().find(focused))
+            .find(|f| matching(f, want) && f.attr("resize") == Some("both"))
+            .or_else(|| frames().find(|f| matching(f, want)))
+            .or_else(|| frames().find(|f| matching(f, "yes") && f.attr("resize") == Some("both")))
+            .or_else(|| frames().find(|f| matching(f, "yes")))
             .or_else(|| frames().find(|f| f.attr("state") == Some("normal")))?;
         let chain = self.chain(&self.styles, frame.attr("style")?);
         (!chain.is_empty()).then_some(chain)
@@ -1941,9 +1951,10 @@ fn frame_ops(
     dir: &Path,
     name: &str,
     rect: Rect,
+    focus: bool,
 ) -> Option<Vec<DrawOp>> {
     let theme = Theme::new(root);
-    let style = theme.focused_style()?;
+    let style = theme.style_for(focus)?;
     let geometry_name = style.iter().find_map(|s| s.attr("geometry"))?;
     let geometry = Geometry::from_chain(
         &theme.chain(&theme.geometries, geometry_name),
@@ -2113,7 +2124,7 @@ pub(super) fn marco_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    frame_ops(&root, &gtk, &dir, &name, WINDOW_RECT)
+    frame_ops(&root, &gtk, &dir, &name, WINDOW_RECT, true)
 }
 
 /// A window in the frame of the Marco theme in `borders_dir` around window
@@ -2131,11 +2142,12 @@ pub(super) fn window_frame(
     title: &str,
     origin: (f64, f64),
     client: (f64, f64),
+    focus: bool,
 ) -> Option<(Vec<DrawOp>, Rect)> {
     let dir = borders_dir.join("metacity-1");
     let (root, _) = load_tree(&dir)?;
     let theme = Theme::new(&root);
-    let style = theme.focused_style()?;
+    let style = theme.style_for(focus)?;
     let geometry_name = style.iter().find_map(|s| s.attr("geometry"))?;
     let geometry = Geometry::from_chain(
         &theme.chain(&theme.geometries, geometry_name),
@@ -2149,7 +2161,7 @@ pub(super) fn window_frame(
         .top_height;
     let height = ch + top + geometry.bottom_height;
     let rect = (origin.0, origin.1, width as f64, height as f64);
-    let ops = frame_ops(&root, gtk, &dir, title, rect)?;
+    let ops = frame_ops(&root, gtk, &dir, title, rect, focus)?;
     let place = (
         origin.0 + geometry.left_width as f64,
         origin.1 + top as f64,
@@ -2184,6 +2196,7 @@ pub fn marco_failure(install_path: &str) -> &'static str {
         &dir,
         &name,
         WINDOW_RECT,
+        true,
     ) {
         Some(_) => "",
         None => "рамка не вышла: заголовок не помещается либо команды ничего не нарисовали",
@@ -2551,12 +2564,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A whole theme (MATE metatheme): the window in the frame of its border
-    /// theme around contents of exactly the widget form size, the folder icon of
-    /// its icon set beside it; without any part on disk — the placeholder.
+    /// A whole theme (MATE metatheme): a desktop screenshot — both windows in the
+    /// frame of its border theme (the active one and the inactive one) around
+    /// contents of exactly the shot sizes, the folder icons of its icon set; without
+    /// any part on disk — the placeholder.
     #[test]
-    fn whole_theme_picture_frames_widgets_like_mate() {
-        use crate::local_preview::{whole_theme_picture, WholeTheme, WHOLE_CLIENT, WHOLE_WIDTH};
+    fn whole_theme_picture_is_a_desktop_in_the_theme_frames() {
+        use crate::local_preview::{
+            whole_theme_picture, DeskLayout, WholeTheme, DESK_WIDTH, WHOLE_CLIENT,
+        };
         let root = tmp("whole");
         let theme = root.join("themes/Sample");
         put(&theme.join("metacity-1/metacity-theme-1.xml"), SAMPLE);
@@ -2576,18 +2592,22 @@ mod tests {
             gtk_dir: Some(dir.clone()),
             borders_dir: Some(dir.clone()),
             icon_dirs: vec![icons.to_string_lossy().into_owned()],
-            cursor_dir: None,
             widgets_shot: Some("/shot.png".into()),
+            layout: DeskLayout::Mate,
+            ..WholeTheme::default()
         };
-        // The frame keeps the contents at the form size.
+        // The frame keeps the contents at the form size, focused or not.
         let gtk = GtkColors::of_theme(&theme);
-        let (_, client) =
-            window_frame(&theme, &gtk, "Sample", (24.0, 10.0), WHOLE_CLIENT).expect("frame");
-        assert_eq!((client.2, client.3), WHOLE_CLIENT);
-        assert!(client.0 >= 24.0 && client.1 > 10.0, "{client:?}");
+        for focus in [true, false] {
+            let (_, client) =
+                window_frame(&theme, &gtk, "Sample", (24.0, 10.0), WHOLE_CLIENT, focus)
+                    .expect("frame");
+            assert_eq!((client.2, client.3), WHOLE_CLIENT);
+            assert!(client.0 >= 24.0 && client.1 > 10.0, "{client:?}");
+        }
         let picture = whole_theme_picture(&whole, "💎");
         assert_eq!(picture.source, PreviewSource::Sample);
-        assert_eq!(picture.width, WHOLE_WIDTH);
+        assert_eq!(picture.width, DESK_WIDTH);
         let images: Vec<(&str, Rect)> = picture
             .ops
             .iter()
@@ -2599,15 +2619,12 @@ mod tests {
         let shot = images
             .iter()
             .find(|(p, _)| *p == "/shot.png")
-            .expect("widgets in the window");
+            .expect("widgets in the dialog window");
         assert_eq!((shot.1 .2, shot.1 .3), WHOLE_CLIENT);
-        let folder = images
-            .iter()
-            .find(|(p, _)| p.ends_with("folder.svg"))
-            .expect("folder icon");
+        // Without a file manager shot its folders come from the icon set.
         assert!(
-            folder.1 .0 >= shot.1 .0 + shot.1 .2,
-            "the icons stand beside the window"
+            images.iter().any(|(p, _)| p.ends_with("folder.svg")),
+            "folder icons of the set"
         );
         // Nothing on disk at all — the kind's placeholder.
         let none = whole_theme_picture(&WholeTheme::default(), "💎");

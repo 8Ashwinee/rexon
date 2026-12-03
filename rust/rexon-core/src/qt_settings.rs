@@ -9395,7 +9395,8 @@ pub const TEXTS: &[(&str, &str)] = &[
         n_(
             "When a theme comes with a cursor or icons that only the AUR has, Rexon asks whether \
             to build them — community packages your distribution doesn't check. Turned off, Rexon \
-            doesn't ask: it keeps the answer remembered in that window, or leaves such parts out.",
+            builds them without asking (the administrator password is still requested). A theme is \
+            never installed without the parts it needs.",
         ),
     ),
     (
@@ -9404,7 +9405,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     (
         "tray.theme_aur_off",
-        n_("Theme parts from the AUR will be left out without asking"),
+        n_("Theme parts from the AUR will be built without asking"),
     ),
 ];
 
