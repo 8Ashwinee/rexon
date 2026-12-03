@@ -1516,7 +1516,12 @@ mod tests {
         cancel.cancel(); // abort even before the first access
         let out = download_cached("https://invalid.invalid/b.jpg", &dest, 1, cancel);
         assert!(out.is_err());
-        assert!(!std::path::Path::new(&qs::part_path(&dest)).exists());
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".part"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

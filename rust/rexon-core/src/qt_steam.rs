@@ -1840,9 +1840,11 @@ pub fn thumb_cache_file_name(id: &str, url: &str) -> String {
 }
 
 /// Temporary download file. Fix #3: it must be removed on ANY outcome,
-/// otherwise the cache fills up with partial `.part` files.
+/// otherwise the cache fills up with partial `.part` files. The name is
+/// unique per download (see [`crate::net::part_path`]), so two downloads of
+/// one background never write into the same side file.
 pub fn part_path(path: &str) -> String {
-    format!("{path}.part")
+    crate::net::part_path(path)
 }
 
 // ── Disk cache of the inventory list ────────────────────────────────────

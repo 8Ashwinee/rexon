@@ -923,7 +923,13 @@ fn cache_file_names_match_python() {
         qs::thumb_cache_file_name("Ночь/тьма", "https://h/a/b.JPG"),
         "Ночь_тьма.jpg"
     );
-    assert_eq!(qs::part_path("/c/1.jpg"), "/c/1.jpg.part");
+    let a = qs::part_path("/c/1.jpg");
+    assert!(a.starts_with("/c/1.jpg.") && a.ends_with(".part"), "{a}");
+    assert_ne!(
+        a,
+        qs::part_path("/c/1.jpg"),
+        "each download gets its own side file"
+    );
 }
 
 #[test]
