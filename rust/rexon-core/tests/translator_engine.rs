@@ -1591,8 +1591,13 @@ fn live_review_corpus() {
         None => REVIEW_CORPUS.to_vec(),
     };
     for (lang, text) in &corpus {
-        assert!(engine.available(lang, "en"), "no {lang}→en model");
-        let mid = engine.translate_block(lang, "en", &[text]).remove(0);
+        // An English phrase goes straight to the second leg.
+        let mid = if *lang == "en" {
+            text.to_string()
+        } else {
+            assert!(engine.available(lang, "en"), "no {lang}→en model");
+            engine.translate_block(lang, "en", &[text]).remove(0)
+        };
         let raw = engine.translate_block("en", "ru", &[&mid]).remove(0);
         let done = te::translate_live_batch(&[text], "ru_RU.UTF-8", &engine, &mut cache).remove(0);
         println!(

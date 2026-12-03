@@ -2596,6 +2596,53 @@ fn stage(ctx: &Ctx<'_>, fd: BorrowedFd<'_>, category: &str, name: &str) -> Outco
                 ctx.say("layouts_installed", &[]);
                 Ok(Outcome::ok(Some("layouts_installed")))
             }
+            // Look parts for all users (Plasma Login Manager sees only system
+            // copies): what must lie inside is checked on root's copy, a name
+            // already taken is not overwritten (neither a package's theme nor
+            // an earlier copy), the destination is a core constant.
+            "plasma-theme" | "icon-theme" | "color-scheme" => {
+                let Some(root) = validate::stage_destination_roots(category).first().copied()
+                else {
+                    return Ok(Outcome::Internal("no_root".into()));
+                };
+                let has_file = |n: &str| {
+                    top_files(&tree)
+                        .iter()
+                        .any(|p| p.file_name().is_some_and(|f| f == n))
+                };
+                let (dest, file) = match category {
+                    "plasma-theme" => {
+                        if !has_file("metadata.json") && !has_file("metadata.desktop") {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{name}"), None)
+                    }
+                    "icon-theme" => {
+                        if !has_file("index.theme") && !tree.join("cursors").is_dir() {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{name}"), None)
+                    }
+                    _ => {
+                        let file = format!("{name}.colors");
+                        if !has_file(&file) {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{file}"), Some(file))
+                    }
+                };
+                if io.exists(&dest) || io.is_symlink(&dest) {
+                    return Ok(ctx.fail("look_exists", &[name]));
+                }
+                ctx.touch()?;
+                write(io.create_dir_all(root, 0o755))?;
+                match file {
+                    Some(f) => write(io.copy_file(&path_str(&tree.join(f)), &dest))?,
+                    None => write(io.copy_tree(&path_str(&tree), &dest))?,
+                }
+                ctx.say("look_installed", &[name]);
+                Ok(Outcome::ok(Some("look_installed")))
+            }
             _ => Ok(Outcome::Refused("refused.item-name".into())),
         }
     })();
@@ -7872,6 +7919,63 @@ mod tests {
         );
         assert_eq!(out, Outcome::fail("no_image"));
         assert!(io.touched_nothing());
+    }
+
+    #[test]
+    fn look_parts_laid_out_for_all_users_without_overwriting() {
+        let io = FakeIo::arch();
+        let stage = |category: &str, name: &str, files: &[(&str, &[u8])]| {
+            let plan_ = Plan::Stage {
+                category: category.into(),
+                name: name.into(),
+            };
+            run_plan(
+                &io,
+                &plan_,
+                vec![packed(&format!("{category}-{name}"), files)],
+                &Mutex::new(Vec::new()),
+            )
+        };
+        assert_eq!(
+            stage(
+                "color-scheme",
+                "Sweet",
+                &[("Sweet.colors", b"[General]\n"), ("Other.colors", b"x")]
+            ),
+            Outcome::ok(Some("look_installed"))
+        );
+        assert_eq!(
+            stage("plasma-theme", "Sweet", &[("metadata.json", b"{}")]),
+            Outcome::ok(Some("look_installed"))
+        );
+        assert_eq!(
+            stage("icon-theme", "Candy", &[("index.theme", b"[Icon Theme]\n")]),
+            Outcome::ok(Some("look_installed"))
+        );
+        {
+            let s = io.st();
+            assert_eq!(
+                s.files["/usr/local/share/color-schemes/Sweet.colors"],
+                "[General]\n"
+            );
+            assert!(!s
+                .files
+                .contains_key("/usr/local/share/color-schemes/Other.colors"));
+        }
+        // Taken already — not overwritten.
+        assert_eq!(
+            stage("color-scheme", "Sweet", &[("Sweet.colors", b"new")]),
+            Outcome::fail("look_exists")
+        );
+        assert_eq!(
+            io.st().files["/usr/local/share/color-schemes/Sweet.colors"],
+            "[General]\n"
+        );
+        // Not a theme — refused.
+        assert_eq!(
+            stage("plasma-theme", "Junk", &[("readme.txt", b"x")]),
+            Outcome::fail("no_look_theme")
+        );
     }
 
     #[test]

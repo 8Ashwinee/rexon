@@ -3,6 +3,7 @@
 //!
 //!   preview_probe [<home with a copy of the store cache> [<desktop, as in the window: kde>]]
 //!   preview_probe --ops <kind> <theme directory>   — picture operations of one theme
+//!   preview_probe --plymouth-shot <out dir> <theme directory>…   — real Plymouth frames
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -11,6 +12,10 @@ use rexon_core::local_preview as lp;
 use rexon_core::models::ThemeItem;
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--plymouth-shot") {
+        plymouth_shot();
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--ops") {
         let (kind, path) = (
             std::env::args().nth(2).unwrap_or_default(),
@@ -127,4 +132,48 @@ fn main() {
         }
     }
     println!("  ИТОГО              {total:?}");
+}
+
+/// Real frames of Plymouth themes (`plymouth_shot`): a PNG per graphical theme,
+/// the character screen per text theme.
+fn plymouth_shot() {
+    use rexon_core::plymouth_shot as ps;
+    let args: Vec<String> = std::env::args().skip(2).collect();
+    let Some((out, dirs)) = args.split_first() else {
+        eprintln!("usage: --plymouth-shot <out dir> <theme dir>…");
+        std::process::exit(2);
+    };
+    let Some(setup) = ps::ShotSetup::live() else {
+        eprintln!("no x11 renderer, Xvfb, unshare or user namespaces here");
+        std::process::exit(1);
+    };
+    let bench = match ps::Bench::start() {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("bench: {e}");
+            std::process::exit(1);
+        }
+    };
+    let _ = std::fs::create_dir_all(out);
+    for dir in dirs {
+        let name = std::path::Path::new(dir)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let png = format!("{out}/{name}.png");
+        let t = std::time::Instant::now();
+        match bench.shoot(&setup, dir, &png) {
+            Ok(ps::Shot::Screen(p)) => println!("{name}: {p} ({} ms)", t.elapsed().as_millis()),
+            Ok(ps::Shot::Text(s)) => {
+                println!("{name}: text screen ({} ms)", t.elapsed().as_millis());
+                for r in 0..s.rows {
+                    let line: String = (0..s.cols).map(|c| s.at(r, c).ch).collect();
+                    if !line.trim().is_empty() {
+                        println!("  {r:2}| {}", line.trim_end());
+                    }
+                }
+            }
+            Err(e) => println!("{name}: {e}"),
+        }
+    }
 }

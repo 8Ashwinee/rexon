@@ -2,7 +2,9 @@
 //
 // Which file is taken automatically is decided by the core
 // (`ocs::file_choices`, the same rule as for the tile button); rows arrive
-// ready as a JSON array `[{name, meta, chosen}]` from `detailFiles`. Here
+// ready as a JSON array `[{name, meta, chosen, note}]` from `detailFiles`
+// (`note` — what Rexon found inside the file at «Install» when it is not of
+// the item's section, `local_install::kind_verdict`). Here
 // we only show and choose: by default the automatic one is selected, a
 // click on a row selects another one, and the panel's main button installs
 // the selected one (`differs` means a non-automatic one is selected). With
@@ -40,6 +42,7 @@ ColumnLayout {
     readonly property color colAccent: block.pal ? block.pal.accent : "#66c0f4"
     readonly property color colBorder: block.pal ? block.pal.border : "#2a4055"
     readonly property color colHover: block.pal ? block.pal.bg_card_hover : "#2a3f5a"
+    readonly property color colWarning: block.pal && block.pal.danger !== undefined ? block.pal.danger : "#dc5050"
 
     visible: block.files.length > 1
     spacing: 4
@@ -98,7 +101,7 @@ ColumnLayout {
             objectName: "storeFile" + row.index
             Layout.fillWidth: true
             // Control minimum from the canon (Big Picture / Steam Deck).
-            implicitHeight: Math.max(40, rowLine.implicitHeight + 12)
+            implicitHeight: Math.max(40, rowColumn.implicitHeight + 12)
             radius: 3
             color: rowMouse.containsMouse ? block.colHover : "transparent"
             border.color: row.activeFocus ? block.colAccent
@@ -108,41 +111,62 @@ ColumnLayout {
             Keys.onSpacePressed: block.select(row.modelData.name)
             Keys.onReturnPressed: block.select(row.modelData.name)
 
-            RowLayout {
-                id: rowLine
+            ColumnLayout {
+                id: rowColumn
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
-                spacing: 8
+                anchors.topMargin: 6
+                anchors.bottomMargin: 6
+                spacing: 2
 
-                RexonText {
-                    text: row.picked ? "◉" : "○"
-                    color: row.picked ? block.colAccent : block.colTextSecondary
-                    font.pixelSize: 18
-                }
-
-                RexonText {
+                RowLayout {
+                    id: rowLine
                     Layout.fillWidth: true
-                    text: row.modelData.name
-                    color: block.colText
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
+                    spacing: 8
+
+                    RexonText {
+                        text: row.picked ? "◉" : "○"
+                        color: row.picked ? block.colAccent : block.colTextSecondary
+                        font.pixelSize: 18
+                    }
+
+                    RexonText {
+                        Layout.fillWidth: true
+                        text: row.modelData.name
+                        color: block.colText
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                    }
+
+                    RexonText {
+                        visible: row.modelData.meta !== ""
+                        text: row.modelData.meta
+                        color: block.colTextSecondary
+                        textFormat: Text.PlainText
+                    }
+
+                    RexonText {
+                        objectName: "storeFileMark"
+                        visible: row.picked
+                        text: block.willInstallText
+                        color: block.colAccent
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
                 }
 
+                // What the file turned out to be when it was installed: not of
+                // the item's section.
                 RexonText {
-                    visible: row.modelData.meta !== ""
-                    text: row.modelData.meta
-                    color: block.colTextSecondary
+                    objectName: "storeFileNote"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 26
+                    visible: (row.modelData.note || "") !== ""
+                    text: "⚠ " + (row.modelData.note || "")
+                    color: block.colWarning
                     textFormat: Text.PlainText
-                }
-
-                RexonText {
-                    objectName: "storeFileMark"
-                    visible: row.picked
-                    text: block.willInstallText
-                    color: block.colAccent
-                    font.bold: true
-                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
                 }
             }
 

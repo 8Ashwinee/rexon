@@ -878,6 +878,9 @@ pub struct PlmLook {
     pub font: Option<String>,
     pub items: Vec<String>,
     pub missing: Vec<String>,
+    /// Keys not carried over (`file`, `group`, `key`): "Continue Without
+    /// Them" of the parts installed only for the user ([`skip_parts`]).
+    pub drop_keys: Vec<(String, String, String)>,
 }
 
 /// The desktop's appearance for PLM from [`DesktopLook`] (the desktop has
@@ -964,9 +967,20 @@ pub fn sync_args(
             out.push((name.clone(), text));
         }
     }
-    if look.plasma {
-        return out;
+    if !look.plasma {
+        add_desktop_values(look, &mut out);
     }
+    for (file, group, key) in &look.drop_keys {
+        if let Some((_, text)) = out.iter_mut().find(|(n, _)| n == file) {
+            *text = ini_drop(text, group, key);
+        }
+    }
+    out
+}
+
+/// Outside Plasma: the font into `[General] font` of the `kdeglobals` copy,
+/// the cursor into `[Mouse]` of a new `kcminputrc`.
+fn add_desktop_values(look: &PlmLook, out: &mut Vec<(String, String)>) {
     if let Some(font) = &look.font {
         let base = out.iter().position(|(n, _)| n == "kdeglobals");
         let text =
@@ -983,7 +997,6 @@ pub fn sync_args(
         }
         out.push(("kcminputrc".into(), text));
     }
-    out
 }
 
 /// Carry over the desktop's appearance (`Some`) or "Reset" (`None`).
@@ -1028,6 +1041,350 @@ pub fn look_with(
             Ok(tr("Done. The login screen settings are back to default."))
         }
     }
+}
+
+// ── Look parts installed only for this user ──────────────────────────────
+
+/// What a synced setting points at. PLM looks for these only in the system
+/// data directories ([`SYSTEM_DATA_DIRS`]): a part installed into
+/// `~/.local/share` (the store, "Get New…") is skipped or breaks the login
+/// screen (KDE bug 515174 — missing icons and buttons).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LookPartKind {
+    /// `plasmarc` `[Theme] name`.
+    PlasmaTheme,
+    /// `kdeglobals` `[General] ColorScheme`.
+    ColorScheme,
+    /// `kdeglobals` `[Icons] Theme`.
+    Icons,
+    /// `kcminputrc` `[Mouse] cursorTheme`.
+    Cursors,
+}
+
+impl LookPartKind {
+    /// The synced file, group and key that name the part.
+    pub fn key(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            LookPartKind::PlasmaTheme => ("plasmarc", "Theme", "name"),
+            LookPartKind::ColorScheme => ("kdeglobals", "General", "ColorScheme"),
+            LookPartKind::Icons => ("kdeglobals", "Icons", "Theme"),
+            LookPartKind::Cursors => ("kcminputrc", "Mouse", "cursorTheme"),
+        }
+    }
+
+    /// The privilege session staging category
+    /// ([`crate::system_plan::LOOK_STAGE_ROOTS`]): icons and cursors are both
+    /// icon themes.
+    pub fn category(self) -> &'static str {
+        match self {
+            LookPartKind::PlasmaTheme => "plasma-theme",
+            LookPartKind::ColorScheme => "color-scheme",
+            LookPartKind::Icons | LookPartKind::Cursors => "icon-theme",
+        }
+    }
+
+    /// The part inside a data directory: what has to exist.
+    fn rel(self, name: &str) -> String {
+        match self {
+            LookPartKind::PlasmaTheme => format!("plasma/desktoptheme/{name}"),
+            LookPartKind::ColorScheme => format!("color-schemes/{name}.colors"),
+            LookPartKind::Icons => format!("icons/{name}/index.theme"),
+            LookPartKind::Cursors => format!("icons/{name}/cursors"),
+        }
+    }
+
+    fn label(self, name: &str) -> String {
+        match self {
+            // TRANSLATORS: %1 is a Plasma style name.
+            LookPartKind::PlasmaTheme => crate::i18n::trf("Plasma style “%1”", &[&name]),
+            // TRANSLATORS: %1 is a color scheme name.
+            LookPartKind::ColorScheme => crate::i18n::trf("Color scheme “%1”", &[&name]),
+            // TRANSLATORS: %1 is an icon theme name.
+            LookPartKind::Icons => crate::i18n::trf("Icons “%1”", &[&name]),
+            // TRANSLATORS: %1 is a cursor theme name.
+            LookPartKind::Cursors => crate::i18n::trf("Cursors “%1”", &[&name]),
+        }
+    }
+}
+
+/// Where PLM finds look parts: the data directories of a session without
+/// `XDG_DATA_DIRS` (the greeter user's), the "for all users" one first.
+pub const SYSTEM_DATA_DIRS: &[&str] = &["/usr/local/share", "/usr/share"];
+
+/// A look part the sync points at that exists only in the user's home.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookPart {
+    pub kind: LookPartKind,
+    pub name: String,
+    /// The user's copy: the theme directory, for a color scheme its file.
+    pub source: String,
+    /// For the person: «Icons “Candy”».
+    pub label: String,
+}
+
+/// The names the synced files of `look` point at, in the order of
+/// [`LookPartKind`]. Outside Plasma the cursor is a value of the desktop
+/// ([`PlmLook::cursor_theme`]), not a file.
+pub fn look_part_names(
+    look: &PlmLook,
+    read: &dyn Fn(&str) -> Option<String>,
+) -> Vec<(LookPartKind, String)> {
+    let text = |file: &str| {
+        look.files
+            .iter()
+            .find(|(n, _)| n == file)
+            .and_then(|(_, p)| read(p))
+    };
+    let mut out = Vec::new();
+    for kind in [
+        LookPartKind::PlasmaTheme,
+        LookPartKind::ColorScheme,
+        LookPartKind::Icons,
+        LookPartKind::Cursors,
+    ] {
+        let (file, group, key) = kind.key();
+        let value = if kind == LookPartKind::Cursors && !look.plasma {
+            look.cursor_theme.clone()
+        } else {
+            text(file).and_then(|t| crate::de_apply::ini_value(&t, group, key))
+        };
+        if let Some(v) = value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+        {
+            out.push((kind, v));
+        }
+    }
+    out
+}
+
+/// The parts of `look` that exist in the user's data directory (`data_home`,
+/// for icons and cursors also `~/.icons`) and in none of the system ones.
+/// A name found nowhere is left alone: that is the login screen's own fallback,
+/// not something Rexon can fix. One icon theme for icons and cursors — one part.
+pub fn user_only_parts(
+    look: &PlmLook,
+    read: &dyn Fn(&str) -> Option<String>,
+    data_home: &str,
+    home: &str,
+    exists: &dyn Fn(&str) -> bool,
+) -> Vec<LookPart> {
+    let data_home = data_home.trim_end_matches('/');
+    let home = home.trim_end_matches('/');
+    let mut out: Vec<LookPart> = Vec::new();
+    for (kind, name) in look_part_names(look, read) {
+        let rel = kind.rel(&name);
+        if SYSTEM_DATA_DIRS
+            .iter()
+            .any(|d| exists(&format!("{d}/{rel}")))
+        {
+            continue;
+        }
+        let mut places = vec![format!("{data_home}/{rel}")];
+        if matches!(kind, LookPartKind::Icons | LookPartKind::Cursors) {
+            places.push(format!("{home}/.{rel}"));
+        }
+        let Some(found) = places.into_iter().find(|p| exists(p)) else {
+            continue;
+        };
+        let source = match kind {
+            LookPartKind::Icons | LookPartKind::Cursors => found
+                .rsplit_once('/')
+                .map(|(dir, _)| dir.to_string())
+                .unwrap_or(found),
+            _ => found,
+        };
+        if out
+            .iter()
+            .any(|p| p.kind.category() == kind.category() && p.name == name)
+        {
+            continue;
+        }
+        out.push(LookPart {
+            label: kind.label(&name),
+            kind,
+            name,
+            source,
+        });
+    }
+    out
+}
+
+/// What is inside a part's directory (the window walks it without following links).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TreeScan {
+    pub links: bool,
+    pub entries: usize,
+    pub bytes: u64,
+}
+
+/// Why `part` cannot go to the system copy, BEFORE the password: the root
+/// helper refuses names with other characters, links and trees beyond its
+/// limits anyway (`privilege::unpack::Limits::TREE`). `None` — it can.
+pub fn part_problem(part: &LookPart, scan: Option<TreeScan>) -> Option<String> {
+    use crate::i18n::tr;
+    if crate::privilege::validate::check_item_name(&part.name).is_err() {
+        return Some(tr(
+            "its name has characters Rexon can't use in a system folder",
+        ));
+    }
+    let limits = crate::privilege::unpack::Limits::TREE;
+    match scan {
+        None => Some(tr("Rexon couldn't read it")),
+        Some(s) if s.links => Some(tr("it contains links, so Rexon can't copy it safely")),
+        Some(s) if s.entries > limits.max_entries || s.bytes > limits.max_total => {
+            Some(tr("it's too large to copy"))
+        }
+        Some(_) => None,
+    }
+}
+
+/// The question before "Apply Plasma Settings" when parts are installed only
+/// for this user.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LookPartsView {
+    pub title: String,
+    pub text: String,
+    /// «Icons “Candy”», one per part.
+    pub items: Vec<String>,
+    pub install: String,
+    pub skip: String,
+    /// "Install for All Users" works for all of them.
+    pub can_install: bool,
+    /// Why it does not (empty — it does).
+    pub reason: String,
+}
+
+/// The question for `parts` with their problems ([`part_problem`]); `None` —
+/// nothing installed only for the user. `immutable` — the system folders are
+/// read-only (Kinoite, SteamOS…).
+pub fn look_parts_view(
+    parts: &[(LookPart, Option<String>)],
+    immutable: bool,
+) -> Option<LookPartsView> {
+    use crate::i18n::{tr, trf};
+    if parts.is_empty() {
+        return None;
+    }
+    let items: Vec<String> = parts.iter().map(|(p, _)| p.label.clone()).collect();
+    let list = items
+        .iter()
+        .map(|i| format!("• {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let text = format!(
+        "{}\n{list}\n\n{}",
+        tr("The login screen sees only themes installed for all users. These are installed only in your home folder, so the login screen would skip them or look broken:"),
+        trf(
+            // TRANSLATORS: %1 is a folder path.
+            "“Install for All Users” copies them to %1 (asks for the administrator password). “Continue Without Them” leaves the login screen its standard ones.",
+            &[&"/usr/local/share"],
+        ),
+    );
+    let reason = if immutable {
+        tr("On this system the system folders are read-only, so Rexon can't install themes for all users.")
+    } else {
+        parts
+            .iter()
+            .filter_map(|(p, why)| why.as_ref().map(|w| format!("{}: {w}", p.label)))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Some(LookPartsView {
+        title: tr("Some of your look is installed only for you"),
+        text,
+        items,
+        install: tr("Install for All Users"),
+        skip: tr("Continue Without Them"),
+        can_install: reason.is_empty(),
+        reason,
+    })
+}
+
+/// "Continue Without Them": the synced files lose the keys of `parts`, so
+/// the login screen keeps its own instead of a half-drawn look.
+pub fn skip_parts(look: &mut PlmLook, parts: &[LookPart]) {
+    for p in parts {
+        let (file, group, key) = p.kind.key();
+        let k = (file.to_string(), group.to_string(), key.to_string());
+        if !look.drop_keys.contains(&k) {
+            look.drop_keys.push(k);
+        }
+    }
+}
+
+/// `text` without `key=` of `[group]`.
+pub fn ini_drop(text: &str, group: &str, key: &str) -> String {
+    let mut here = false;
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let s = line.trim();
+        if s.starts_with('[') && s.ends_with(']') {
+            here = &s[1..s.len() - 1] == group;
+        } else if here && s.split_once('=').is_some_and(|(k, _)| k.trim() == key) {
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// "Install for All Users": each part through the privilege session
+/// (`PrivOp::Stage` of its category; the root helper checks the contents and
+/// does not overwrite a name already taken). `send` — the directory to hand
+/// over for a part (a color scheme goes as a directory with its one file),
+/// `run` — the operation executor (`None` — there is no session helper; there
+/// is no old path, Z5). Stops at the first failure: then nothing is synced.
+pub fn install_parts_with(
+    parts: &[LookPart],
+    send: &dyn Fn(&LookPart) -> Option<String>,
+    run: &mut dyn FnMut(
+        &crate::privilege::op::PrivOp,
+        &[String],
+    ) -> Option<crate::system_exec::RunOut>,
+) -> Result<(), String> {
+    use crate::privilege::op::{LocalFile, PrivOp};
+    for p in parts {
+        let fail = |why: &str| {
+            crate::i18n::trf(
+                // TRANSLATORS: %1 is a theme («Icons “Candy”»), %2 the reason.
+                "Couldn't install %1 for all users: %2",
+                &[&p.label, &why],
+            )
+        };
+        let Some(dir) = send(p) else {
+            return Err(fail(&crate::i18n::tr("Rexon couldn't read it")));
+        };
+        let op = PrivOp::Stage {
+            category: p.kind.category().to_string(),
+            name: p.name.clone(),
+            source: LocalFile {
+                slot: 0,
+                label: dir.clone(),
+            },
+        };
+        let Some(out) = run(&op, &[dir]) else {
+            return Err(fail(
+                &crate::privilege::client::ClientError::HelperMissing.human_text(),
+            ));
+        };
+        if out.returncode != Some(0) {
+            let why = match out.returncode {
+                Some(126) | Some(127) => crate::appearance_installer::password_not_confirmed(),
+                _ => out
+                    .stderr
+                    .lines()
+                    .chain(out.stdout.lines())
+                    .map(str::trim)
+                    .rfind(|l| !l.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| crate::i18n::tr("the helper reported an error")),
+            };
+            return Err(fail(&why));
+        }
+    }
+    Ok(())
 }
 
 // ── View for the window ──────────────────────────────────────────────────
@@ -1324,6 +1681,114 @@ pub fn look_live(de: Option<&str>) -> Result<String, String> {
     look_with(
         &facts_live(),
         look.as_ref(),
+        &|p| {
+            std::fs::read(p)
+                .ok()
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+        },
+        &|p| {
+            std::fs::metadata(p)
+                .ok()
+                .filter(|m| m.is_file())
+                .map(|m| m.len())
+        },
+        &mut SystemKauth::system(),
+    )
+}
+
+// ── Look parts on the live machine ───────────────────────────────────────
+
+/// [`user_only_parts`] on the live machine.
+pub fn user_only_parts_live(look: &PlmLook) -> Vec<LookPart> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let xdg = std::env::var("XDG_DATA_HOME").ok();
+    user_only_parts(
+        look,
+        &|p| std::fs::read_to_string(p).ok(),
+        &crate::utils::data_home(xdg.as_deref(), &home),
+        &home,
+        &|p| std::path::Path::new(p).exists(),
+    )
+}
+
+/// [`TreeScan`] of a directory or a file (links are not followed).
+fn scan_live(path: &str) -> Option<TreeScan> {
+    fn walk(p: &std::path::Path, s: &mut TreeScan) -> std::io::Result<()> {
+        let m = std::fs::symlink_metadata(p)?;
+        s.entries += 1;
+        if m.file_type().is_symlink() {
+            s.links = true;
+        } else if m.is_dir() {
+            for e in std::fs::read_dir(p)? {
+                walk(&e?.path(), s)?;
+                if s.links || s.entries > 1_000_000 {
+                    break;
+                }
+            }
+        } else {
+            s.bytes += m.len();
+        }
+        Ok(())
+    }
+    let mut s = TreeScan::default();
+    walk(std::path::Path::new(path), &mut s).ok()?;
+    Some(s)
+}
+
+/// The question before "Apply Plasma Settings" for desktop `de`; `None` —
+/// everything the sync points at is installed for all users.
+pub fn look_parts_view_live(de: &str) -> Option<LookPartsView> {
+    let parts: Vec<(LookPart, Option<String>)> = user_only_parts_live(&plm_look_live(de))
+        .into_iter()
+        .map(|p| {
+            let why = part_problem(&p, scan_live(&p.source));
+            (p, why)
+        })
+        .collect();
+    let immutable = crate::system::DistroDetector::detect_live().is_immutable();
+    look_parts_view(&parts, immutable)
+}
+
+/// [`install_parts_with`] on the live machine: a color scheme goes as a
+/// directory with a copy of its one file, removed afterwards.
+pub fn install_parts_live(parts: &[LookPart]) -> Result<(), String> {
+    let temp: std::cell::RefCell<Vec<std::path::PathBuf>> = Default::default();
+    let send = |p: &LookPart| -> Option<String> {
+        if p.kind != LookPartKind::ColorScheme {
+            return Some(p.source.clone());
+        }
+        let dir =
+            std::env::temp_dir().join(format!("rexon-look-{}-{}", std::process::id(), p.name));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).ok()?;
+        temp.borrow_mut().push(dir.clone());
+        std::fs::copy(&p.source, dir.join(format!("{}.colors", p.name))).ok()?;
+        Some(dir.to_string_lossy().into_owned())
+    };
+    let result = install_parts_with(parts, &send, &mut |op, files| {
+        crate::privilege::run::run_live(op, files, None, &mut |_| {})
+    });
+    for dir in temp.borrow().iter() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    result
+}
+
+/// "Apply Plasma Settings" after the question about parts installed only
+/// for this user: `install` — "Install for All Users" first (all or
+/// nothing: not installed — nothing is synced), otherwise "Continue Without
+/// Them" (their keys are not carried over).
+pub fn look_parts_live(de: &str, install: bool) -> Result<String, String> {
+    let mut look = plm_look_live(de);
+    let parts = user_only_parts_live(&look);
+    if install {
+        install_parts_live(&parts)?;
+    } else {
+        skip_parts(&mut look, &parts);
+    }
+    look_with(
+        &facts_live(),
+        Some(&look),
         &|p| {
             std::fs::read(p)
                 .ok()

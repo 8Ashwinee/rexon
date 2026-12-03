@@ -84,6 +84,8 @@ const QML_FILES: &[&str] = &[
     // The "Application menu" section of "Appearance": only the menu button of
     // the panel, on every desktop that has one.
     "qml/AppMenuSection.qml",
+    // The "Panel applets" section of MATE: add and remove mate-panel applets.
+    "qml/MateAppletsSection.qml",
     // The "Extensions" tab — a class B tab in QML.
     "qml/ExtensionsPage.qml",
     // The "Steam" tab — a class B tab in QML.
@@ -246,6 +248,9 @@ const BRIDGE_FILES: &[&str] = &[
     // The "Application menu" section: snapshot, apply, restore — the core's
     // (`app_menu`).
     "src/app_menu_actions.rs",
+    // The "Panel applets" section: snapshot, add, remove — the core's
+    // (`mate_applets`).
+    "src/mate_applets_actions.rs",
     // "Listen" buttons of sound themes (the core — `sound_preview`).
     "src/sound_preview_actions.rs",
     // Downloaded translation models: the offer under untranslated text and

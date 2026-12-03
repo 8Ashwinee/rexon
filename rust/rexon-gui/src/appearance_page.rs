@@ -2508,6 +2508,8 @@ struct PictureJob {
     /// A Cinnamon/GNOME Shell theme with a flawed own picture: the window of its
     /// borders around real widgets of the same directory.
     whole: Option<rexon_core::local_preview::WholeTheme>,
+    /// A boot splash theme: take a real frame of it (`plymouth_shot`).
+    plymouth: bool,
 }
 
 pub struct AppearanceModelRust {
@@ -3041,7 +3043,9 @@ impl qobject::AppearanceModel {
             // running one: previously they wrote into the session, and with another
             // desktop chosen they talked about someone else's (08.11.2026).
             let available = categories::category_available_in(&cat.key, de, me.view.session)
-                && (cat.key != categories::MATE_PANEL_KEY || mate_panel);
+                && ((cat.key != categories::MATE_PANEL_KEY
+                    && cat.key != categories::MATE_APPLETS_KEY)
+                    || mate_panel);
             let group = categories::category_group(&cat.key, de);
             let opens_group = available && last_group != Some(group);
             if opens_group {
@@ -5041,9 +5045,9 @@ impl qobject::AppearanceModel {
         match me.detail.as_ref() {
             // The choice block — only for a store item: a theme from disk and an AUR
             // package have no store files.
-            Some(it) if it.local_kind.is_none() && me.aur_detail.is_none() => {
-                QString::from(&ap::store_file_choices_json(it))
-            }
+            Some(it) if it.local_kind.is_none() && me.aur_detail.is_none() => QString::from(
+                &ap::store_file_choices_json_in(it, &home_dir().to_string_lossy()),
+            ),
             _ => QString::from("[]"),
         }
     }
@@ -6513,6 +6517,13 @@ impl qobject::AppearanceModel {
                             .any(|k| w.0.starts_with(&format!("local:{k}:"))))
             })
             .then(|| rexon_core::widget_shot::ShotSetup::live(&home));
+        // Boot splash themes are shown by the real daemon on an invisible screen
+        // (`plymouth_shot`): what is on the machine — once per batch.
+        let plymouth_shots = wants
+            .iter()
+            .any(|w| w.0.starts_with("local:plymouth:"))
+            .then(rexon_core::plymouth_shot::ShotSetup::live)
+            .flatten();
         let de_now = self.rust().view.de.clone();
         // Flawed own pictures that nothing on this machine can replace (no helper,
         // no display, no GTK 3 part): they stay as they are.
@@ -6583,6 +6594,14 @@ impl qobject::AppearanceModel {
                 keep_own.push(drawn_key(&id, &install_path));
                 continue;
             }
+            // A real splash frame: the key changes with its rules, and a frame taken
+            // replaces the sample drawn before.
+            let plymouth = kind == "plymouth" && plymouth_shots.is_some();
+            let shot_tag = if plymouth {
+                format!("{shot_tag}\u{0}{}", rexon_core::plymouth_shot::SHOT_STYLE)
+            } else {
+                shot_tag
+            };
             let shot_tag = match (&whole, widget_shots.as_ref()) {
                 (Some(_), Some(s)) => format!(
                     "{shot_tag}\u{0}whole\u{0}{}\u{0}{}",
@@ -6632,6 +6651,7 @@ impl qobject::AppearanceModel {
                     widget_shot,
                     flawed,
                     whole,
+                    plymouth,
                 });
             }
         }
@@ -6681,6 +6701,9 @@ impl qobject::AppearanceModel {
             .name("rexon-tile-pictures".into())
             .spawn(move || {
                 let icon_themes = lp::icon_theme_dirs(&home, "/usr");
+                // One invisible screen for all splash frames of the batch, brought up
+                // with the first of them; if it did not come up — the samples.
+                let mut plymouth_bench: Option<Option<rexon_core::plymouth_shot::Bench>> = None;
                 // The whole themes of the desktop on disk — once per batch.
                 let natives = todo
                     .iter()
@@ -6740,6 +6763,40 @@ impl qobject::AppearanceModel {
                         }
                         continue;
                     }
+                    // A boot splash theme: a real frame; if it failed — the sample from its
+                    // files, as before.
+                    let plymouth_png = format!("{}.plymouth.png", job.dest);
+                    let plymouth_picture = match plymouth_shots.as_ref().filter(|_| job.plymouth) {
+                        Some(setup) => {
+                            let bench = plymouth_bench.get_or_insert_with(|| {
+                                rexon_core::plymouth_shot::Bench::start()
+                                    .map_err(|e| {
+                                        rexon_core::log_warn!(
+                                            "appearance",
+                                            "plymouth preview screen did not start: {e}"
+                                        )
+                                    })
+                                    .ok()
+                            });
+                            bench.as_ref().and_then(|b| {
+                                use rexon_core::plymouth_shot as ps;
+                                match b.shoot(setup, &job.install_path, &plymouth_png) {
+                                    Ok(ps::Shot::Screen(png)) => Some(ps::screen_picture(&png)),
+                                    Ok(ps::Shot::Text(screen)) => ps::text_picture(&screen),
+                                    Err(e) => {
+                                        rexon_core::log_info!(
+                                            "appearance",
+                                            "plymouth preview of {}: {e}",
+                                            job.install_path
+                                        );
+                                        None
+                                    }
+                                }
+                            })
+                        }
+                        None => None,
+                    };
+                    let plymouth_taken = plymouth_picture.is_some();
                     // A KDE border is drawn by its module in a separate process; if it failed
                     // — the previous picture (a sample from SVG or a placeholder).
                     let shot_png = format!("{}.shot.png", job.dest);
@@ -6748,22 +6805,26 @@ impl qobject::AppearanceModel {
                         .map(|d| d.to_string_lossy().into_owned())
                         .unwrap_or_default();
                     let shot_runner = shots_runner.as_deref();
-                    let shot_taken = match (&job.shot, shot_runner) {
-                        (Some(req), Some(runner)) => {
-                            rexon_core::kdecoration::take_shot(runner, &shot_dir, req, &shot_png)
-                        }
-                        _ => false,
-                    };
+                    let shot_taken = !plymouth_taken
+                        && match (&job.shot, shot_runner) {
+                            (Some(req), Some(runner)) => rexon_core::kdecoration::take_shot(
+                                runner, &shot_dir, req, &shot_png,
+                            ),
+                            _ => false,
+                        };
                     // A Qt style and a GTK theme are captured by the helper with real widgets;
                     // if it failed — a drawn sample by the theme's colours.
                     let widget_taken = !shot_taken
+                        && !plymouth_taken
                         && match (&job.widget_shot, widget_helper.as_deref()) {
                             (Some(req), Some(helper)) => rexon_core::widget_shot::take_shot(
                                 helper, &shot_dir, req, &shot_png,
                             ),
                             _ => false,
                         };
-                    let picture = if shot_taken {
+                    let picture = if let Some(frame) = plymouth_picture {
+                        frame
+                    } else if shot_taken {
                         lp::shot_picture(&shot_png, "рамка окна, нарисованная её модулем")
                     } else if widget_taken {
                         lp::shot_picture(&shot_png, "форма из настоящих виджетов в стиле темы")
@@ -6788,6 +6849,18 @@ impl qobject::AppearanceModel {
                         );
                     let drawn = replaces
                         && crate::local_preview_render::render_picture_to_png(&picture, &job.dest);
+                    // The full-screen view gets the splash frame at its own size.
+                    if drawn && plymouth_taken {
+                        let big = format!("{}{BIG_PICTURE_SUFFIX}", job.dest);
+                        if !crate::local_preview_render::render_scaled_to_png(
+                            &picture,
+                            &big,
+                            rexon_core::plymouth_shot::BIG_SCALE,
+                        ) {
+                            let _ = std::fs::remove_file(&big);
+                        }
+                    }
+                    let _ = std::fs::remove_file(&plymouth_png);
                     if shot_taken || widget_taken {
                         let _ = std::fs::remove_file(&shot_png);
                     }

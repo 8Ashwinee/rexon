@@ -1211,7 +1211,7 @@ pub fn auto_description(text: &str) -> String {
 fn title_of(id: &str) -> String {
     match KNOWN_LAYOUTS.iter().find(|(name, _, _)| *name == id) {
         Some((_, title, _)) => tr(title),
-        None => capitalize(&id.replace(['-', '_'], " ")),
+        None => crate::installed_scan::human_name_from_id(id),
     }
 }
 

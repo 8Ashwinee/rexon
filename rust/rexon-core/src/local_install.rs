@@ -49,7 +49,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::appearance_installer::{find_content_root, find_theme_roots, IMAGE_EXTS};
-use crate::i18n::{tr, trf};
+use crate::i18n::{tr, trc, trf};
 use crate::installed_scan::FsSnapshot;
 use crate::models::{ThemeCategory, ThemeItem};
 
@@ -325,7 +325,10 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     // KDE packages: the kind is named in the package description.
     let structure = kpackage_structure(fs, &root);
     match structure.as_str() {
-        "Plasma/LookAndFeel" => return sec("global"),
+        // A splash screen package of Plasma 6 names itself so
+        // (`Plasma/LookAndFeel/Splash`, KDE Store «steam-girl-splash-theme»).
+        "Plasma/LookAndFeel/Splash" => return sec("splash"),
+        "Plasma/LookAndFeel" => return sec(look_and_feel_kind(fs, &root)),
         "Plasma/Theme" => return sec("plasma"),
         "Plasma/Applet" => return sec("plasmoids"),
         "Plasma/Wallpaper" => {
@@ -348,10 +351,15 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     if fs.is_dir(&format!("{root}/contents/images")) && !fs.is_dir(&format!("{root}/contents/ui")) {
         return sec("wallpapers");
     }
+    // A Look-and-Feel package without a description of its kind (or with
+    // another one) that has only a splash screen inside.
+    if look_and_feel_kind(fs, &root) == "splash" {
+        return sec("splash");
+    }
 
     // Themes that the store installer itself recognizes.
     match crate::appearance_installer::detect_actual_kde_type(fs, &root).as_deref() {
-        Some("look-and-feel") => return sec("global"),
+        Some("look-and-feel") => return sec(look_and_feel_kind(fs, &root)),
         Some("plasma-theme") => return sec("plasma"),
         Some("color-scheme") => return sec("colors"),
         Some("aurorae") => return sec("aurorae"),
@@ -431,6 +439,19 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     None
 }
 
+/// A Look-and-Feel package is a whole global theme when it has the
+/// defaults of a desktop (`contents/defaults`), and only a splash screen
+/// when all it has is `contents/splash/Splash.qml`.
+fn look_and_feel_kind(fs: &FsSnapshot, root: &str) -> &'static str {
+    let defaults = fs.is_file(&format!("{root}/contents/defaults"));
+    let splash = fs.is_file(&format!("{root}/contents/splash/Splash.qml"));
+    if splash && !defaults {
+        "splash"
+    } else {
+        "global"
+    }
+}
+
 // ============================================================================
 // The section versus what was found
 // ============================================================================
@@ -463,10 +484,195 @@ pub fn section_accepts(section: &str, found: &Found) -> bool {
     }
     match section {
         "splash" | "lockscreen" => key == "global",
+        // A splash-only package of the «Global themes» section is still a
+        // Look-and-Feel package of the same directory.
+        "global" => key == "splash",
         "widgetstyle" => key == "kvantum",
         "lockwallpaper" => key == "wallpapers",
         _ => false,
     }
+}
+
+// ============================================================================
+// A store item versus its contents
+// ============================================================================
+
+/// What a store item of section `section` really is, when the store put it
+/// into the wrong section: the key of the section it belongs to.
+///
+/// Live case (29.11.2026): «steam-girl-splash-theme Plasma 5 and 6» lies in
+/// the store's Plymouth category, but both its archives are Plasma splash
+/// screens (`contents/splash/Splash.qml`, `Plasma/LookAndFeel/Splash`).
+///
+/// The same recognition as "Install from file…" ([`detect_tree`] and
+/// [`section_accepts`]), but stricter: a store item keeps the installing
+/// rules of its section (KDE reclassification, wallpapers, desktop sections),
+/// and only a clear mix-up is a verdict —
+///   * a system section (Plymouth, SDDM) with anything recognized of another
+///     kind: copying it into `/usr/share/plymouth/themes` gives a broken
+///     boot;
+///   * a system theme in a section of the profile;
+///   * a splash, lock screen or global theme section with what is not a
+///     Look-and-Feel package (those sections do not reclassify);
+///   * icons and cursors mixed up.
+pub fn store_kind_mismatch(section: &str, found: Option<&Found>) -> Option<String> {
+    let found = found?;
+    let Found::Section(key) = found else {
+        return None;
+    };
+    if section == key || section_accepts(section, found) || is_de_section(section) {
+        return None;
+    }
+    let look_and_feel = |k: &str| matches!(k, "global" | "splash" | "lockscreen");
+    let clear = is_root_section(section)
+        || is_root_section(key)
+        || (look_and_feel(section) && !look_and_feel(key))
+        || matches!(
+            (section, key.as_str()),
+            ("icons", "cursor") | ("cursor", "icons")
+        );
+    clear.then(|| key.clone())
+}
+
+/// [`store_kind_mismatch`] for an unpacked store archive (`extract_dir`).
+///
+/// A sign of the section's OWN kind anywhere in the tree rules a verdict
+/// out: a pack of several Plymouth themes (`pack/a/a.plymouth`,
+/// `pack/b/b.plymouth`) or SDDM variants is not recognized by its top level,
+/// but it is no mix-up.
+pub fn store_verdict(fs: &FsSnapshot, extract_dir: &str, section: &str) -> Option<String> {
+    let found = detect_tree(fs, extract_dir)?;
+    let verdict = store_kind_mismatch(section, Some(&found))?;
+    let own_sign = |path: &String| {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        match section {
+            "plymouth" => name.ends_with(".plymouth"),
+            "sddm" => {
+                name == "Main.qml"
+                    || (name == "metadata.desktop"
+                        && fs
+                            .read_text(path)
+                            .is_some_and(|t| t.contains("[SddmGreeterTheme]")))
+            }
+            _ => false,
+        }
+    };
+    if files_under(fs, extract_dir).iter().any(own_sign) {
+        return None;
+    }
+    Some(verdict)
+}
+
+/// What a kind is, in words for a sentence «This isn't %1, it's %2»; the
+/// section name for a kind without its own words.
+pub fn content_kind_phrase(home: &Path, key: &str) -> String {
+    match key {
+        "plymouth" => trc("content kind", "a boot splash (Plymouth)"),
+        "sddm" => trc("content kind", "a login screen theme (SDDM)"),
+        "splash" => trc(
+            "content kind",
+            "a Plasma splash screen shown after you log in",
+        ),
+        "global" => trc("content kind", "a Plasma global theme"),
+        "lockscreen" => trc("content kind", "a lock screen theme"),
+        "icons" => trc("content kind", "an icon theme"),
+        "cursor" => trc("content kind", "a cursor theme"),
+        _ => trf("a theme for the “%1” section", &[&section_name(home, key)]),
+    }
+}
+
+/// «This isn't a boot splash, it's a Plasma splash screen.»
+pub fn kind_mismatch_line(home: &Path, section: &str, found: &str) -> String {
+    trf(
+        // TRANSLATORS: %1 is what the store says the item is, %2 what its files
+        // really are («a boot splash (Plymouth)», «a Plasma splash screen shown
+        // after you log in»).
+        "This isn't %1, it's %2.",
+        &[
+            &content_kind_phrase(home, section),
+            &content_kind_phrase(home, found),
+        ],
+    )
+}
+
+/// The item went into its real section.
+pub fn kind_mismatch_installed_note(home: &Path, found: &str) -> String {
+    trf(
+        "Rexon installed it into the “%1” section.",
+        &[&section_name(home, found)],
+    )
+}
+
+/// The real section does not exist on this desktop.
+pub fn kind_mismatch_unavailable_note(home: &Path, found: &str) -> String {
+    if matches!(found, "splash" | "global" | "lockscreen") {
+        return tr("It works only in Plasma, so nothing was installed.");
+    }
+    trf(
+        "The “%1” section isn't available on this desktop, so nothing was installed.",
+        &[&section_name(home, found)],
+    )
+}
+
+/// A system theme in another section: its own section asks for the password.
+pub fn kind_mismatch_root_note(home: &Path, found: &str) -> String {
+    trf(
+        "Install it from the “%1” section: it changes a system screen and needs the \
+         administrator password there.",
+        &[&section_name(home, found)],
+    )
+}
+
+/// The cache of what store files turned out to be: `<item id>\t<file>` →
+/// the key of the section they belong to. Filled when the person presses
+/// «Install» (the archive is downloaded then anyway), read by the item
+/// card to mark the file — no download just for a look.
+pub fn kind_verdicts_path(home: &str) -> String {
+    format!(
+        "{}/content-kinds.json",
+        crate::appearance_cache::cache_dir(home)
+    )
+}
+
+fn kind_verdict_key(item_id: &str, file: &str) -> String {
+    format!("{item_id}\t{file}")
+}
+
+/// The section key remembered for a store file (`None` — not looked at
+/// yet, or it is of its own section's kind).
+pub fn kind_verdict(home: &str, item_id: &str, file: &str) -> Option<String> {
+    let text = std::fs::read_to_string(kind_verdicts_path(home)).ok()?;
+    let map: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).ok()?;
+    map.get(&kind_verdict_key(item_id, file))
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+}
+
+/// Remember the verdict for a store file (`None` — it fits its section).
+pub fn remember_kind_verdict(home: &str, item_id: &str, file: &str, found: Option<&str>) {
+    if item_id.is_empty() || file.is_empty() {
+        return;
+    }
+    let path = kind_verdicts_path(home);
+    let mut map: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let key = kind_verdict_key(item_id, file);
+    match found {
+        Some(f) => {
+            map.insert(key, serde_json::Value::String(f.to_string()));
+        }
+        None => {
+            if map.remove(&key).is_none() {
+                return;
+            }
+        }
+    }
+    if let Some(dir) = Path::new(&path).parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&path, serde_json::Value::Object(map).to_string());
 }
 
 /// An environment section (XFWM4 borders, GNOME shell…)?
@@ -2591,5 +2797,219 @@ mod tests {
         })
         .is_err());
         assert!(!called, "без файлов «для всех» — ни одной операции");
+    }
+
+    /// The KDE Store «steam-girl-splash-theme Plasma 5 and 6» (Plymouth
+    /// category, 29.11.2026): both archives are Plasma splash screens.
+    fn steam_girl_splash(structure: &str) -> FsSnapshot {
+        snap(
+            json!({
+                "/x": ["steam-girl-splash-theme-KDE-Plasma-6"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6": ["LICENSE", "README.md", "contents", "metadata.json", "preview.png"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents": ["previews", "splash"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/previews": ["splash.png"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash": ["Splash.qml", "images", "video"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/images": ["start.png", "end.png"],
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/video": ["steamgirl.mp4"]
+            }),
+            json!({
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/metadata.json": format!("{{\"KPackageStructure\": \"{structure}\"}}"),
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/Splash.qml": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/LICENSE": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/README.md": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/preview.png": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/previews/splash.png": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/images/start.png": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/images/end.png": "",
+                "/x/steam-girl-splash-theme-KDE-Plasma-6/contents/splash/video/steamgirl.mp4": ""
+            }),
+        )
+    }
+
+    #[test]
+    fn a_splash_only_look_and_feel_package_is_a_splash_screen() {
+        for structure in ["Plasma/LookAndFeel/Splash", "Plasma/LookAndFeel", ""] {
+            assert_eq!(
+                detect_tree(&steam_girl_splash(structure), "/x"),
+                Some(Found::Section("splash".into())),
+                "{structure}"
+            );
+        }
+        // With the desktop defaults it is a whole global theme.
+        let global = snap(
+            json!({"/x": ["g"], "/x/g": ["contents", "metadata.json"], "/x/g/contents": ["defaults", "splash"], "/x/g/contents/splash": ["Splash.qml"]}),
+            json!({"/x/g/metadata.json": "{\"KPackageStructure\": \"Plasma/LookAndFeel\"}", "/x/g/contents/defaults": "", "/x/g/contents/splash/Splash.qml": ""}),
+        );
+        assert_eq!(
+            detect_tree(&global, "/x"),
+            Some(Found::Section("global".into()))
+        );
+        // «Install from file…» in the Plymouth section sends it to the splash
+        // section, in «Global themes» it stays.
+        let found = detect_tree(&steam_girl_splash("Plasma/LookAndFeel/Splash"), "/x");
+        assert_eq!(
+            place("plymouth", found.as_ref()),
+            Some(Placement::Section {
+                key: "splash".into(),
+                moved: true
+            })
+        );
+        assert!(section_accepts("global", found.as_ref().unwrap()));
+    }
+
+    #[test]
+    fn store_item_of_another_kind_than_its_section() {
+        let sec = |k: &str| Found::Section(k.to_string());
+        let verdict = |section: &str, found: Found| store_kind_mismatch(section, Some(&found));
+        // Clear mix-ups.
+        assert_eq!(
+            verdict("plymouth", sec("splash")).as_deref(),
+            Some("splash")
+        );
+        assert_eq!(
+            verdict("plymouth", sec("global")).as_deref(),
+            Some("global")
+        );
+        assert_eq!(verdict("plymouth", sec("sddm")).as_deref(), Some("sddm"));
+        assert_eq!(verdict("sddm", sec("splash")).as_deref(), Some("splash"));
+        assert_eq!(
+            verdict("sddm", sec("plymouth")).as_deref(),
+            Some("plymouth")
+        );
+        assert_eq!(
+            verdict("splash", sec("plymouth")).as_deref(),
+            Some("plymouth")
+        );
+        assert_eq!(verdict("splash", sec("sddm")).as_deref(), Some("sddm"));
+        assert_eq!(verdict("splash", sec("icons")).as_deref(), Some("icons"));
+        assert_eq!(verdict("global", sec("sddm")).as_deref(), Some("sddm"));
+        assert_eq!(
+            verdict("lockscreen", sec("plymouth")).as_deref(),
+            Some("plymouth")
+        );
+        assert_eq!(verdict("icons", sec("cursor")).as_deref(), Some("cursor"));
+        assert_eq!(verdict("cursor", sec("icons")).as_deref(), Some("icons"));
+        assert_eq!(
+            verdict("wallpapers", sec("plymouth")).as_deref(),
+            Some("plymouth")
+        );
+        // What fits, and what the section's own rules handle.
+        assert_eq!(verdict("plymouth", sec("plymouth")), None);
+        assert_eq!(verdict("splash", sec("global")), None);
+        assert_eq!(verdict("global", sec("splash")), None);
+        assert_eq!(verdict("lockscreen", sec("global")), None);
+        assert_eq!(verdict("plasma", sec("global")), None);
+        assert_eq!(verdict("plasma", sec("splash")), None);
+        assert_eq!(verdict("gtk", sec("icons")), None);
+        assert_eq!(verdict("gnomeshell", sec("gtk")), None);
+        assert_eq!(verdict("wallpapers", Found::Media), None);
+        assert_eq!(verdict("icons", Found::WindowsCursors), None);
+        assert_eq!(store_kind_mismatch("plymouth", None), None);
+
+        // The live item: a verdict from the unpacked tree.
+        let tree = steam_girl_splash("Plasma/LookAndFeel/Splash");
+        assert_eq!(
+            store_verdict(&tree, "/x", "plymouth").as_deref(),
+            Some("splash")
+        );
+        assert_eq!(
+            store_verdict(&tree, "/x", "sddm").as_deref(),
+            Some("splash")
+        );
+        assert_eq!(store_verdict(&tree, "/x", "splash"), None);
+        // A pack of several Plymouth themes is not recognized by its top
+        // level, but it is no mix-up.
+        let pack = snap(
+            json!({"/x": ["pack"], "/x/pack": ["a", "b"], "/x/pack/a": ["a.plymouth", "a.script", "contents"], "/x/pack/a/contents": ["splash"], "/x/pack/a/contents/splash": ["Splash.qml"], "/x/pack/b": ["b.plymouth"]}),
+            json!({"/x/pack/a/a.plymouth": "", "/x/pack/a/a.script": "", "/x/pack/a/contents/splash/Splash.qml": "", "/x/pack/b/b.plymouth": ""}),
+        );
+        assert_eq!(store_verdict(&pack, "/x", "plymouth"), None);
+    }
+
+    #[test]
+    fn the_splash_section_exists_only_in_plasma() {
+        assert!(crate::categories::category_available("splash", "kde"));
+        for de in ["mate", "gnome", "xfce", "cinnamon"] {
+            assert!(!crate::categories::category_available("splash", de), "{de}");
+        }
+    }
+
+    #[test]
+    fn kind_verdicts_are_remembered_per_store_file() {
+        let home = std::env::temp_dir().join(format!("rexon-kind-verdicts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let h = home.to_string_lossy().to_string();
+        assert_eq!(kind_verdict(&h, "2351843", "a.zip"), None);
+        remember_kind_verdict(&h, "2351843", "a.zip", Some("splash"));
+        remember_kind_verdict(&h, "2351843", "b.zip", Some("splash"));
+        assert_eq!(
+            kind_verdict(&h, "2351843", "a.zip").as_deref(),
+            Some("splash")
+        );
+        // A file that fits its section after all (a new upload) loses the mark.
+        remember_kind_verdict(&h, "2351843", "a.zip", None);
+        assert_eq!(kind_verdict(&h, "2351843", "a.zip"), None);
+        assert_eq!(
+            kind_verdict(&h, "2351843", "b.zip").as_deref(),
+            Some("splash")
+        );
+        // Not a store file — nothing is written.
+        remember_kind_verdict(&h, "", "c.zip", Some("splash"));
+        remember_kind_verdict(&h, "1", "", Some("splash"));
+        assert_eq!(kind_verdict(&h, "", "c.zip"), None);
+        // The item card marks the file.
+        let item = ThemeItem {
+            id: "2351843".into(),
+            category_id: 108,
+            download_links: vec![
+                json!({"name": "a.zip", "url": "https://x/a.zip"}),
+                json!({"name": "b.zip", "url": "https://x/b.zip"}),
+            ],
+            ..Default::default()
+        };
+        let rows: serde_json::Value = serde_json::from_str(
+            &crate::appearance_page::store_file_choices_json_in(&item, &h),
+        )
+        .unwrap();
+        let notes: Vec<&str> = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["note"].as_str().unwrap())
+            .collect();
+        assert_eq!(notes.len(), 2, "{rows}");
+        assert!(notes[0].is_empty(), "{rows}");
+        assert!(notes[1].contains("Plasma splash screen"), "{rows}");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The live installer refuses a Plasma splash screen of the Plymouth
+    /// section on a desktop without Plasma — before any system gate, nothing
+    /// is written anywhere.
+    #[test]
+    fn plymouth_item_with_a_plasma_splash_is_refused_outside_plasma() {
+        let dir = std::env::temp_dir().join(format!("rexon-kind-live-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("steam-girl");
+        std::fs::create_dir_all(root.join("contents/splash")).unwrap();
+        std::fs::write(
+            root.join("metadata.json"),
+            "{\"KPackageStructure\": \"Plasma/LookAndFeel/Splash\"}",
+        )
+        .unwrap();
+        std::fs::write(root.join("contents/splash/Splash.qml"), "").unwrap();
+        let item = ThemeItem {
+            name: "steam-girl".into(),
+            category_id: 108,
+            ..Default::default()
+        };
+        let mut installer =
+            crate::appearance_installer::LiveInstaller::new("mate", Box::new(|_| {}));
+        let (ok, message, names) = installer.install_extracted(&item, &dir.to_string_lossy());
+        assert!(!ok);
+        assert!(names.is_empty());
+        assert!(message.contains("Plasma splash screen"), "{message}");
+        assert!(message.contains("only in Plasma"), "{message}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

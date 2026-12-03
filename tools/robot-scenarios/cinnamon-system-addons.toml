@@ -1,0 +1,77 @@
+# Live check of system add-ons on Cinnamon (branch appearance/system-addons-uniform).
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "cinnamon-system-addons"
+description = """
+Built-in Cinnamon applets and Nemo actions read like every system tile: no
+«Remove» (not even a disabled one on an enabled applet), the card names the
+package instead. A Nemo action without Name= shows a readable file name."""
+branch = "appearance/system-addons-uniform"
+language = "en"
+# Nothing dangerous is pressed: the scenario only opens cards.
+allow = []
+settle = 2
+
+[stand]
+env = { XDG_CURRENT_DESKTOP = "X-Cinnamon", XDG_SESSION_DESKTOP = "cinnamon", DESKTOP_SESSION = "cinnamon" }
+offline = true
+
+[[stand.file]]
+path = "~/.local/share/nemo/actions/my-tool.nemo_action"
+text = "[Nemo Action]\nExec=echo %F\nSelection=any\nExtensions=any;\n"
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Cinnamon Applets"
+timeout = 60
+
+[[step]]
+do = "wait"
+name = "Calendar"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "open the Calendar card (enabled, from /usr/share)"
+name = "Calendar"
+
+[[step]]
+do = "wait"
+label = "the card names the package"
+contains = "Comes with the"
+timeout = 30
+
+[[step]]
+do = "wait"
+label = "the card has no Remove"
+name = "Remove"
+role = "push button"
+gone = true
+timeout = 5
+
+[[step]]
+do = "press"
+name = "Back to Catalog"
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Nemo Actions"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "an action without Name= shows a readable name"
+name = "My tool"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "open a built-in Nemo action"
+name = "Change Desktop Background"
+
+[[step]]
+do = "wait"
+label = "a built-in Nemo action card names the package too"
+contains = "Comes with the"
+timeout = 30

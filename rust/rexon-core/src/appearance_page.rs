@@ -1730,6 +1730,11 @@ impl CatalogView {
         self.category.key == categories::APP_MENU_KEY
     }
 
+    /// The "Panel applets" section (MATE) is its own screen with applet cards.
+    pub fn is_mate_applets(&self) -> bool {
+        self.category.key == categories::MATE_APPLETS_KEY
+    }
+
     /// A settings section (animation, fonts, title bar buttons…) is its own
     /// screen with a section of the "Settings" tab, not a shelf
     /// (`categories::SETTINGS_PANELS`).
@@ -1796,6 +1801,8 @@ impl CatalogView {
             SCREEN_MATE_PANEL
         } else if self.is_app_menu() {
             SCREEN_APP_MENU
+        } else if self.is_mate_applets() {
+            SCREEN_MATE_APPLETS
         } else if self.is_settings_panel() {
             SCREEN_SETTINGS
         } else if self.axon_mode() {
@@ -2085,6 +2092,7 @@ impl CatalogView {
             || self.is_plasma_login()
             || self.is_mate_panel()
             || self.is_app_menu()
+            || self.is_mate_applets()
             || self.is_settings_panel()
         {
             // The section does not exist in this desktop (or is closed on SteamOS,
@@ -2403,6 +2411,8 @@ pub const SCREEN_PLASMA_LOGIN: &str = "plasmalogin";
 pub const SCREEN_MATE_PANEL: &str = "matepanel";
 /// The application menu cards (`categories::APP_MENU_KEY`).
 pub const SCREEN_APP_MENU: &str = "appmenu";
+/// The MATE panel applet cards (`categories::MATE_APPLETS_KEY`).
+pub const SCREEN_MATE_APPLETS: &str = "mateapplets";
 /// A settings section (`categories::SETTINGS_PANELS`): the same section as
 /// in the "Settings" tab; the section key is the category key.
 pub const SCREEN_SETTINGS: &str = "settings";
@@ -2451,8 +2461,10 @@ pub struct PlasmaLoginPanel {
     pub store_hint: String,
     /// The button under the hint: make [`PLASMA_LOGIN_THEMES_UNIT`] the
     /// default login screen. It runs the same "Make default" of the
-    /// "Login manager" block (same confirmation, same checks); shown only
-    /// when that login screen is installed and is not the default.
+    /// "Login manager" block (same confirmation, same checks); shown when
+    /// that login screen is installed and is not the default. Not installed —
+    /// the block's "Install SDDM and make it the default…" takes its place
+    /// ([`crate::system_exec::LoginInstallOffer`]).
     pub switch_label: String,
     /// The status line if opening the settings did not work.
     pub open_failed: String,
@@ -3983,6 +3995,28 @@ pub fn detail_file_install_btn() -> String {
 /// upload day for the person, `chosen` the automatically chosen file. With
 /// one file or a non-store item it is `[]`, and there is no block.
 pub fn store_file_choices_json(item: &ThemeItem) -> String {
+    store_file_choices_json_with(item, &|_| String::new())
+}
+
+/// [`store_file_choices_json`] with a `note` per file: what Rexon found
+/// inside it when the person pressed «Install» and the files were not of
+/// the item's section ([`crate::local_install::kind_verdict`] in `home`):
+/// «This isn't a boot splash (Plymouth), it's a Plasma splash screen…».
+/// Nothing is downloaded for it.
+pub fn store_file_choices_json_in(item: &ThemeItem, home: &str) -> String {
+    let home_path = std::path::Path::new(home);
+    let section = crate::categories::category_by_id(home_path, item.category_id)
+        .map(|c| c.key)
+        .unwrap_or_default();
+    store_file_choices_json_with(item, &|file| {
+        crate::local_install::kind_verdict(home, &item.id, file)
+            .filter(|_| !section.is_empty())
+            .map(|found| crate::local_install::kind_mismatch_line(home_path, &section, &found))
+            .unwrap_or_default()
+    })
+}
+
+fn store_file_choices_json_with(item: &ThemeItem, note: &dyn Fn(&str) -> String) -> String {
     let rows: Vec<Value> = ocs::file_choices(item)
         .into_iter()
         .map(|c| {
@@ -3991,7 +4025,8 @@ pub fn store_file_choices_json(item: &ThemeItem) -> String {
                 .filter(|p| !p.is_empty())
                 .collect::<Vec<_>>()
                 .join(" · ");
-            serde_json::json!({ "name": c.name, "meta": meta, "chosen": c.chosen })
+            let note = note(&c.name);
+            serde_json::json!({ "name": c.name, "meta": meta, "chosen": c.chosen, "note": note })
         })
         .collect();
     Value::Array(rows).to_string()

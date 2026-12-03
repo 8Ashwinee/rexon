@@ -283,10 +283,32 @@ pub fn canonical_spelling(translated: &str) -> String {
         // A piece of a compound token (`gnome-session-quit`, `kwin_x11`,
         // `org.kde.kwin`) is a command or an id, not the name.
         let glued = |c: Option<char>| c.is_some_and(|c| "-_./".contains(c));
-        if glued(translated[..s].chars().next_back()) || glued(translated[e..].chars().next()) {
+        // A full stop is glue only inside a token (`org.kde`), not at the end
+        // of a sentence («работает с plymouth.»).
+        let mut after = translated[e..].chars();
+        let glued_after = match after.next() {
+            Some('.') => after.next().is_some_and(char::is_alphanumeric),
+            c => glued(c),
+        };
+        if glued(translated[..s].chars().next_back()) || glued_after {
             continue;
         }
-        if let Some(canonical) = canonical_latin_word(&translated[s..e]) {
+        let found = &translated[s..e];
+        let proper = || {
+            // A lower-case product name kept in Latin by
+            // [`LOWER_CASE_NAMES_IN_CONTEXT`] («для plasma») is the proper
+            // name in a Russian sentence: «для Plasma».
+            LOWER_CASE_NAMES_IN_CONTEXT
+                .iter()
+                .find(|(n, _)| *n == found)
+                .and_then(|(n, _)| {
+                    crate::translator::PRODUCT_NAMES
+                        .iter()
+                        .find(|p| p.eq_ignore_ascii_case(n))
+                })
+                .copied()
+        };
+        if let Some(canonical) = canonical_latin_word(found).or_else(proper) {
             out.push_str(&translated[copied..s]);
             out.push_str(canonical);
             copied = e;
@@ -1380,12 +1402,19 @@ const INFORMAL_ABBREVIATIONS: &[(&str, &str)] = &[
 /// and «Je n'ai pas le temps» came back «У меня нет температуры», 29.11.2026),
 /// then the domain fixes of the source ([`SOURCE_PHRASE_FIXES`]).
 pub fn prepare_for_engine(src: &str, text: &str) -> String {
+    prepare_for_engine_in(src, text, text)
+}
+
+/// [`prepare_for_engine`] for a `text` whose names are under placeholders:
+/// the context words of the fixes are looked up in the `original` sentence
+/// («this boot was for ⟦plymouth⟧» is still the boot screen).
+pub fn prepare_for_engine_in(src: &str, text: &str, original: &str) -> String {
     let text = if src == "en" {
         expand_informal_abbreviations(text)
     } else {
         text.to_string()
     };
-    apply_source_phrase_fixes(src, &text)
+    apply_source_phrase_fixes_in(src, &text, original)
 }
 
 /// A source phrase the X→en model reads in the wrong sense in reviews and
@@ -1404,6 +1433,15 @@ pub struct SourcePhraseFix {
     /// weather is listed next to the clock («a hora e o tempo», «a hora, a
     /// data e o tempo»), while «uma hora depois o tempo de resposta» is time.
     pub joined_by: &'static [&'static str],
+    /// Beginnings of words of which one must be ANYWHERE in the sentence
+    /// (empty — always): «this boot» is the boot screen next to «plymouth»
+    /// or «theme», and a shoe next to «leather».
+    pub context: &'static [&'static str],
+    /// Beginnings of words anywhere in the sentence that rule the fix out.
+    pub unless: &'static [&'static str],
+    /// Words RIGHT after `from` that rule the fix out: «this boot screen»
+    /// is already said right.
+    pub not_followed_by: &'static [&'static str],
 }
 
 /// How far back [`SourcePhraseFix::after_one_of`] looks: «Mostra a hora, a
@@ -1422,6 +1460,9 @@ pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
         to: "o clima",
         after_one_of: &["hora", "horas"],
         joined_by: &["e"],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
     },
     SourcePhraseFix {
         src: "es",
@@ -1429,6 +1470,9 @@ pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
         to: "el clima",
         after_one_of: &["hora", "horas"],
         joined_by: &["y"],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
     },
     SourcePhraseFix {
         src: "it",
@@ -1437,6 +1481,9 @@ pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
         // «ora» alone is also «now»; the clock hour comes with an article.
         after_one_of: &["l'ora", "l’ora"],
         joined_by: &["e"],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
     },
     SourcePhraseFix {
         src: "fr",
@@ -1444,6 +1491,9 @@ pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
         to: "la météo",
         after_one_of: &[],
         joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
     },
     SourcePhraseFix {
         src: "fr",
@@ -1451,7 +1501,296 @@ pub const SOURCE_PHRASE_FIXES: &[SourcePhraseFix] = &[
         to: "la météo",
         after_one_of: &["l'heure", "l’heure", "heure"],
         joined_by: &["et"],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
     },
+    // ── English: the boot domain (en→ru, and the pivot English of any
+    // other source). Measured on the live en→ru model, 29.11.2026: the KDE
+    // Store comment «I thought this boot was for plymouth, but it is made
+    // for plasma» came back «Я думал, что этот ботинок для плимута…»; «Boot
+    // splash for Plymouth» — «Сапог брызг»; «The splash screen does not show
+    // up» — «Скриншот брызг»; «Works on boot» — «Работает над ботинком». The
+    // model knows «boot screen» («загрузочный экран»), «during boot» («во
+    // время загрузки») and «booting» («загрузка»). A boot as a shoe (next to
+    // «leather», «rain», «wear»…) or a car boot is left alone.
+    SourcePhraseFix {
+        src: "en",
+        from: "boot splash screen",
+        to: "boot screen",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "boot splash",
+        to: "boot screen",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &["of"],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "splash screen",
+        to: "boot screen",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "splash screens",
+        to: "boot screens",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    // A lone «splash» of a theme («The splash for plasma 6» → «Всплеск»),
+    // not «a splash of colour» or water.
+    SourcePhraseFix {
+        src: "en",
+        from: "splash",
+        to: "boot screen",
+        after_one_of: &[],
+        joined_by: &[],
+        context: SPLASH_CONTEXT,
+        unless: &[
+            "water", "paint", "wave", "pool", "sea", "rain", "puddle", "colo",
+        ],
+        not_followed_by: &["of", "screen", "screens"],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "at boot",
+        to: "during boot",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: FOOTWEAR,
+        not_followed_by: BOOT_COMPOUND,
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "on boot",
+        to: "during boot",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: FOOTWEAR,
+        not_followed_by: BOOT_COMPOUND,
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "upon boot",
+        to: "during boot",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: FOOTWEAR,
+        not_followed_by: BOOT_COMPOUND,
+    },
+    // «this boot was for plymouth» — the item itself, a boot screen.
+    SourcePhraseFix {
+        src: "en",
+        from: "boot",
+        to: "boot screen",
+        after_one_of: &[],
+        joined_by: &["this", "that", "a", "another"],
+        context: BOOT_CONTEXT,
+        unless: FOOTWEAR,
+        not_followed_by: BOOT_COMPOUND,
+    },
+    // «The boot takes too long» — the booting.
+    SourcePhraseFix {
+        src: "en",
+        from: "boot",
+        to: "booting",
+        after_one_of: &[],
+        joined_by: &["the", "my", "your", "its", "our", "his", "her", "their"],
+        context: BOOT_CONTEXT,
+        unless: FOOTWEAR,
+        not_followed_by: BOOT_COMPOUND,
+    },
+    // «The startup animation stutters» → «анимация стартапа».
+    SourcePhraseFix {
+        src: "en",
+        from: "startup animation",
+        to: "boot animation",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    // «The bootloader theme for GRUB» → «Загрузчик темы» (the loader of a
+    // theme); «a theme for the bootloader» reads right.
+    SourcePhraseFix {
+        src: "en",
+        from: "grub bootloader theme",
+        to: "theme for the GRUB bootloader",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "bootloader theme",
+        to: "theme for the bootloader",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    SourcePhraseFix {
+        src: "en",
+        from: "boot loader theme",
+        to: "theme for the bootloader",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[],
+        unless: &[],
+        not_followed_by: &[],
+    },
+    // «A greeter theme for LightDM» → «Добротечия» — the greeter of a
+    // display manager is its login screen.
+    SourcePhraseFix {
+        src: "en",
+        from: "greeter",
+        to: "login screen",
+        after_one_of: &[],
+        joined_by: &[],
+        context: &[
+            "lightdm",
+            "sddm",
+            "gdm",
+            "lxdm",
+            "login",
+            "theme",
+            "lock",
+            "display",
+            "plasma",
+            "gnome",
+            "slick",
+            "web-greeter",
+            "webkit",
+            "kde",
+            "background",
+            "wallpaper",
+        ],
+        unless: &[],
+        not_followed_by: &[],
+    },
+];
+
+/// Words of the boot domain: a «boot» next to one of them is the start of
+/// the computer, not a shoe.
+const BOOT_CONTEXT: &[&str] = &[
+    "plymouth",
+    "grub",
+    "splash",
+    "startup",
+    "screen",
+    "loader",
+    "bootloader",
+    "logo",
+    "animat",
+    "theme",
+    "plasma",
+    "kde",
+    "gnome",
+    "linux",
+    "system",
+    "kernel",
+    "uefi",
+    "bios",
+    "login",
+    "sddm",
+    "lightdm",
+    "gdm",
+    "shutdown",
+    "computer",
+    "laptop",
+    "pc",
+    "ksplash",
+    "wallpaper",
+    "desktop",
+    "install",
+    "slow",
+    "fast",
+    "long",
+    "second",
+    "black",
+    "freez",
+    "hang",
+    "stuck",
+    "error",
+    "spinner",
+    "progress",
+    "distro",
+    "update",
+];
+
+/// Words that make a «splash» a screen of a theme.
+const SPLASH_CONTEXT: &[&str] = &[
+    "plymouth", "plasma", "kde", "ksplash", "boot", "login", "theme", "logo", "animat", "startup",
+    "desktop", "sddm", "grub", "loading", "install",
+];
+
+/// Words that make a «boot» a shoe (or a car boot).
+const FOOTWEAR: &[&str] = &[
+    "shoe", "leather", "wear", "feet", "rain", "mud", "wet", "lace", "heel", "sock", "cowboy",
+    "hiking", "rubber", "pair", "kick",
+];
+
+/// Words that already make a compound of «boot» («boot screen», «boot
+/// time»): the phrase is said right and stays.
+const BOOT_COMPOUND: &[&str] = &[
+    "screen",
+    "screens",
+    "loader",
+    "loaders",
+    "logo",
+    "animation",
+    "animations",
+    "theme",
+    "themes",
+    "splash",
+    "menu",
+    "time",
+    "times",
+    "order",
+    "process",
+    "partition",
+    "sequence",
+    "up",
+    "option",
+    "options",
+    "entry",
+    "entries",
+    "sound",
+    "manager",
+    "parameter",
+    "parameters",
+    "image",
+    "disk",
+    "drive",
+    "device",
+    "mode",
+    "log",
+    "message",
+    "messages",
 ];
 
 /// Word spans of a text: letters, digits and the apostrophes inside a word
@@ -1485,8 +1824,31 @@ fn find_phrase(
 
 /// [`SOURCE_PHRASE_FIXES`] of `src` applied to a sentence.
 pub fn apply_source_phrase_fixes(src: &str, text: &str) -> String {
+    apply_source_phrase_fixes_in(src, text, text)
+}
+
+/// [`apply_source_phrase_fixes`] with [`SourcePhraseFix::context`] and
+/// [`SourcePhraseFix::unless`] looked up in both `text` and `original`.
+fn apply_source_phrase_fixes_in(src: &str, text: &str, original: &str) -> String {
     let mut out = text.to_string();
+    let sentence: Vec<String> = phrase_words(text)
+        .iter()
+        .map(|(s, e)| text[*s..*e].to_lowercase())
+        .chain(
+            phrase_words(original)
+                .iter()
+                .map(|(s, e)| original[*s..*e].to_lowercase()),
+        )
+        .collect();
+    let has_start = |starts: &[&str]| {
+        sentence
+            .iter()
+            .any(|w| starts.iter().any(|p| w.starts_with(p)))
+    };
     for fix in SOURCE_PHRASE_FIXES.iter().filter(|f| f.src == src) {
+        if (!fix.context.is_empty() && !has_start(fix.context)) || has_start(fix.unless) {
+            continue;
+        }
         let words: Vec<&str> = fix.from.split_whitespace().collect();
         let mut from = 0;
         loop {
@@ -1494,6 +1856,14 @@ pub fn apply_source_phrase_fixes(src: &str, text: &str) -> String {
             let Some((first, last)) = find_phrase(&out, &spans, &words, from) else {
                 break;
             };
+            let followed = spans.get(last + 1).is_some_and(|(s, e)| {
+                fix.not_followed_by
+                    .contains(&out[*s..*e].to_lowercase().as_str())
+            });
+            if followed {
+                from = first + 1;
+                continue;
+            }
             let near = spans[first.saturating_sub(NEAR_WORDS)..first]
                 .iter()
                 .any(|(s, e)| {
@@ -2375,6 +2745,82 @@ const OPENER_VERBS: &[&str] = &[
     "extract", "unzip", "create", "put", "place", "rename", "replace", "apply", "go",
 ];
 
+/// Product names that are ALSO ordinary English words, and the words of a
+/// sentence that make the lower-case word the product. «I thought this boot
+/// was for plymouth, but it is made for plasma» (KDE Store comment, 29.11)
+/// came back «для плимута… для плазмы»; «a plasma ball» is a word.
+/// «plymouth» lower-case is the boot screen anywhere: the town is written
+/// with a capital.
+const LOWER_CASE_NAMES_IN_CONTEXT: &[(&str, &[&str])] = &[
+    ("plymouth", &[]),
+    (
+        "plasma",
+        &[
+            "plymouth",
+            "kde",
+            "gnome",
+            "xfce",
+            "cinnamon",
+            "kwin",
+            "wayland",
+            "x11",
+            "sddm",
+            "desktop",
+            "theme",
+            "splash",
+            "boot",
+            "login",
+            "widget",
+            "panel",
+            "wallpaper",
+            "applet",
+            "lockscreen",
+            "look-and-feel",
+            "kvantum",
+            "breeze",
+            "linux",
+            "distro",
+            "kubuntu",
+        ],
+    ),
+];
+
+/// Words after «plasma» that keep it the physics or the TV.
+const PLASMA_AS_WORD_NEXT: &[&str] = &[
+    "ball", "balls", "tv", "tvs", "cutter", "lamp", "globe", "cannon", "rifle", "gun", "physics",
+    "cell", "cells", "donation", "display", "panel",
+];
+
+/// Whether the lower-case product token `w` is the name by its sentence
+/// ([`LOWER_CASE_NAMES_IN_CONTEXT`]).
+fn lower_case_name_in_context<'a>(
+    w: &str,
+    words: &[(usize, usize)],
+    word: &dyn Fn(usize) -> &'a str,
+) -> bool {
+    let lower = w.to_ascii_lowercase();
+    let Some((_, context)) = LOWER_CASE_NAMES_IN_CONTEXT
+        .iter()
+        .find(|(n, _)| *n == lower)
+    else {
+        return false;
+    };
+    let at: Vec<usize> = (0..words.len())
+        .filter(|i| word(*i).eq_ignore_ascii_case(w))
+        .collect();
+    if at.iter().any(|i| {
+        i + 1 < words.len()
+            && PLASMA_AS_WORD_NEXT.contains(&word(i + 1).to_ascii_lowercase().as_str())
+    }) {
+        return false;
+    }
+    context.is_empty()
+        || (0..words.len()).any(|i| {
+            let other = word(i).to_ascii_lowercase();
+            other != lower && context.iter().any(|c| other.starts_with(c))
+        })
+}
+
 /// Name-like Latin chains in a piece of English prose, to be guarded in
 /// Latin: what Russian users would see in Latin too.
 ///
@@ -2501,7 +2947,7 @@ pub fn latin_names_in(text: &str) -> Vec<String> {
                     .is_some_and(|c| c.is_ascii_digit())
             });
         let kde_before = i > 0 && word(i - 1).eq_ignore_ascii_case("kde");
-        if version_next || kde_before {
+        if version_next || kde_before || lower_case_name_in_context(w, &words, &word) {
             push(w, &mut out);
         }
     }

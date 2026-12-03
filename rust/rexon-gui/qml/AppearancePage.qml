@@ -3641,6 +3641,7 @@ Item {
                             Layout.bottomMargin: 8
                             visible: page.loginSection && (plmLoginManagerSection.managers.length > 0
                                                            || plmLoginManagerSection.sessionOffer !== null
+                                                           || plmLoginManagerSection.installOffer !== null
                                                            || plmLoginManagerSection.greeter !== null)
                             pal: root.pal
                             sty: page.sectionStyles
@@ -3698,10 +3699,10 @@ Item {
 
                                 // Store themes need SDDM: the hint and a way there. The
                                 // button is the SDDM row's "Make default" of the block
-                                // above (same confirmation, same checks); it is shown
-                                // only when SDDM is installed and is not the default,
-                                // and locked with the row's reason where switching would
-                                // not work (rule #13).
+                                // above (same confirmation, same checks), or "Install SDDM
+                                // and make it the default…" when SDDM is not installed;
+                                // hidden when SDDM is already the default, and locked with
+                                // the reason where it would not work (rule #13).
                                 RexonText {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 6
@@ -3712,25 +3713,37 @@ Item {
                                     wrapMode: Text.WordWrap
                                 }
 
+                                // SDDM is not installed: the same place offers "Install SDDM
+                                // and make it the default…" of the block above (its
+                                // `installOffer`: same confirmation, same checks).
                                 RexonButton {
                                     id: plmSwitchButton
                                     objectName: "plasmaLoginSwitchToSddm"
                                     readonly property var row: plmLoginManagerSection.managers.find(
                                                                    m => m.unit === page.plmSwitchUnit) || null
+                                    readonly property var offer: row === null
+                                                                 && plmLoginManagerSection.installOffer
+                                                                 && plmLoginManagerSection.installOffer.unit === page.plmSwitchUnit
+                                                                 ? plmLoginManagerSection.installOffer : null
                                     Layout.alignment: Qt.AlignHCenter
-                                    visible: row !== null && row.active !== true
-                                    enabled: row !== null && !plmLoginManagerSection.busy
-                                             && plmLoginManagerSection.st.switchable === true
-                                             && row.canSwitch === true
+                                    visible: (row !== null && row.active !== true) || offer !== null
+                                    enabled: !plmLoginManagerSection.busy
+                                             && (offer !== null
+                                                 ? offer.canInstall === true
+                                                 : row !== null && plmLoginManagerSection.st.switchable === true
+                                                   && row.canSwitch === true)
                                     pal: root.pal
-                                    text: page.plmSwitchLabel
-                                    onClicked: plmLoginManagerSection.ask(row)
+                                    text: offer !== null ? offer.button : page.plmSwitchLabel
+                                    onClicked: offer !== null ? plmLoginManagerSection.askInstall(offer)
+                                                              : plmLoginManagerSection.ask(row)
                                 }
 
                                 RexonText {
                                     Layout.fillWidth: true
                                     visible: plmSwitchButton.visible && !plmSwitchButton.enabled && text !== ""
-                                    text: plmSwitchButton.row ? (plmSwitchButton.row.reason || plmLoginManagerSection.st.note || "") : ""
+                                    text: plmSwitchButton.offer
+                                          ? (plmSwitchButton.offer.reason || plmLoginManagerSection.st.note || "")
+                                          : plmSwitchButton.row ? (plmSwitchButton.row.reason || plmLoginManagerSection.st.note || "") : ""
                                     color: root.colTextSecondary
                                     font.pointSize: 10
                                     horizontalAlignment: Text.AlignHCenter
@@ -3769,6 +3782,28 @@ Item {
                     sourceComponent: Component {
                         AppMenuSection {
                             shown: page.screen === "appmenu"
+                            pal: root.pal
+                            sty: page.sectionStyles
+                        }
+                    }
+                }
+
+                // "Panel applets" (MATE): add and remove mate-panel applets
+                // (`MateAppletsSection`, its own confirmation window). Built on the
+                // first visit: its snapshot reads the panel settings and the icons.
+                Loader {
+                    id: mateAppletsLoader
+                    objectName: "mateAppletsLoader"
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    visible: page.screen === "mateapplets"
+                    active: page.screen === "mateapplets" || mateAppletsLoader.built
+                    property bool built: false
+                    onLoaded: mateAppletsLoader.built = true
+
+                    sourceComponent: Component {
+                        MateAppletsSection {
+                            shown: page.screen === "mateapplets"
                             pal: root.pal
                             sty: page.sectionStyles
                         }
