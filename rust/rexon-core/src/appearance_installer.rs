@@ -3622,12 +3622,38 @@ fn live_install_packages(
 /// background PackageKit, a terminal), wait for the lock and run it again
 /// ([`crate::pkg_recovery::LOCK_RETRIES`] runs at most). `run` gives the exit
 /// code and the output; `None` — there was nothing to run with.
+///
+/// The lock is waited for BEFORE the first run too: each run of a `pkexec`
+/// command asks for the password again, so a run that is sure to meet a busy
+/// database is a needless second prompt (review of 0.1.3).
 fn retry_on_pkg_lock(
     family: crate::system::PkgFamily,
+    run: impl FnMut() -> Option<(Option<i32>, String)>,
+) -> Option<(Option<i32>, String)> {
+    use crate::system_plan as sp;
+    retry_on_pkg_lock_with(
+        || {
+            let mut waiter = sp::LiveLockWait::new(|_: &str, _: &str| {});
+            sp::wait_for_pkg_lock(
+                &mut waiter,
+                &sp::lock_paths_live(family),
+                sp::PKG_LOCK_TIMEOUT_SECS,
+            )
+            .0
+        },
+        run,
+    )
+}
+
+/// [`retry_on_pkg_lock`] with the wait given: `wait_free` waits for the lock
+/// and says whether it is free.
+fn retry_on_pkg_lock_with(
+    mut wait_free: impl FnMut() -> bool,
     mut run: impl FnMut() -> Option<(Option<i32>, String)>,
 ) -> Option<(Option<i32>, String)> {
     use crate::pkg_recovery as pr;
-    use crate::system_plan as sp;
+    // Still busy after the wait: run anyway, pacman's own answer is the reason.
+    let _ = wait_free();
     let mut attempt = 0;
     loop {
         attempt += 1;
@@ -3642,13 +3668,7 @@ fn retry_on_pkg_lock(
             "install",
             "package database locked by another program, waiting (attempt {attempt})"
         );
-        let mut waiter = sp::LiveLockWait::new(|_: &str, _: &str| {});
-        let (free, _) = sp::wait_for_pkg_lock(
-            &mut waiter,
-            &sp::lock_paths_live(family),
-            sp::PKG_LOCK_TIMEOUT_SECS,
-        );
-        if !free {
+        if !wait_free() {
             return Some(got);
         }
     }
@@ -8323,6 +8343,28 @@ fn screen_size() -> (u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A busy package database is waited for before the first `pkexec` run, not
+    /// discovered by it: a run that meets the lock costs a second password
+    /// prompt. A lock taken in between is still waited for and repeated.
+    #[test]
+    fn pkg_lock_is_waited_for_before_the_first_run() {
+        let events = std::cell::RefCell::new(Vec::new());
+        let locked = "error: failed to init transaction (unable to lock database)";
+        let mut answers = vec![(Some(1), locked.to_string()), (Some(0), String::new())];
+        let got = retry_on_pkg_lock_with(
+            || {
+                events.borrow_mut().push("wait");
+                true
+            },
+            || {
+                events.borrow_mut().push("run");
+                Some(answers.remove(0))
+            },
+        );
+        assert_eq!(got, Some((Some(0), String::new())));
+        assert_eq!(*events.borrow(), ["wait", "run", "wait", "run"]);
+    }
 
     /// "Apply" for an SDDM theme with another login screen says the theme will
     /// take effect only with SDDM; with SDDM or an unknown one, the previous

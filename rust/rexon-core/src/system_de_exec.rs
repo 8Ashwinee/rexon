@@ -4648,22 +4648,13 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 .tail_log(&log, LogTailKind::Pacman, self.out.pkg_callback());
             let r = match self.io.run_priv(&op, &[], Some(&log)) {
                 Some(r) => r,
-                // No privilege session: the same steps through `pkexec`, one by one.
+                // No privilege session: the same steps through ONE `pkexec` (one
+                // password prompt; the mirror refresh and the update together run
+                // as one `sh -c`, stopping at the first failure).
                 None => {
-                    let mut last = RunOut::missing();
-                    for argv in pr::upgrade_steps(level, unit) {
-                        let mut full = vec!["pkexec".to_string()];
-                        full.extend(argv);
-                        last = self.io.run_to_file(
-                            &full,
-                            Some(crate::utils::BUILD_TIMEOUT_SECS),
-                            &log,
-                        );
-                        if matches!(last.rc(), Some(126) | Some(127)) {
-                            break;
-                        }
-                    }
-                    last
+                    let full = pkexec_all(&pr::upgrade_steps(level, unit));
+                    self.io
+                        .run_to_file(&full, Some(crate::utils::BUILD_TIMEOUT_SECS), &log)
                 }
             };
             if let Some(t) = tail.as_mut() {
@@ -4704,6 +4695,24 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             }
         }
     }
+}
+
+/// Root commands run in order under one `pkexec`, so the person confirms once:
+/// a single command as is, several as one `sh -c` joined by `&&`.
+fn pkexec_all(steps: &[Vec<String>]) -> Vec<String> {
+    let mut full = vec!["pkexec".to_string()];
+    match steps {
+        [one] => full.extend(one.iter().cloned()),
+        _ => {
+            let body = steps
+                .iter()
+                .map(|argv| crate::compositor_autostart::shell_command(argv))
+                .collect::<Vec<_>>()
+                .join(" && ");
+            full.extend(["sh".to_string(), "-c".to_string(), body]);
+        }
+    }
+    full
 }
 
 /// Install a desktop on the live machine in one call: what the window uses.
@@ -9019,11 +9028,13 @@ pub(crate) mod tests {
         );
         let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Mirrors, false);
         assert!(outcome.ok, "{outcome:?}");
+        // One password prompt: the unit and the update under one `pkexec`.
         assert_eq!(
             pkexec_runs(&io),
             vec![
-                "pkexec systemctl start cachyos-rate-mirrors.service".to_string(),
-                "pkexec pacman -Syyu --noconfirm --noprogressbar --color never".to_string(),
+                "pkexec sh -c systemctl start cachyos-rate-mirrors.service && \
+                 pacman -Syyu --noconfirm --noprogressbar --color never"
+                    .to_string(),
             ]
         );
     }

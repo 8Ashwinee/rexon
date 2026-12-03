@@ -167,25 +167,49 @@ pub fn all_packages(family: PkgFamily) -> Vec<&'static str> {
     out
 }
 
-/// Packages that «Remove» uninstalls for this compositor.
+/// Packages an earlier Rexon installed for this shell and compositor and the
+/// repositories no longer ship: DMS before the rename to Dux Shell was
+/// `dms-shell` plus a per-compositor `dms-shell-niri`/`-hyprland`. Never
+/// installed again, but «Remove» has to take them off a machine that still has
+/// them.
+pub fn legacy_packages(shell: DesktopShell, wm: &str, family: PkgFamily) -> Vec<&'static str> {
+    match (shell, family, wm) {
+        (DesktopShell::DankMaterialShell, PkgFamily::Arch, "niri") => {
+            vec!["dms-shell", "dms-shell-niri"]
+        }
+        (DesktopShell::DankMaterialShell, PkgFamily::Arch, "hyprland") => {
+            vec!["dms-shell", "dms-shell-hyprland"]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Packages that «Remove» uninstalls for this compositor: the current ones and
+/// the [`legacy_packages`] of an earlier install (the caller keeps only the
+/// installed ones).
 ///
 /// `still_used_by` — other compositors whose config keeps the line of the same
-/// shell: then the shared packages (`noctalia`, `dms-shell`) stay,
-/// and only the compositor-specific one goes (`dms-shell-niri`).
+/// shell: then the shared packages (`noctalia`, `dux-shell`, the old
+/// `dms-shell`) stay, and only the compositor-specific one goes (the old
+/// `dms-shell-niri`).
 pub fn packages_to_remove(
     shell: DesktopShell,
     wm: &str,
     family: PkgFamily,
     still_used_by: &[&str],
 ) -> Vec<&'static str> {
-    let Ok(own) = packages(shell, wm, family) else {
+    let Ok(mut own) = packages(shell, wm, family) else {
         return Vec::new();
     };
+    own.extend(legacy_packages(shell, wm, family));
     let shared: Vec<&'static str> = still_used_by
         .iter()
         .filter(|other| **other != wm)
-        .filter_map(|other| packages(shell, other, family).ok())
-        .flatten()
+        .flat_map(|other| {
+            let mut all = packages(shell, other, family).unwrap_or_default();
+            all.extend(legacy_packages(shell, other, family));
+            all
+        })
         .collect();
     // Dependents first (`dms-shell-niri` holds `dms-shell`): pacman removes
     // them in one transaction, but the order reads more naturally in the log.

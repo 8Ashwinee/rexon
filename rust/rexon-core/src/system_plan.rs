@@ -13042,15 +13042,47 @@ pub fn pkg_counter_of_line(p: &PacmanLine) -> Option<PkgCounter> {
 
 /// A marker that stands for a value while a template is filled for matching.
 const TEMPLATE_HOLE: &str = "\u{E000}";
+/// The marker of the second value of a two-value template: a translation may
+/// put `%2` before `%1`, so the holes must be told apart.
+const TEMPLATE_HOLE_2: &str = "\u{E001}";
 
 /// Match `message` against `template` filled with [`TEMPLATE_HOLE`]: the
 /// texts between the holes, or `None`.
 fn template_captures(template: &str, message: &str) -> Option<Vec<String>> {
-    let parts: Vec<&str> = template.split(TEMPLATE_HOLE).collect();
+    template_captures_of(template, &[TEMPLATE_HOLE], message)
+}
+
+/// Match `message` against `template` filled with the distinct markers
+/// `holes` (each once): what stands in place of each marker, in the order of
+/// `holes` whatever the order in the template, or `None`.
+fn template_captures_of(template: &str, holes: &[&str], message: &str) -> Option<Vec<String>> {
+    // The template as literal texts and, between them, the holes in the order
+    // they appear in it.
+    let mut parts: Vec<&str> = Vec::new();
+    let mut order: Vec<usize> = Vec::new();
+    let mut rest = template;
+    loop {
+        let next = holes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, h)| rest.find(h).map(|at| (at, i)))
+            .min();
+        match next {
+            Some((at, i)) => {
+                parts.push(&rest[..at]);
+                order.push(i);
+                rest = &rest[at + holes[i].len()..];
+            }
+            None => {
+                parts.push(rest);
+                break;
+            }
+        }
+    }
+    let mut out: Vec<Option<String>> = vec![None; holes.len()];
     let mut rest = message.strip_prefix(parts[0])?;
-    let mut out = Vec::new();
-    for (i, part) in parts.iter().enumerate().skip(1) {
-        let at = if i + 1 == parts.len() {
+    for (n, part) in parts.iter().enumerate().skip(1) {
+        let at = if n + 1 == parts.len() {
             if !rest.ends_with(part) {
                 return None;
             }
@@ -13061,10 +13093,10 @@ fn template_captures(template: &str, message: &str) -> Option<Vec<String>> {
         if at == 0 {
             return None;
         }
-        out.push(rest[..at].to_string());
+        out[order[n - 1]] = Some(rest[..at].to_string());
         rest = &rest[at + part.len()..];
     }
-    Some(out)
+    out.into_iter().collect()
 }
 
 fn numbers(captures: &[String]) -> Option<(u64, u64)> {
@@ -13080,16 +13112,18 @@ fn numbers(captures: &[String]) -> Option<(u64, u64)> {
 /// `None`. Leading spaces are ignored (the AUR tail indents its lines).
 pub fn pkg_counter_of_message(message: &str) -> Option<PkgCounter> {
     let m = message.trim();
-    let h = TEMPLATE_HOLE;
+    let (h, h2) = (TEMPLATE_HOLE, TEMPLATE_HOLE_2);
     let counted = |kind, (cur, total): (u64, u64)| PkgCounter {
         kind,
         current: Some(cur),
         total: Some(total),
     };
-    if let Some(c) = template_captures(&hook_template(&h, &h), m).and_then(|c| numbers(&c)) {
+    let pair =
+        |template: String| template_captures_of(&template, &[h, h2], m).and_then(|c| numbers(&c));
+    if let Some(c) = pair(hook_template(&h, &h2)) {
         return Some(counted(PkgCounterKind::Hook, c));
     }
-    if let Some(c) = template_captures(&check_template(&h, &h), m).and_then(|c| numbers(&c)) {
+    if let Some(c) = pair(check_template(&h, &h2)) {
         return Some(counted(PkgCounterKind::Check, c));
     }
     if m != pkg_download_start_message() && template_captures(&pkg_download_message(h), m).is_some()
@@ -14395,6 +14429,34 @@ pub fn river_init_kept(path: &str) -> String {
 pub fn river_init_failed(path: &str, why: &str) -> String {
     // TRANSLATORS: %1 is a file path, %2 the reason.
     trf("⚠️ River: couldn't write the starter settings (%1): %2. Without them River starts with no keyboard shortcuts.", &[&path, &why])
+}
+
+#[cfg(test)]
+mod counter_template_tests {
+    use super::*;
+
+    /// A translation that puts the total first ("%2 … %1") gives the numbers
+    /// back in their own roles, not in the order they stand in the text.
+    #[test]
+    fn swapped_holes_keep_their_roles() {
+        let (h, h2) = (TEMPLATE_HOLE, TEMPLATE_HOLE_2);
+        let swapped = format!("🔧 Hooks: {h2} in all, now {h}…");
+        let c = template_captures_of(&swapped, &[h, h2], "🔧 Hooks: 13 in all, now 2…").unwrap();
+        assert_eq!(numbers(&c), Some((2, 13)));
+        let plain = format!("🔧 ({h}/{h2}) Finishing…");
+        let c = template_captures_of(&plain, &[h, h2], "🔧 (2/13) Finishing…").unwrap();
+        assert_eq!(numbers(&c), Some((2, 13)));
+        assert!(template_captures_of(&plain, &[h, h2], "🔧 Finishing…").is_none());
+        // The interface's own template still reads both ways round.
+        assert_eq!(
+            pkg_counter_of_message(&pkg_hook_message(2, 13)),
+            Some(PkgCounter {
+                kind: PkgCounterKind::Hook,
+                current: Some(2),
+                total: Some(13),
+            })
+        );
+    }
 }
 
 #[cfg(test)]
