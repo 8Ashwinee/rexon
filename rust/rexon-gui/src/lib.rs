@@ -607,6 +607,7 @@ pub mod thumbnail_request;
 /// The Rexon system tray icon. NOT a cxx-qt bridge: QML has nothing to do
 /// with it, and this file has no place in `.files()` in build.rs — only the
 /// `cpp/rexon_tray.cpp` shim in `.cpp_files()`.
+pub mod translate_models_actions;
 pub mod tray;
 pub mod user_property_model;
 pub mod wallpaper_actions;

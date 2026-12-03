@@ -409,8 +409,10 @@ pub fn x11_client_message_bytes(window: u32, message_type: u32, data: [u32; 5]) 
 //   * transparent (the window has 32-bit depth — an alpha channel — AND a
 //     compositor is running): the wallpaper goes UNDER the icons, it shows
 //     through between them. This is always the case with nemo-desktop and
-//     with Caja with the `org.mate.caja.desktop transparent-background` key;
-//   * opaque (Caja without the key, xfdesktop, any window without a
+//     with a see-through Caja (the `org.mate.caja.desktop
+//     transparent-background` key, or the merged #1916 form: `org.mate.background
+//     draw-background` off — see `wallpaper_backend`, desktop icons section);
+//   * opaque (Caja without either form, xfdesktop, any window without a
 //     compositor): the wallpaper goes ABOVE it, otherwise it is not visible
 //     at all; the icons are hidden meanwhile, and the person is told about
 //     it on apply (`wallpaper_backend::prepare_desktop_icons`).

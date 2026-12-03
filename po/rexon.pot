@@ -4904,7 +4904,8 @@ msgstr ""
 #. TRANSLATORS: button that cancels a running desktop operation.
 #: rust/rexon-core/src/color_scheme_edit.rs rust/rexon-core/src/link_policy.rs
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/system_de_exec.rs
-#: rust/rexon-core/src/widget_shot.rs rust/rexon-gui/src/axon_actions.rs
+#: rust/rexon-core/src/translator_models.rs rust/rexon-core/src/widget_shot.rs
+#: rust/rexon-gui/src/axon_actions.rs
 #: rust/rexon-gui/qml/SteamShowcaseSection.qml
 msgid "Cancel"
 msgstr ""
@@ -6496,7 +6497,7 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: rust/rexon-core/src/conky_sets.rs
+#: rust/rexon-core/src/conky_sets.rs rust/rexon-core/src/translator_models.rs
 msgid "Delete"
 msgstr ""
 
@@ -12482,8 +12483,10 @@ msgid "Processor"
 msgstr ""
 
 #. TRANSLATORS: memory use of a desktop, %1 is a number of megabytes.
+#. TRANSLATORS: %1 is a size in megabytes.
 #: rust/rexon-core/src/qt_compare.rs rust/rexon-core/src/qt_desktops.rs
 #: rust/rexon-core/src/steam_showcase.rs
+#: rust/rexon-core/src/translator_models.rs
 msgid "%1 MB"
 msgstr ""
 
@@ -15638,7 +15641,7 @@ msgid "Stream"
 msgstr ""
 
 #. TRANSLATORS: YouTube wallpaper mode: download the video first.
-#: rust/rexon-core/src/qt_settings.rs
+#: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/translator_models.rs
 msgid "Download"
 msgstr ""
 
@@ -15830,6 +15833,16 @@ msgstr ""
 msgid ""
 "Links in item descriptions and comments open in your browser only after "
 "Rexon asks. Here are the websites you chose to open without asking."
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid "🌍 Translation"
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid ""
+"Descriptions and comments in other languages are translated right on your "
+"computer. Models for new languages are downloaded once, when you agree."
 msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
@@ -24367,6 +24380,133 @@ msgstr ""
 #. TRANSLATORS: %1 is the system's error text.
 #: rust/rexon-core/src/translator_models.rs
 msgid "Couldn't save the translation model: %1"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "English"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Portuguese"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Spanish"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "French"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "German"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Italian"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Polish"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Ukrainian"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from Portuguese?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from Spanish?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from French?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from German?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from Italian?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from Polish?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate from Ukrainian?"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Translate this text?"
+msgstr ""
+
+#. TRANSLATORS: %1 is a size in megabytes. MPL-2.0 is the license name.
+#: rust/rexon-core/src/translator_models.rs
+msgid "This needs a Mozilla translation model (MPL-2.0), %1 MB."
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Try again"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Downloading the translation model… %1%"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Download models for other languages without asking"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Downloaded translation models"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "No models downloaded yet"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "built in"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "a newer version is available"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Update"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid ""
+"Delete the %1 translation model? Text in this language will stay "
+"untranslated until you download it again."
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Yes, delete"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "The %1 translation model was deleted"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "The %1 translation model is ready"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Couldn't delete the translation model: %1"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
+msgid "Wait until the download finishes"
 msgstr ""
 
 #. TRANSLATORS: submenu of the tray icon listing the tabs of the main window.

@@ -8497,6 +8497,14 @@ pub const SECTIONS: &[(&str, &str, &str)] = &[
         ),
     ),
     (
+        "translateGroup",
+        n_("🌍 Translation"),
+        n_(
+            "Descriptions and comments in other languages are translated right on your \
+            computer. Models for new languages are downloaded once, when you agree.",
+        ),
+    ),
+    (
         "fmGroup",
         n_("📁 File Manager"),
         n_(

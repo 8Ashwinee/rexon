@@ -477,3 +477,64 @@ fn vendor_link_row_is_hidden_by_the_frame() {
         "the vendor GitHub button points elsewhere now — update WAYWALLEN_PROJECT_URL"
     );
 }
+
+/// Every external link of the «About waywallen» frame goes through the shared
+/// path (Wehrwolfmann, 29.11.2026): marked ↗, and a question before the
+/// browser with «don't ask again» (`LinkGuard` + `RexonLinkDialog`). That
+/// covers the Rexon bug button and the author name; the vendor author button
+/// opens the browser at once, so the frame hides it and puts its own in place.
+#[test]
+fn vendor_author_button_is_replaced_by_the_frame() {
+    const APP_RS: &str = include_str!("../../rexon-gui/src/we_app.rs");
+    const FRAME: &str =
+        include_str!("../../../data/qt_wallpaper_engine/qml_ui/AboutWaywallenPage.qml");
+    const ABOUT: &str = include_str!(
+        "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml"
+    );
+    assert_eq!(u::with_external_mark("hypengw"), "hypengw\u{a0}↗");
+    assert!(
+        APP_RS.contains("rexon_core::we_util::with_external_mark(&label)"),
+        "the Rexon bug button lost its ↗"
+    );
+    assert!(u::external_link_allowed(u::WAYWALLEN_AUTHOR_URL));
+    // The frame: no direct way to the browser left, both buttons ask first.
+    for direct in ["openExternalLink", "openUrlExternally"] {
+        assert!(
+            !FRAME.contains(direct),
+            "the frame opens the browser without asking: {direct}"
+        );
+    }
+    for p in [
+        "LinkGuard.decide(url)",
+        "RexonLinkDialog {}",
+        "root.openGuarded(W.App.rexonIssuesUrl)",
+        "root.openGuarded(W.App.waywallenAuthorUrl)",
+        "kid.text === W.App.waywallenAuthor",
+        "root.replaceAuthorButton(m_about)",
+    ] {
+        assert!(FRAME.contains(p), "AboutWaywallenPage.qml lost {p}");
+    }
+    // The vendor: one button named after the author, leading to our address,
+    // not binding `visible` (the frame hides it by assignment).
+    let name = format!("text: \"{}\"", u::WAYWALLEN_AUTHOR);
+    assert_eq!(
+        ABOUT.matches(&name).count(),
+        1,
+        "the vendor author button moved"
+    );
+    let at = ABOUT.find(&name).unwrap();
+    let start = ABOUT[..at].rfind("MD.Button {").expect("the author button");
+    let end = at + ABOUT[at..].find('}').expect("end of the author button");
+    let button = &ABOUT[start..end];
+    assert!(
+        !button.contains("visible:"),
+        "the author button binds visible"
+    );
+    assert!(
+        button.contains(&format!(
+            "openUrlExternally(\"{}\")",
+            u::WAYWALLEN_AUTHOR_URL
+        )),
+        "the vendor author button points elsewhere now — update WAYWALLEN_AUTHOR_URL"
+    );
+}

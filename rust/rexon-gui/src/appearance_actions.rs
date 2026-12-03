@@ -4607,6 +4607,17 @@ fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &Them
             json!({ "itemId": item.id, "source": item.description, "pending": false }),
         );
     }
+    if !done.was_translated && still_open(state, &item.id) {
+        // Maybe only a downloadable model is missing: offer it and translate
+        // again once it is in place.
+        let (state, handle, again) = (state.clone(), handle.clone(), item.clone());
+        crate::translate_models_actions::untranslated(
+            &item.id,
+            "description",
+            &[markup.as_str()],
+            move || translate_detail_description(&state, &handle, &again),
+        );
+    }
 }
 
 /// What has already been told to the page about the translation of one
@@ -4722,6 +4733,25 @@ fn translate_comment_page(
         .filter(|(_, tr)| tr.was_translated)
         .map(|(c, tr)| json!({ "text": c, "translated": tr.text }))
         .collect();
+    // Comments left as they were may need only a downloadable model: offer
+    // it and run this pass again once it is in place.
+    let left: Vec<&str> = comments
+        .iter()
+        .zip(done.iter())
+        .filter(|(_, tr)| !tr.was_translated)
+        .map(|(c, _)| c.as_str())
+        .collect();
+    if !left.is_empty() {
+        let (st, h, id_again, again) = (
+            state.clone(),
+            handle.clone(),
+            id.to_string(),
+            comments.to_vec(),
+        );
+        crate::translate_models_actions::untranslated(id, "comments", &left, move || {
+            translate_comment_page(&st, &h, &id_again, page, view, &again)
+        });
+    }
     if rows.is_empty() {
         return;
     }

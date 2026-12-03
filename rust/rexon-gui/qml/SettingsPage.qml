@@ -556,6 +556,7 @@ Item {
         case "obGroup": return cOnboarding;
         case "trayGroup": return cTray;
         case "linksGroup": return cLinks;
+        case "translateGroup": return cTranslate;
         case "fmGroup": return cFileManager;
         case "quickFix": return cQuickFix;
         case "completeness": return cCompleteness;
@@ -801,6 +802,23 @@ Item {
 
             // The list may have grown in another tab while this one was hidden.
             onVisibleChanged: if (visible) linksBody.summary = LinkGuard.trustedSummary()
+        }
+    }
+
+    // ══ 🌍 Translation of descriptions and comments ══════════════════════
+    //
+    // Downloaded translation models and the «without asking» setting
+    // (`TranslateModelsSection.qml`).
+
+    Component {
+        id: cTranslate
+
+        TranslateModelsSection {
+            width: parent ? parent.width : 0
+            height: implicitHeight
+            pal: root.pal
+            sty: root.sty
+            onMessage: text => root.say(text)
         }
     }
 

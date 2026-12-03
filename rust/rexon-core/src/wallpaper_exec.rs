@@ -348,6 +348,19 @@ pub trait WpSys {
         None
     }
 
+    /// The full path of a program found on `PATH`, or `None`. By default
+    /// none: fake seams do not look at the live machine.
+    fn tool_path(&mut self, _tool: &str) -> Option<String> {
+        None
+    }
+
+    /// X11: what the server says about Caja's desktop window
+    /// ([`live_caja_desktop_window`]). By default nothing: fake seams do not
+    /// see a live session.
+    fn caja_desktop_window(&mut self) -> Option<crate::wallpaper_backend::IconsWindowFacts> {
+        None
+    }
+
     /// Path to the faststart version of a video (moov at the start) — port of
     /// `_ensure_faststart`. By default the original path.
     fn ensure_faststart(&mut self, path: &str) -> String {
@@ -567,15 +580,19 @@ pub fn we_yield_note(status: &str) -> Option<String> {
 pub struct DesktopIconsSys<'a, S: WpSys> {
     sys: &'a mut S,
     state_path: String,
+    probe_path: String,
 }
 
 impl<'a, S: WpSys> DesktopIconsSys<'a, S> {
     pub fn new(sys: &'a mut S) -> Self {
-        let state_path = crate::wallpaper_backend::desktop_icons_state_path(
-            &sys.env("XDG_STATE_HOME"),
-            &sys.env("HOME"),
-        );
-        Self { sys, state_path }
+        let (state_home, home) = (sys.env("XDG_STATE_HOME"), sys.env("HOME"));
+        let state_path = crate::wallpaper_backend::desktop_icons_state_path(&state_home, &home);
+        let probe_path = crate::wallpaper_backend::caja_probe_path(&state_home, &home);
+        Self {
+            sys,
+            state_path,
+            probe_path,
+        }
     }
 }
 
@@ -602,6 +619,90 @@ impl<S: WpSys> crate::wallpaper_backend::DesktopIconsIo for DesktopIconsSys<'_, 
 
     fn pause_ms(&mut self, ms: u64) {
         self.sys.sleep(ms as f64 / 1000.0);
+    }
+
+    fn caja_desktop_window(&mut self) -> Option<crate::wallpaper_backend::IconsWindowFacts> {
+        self.sys.caja_desktop_window()
+    }
+
+    fn program_stamp(&mut self, program: &str) -> Option<String> {
+        let path = self.sys.tool_path(program)?;
+        let size = self.sys.file_size(&path)?;
+        let mtime = self.sys.file_mtime(&path).unwrap_or(0);
+        Some(format!("{path}:{size}:{mtime}"))
+    }
+
+    fn read_probe(&mut self) -> Option<String> {
+        self.sys.read_text(&self.probe_path)
+    }
+
+    fn write_probe(&mut self, content: &str) -> bool {
+        self.sys.write_text(&self.probe_path, content);
+        true
+    }
+}
+
+/// X11, the live display: Caja's desktop window (`CAJA_DESKTOP_WINDOW_ID` on
+/// the root window), its depth and whether a compositor holds `_NET_WM_CM_Sn`.
+/// `None` — no libX11 or no display.
+pub fn live_caja_desktop_window() -> Option<crate::wallpaper_backend::IconsWindowFacts> {
+    use x11_dl::xlib;
+    let lib = xlib::Xlib::open().ok()?;
+    unsafe extern "C" fn quiet(_: *mut xlib::Display, _: *mut xlib::XErrorEvent) -> i32 {
+        0
+    }
+    // SAFETY: the display is opened and closed right here; property data is
+    // freed with XFree; "no such window" errors are silenced by our handler.
+    unsafe {
+        let dpy = (lib.XOpenDisplay)(std::ptr::null());
+        if dpy.is_null() {
+            return None;
+        }
+        let prev = (lib.XSetErrorHandler)(Some(quiet));
+        let mut facts = crate::wallpaper_backend::IconsWindowFacts::default();
+        let screen = (lib.XDefaultScreen)(dpy);
+        let root = (lib.XRootWindow)(dpy, screen);
+        let cm = std::ffi::CString::new(format!("_NET_WM_CM_S{screen}")).unwrap_or_default();
+        let cm_atom = (lib.XInternAtom)(dpy, cm.as_ptr(), xlib::True);
+        facts.compositing = cm_atom != 0 && (lib.XGetSelectionOwner)(dpy, cm_atom) != 0;
+        let name = c"CAJA_DESKTOP_WINDOW_ID";
+        let prop = (lib.XInternAtom)(dpy, name.as_ptr(), xlib::True);
+        if prop != 0 {
+            let (mut kind, mut format, mut items, mut after) = (0, 0, 0, 0);
+            let mut data: *mut u8 = std::ptr::null_mut();
+            let got = (lib.XGetWindowProperty)(
+                dpy,
+                root,
+                prop,
+                0,
+                1,
+                xlib::False,
+                xlib::XA_WINDOW,
+                &mut kind,
+                &mut format,
+                &mut items,
+                &mut after,
+                &mut data,
+            );
+            if got == 0 && !data.is_null() {
+                if kind == xlib::XA_WINDOW && format == 32 && items == 1 {
+                    // Format-32 data comes as C longs.
+                    facts.window = *(data as *const std::os::raw::c_ulong) as u32;
+                }
+                (lib.XFree)(data.cast());
+            }
+        }
+        if facts.window != 0 {
+            let mut attrs: xlib::XWindowAttributes = std::mem::zeroed();
+            if (lib.XGetWindowAttributes)(dpy, facts.window as xlib::Window, &mut attrs) != 0 {
+                facts.depth = attrs.depth.clamp(0, 255) as u8;
+                facts.viewable = attrs.map_state == xlib::IsViewable;
+            }
+        }
+        (lib.XSync)(dpy, xlib::False);
+        (lib.XSetErrorHandler)(prev);
+        (lib.XCloseDisplay)(dpy);
+        Some(facts)
     }
 }
 
@@ -813,6 +914,14 @@ impl WpSys for LiveSys {
 
     fn has_tool(&mut self, tool: &str) -> bool {
         utils::resolve_tool(tool, &[], std::env::var("PATH").ok().as_deref()).is_some()
+    }
+
+    fn tool_path(&mut self, tool: &str) -> Option<String> {
+        utils::resolve_tool(tool, &[], std::env::var("PATH").ok().as_deref())
+    }
+
+    fn caja_desktop_window(&mut self) -> Option<crate::wallpaper_backend::IconsWindowFacts> {
+        live_caja_desktop_window()
     }
 
     fn package_hint(&mut self, tool: &str) -> String {

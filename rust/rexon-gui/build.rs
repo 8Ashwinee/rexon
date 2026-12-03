@@ -97,6 +97,10 @@ const QML_FILES: &[&str] = &[
     "qml/SteamScreensaverSection.qml",
     // The "Appearance" tab — the last class B tab in QML.
     "qml/AppearancePage.qml",
+    // The offer to download a translation model, under untranslated text.
+    "qml/TranslateModelOffer.qml",
+    // The «Translation» section of «Settings»: downloaded models.
+    "qml/TranslateModelsSection.qml",
     // The "Login manager" block in the login screen section of the same tab
     // (the data is the `loginScreenReady` probe, the action is
     // `makeDefaultLoginManager`).
@@ -244,6 +248,9 @@ const BRIDGE_FILES: &[&str] = &[
     "src/app_menu_actions.rs",
     // "Listen" buttons of sound themes (the core — `sound_preview`).
     "src/sound_preview_actions.rs",
+    // Downloaded translation models: the offer under untranslated text and
+    // the «Translation» settings section (the core — `translator_models`).
+    "src/translate_models_actions.rs",
     // The "Extensions" tab — a class B tab in QML.
     "src/extensions_page.rs",
     // Side-actions object of the same tab: installing .rxn, removing, enabling

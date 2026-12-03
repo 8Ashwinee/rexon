@@ -1599,17 +1599,36 @@ pub fn backend_id(backend: WallpaperBackend) -> &'static str {
 // window background is transparent, above them when it is opaque. Here is
 // what to do with the desktop on apply and what to restore later:
 //
-// * Caja with the `org.mate.caja.desktop transparent-background` key (our
-//   mate-desktop/caja#1916; whether the key exists is asked from the schema,
-//   not by version): the key is turned on, the Marco compositor too if it is
-//   off (without it window alpha is not blended), the desktop window is
-//   recreated (Caja reads the key when creating the window). The previous
+// * Caja that can draw a see-through desktop, in one of two forms:
+//   - the `org.mate.caja.desktop transparent-background` key (the first
+//     draft of our mate-desktop/caja#1916, carried by local builds; whether
+//     the key exists is asked from the schema): the key is turned on;
+//   - the form merged upstream (#1916, Caja 1.29.2): there is no own key —
+//     with `org.mate.background draw-background` off and a compositor
+//     running, Caja gives its desktop window an RGBA visual when it creates
+//     the window and paints no background. Supported for sure from 1.29.2
+//     (`caja --version`); an older version may be a distribution backport,
+//     so it is probed on the live desktop once per Caja binary: the change is
+//     made, the window recreated, and Caja's window (`CAJA_DESKTOP_WINDOW_ID`
+//     on the root window) must come back 32 bits deep. If it does not, the
+//     two values go back at once — without recreating the window again: a
+//     Caja without the patch ignores `draw-background` on X11, so the window
+//     it made looks the same — and the verdict is remembered for this binary
+//     (`caja-see-through.probe` next to the state file), so a Caja that
+//     cannot is not blinked at again on every apply.
+//   In both forms the Marco compositor is turned on too if it is off
+//   (without it window alpha is not blended, and Caja checks it when
+//   creating the window), the desktop window is recreated, the previous
 //   values are recorded and restored by the «Stop live wallpaper» button in
 //   the settings and by rolling back a failed scene apply. Stopping a scene
-//   in the Wallpaper Engine tab does not touch the key: without a wallpaper
-//   window under it, Caja's transparent desktop shows the regular desktop
-//   picture (the root window), verified on the test bench.
-// * Caja without the key and xfdesktop draw the background opaque — the
+//   in the Wallpaper Engine tab does not touch the keys: without a wallpaper
+//   window under it, Caja's transparent desktop shows the root window, where
+//   Caja puts its own picture (verified on the test bench for the key form;
+//   the merged form keeps a root picture another program has set instead, so
+//   then that one shows). «Stop live wallpaper» turns `draw-background` back
+//   on and recreates the window once, so Caja paints the person's picture
+//   itself again.
+// * Caja without either form and xfdesktop draw the background opaque — the
 //   icons are hidden under the live wallpaper while it runs, and the person
 //   is told so in words. The icons themselves are NOT turned off: the
 //   wallpaper window is gone — the icons are visible again.
@@ -1674,6 +1693,16 @@ pub const MATE_BACKGROUND_SCHEMA: &str = "org.mate.background";
 pub const MATE_SHOW_ICONS_KEY: &str = "show-desktop-icons";
 pub const CAJA_DESKTOP_SCHEMA: &str = "org.mate.caja.desktop";
 pub const CAJA_TRANSPARENT_KEY: &str = "transparent-background";
+/// Off — something else draws the wallpaper (merged mate-desktop/caja#1916).
+pub const MATE_DRAW_BACKGROUND_KEY: &str = "draw-background";
+/// The first Caja release with the merged see-through desktop.
+pub const CAJA_SEE_THROUGH_VERSION: (u32, u32, u32) = (1, 29, 2);
+/// How long to wait for the compositor to start, for Caja to drop its desktop
+/// window and to show a new one, and how often to look. On the test bench
+/// (Xvfb, Caja 1.29.2, a loaded machine, 29.11.2026) the new window came 5.5 s
+/// after the icons were turned back on; the wait ends as soon as it is there.
+pub const CAJA_PROBE_WAIT_MS: u64 = 10000;
+pub const CAJA_PROBE_STEP_MS: u64 = 250;
 pub const MATE_SESSION_COMPONENTS_SCHEMA: &str = "org.mate.session.required-components";
 pub const MATE_WINDOW_MANAGER_KEY: &str = "windowmanager";
 pub const MARCO_GENERAL_SCHEMA: &str = "org.mate.Marco.general";
@@ -1695,6 +1724,44 @@ pub trait DesktopIconsIo {
     fn write_state(&mut self, content: Option<&str>) -> bool;
     /// Wait.
     fn pause_ms(&mut self, ms: u64);
+    /// X11: Caja's desktop window and whether a compositor runs; `None` — the
+    /// display cannot be asked.
+    fn caja_desktop_window(&mut self) -> Option<IconsWindowFacts>;
+    /// What tells this program's installed binary apart from another build of
+    /// it (path, size, modification time); `None` — not found.
+    fn program_stamp(&mut self, program: &str) -> Option<String>;
+    /// The remembered see-through probe verdict or `None`.
+    fn read_probe(&mut self) -> Option<String>;
+    /// Remember the probe verdict. True — it worked.
+    fn write_probe(&mut self, content: &str) -> bool;
+}
+
+/// What the X server says about Caja's desktop window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct IconsWindowFacts {
+    /// The window named by `CAJA_DESKTOP_WINDOW_ID` on the root window; 0 — none.
+    pub window: u32,
+    /// Its depth; 0 — unknown.
+    pub depth: u8,
+    /// It is mapped and viewable.
+    pub viewable: bool,
+    /// The screen has a compositor (the `_NET_WM_CM_Sn` selection has an owner).
+    pub compositing: bool,
+}
+
+impl IconsWindowFacts {
+    /// There is a shown window, and what is under it shows through.
+    pub fn see_through(&self) -> Option<bool> {
+        (self.window != 0 && self.viewable)
+            .then_some(self.compositing && self.depth == crate::wallpaper_mmap::X11_ALPHA_DEPTH)
+    }
+}
+
+/// The see-through probe verdict file: next to the state file.
+pub fn caja_probe_path(xdg_state_home: &str, home: &str) -> String {
+    let state = desktop_icons_state_path(xdg_state_home, home);
+    let dir = state.rsplit_once('/').map_or("", |(d, _)| d);
+    format!("{dir}/caja-see-through.probe")
 }
 
 /// The previous desktop state file: `$XDG_STATE_HOME/rexon/desktop-icons.state`
@@ -1744,9 +1811,30 @@ fn mate_wm_is_marco(io: &mut impl DesktopIconsIo) -> bool {
 }
 
 /// Recreate Caja's desktop window without touching the file manager windows.
+///
+/// "Icons on" goes only after Caja has dropped the old window (its
+/// `CAJA_DESKTOP_WINDOW_ID` is gone from the root window): on a loaded machine
+/// Caja is slow, and an "on" that comes before it has handled the "off" is
+/// merged with it — the window stays (test bench 29.11.2026, a fixed 1.5 s
+/// pause was not enough). When the display cannot be asked — the fixed pause.
 fn recreate_caja_desktop(io: &mut impl DesktopIconsIo) {
+    let old = io.caja_desktop_window().map_or(0, |f| f.window);
     gsettings_set(io, MATE_BACKGROUND_SCHEMA, MATE_SHOW_ICONS_KEY, false);
-    io.pause_ms(CAJA_DESKTOP_RECREATE_PAUSE_MS);
+    let mut waited = 0;
+    loop {
+        match io.caja_desktop_window() {
+            None => {
+                io.pause_ms(CAJA_DESKTOP_RECREATE_PAUSE_MS);
+                break;
+            }
+            // Gone — or already another one: either way the old one is dropped.
+            Some(f) if f.window == 0 || f.window != old => break,
+            Some(_) if waited >= CAJA_PROBE_WAIT_MS => break,
+            Some(_) => {}
+        }
+        io.pause_ms(CAJA_PROBE_STEP_MS);
+        waited += CAJA_PROBE_STEP_MS;
+    }
     gsettings_set(io, MATE_BACKGROUND_SCHEMA, MATE_SHOW_ICONS_KEY, true);
 }
 
@@ -1813,6 +1901,9 @@ pub struct DesktopIconsSaved {
     pub caja_recorded: bool,
     /// Caja's transparent background key was off — restore `false`.
     pub caja_transparent_was_off: bool,
+    /// `org.mate.background draw-background` was on (merged #1916 form) —
+    /// restore `true`.
+    pub draw_background_was_on: bool,
     /// The Marco compositor was off — restore `false`.
     pub marco_compositing_was_off: bool,
     /// Rexon appended itself to `org.nemo.desktop ignored-desktop-handlers`;
@@ -1828,6 +1919,9 @@ impl DesktopIconsSaved {
                 "owner=caja\ncaja-transparent-was-off={}\nmarco-compositing-was-off={}\n",
                 self.caja_transparent_was_off, self.marco_compositing_was_off
             ));
+            if self.draw_background_was_on {
+                text.push_str("mate-draw-background-was-on=true\n");
+            }
         }
         if let Some(before) = &self.nemo_ignored_before {
             text.push_str(&format!(
@@ -1850,6 +1944,7 @@ impl DesktopIconsSaved {
                 "owner" => saved.caja_recorded = value.trim() == "caja",
                 "caja-transparent-was-off" => saved.caja_transparent_was_off = flag,
                 "marco-compositing-was-off" => saved.marco_compositing_was_off = flag,
+                "mate-draw-background-was-on" => saved.draw_background_was_on = flag,
                 "nemo-ignored-desktop-handlers-before" if parse_gvariant_strv(value).is_some() => {
                     saved.nemo_ignored_before = Some(value.trim().to_string());
                 }
@@ -1859,6 +1954,7 @@ impl DesktopIconsSaved {
         if !saved.caja_recorded {
             saved.caja_transparent_was_off = false;
             saved.marco_compositing_was_off = false;
+            saved.draw_background_was_on = false;
         }
         (saved.caja_recorded || saved.nemo_ignored_before.is_some()).then_some(saved)
     }
@@ -1876,7 +1972,8 @@ fn update_saved(io: &mut impl DesktopIconsIo, change: impl FnOnce(&mut DesktopIc
         .and_then(|s| DesktopIconsSaved::parse(&s))
         .unwrap_or_default();
     change(&mut saved);
-    if !io.write_state(Some(&saved.to_text())) {
+    let text = saved.to_text();
+    if !io.write_state((!text.is_empty()).then_some(text.as_str())) {
         crate::log_warn!(
             "desktop-icons",
             "прежнее состояние стола не записалось — откатить его будет нечем"
@@ -2096,18 +2193,108 @@ pub fn prepare_desktop_icons(
     }
 }
 
+/// Which see-through desktop the installed Caja can draw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CajaSeeThrough {
+    /// The `transparent-background` key (the first #1916 draft).
+    TransparentKey,
+    /// The merged #1916 form: `draw-background` off plus a compositor.
+    /// `by_version` — Caja 1.29.2 or newer, nothing to probe; otherwise a
+    /// possible backport that is probed on the live desktop, and `stamp`
+    /// names the binary the verdict is remembered for.
+    DrawBackgroundOff { by_version: bool, stamp: String },
+    /// This very binary was probed before and cannot.
+    No,
+}
+
+/// The version from `caja --version` («MATE caja 1.28.1»).
+pub fn parse_caja_version(text: &str) -> Option<(u32, u32, u32)> {
+    text.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        if !words.any(|w| w.eq_ignore_ascii_case("caja")) {
+            return None;
+        }
+        let word = words.next()?;
+        let mut parts = word.split('.').map(|p| {
+            let digits: String = p.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse::<u32>().ok()
+        });
+        let major = parts.next()??;
+        let minor = parts.next()??;
+        let micro = parts.next().flatten().unwrap_or(0);
+        Some((major, minor, micro))
+    })
+}
+
+/// The remembered verdict: «this binary cannot».
+fn probe_said_no(text: &str, stamp: &str) -> bool {
+    let mut same = false;
+    let mut no = false;
+    for line in text.lines() {
+        match line.split_once('=') {
+            Some(("stamp", v)) => same = v == stamp,
+            Some(("see-through", v)) => no = v.trim() == "no",
+            _ => {}
+        }
+    }
+    same && no
+}
+
+/// Which see-through desktop this Caja can draw — asked without touching the desktop.
+pub fn caja_see_through(io: &mut impl DesktopIconsIo) -> CajaSeeThrough {
+    if caja_has_transparent_key(io) {
+        return CajaSeeThrough::TransparentKey;
+    }
+    let version_text = io.run(&["caja", "--version"]).unwrap_or_default();
+    let version = parse_caja_version(&version_text);
+    if version.is_some_and(|v| v >= CAJA_SEE_THROUGH_VERSION) {
+        return CajaSeeThrough::DrawBackgroundOff {
+            by_version: true,
+            stamp: String::new(),
+        };
+    }
+    let stamp = format!(
+        "{}|{}",
+        version.map_or_else(String::new, |(a, b, c)| format!("{a}.{b}.{c}")),
+        io.program_stamp("caja").unwrap_or_default()
+    );
+    if io.read_probe().is_some_and(|t| probe_said_no(&t, &stamp)) {
+        return CajaSeeThrough::No;
+    }
+    CajaSeeThrough::DrawBackgroundOff {
+        by_version: false,
+        stamp,
+    }
+}
+
 fn prepare_caja(io: &mut impl DesktopIconsIo) -> Option<String> {
     // No icons (or no MATE schema at all) — nothing to cover.
     if gsettings_bool(io, MATE_BACKGROUND_SCHEMA, MATE_SHOW_ICONS_KEY) != Some(true) {
         return None;
     }
-    if !caja_has_transparent_key(io) {
-        crate::log_info!(
-            "desktop-icons",
-            "у Caja нет ключа {CAJA_TRANSPARENT_KEY} — значки будут под живыми обоями"
-        );
-        return Some(desktop_icons_hidden_text(DesktopIconsOwner::Caja));
+    match caja_see_through(io) {
+        CajaSeeThrough::TransparentKey => prepare_caja_transparent_key(io),
+        CajaSeeThrough::DrawBackgroundOff { by_version, stamp } => {
+            prepare_caja_draw_background(io, by_version, &stamp)
+        }
+        CajaSeeThrough::No => {
+            crate::log_info!(
+                "desktop-icons",
+                "Caja cannot draw a see-through desktop (probed before) — icons stay under the live wallpaper"
+            );
+            Some(desktop_icons_hidden_text(DesktopIconsOwner::Caja))
+        }
     }
+}
+
+/// Whether the Caja part of the previous state is already recorded.
+fn caja_state_recorded(io: &mut impl DesktopIconsIo) -> bool {
+    io.read_state()
+        .and_then(|s| DesktopIconsSaved::parse(&s))
+        .is_some_and(|s| s.caja_recorded)
+}
+
+fn prepare_caja_transparent_key(io: &mut impl DesktopIconsIo) -> Option<String> {
     let transparent_on =
         gsettings_bool(io, CAJA_DESKTOP_SCHEMA, CAJA_TRANSPARENT_KEY) == Some(true);
     let marco = mate_wm_is_marco(io);
@@ -2118,11 +2305,7 @@ fn prepare_caja(io: &mut impl DesktopIconsIo) -> Option<String> {
     }
     // Record what was there — only on the first apply: a repeated one would see
     // our own values.
-    if !io
-        .read_state()
-        .and_then(|s| DesktopIconsSaved::parse(&s))
-        .is_some_and(|s| s.caja_recorded)
-    {
+    if !caja_state_recorded(io) {
         update_saved(io, |saved| {
             saved.caja_recorded = true;
             saved.caja_transparent_was_off = !transparent_on;
@@ -2150,6 +2333,166 @@ fn prepare_caja(io: &mut impl DesktopIconsIo) -> Option<String> {
     Some(desktop_icons_kept_text(compositing_off))
 }
 
+/// Wait until the compositor runs (Caja checks it when creating the window).
+fn wait_for_compositor(io: &mut impl DesktopIconsIo) {
+    let mut waited = 0;
+    while waited < CAJA_PROBE_WAIT_MS {
+        match io.caja_desktop_window() {
+            Some(f) if f.compositing => return,
+            Some(_) => {}
+            // The display cannot be asked — give Marco a moment and go on.
+            None => {
+                io.pause_ms(CAJA_PROBE_STEP_MS * 4);
+                return;
+            }
+        }
+        io.pause_ms(CAJA_PROBE_STEP_MS);
+        waited += CAJA_PROBE_STEP_MS;
+    }
+}
+
+/// After recreating: whether Caja's NEW desktop window is see-through.
+/// `None` — the display cannot be asked, or no new shown window came in
+/// time. The old window is never judged: a slow Caja may have merged
+/// "off → on" and kept it, and that says nothing about what Caja can do.
+fn new_window_see_through(io: &mut impl DesktopIconsIo, old_window: u32) -> Option<bool> {
+    let mut waited = 0;
+    loop {
+        let facts = io.caja_desktop_window()?;
+        let fresh = facts.window != 0 && facts.window != old_window;
+        if fresh && facts.viewable {
+            return facts.see_through();
+        }
+        if waited >= CAJA_PROBE_WAIT_MS {
+            return None;
+        }
+        io.pause_ms(CAJA_PROBE_STEP_MS);
+        waited += CAJA_PROBE_STEP_MS;
+    }
+}
+
+/// The merged #1916 form: `draw-background` off, the compositor on, the
+/// desktop window recreated, and the new window checked. With `by_version`
+/// false this is also the probe: a window that does not come back 32 bits
+/// deep means this Caja cannot, and everything goes back.
+fn prepare_caja_draw_background(
+    io: &mut impl DesktopIconsIo,
+    by_version: bool,
+    stamp: &str,
+) -> Option<String> {
+    let hidden = || Some(desktop_icons_hidden_text(DesktopIconsOwner::Caja));
+    let before = io.caja_desktop_window();
+    if !by_version && before.is_none_or(|f| f.window == 0) {
+        // Nothing to look at — a probe could not tell anything.
+        crate::log_info!(
+            "desktop-icons",
+            "Caja desktop window not visible — nothing to probe, icons stay under the live wallpaper"
+        );
+        return hidden();
+    }
+    let draw_on =
+        gsettings_bool(io, MATE_BACKGROUND_SCHEMA, MATE_DRAW_BACKGROUND_KEY) != Some(false);
+    let marco = mate_wm_is_marco(io);
+    let compositing_off =
+        marco && gsettings_bool(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY) == Some(false);
+    if !draw_on && !compositing_off {
+        // Set up already — by an earlier apply or by the person. A see-through
+        // window (or one we cannot see) — nothing to do. An opaque one under a
+        // running compositor may have been made before the compositor started:
+        // it is recreated below. Without a compositor nothing can help.
+        match before {
+            Some(f) if f.see_through() == Some(false) && f.compositing => {}
+            Some(f) if f.see_through() == Some(false) => {
+                crate::log_info!(
+                    "desktop-icons",
+                    "draw-background is off but no compositor runs — icons stay under the live wallpaper"
+                );
+                return hidden();
+            }
+            _ => return None,
+        }
+    }
+    let recorded_now = !caja_state_recorded(io);
+    if recorded_now {
+        update_saved(io, |saved| {
+            saved.caja_recorded = true;
+            saved.draw_background_was_on = draw_on;
+            saved.marco_compositing_was_off = compositing_off;
+        });
+    }
+    let old_window = before.map_or(0, |f| f.window);
+    let mut compositing_turned_on = false;
+    let mut draw_turned_off = false;
+    let mut verdict = None;
+    let mut written = true;
+    if compositing_off {
+        written = gsettings_set(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY, true);
+        compositing_turned_on = written;
+        if written {
+            wait_for_compositor(io);
+        }
+    }
+    if written && draw_on {
+        written = gsettings_set(io, MATE_BACKGROUND_SCHEMA, MATE_DRAW_BACKGROUND_KEY, false);
+        draw_turned_off = written;
+    }
+    if written {
+        // Also when draw-background was already off: a window made without a
+        // compositor has no alpha until it is made again.
+        recreate_caja_desktop(io);
+        verdict = new_window_see_through(io, old_window);
+    }
+    let kept = written && (verdict == Some(true) || (by_version && verdict.is_none()));
+    if kept {
+        crate::log_info!(
+            "desktop-icons",
+            "Caja: see-through desktop (draw-background off{}){}",
+            if compositing_off {
+                ", Marco compositor on"
+            } else {
+                ""
+            },
+            if by_version { "" } else { ", probe passed" }
+        );
+        return Some(desktop_icons_kept_text(compositing_off));
+    }
+    // Did not work — everything back right away. The window is not made again:
+    // a Caja without the patch ignores draw-background on X11, and a patched one
+    // whose window came without alpha draws as before.
+    if draw_turned_off {
+        gsettings_set(io, MATE_BACKGROUND_SCHEMA, MATE_DRAW_BACKGROUND_KEY, true);
+    }
+    if compositing_turned_on {
+        gsettings_set(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY, false);
+    }
+    if recorded_now {
+        update_saved(io, |saved| {
+            saved.caja_recorded = false;
+            saved.draw_background_was_on = false;
+            saved.marco_compositing_was_off = false;
+        });
+    }
+    if !by_version && verdict == Some(false) {
+        write_probe_no(io, stamp);
+    }
+    crate::log_info!(
+        "desktop-icons",
+        "Caja: no see-through desktop (window {}), everything restored — icons stay under the live wallpaper",
+        match (written, verdict) {
+            (false, _) => "untouched: a setting did not write",
+            (_, Some(false)) => "opaque",
+            _ => "did not show up",
+        }
+    );
+    hidden()
+}
+
+fn write_probe_no(io: &mut impl DesktopIconsIo, stamp: &str) {
+    if !io.write_probe(&format!("stamp={stamp}\nsee-through=no\n")) {
+        crate::log_warn!("desktop-icons", "the Caja probe verdict did not write");
+    }
+}
+
 /// Restore the desktop as it was before the first live wallpaper apply. True —
 /// there was something to restore.
 pub fn restore_desktop_icons(io: &mut impl DesktopIconsIo) -> bool {
@@ -2160,15 +2503,27 @@ pub fn restore_desktop_icons(io: &mut impl DesktopIconsIo) -> bool {
         io.write_state(None);
         return false;
     };
+    let mut recreate = false;
     if saved.caja_transparent_was_off
         && gsettings_bool(io, CAJA_DESKTOP_SCHEMA, CAJA_TRANSPARENT_KEY) == Some(true)
         && gsettings_set(io, CAJA_DESKTOP_SCHEMA, CAJA_TRANSPARENT_KEY, false)
-        && gsettings_bool(io, MATE_BACKGROUND_SCHEMA, MATE_SHOW_ICONS_KEY) == Some(true)
     {
-        recreate_caja_desktop(io);
+        recreate = true;
+    }
+    // draw-background back on: Caja paints the person's own picture again.
+    if saved.draw_background_was_on
+        && gsettings_bool(io, MATE_BACKGROUND_SCHEMA, MATE_DRAW_BACKGROUND_KEY) == Some(false)
+        && gsettings_set(io, MATE_BACKGROUND_SCHEMA, MATE_DRAW_BACKGROUND_KEY, true)
+    {
+        recreate = true;
     }
     if saved.marco_compositing_was_off {
         gsettings_set(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY, false);
+    }
+    // One recreation, after the keys and the compositor: the new window is
+    // made the way it was before (opaque, the usual visual).
+    if recreate && gsettings_bool(io, MATE_BACKGROUND_SCHEMA, MATE_SHOW_ICONS_KEY) == Some(true) {
+        recreate_caja_desktop(io);
     }
     if let Some(before) = &saved.nemo_ignored_before {
         restore_nemo_handlers(io, before);
