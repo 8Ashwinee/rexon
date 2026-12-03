@@ -606,8 +606,9 @@ fn main() {
     install_app_translation(&language);
     // Arabic, Persian and Hebrew — with their own fonts, not DejaVu, which
     // fontconfig gives first (the families are the core's,
-    // `qt_app::RTL_FALLBACK_FONTS`).
-    rexon_gui::fonts::install_rtl_fallbacks();
+    // `qt_app::RTL_FALLBACK_FONTS`); in the AppImage on a system without a
+    // colour emoji font, the bundled one (`qt_app::bundled_emoji_font`).
+    rexon_gui::fonts::install_fallbacks();
 
     // The wallpaper tab: the package directory, the `waywallen.ui` types (with
     // the `App` singleton, which also installs the translator of the vendored

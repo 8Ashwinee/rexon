@@ -213,7 +213,7 @@ pub fn about_html() -> String {
          <p>{features}</p>\
          <p>{support}</p>\
          <p>{copyright}</p>\
-         <p style='color:#888;font-size:11px'>{attribution}</p>",
+         <p style='color:#888;font-size:11px'>{attribution}<br>{sources}</p>",
         version = version_string(),
         tagline = tr("Desktop environment manager for Linux"),
         features = tr(
@@ -231,6 +231,31 @@ pub fn about_html() -> String {
         // library names and license identifiers exactly as they are.
         attribution = tr("Uses Qt (LGPL-3.0) and KDE&nbsp;Frameworks \
              (LGPL-2.1+), dynamically linked."),
+        sources = sources_line(),
+    )
+}
+
+/// The release page of this version: the AppImage and, next to it, the
+/// archives of the complete source of every LGPL/GPL component it bundles
+/// (packaging/appimage/build, `release-assets/`).
+pub fn release_page_url() -> String {
+    format!(
+        "https://github.com/wehrwolfmann/rexon/releases/tag/v{}",
+        version_string()
+    )
+}
+
+/// Where the sources of the LGPL/GPL components are — legal text like the
+/// attribution above: the AppImage carries those libraries, and their
+/// licences (LGPL §4, GPL-2 §3, GPL-3 §6(d)) are met by offering the source
+/// at the same place as the image. The same line ends the licence README of
+/// the image.
+pub fn sources_line() -> String {
+    let url = release_page_url();
+    trf(
+        // TRANSLATORS: legal notice in "About Rexon"; LGPL and GPL are licence names, keep them; %1 is a link.
+        "Sources of the LGPL/GPL components: %1",
+        &[&format!("<a href='{url}'>{url}</a>")],
     )
 }
 

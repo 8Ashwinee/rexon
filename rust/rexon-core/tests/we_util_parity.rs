@@ -275,15 +275,45 @@ fn host_labels_name_waywallen_and_its_author() {
             assert!(note.contains(word), "about note lost {word}: {note}");
         }
         assert_eq!(u::rexon_issues_label(), "Report a Rexon bug");
+        assert_eq!(
+            u::host_project_note(),
+            "You can suggest improvements or support the author of waywallen on the \
+             project page: <a href=\"https://github.com/waywallen\">GitHub</a>"
+        );
     }
     let _lang = i18n_pin::ru();
     assert_eq!(u::host_badge(), "встроено в Rexon");
     assert_eq!(
         u::host_about_note(),
-        "Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw. \
-         Обновления, ошибки и поддержка waywallen — у его автора."
+        "Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw."
     );
     assert_eq!(u::rexon_issues_label(), "Сообщить об ошибке Rexon");
+    assert_eq!(
+        u::host_project_note(),
+        "Предложить улучшения или поддержать автора waywallen можно на странице \
+         проекта: <a href=\"https://github.com/waywallen\">GitHub</a>"
+    );
+}
+
+/// Wehrwolfmann, 29.11.2026: bugs of the built-in engine come to Rexon, so the
+/// page no longer sends people to the waywallen author for them; the one
+/// project link is a web page that goes through the shared ↗ question.
+#[test]
+fn host_note_does_not_send_bugs_to_the_vendor() {
+    let _lang = i18n_pin::en();
+    let note = u::host_about_note();
+    for word in ["bug", "Updates", "support"] {
+        assert!(
+            !note.contains(word),
+            "the note sends {word} elsewhere again: {note}"
+        );
+    }
+    let line = u::host_project_note();
+    assert_eq!(line.matches("<a ").count(), 1, "one link only: {line}");
+    assert!(u::external_link_allowed(u::WAYWALLEN_PROJECT_URL));
+    assert!(rexon_core::link_policy::is_external(
+        u::WAYWALLEN_PROJECT_URL
+    ));
 }
 
 /// The tab has its own language switch: the labels follow the language it
@@ -295,17 +325,19 @@ fn host_labels_follow_the_tab_language() {
     }
     {
         let _lang = i18n_pin::en();
-        let [badge, note, label] = u::host_labels_in("ru");
+        let [badge, note, label, line] = u::host_labels_in("ru");
         assert_eq!(badge, "встроено в Rexon");
         assert!(note.starts_with("Эта вкладка Rexon"), "{note}");
         assert_eq!(label, "Сообщить об ошибке Rexon");
+        assert!(line.starts_with("Предложить улучшения"), "{line}");
         // The process language itself did not move.
         assert_eq!(u::host_badge(), "built into Rexon");
     }
     let _lang = i18n_pin::ru();
-    let [badge, _, label] = u::host_labels_in("en");
+    let [badge, _, label, line] = u::host_labels_in("en");
     assert_eq!(badge, "built into Rexon");
     assert_eq!(label, "Report a Rexon bug");
+    assert!(line.starts_with("You can suggest improvements"), "{line}");
     assert_eq!(u::host_labels_in("ru")[0], "встроено в Rexon");
     assert_eq!(u::host_badge(), "встроено в Rexon");
 }
@@ -334,20 +366,21 @@ fn host_labels_reach_the_tab_without_editing_the_vendor() {
     const ABOUT: &str = include_str!(
         "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml"
     );
-    // The three labels follow the tab's own language (`host_labels_in` with
+    // The four labels follow the tab's own language (`host_labels_in` with
     // its `ui_language`, refreshed on `uiLanguageChanged`); the address does not
     // depend on the language.
     assert!(
         APP_RS
             .matches("rexon_core::we_util::host_labels_in(&self.rust().ui_language)")
             .count()
-            == 3,
-        "W.App must read the three labels in the tab's language"
+            == 4,
+        "W.App must read the four labels in the tab's language"
     );
     for p in [
         "READ = host_badge,\n                    NOTIFY = ui_language_changed",
         "READ = host_about_note, NOTIFY = ui_language_changed",
         "READ = rexon_issues_label, NOTIFY = ui_language_changed",
+        "READ = host_project_note, NOTIFY = ui_language_changed",
     ] {
         assert!(
             APP_RS.contains(p),
@@ -371,11 +404,76 @@ fn host_labels_reach_the_tab_without_editing_the_vendor() {
         "W.App.hostAboutNote",
         "W.App.rexonIssuesUrl",
         "W.App.rexonIssuesLabel",
+        "W.App.hostProjectNote",
+        "RexonLinkText",
+        "import org.rexon.gui",
     ] {
         assert!(FRAME.contains(prop), "AboutWaywallenPage.qml lost {prop}");
     }
     assert!(
         !ABOUT.contains("W.App.host"),
         "the vendor page is not ours to edit"
+    );
+}
+
+/// The frame hides the vendor link row (GitHub, Issues, Donate, Changelog)
+/// without editing the vendor page: it finds the only `Flow` of
+/// `AboutPage.qml` in the built tree and hides its wrapper and the divider
+/// before it. This test holds the shape the frame relies on; when a new
+/// vendor release moves the row, it turns red here instead of the buttons
+/// silently coming back (or the wrong item disappearing).
+#[test]
+fn vendor_link_row_is_hidden_by_the_frame() {
+    const FRAME: &str =
+        include_str!("../../../data/qt_wallpaper_engine/qml_ui/AboutWaywallenPage.qml");
+    const ABOUT: &str = include_str!(
+        "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml"
+    );
+    // The frame side: the search by type, the hiding, the call on completion.
+    for p in [
+        "function hideVendorLinkRow(item)",
+        "kid instanceof Flow",
+        "wrapper.visible = false",
+        "instanceof MD.Divider",
+        "root.hideVendorLinkRow(m_about)",
+    ] {
+        assert!(FRAME.contains(p), "AboutWaywallenPage.qml lost {p}");
+    }
+    // The vendor side: exactly one `Flow`, holding the four link buttons, in
+    // a wrapper `Item` right after an `MD.Divider`, and nothing binds
+    // `visible` of either (an imperative assignment would break a binding).
+    assert_eq!(
+        ABOUT.matches("Flow {").count(),
+        1,
+        "the vendor page has one Flow"
+    );
+    let divider = ABOUT.rfind("MD.Divider {").expect("divider before the row");
+    let flow = ABOUT.find("Flow {").unwrap();
+    let between = &ABOUT[divider..flow];
+    assert_eq!(
+        between.matches("Item {").count(),
+        1,
+        "the Flow sits in one wrapper Item right after the divider"
+    );
+    assert!(
+        !between.contains("visible:"),
+        "the divider or the wrapper binds visible: {between}"
+    );
+    let row = &ABOUT[flow..];
+    for id in [
+        "githubButton",
+        "issuesButton",
+        "donateButton",
+        "changelogButton",
+    ] {
+        assert!(row.contains(&format!("id: {id}")), "the row lost {id}");
+    }
+    // Our one project link is the address of the hidden vendor «GitHub» button.
+    assert!(
+        row.contains(&format!(
+            "openUrlExternally(\"{}\")",
+            u::WAYWALLEN_PROJECT_URL
+        )),
+        "the vendor GitHub button points elsewhere now — update WAYWALLEN_PROJECT_URL"
     );
 }

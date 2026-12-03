@@ -471,7 +471,7 @@ fn run_window(req: &cli::CrashDialogRequest) -> i32 {
     // The crash window speaks Rexon's language — right to left too, and the
     // standard Qt labels (the edit menu of the report field) too.
     crate::install_qt_translations(&rexon_core::i18n::current_language());
-    crate::fonts::install_rtl_fallbacks();
+    crate::fonts::install_fallbacks();
 
     let mut engine = QQmlApplicationEngine::new();
     let Some(mut engine) = engine.as_mut() else {

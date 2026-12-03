@@ -188,10 +188,37 @@ fn about_text_matches_the_product() {
              COSMIC, Wayfire, Hyprland, sway, niri, River</p>\
              <p>© 2026 Wehrwolfmann · лицензия Apache 2.0</p>\
              <p style='color:#888;font-size:11px'>Использует Qt (LGPL-3.0) и \
-             KDE&nbsp;Frameworks (LGPL-2.1+) — динамическая линковка.</p>",
+             KDE&nbsp;Frameworks (LGPL-2.1+) — динамическая линковка.<br>\
+             Исходный код компонентов под LGPL/GPL: <a href='{url}'>{url}</a></p>",
+            wm::version_string(),
+            url = format!(
+                "https://github.com/wehrwolfmann/rexon/releases/tag/v{}",
+                wm::version_string()
+            )
+        )
+    );
+}
+
+/// The sources of the LGPL/GPL components of the AppImage lie on the release
+/// page of exactly this version, next to the image — the about box names it
+/// (legal text: the licences are met by offering the source at the same
+/// place), built from the version, never written by hand.
+#[test]
+fn about_links_the_sources_of_this_release() {
+    let _lang = i18n_pin::en();
+    let url = wm::release_page_url();
+    assert_eq!(
+        url,
+        format!(
+            "https://github.com/wehrwolfmann/rexon/releases/tag/v{}",
             wm::version_string()
         )
     );
+    assert_eq!(
+        wm::sources_line(),
+        format!("Sources of the LGPL/GPL components: <a href='{url}'>{url}</a>")
+    );
+    assert!(wm::about_html().contains(&wm::sources_line()));
 }
 
 /// The capabilities paragraph was rewritten on 01.10.2026 from jargon («DE

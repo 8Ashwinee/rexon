@@ -640,13 +640,13 @@ pub mod qobject {
         fn open_conky_folder(self: &AppearanceActions, item_id: &QString) -> bool;
 
         /// The tile's theme was made in Conky Studio and it is on the machine — the
-        /// card has an "Edit in Conky Studio" button.
+        /// card has an "Open Conky Studio" button.
         #[qinvokable]
         #[cxx_name = "conkyStudioEditable"]
         fn conky_studio_editable(self: &AppearanceActions, item_id: &QString) -> bool;
 
-        /// "Edit in Conky Studio": open the theme in it. The outcome comes with the
-        /// `actionDone` signal.
+        /// "Open Conky Studio": start it (with the theme's project once Conky Studio
+        /// opens projects passed to it). The outcome comes with the `actionDone` signal.
         #[qinvokable]
         #[cxx_name = "editConkyInStudio"]
         fn edit_conky_in_studio(self: Pin<&mut AppearanceActions>, item_id: &QString);
@@ -1444,12 +1444,11 @@ impl qobject::AppearanceActions {
 
     fn conky_studio_editable(&self, item_id: &QString) -> bool {
         let name = ap::local_theme_name(&item_id.to_string(), "");
-        rexon_core::conky_theme::studio_edit_argv(
+        rexon_core::conky_theme::studio_editable(
             &rexon_core::animations::SystemIo,
             &rexon_core::de_apply::Ctx::live(),
             &name,
         )
-        .is_some()
     }
 
     fn edit_conky_in_studio(mut self: Pin<&mut Self>, item_id: &QString) {

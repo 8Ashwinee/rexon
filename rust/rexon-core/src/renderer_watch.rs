@@ -553,11 +553,16 @@ pub fn host_previous_picture_text() -> String {
 // ── Parsing system answers ─────────────────────────────────────────────
 
 /// A waywallen renderer process by the first word of its command line: the file
-/// `waywallen-<kind>-renderer`.
+/// `waywallen-<kind>-renderer`, or the Open Wallpaper Engine renderers
+/// `owe-scene` / `owe-web` (their names since OWE 0.4.0).
 pub fn is_renderer_exe(argv0: &str) -> bool {
     let name = argv0.rsplit('/').next().unwrap_or(argv0);
-    name.starts_with("waywallen-") && name.ends_with("-renderer")
+    (name.starts_with("waywallen-") && name.ends_with("-renderer"))
+        || OWE_RENDERER_EXES.contains(&name)
 }
+
+/// Renderer executables of the Open Wallpaper Engine plugin since 0.4.0.
+const OWE_RENDERER_EXES: [&str; 2] = ["owe-scene", "owe-web"];
 
 /// Value of a string property from a `busctl get-property` answer:
 /// `s "16352"` → `16352`. Not a string or empty — an empty string.
@@ -1444,6 +1449,11 @@ mod tests {
             "/home/u/.local/share/waywallen/plugins/x/bin/waywallen-wescene-renderer"
         ));
         assert!(is_renderer_exe("waywallen-weweb-renderer"));
+        assert!(is_renderer_exe(
+            "/usr/lib/rexon/engine/plugins/org.waywallen.open-wallpaper-engine/bin/owe-scene"
+        ));
+        assert!(is_renderer_exe("/p/bin/weweb/owe-web"));
+        assert!(!is_renderer_exe("/usr/bin/owe-web-helper"));
         assert!(!is_renderer_exe("/tmp/.mount_x/usr/bin/waywallen"));
         assert!(!is_renderer_exe("rexon-wallpaper-host"));
         assert_eq!(busctl_string("s \"16352\"\n"), "16352");
@@ -1451,6 +1461,9 @@ mod tests {
         assert_eq!(busctl_string("u 5\n"), "");
         let entry = r#"{"COREDUMP_PID":"729862","COREDUMP_EXE":"/home/u/p/bin/waywallen-wescene-renderer","COREDUMP_SIGNAL_NAME":"SIGABRT"}"#;
         assert!(journal_names_renderer_crash(entry));
+        assert!(journal_names_renderer_crash(
+            r#"{"COREDUMP_PID":"7","COREDUMP_EXE":"/p/bin/weweb/owe-web"}"#
+        ));
         assert!(!journal_names_renderer_crash(
             r#"{"COREDUMP_PID":"5","COREDUMP_EXE":"/usr/bin/firefox"}"#
         ));
