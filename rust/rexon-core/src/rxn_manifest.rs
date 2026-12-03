@@ -1016,6 +1016,7 @@ pub const LEGACY_TYPES: &[(&str, &str, &str)] = &[
     ("nemo-action", "fm-action", "nemo"),
     ("theme-xfwm4", "window-decoration", "xfwm4"),
     ("theme-marco", "window-decoration", "metacity-1"),
+    ("caja-action", "fm-action", "caja"),
     ("theme-lxqt", "shell-theme", "lxqt"),
     ("theme-openbox", "window-decoration", "openbox-3"),
     ("desktop-tool", "desktop-tool", "rexon-script"),

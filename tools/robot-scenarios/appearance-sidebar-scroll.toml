@@ -1,0 +1,24 @@
+# The Appearance side panel scrolls to a section below the fold.
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "appearance-sidebar-scroll"
+description = """
+On the 1920×1200 stand "Boot Splash (Plymouth)" sits below the window in the
+side panel, a list without a scroll bar: the robot scrolls the list itself
+(the wheel over the panel) and opens the section. The section name holds
+"загрузки" (boot), which is no deny word: nothing in `allow`."""
+language = "ru"
+allow = []
+settle = 1.5
+
+[[step]]
+do = "open"
+section = "Оформление"
+sub = "Заставка загрузки (Plymouth)"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the section header"
+contains = "Заставка загрузки (Plymouth)"
+role = "label"
+timeout = 30

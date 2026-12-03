@@ -22,9 +22,19 @@
 // `AlignLeft` here stays left too.
 
 import QtQuick
+import QtQuick.Layouts
 
 Text {
     horizontalAlignment: Text.AlignLeft
+    // Reading width (29.11.2026): a wrapped, left-aligned paragraph stretched
+    // by a layout stops at 800 pixels — about 100 characters of the UI font,
+    // the upper end of a comfortable line; on a 1920 screen explanations ran
+    // 220 characters per line. Single-line (elided) labels and centred text
+    // keep the full width: capping a centred line would shift it off centre.
+    // A caller's own `Layout.maximumWidth` wins.
+    Layout.maximumWidth: Layout.fillWidth && wrapMode !== Text.NoWrap
+                         && horizontalAlignment === Text.AlignLeft
+                         ? 800 : Number.POSITIVE_INFINITY
     // A plain `Text` is not published to assistive technology at all: a
     // screen reader (and the accessibility robot, `rexon-a11y-robot`) did not
     // see card titles, status lines or hints. Published as static text with

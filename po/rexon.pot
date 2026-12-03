@@ -4087,6 +4087,28 @@ msgstr ""
 msgid "⚠️ There is no saved panel to restore."
 msgstr ""
 
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” is damaged: it doesn't say what to run."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” only works in the Cinnamon desktop, so it isn't added to Caja."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” controls the Nemo file manager window, so it can't work in Caja."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” uses a Nemo feature Caja doesn't have, so it isn't added to Caja."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid ""
+"“%1” is shown in Nemo only in a situation Caja can't recognize, so it isn't "
+"added to Caja."
+msgstr ""
+
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Global Themes"
@@ -4251,6 +4273,11 @@ msgstr ""
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Nemo Actions"
+msgstr ""
+
+#: rust/rexon-core/src/categories.rs
+msgctxt "appearance section"
+msgid "Caja Actions"
 msgstr ""
 
 #: rust/rexon-core/src/categories.rs
@@ -4443,6 +4470,12 @@ msgstr ""
 
 #: rust/rexon-core/src/categories.rs
 msgid ""
+"Extra items in the right-click menu for files and folders in the Caja file "
+"manager (MATE)."
+msgstr ""
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
 "Small programs on the MATE panel: clock, weather, volume, system load and "
 "more."
 msgstr ""
@@ -4535,6 +4568,12 @@ msgstr ""
 
 #: rust/rexon-core/src/cinnamon_spices.rs
 msgid "%1 is damaged: the Nemo action file is missing."
+msgstr ""
+
+#: rust/rexon-core/src/cinnamon_spices.rs
+msgid ""
+"Caja shows such items only with the caja-actions extension, and it couldn't "
+"be installed."
 msgstr ""
 
 #: rust/rexon-core/src/cinnamon_spices.rs
@@ -6345,6 +6384,58 @@ msgid "The widget “%1” wasn't started: you didn't allow it to run commands."
 msgstr ""
 
 #: rust/rexon-core/src/conky_safety.rs
+msgid "the menu item"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "the menu item on the folder background"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "a program in another language: Rexon can't tell what it does"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "⚠️ The action's files have changed since you allowed it."
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"The menu item “%1” runs programs on your computer with your rights each time "
+"you choose it. Check what it does before turning it on."
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"⚠️ The action contains a ready-made program: its code can't be read or "
+"checked:"
+msgid_plural ""
+"⚠️ The action contains ready-made programs: their code can't be read or "
+"checked:"
+msgstr[0] ""
+msgstr[1] ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"Turn it on only if you trust where the action came from. Rexon will remember "
+"the answer until the action's files change."
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "Allow the menu item to run commands?"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "The commands as they are written in the action's files:"
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+msgid "“%1” stays off: you didn't allow it to run commands."
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
 msgid "⚠️ Without the program %2 the widget “%1” doesn't fully work."
 msgid_plural "⚠️ Without the programs %2 the widget “%1” doesn't fully work."
 msgstr[0] ""
@@ -6826,6 +6917,10 @@ msgstr ""
 
 #: rust/rexon-core/src/constants.rs
 msgid "MATE Windows (Marco)"
+msgstr ""
+
+#: rust/rexon-core/src/constants.rs
+msgid "Caja Action"
 msgstr ""
 
 #: rust/rexon-core/src/constants.rs
@@ -25200,15 +25295,15 @@ msgid "Download models for other languages without asking"
 msgstr ""
 
 #: rust/rexon-core/src/translator_models.rs
+msgid "Built-in translation model"
+msgstr ""
+
+#: rust/rexon-core/src/translator_models.rs
 msgid "Downloaded translation models"
 msgstr ""
 
 #: rust/rexon-core/src/translator_models.rs
 msgid "No models downloaded yet"
-msgstr ""
-
-#: rust/rexon-core/src/translator_models.rs
-msgid "built in"
 msgstr ""
 
 #: rust/rexon-core/src/translator_models.rs

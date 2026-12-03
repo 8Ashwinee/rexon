@@ -80,6 +80,12 @@ pub const CONKY_KIND: &str = "theme-conky";
 pub const NEMO_KIND: &str = "nemo-action";
 pub const NEMO_DISABLED: (&str, &str) = ("org.nemo.plugins", "disabled-actions");
 
+/// The Caja actions type: caja-actions menu items (`Type=Action` files);
+/// a disabled one says `Enabled=false` in its own file. The background menu
+/// companion of an item is switched together with it
+/// ([`crate::caja_actions::COMPANION_KEY`]).
+pub const CAJA_KIND: &str = "caja-action";
+
 /// The Marco (MATE) window frame type.
 pub const MARCO_KIND: &str = "theme-marco";
 
@@ -110,7 +116,7 @@ pub fn mode(kind: &str) -> Option<Mode> {
         Activate::KwinPlugin | Activate::GnomeExtension | Activate::GsettingsList { .. } => {
             Some(Mode::Addon(row))
         }
-        Activate::Auto if kind == NEMO_KIND => Some(Mode::Addon(row)),
+        Activate::Auto if kind == NEMO_KIND || kind == CAJA_KIND => Some(Mode::Addon(row)),
         _ => None,
     }
 }
@@ -442,6 +448,22 @@ pub fn rc_theme_steps(
 
 /// Enabled objects of an add-on (directory/file names as on disk).
 pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<String> {
+    if kind == CAJA_KIND {
+        // Only the home folder: a system file can't be switched from here.
+        let dir = row.dest_path(&ctx.home);
+        return io
+            .list_dir(&dir)
+            .into_iter()
+            .filter(|f| f.ends_with(crate::caja_actions::FILE_EXT))
+            .filter(|f| {
+                io.read(&format!("{dir}/{f}")).is_some_and(|t| {
+                    crate::caja_actions::is_action(&t)
+                        && !crate::caja_actions::is_companion(&t)
+                        && crate::caja_actions::is_enabled(&t)
+                })
+            })
+            .collect();
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         let (ok, out) = io.run(&argv(&["gsettings", "get", schema, key]));
@@ -877,6 +899,9 @@ pub fn enable_steps(
     kind: &str,
     name: &str,
 ) -> Vec<crate::ext_manager::ExtStep> {
+    if kind == CAJA_KIND {
+        return caja_switch_steps(io, ctx, name, true);
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         return vec![sh(dec::gsettings_list_remove_script(
@@ -904,6 +929,9 @@ pub fn disable_steps(
     kind: &str,
     name: &str,
 ) -> Vec<crate::ext_manager::ExtStep> {
+    if kind == CAJA_KIND {
+        return caja_switch_steps(io, ctx, name, false);
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         return vec![sh(dec::gsettings_list_add_script(
@@ -919,6 +947,39 @@ pub fn disable_steps(
     with_ext_env(io, ctx, |env| {
         crate::ext_manager::de_disable_steps(env, kind, name)
     })
+}
+
+/// `Enabled=` rewritten in the caja action `name` (a file of the home
+/// actions folder) and in its background menu companion, if there is one.
+fn caja_switch_steps(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    on: bool,
+) -> Vec<crate::ext_manager::ExtStep> {
+    use crate::caja_actions as ca;
+    let Some(row) = dec::row(CAJA_KIND) else {
+        return Vec::new();
+    };
+    let dir = row.dest_path(&ctx.home);
+    let mut files = vec![name.to_string()];
+    if let Some(key) = ca::key_of_file(name) {
+        let companion = ca::file_names(key).1;
+        if companion != name {
+            files.push(companion);
+        }
+    }
+    files
+        .into_iter()
+        .filter_map(|f| {
+            let path = format!("{dir}/{f}");
+            let text = io.read(&path)?;
+            ca::is_action(&text).then(|| crate::ext_manager::ExtStep::WriteFile {
+                path,
+                content: ca::with_enabled(&text, on),
+            })
+        })
+        .collect()
 }
 
 fn sh(script: String) -> crate::ext_manager::ExtStep {
@@ -3083,6 +3144,59 @@ mod tests {
             ..wl
         };
         assert_eq!(refresh_note(&unseen, row, &x11, "x@y"), None);
+    }
+
+    /// A Caja action is switched in its own file (`Enabled=`), together with its
+    /// background menu companion; the companion has no state of its own.
+    #[test]
+    fn caja_actions_switch_in_their_files() {
+        use crate::caja_actions as ca;
+        let home = std::env::temp_dir().join(format!("rexon-caja-switch-{}", std::process::id()));
+        let dir = home.join(".local/share/file-manager/actions");
+        std::fs::create_dir_all(&dir).unwrap();
+        let env = ca::Env {
+            actions_dir: home
+                .join(".local/share/nemo/actions")
+                .to_string_lossy()
+                .into_owned(),
+            home: home.to_string_lossy().into_owned(),
+            terminal: vec!["mate-terminal".into(), "-x".into()],
+            zenity: None,
+        };
+        let t = ca::translate(
+            "v@x",
+            "[Nemo Action]\nName=V\nExec=codium %P\nSelection=any\nExtensions=dir;\n",
+            &[],
+            &env,
+            false,
+        )
+        .unwrap();
+        for (name, text) in &t.files {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        let io = crate::animations::SystemIo;
+        let ctx = Ctx {
+            home: env.home.clone(),
+            xdg_config_home: None,
+            wayland: false,
+            de: "mate".into(),
+        };
+        let row = dec::row(CAJA_KIND).unwrap();
+        assert!(matches!(mode(CAJA_KIND), Some(Mode::Addon(_))));
+        assert!(enabled_addons(&io, &ctx, CAJA_KIND, row).is_empty());
+        let main = "rexon-v@x.desktop";
+        set_addon(&io, &ctx, CAJA_KIND, main, true).unwrap();
+        assert_eq!(enabled_addons(&io, &ctx, CAJA_KIND, row), [main]);
+        for (name, _) in &t.files {
+            let text = std::fs::read_to_string(dir.join(name)).unwrap();
+            assert!(ca::is_enabled(&text), "{name}");
+        }
+        set_addon(&io, &ctx, CAJA_KIND, main, false).unwrap();
+        assert!(enabled_addons(&io, &ctx, CAJA_KIND, row).is_empty());
+        let companion = std::fs::read_to_string(dir.join("rexon-v@x-folder.desktop")).unwrap();
+        assert!(!ca::is_enabled(&companion));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     /// In a GNOME session "Active" and the button direction come from the

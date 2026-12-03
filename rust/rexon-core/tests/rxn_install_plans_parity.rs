@@ -71,12 +71,12 @@ const TOOLS: &[&str] = &[
 
 /// A package that «looks like anything»: a subfolder with cursors,
 /// look-and-feel, metadata, window decorations and shells, colour files, a
-/// font, a Nemo action, a Conky config, a wallpaper picture and a `.plymouth`.
+/// font, a Nemo and a Caja action, a Conky config, a wallpaper picture and a `.plymouth`.
 fn package_snapshot() -> Value {
     json!({
         "dirs": {
             "/ext": ["data", "manifest.json"],
-            "/ext/data": ["MyTheme", "MyTheme.colors", "my.nemo_action", "Font.ttf", "bg.png"],
+            "/ext/data": ["MyTheme", "MyTheme.colors", "my.nemo_action", "my-action.desktop", "Font.ttf", "bg.png"],
             "/ext/data/MyTheme": [
                 "cursors", "contents", "index.theme", "metadata.json", "xfwm4",
                 "metacity-1", "gnome-shell", "cinnamon", "lxqt-panel.qss", "conky.conf",
@@ -94,6 +94,7 @@ fn package_snapshot() -> Value {
             "/ext/manifest.json": {"size": 10, "text": "{}"},
             "/ext/data/MyTheme.colors": {"size": 10, "text": "[General]\n"},
             "/ext/data/my.nemo_action": {"size": 10, "text": "[Nemo Action]\n"},
+            "/ext/data/my-action.desktop": {"size": 10, "text": "[Desktop Entry]\nType=Action\n"},
             "/ext/data/Font.ttf": {"size": 10, "text": null},
             "/ext/data/bg.png": {"size": 10, "text": null},
             "/ext/data/MyTheme/index.theme": {"size": 10, "text": "[Icon Theme]\nName=MyTheme\n"},

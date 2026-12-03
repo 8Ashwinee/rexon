@@ -485,6 +485,16 @@
       "press": []
     }
   },
+  "cinnamon / 930 cajaactions": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
   "gnome / 101 sddm": {
     "available": true,
     "action MyTheme": "SystemTheme",
@@ -958,6 +968,16 @@
     }
   },
   "gnome / 927 openbox": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
+  "gnome / 930 cajaactions": {
     "available": false,
     "action MyTheme": "DeSection",
     "apply MyTheme": {
@@ -2717,6 +2737,62 @@
       "reinstall": []
     }
   },
+  "install / 930 cajaactions": {
+    "/x": {
+      "ok": true,
+      "message": "Installed: x",
+      "names": [
+        "x"
+      ],
+      "reclassified": null,
+      "record": {
+        "apply_kind": "cajaactions",
+        "rexon_type": "caja-action",
+        "paths": [
+          "/home/t/.local/share/file-manager/actions/x"
+        ]
+      },
+      "steps": [
+        "MakeDirs { path: \"/home/t/.local/share/file-manager/actions\" }",
+        "CopyTree { src: \"/x\", dest: \"/home/t/.local/share/file-manager/actions/x\" }"
+      ],
+      "uninstall": [
+        "RemoveTree { path: \"/home/t/.local/share/file-manager/actions/x\", safe: false, ignore_errors: true }"
+      ],
+      "reinstall_ok": true,
+      "reinstall": [
+        "MakeDirs { path: \"/home/t/.local/share/file-manager/actions\" }",
+        "CopyTree { src: \"/x\", dest: \"/home/t/.local/share/file-manager/actions/x\" }"
+      ]
+    },
+    "/x/MyTheme": {
+      "ok": true,
+      "message": "Installed: org.rexon.mytheme",
+      "names": [
+        "org.rexon.mytheme"
+      ],
+      "reclassified": null,
+      "record": {
+        "apply_kind": "cajaactions",
+        "rexon_type": "caja-action",
+        "paths": [
+          "/home/t/.local/share/file-manager/actions/org.rexon.mytheme"
+        ]
+      },
+      "steps": [
+        "MakeDirs { path: \"/home/t/.local/share/file-manager/actions\" }",
+        "CopyTree { src: \"/x/MyTheme\", dest: \"/home/t/.local/share/file-manager/actions/org.rexon.mytheme\" }"
+      ],
+      "uninstall": [
+        "RemoveTree { path: \"/home/t/.local/share/file-manager/actions/org.rexon.mytheme\", safe: false, ignore_errors: true }"
+      ],
+      "reinstall_ok": true,
+      "reinstall": [
+        "MakeDirs { path: \"/home/t/.local/share/file-manager/actions\" }",
+        "CopyTree { src: \"/x/MyTheme\", dest: \"/home/t/.local/share/file-manager/actions/org.rexon.mytheme\" }"
+      ]
+    }
+  },
   "kde / 101 sddm": {
     "available": true,
     "action MyTheme": "SystemTheme",
@@ -3175,6 +3251,16 @@
     }
   },
   "kde / 927 openbox": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
+  "kde / 930 cajaactions": {
     "available": false,
     "action MyTheme": "DeSection",
     "apply MyTheme": {
@@ -3666,6 +3752,16 @@
       "press": []
     }
   },
+  "lxqt / 930 cajaactions": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
   "mate / 101 sddm": {
     "available": true,
     "action MyTheme": "SystemTheme",
@@ -4146,6 +4242,16 @@
       "press": []
     }
   },
+  "mate / 930 cajaactions": {
+    "available": true,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
   "none / 101 sddm": {
     "available": true,
     "action MyTheme": "SystemTheme",
@@ -4617,6 +4723,16 @@
     }
   },
   "none / 927 openbox": {
+    "available": true,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
+  "none / 930 cajaactions": {
     "available": true,
     "action MyTheme": "DeSection",
     "apply MyTheme": {
@@ -5108,6 +5224,16 @@
       "press": []
     }
   },
+  "sway / 930 cajaactions": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
   "xfce / 101 sddm": {
     "available": true,
     "action MyTheme": "SystemTheme",
@@ -5570,6 +5696,16 @@
     }
   },
   "xfce / 927 openbox": {
+    "available": false,
+    "action MyTheme": "DeSection",
+    "apply MyTheme": {
+      "enable": [],
+      "disable": [],
+      "press_ok": false,
+      "press": []
+    }
+  },
+  "xfce / 930 cajaactions": {
     "available": false,
     "action MyTheme": "DeSection",
     "apply MyTheme": {

@@ -643,13 +643,14 @@ fn main() {
         let mut props = QMap::<QMapPair_QString_QVariant>::default();
         props.insert(QString::from("selftest"), QVariant::from(&selftest));
         // Tour: the executor in QML is enabled by this property, the window gets
-        // the screenshot size (the core, `main_window_tour::WINDOW_SIZE`).
+        // the screenshot size (the core, `main_window_tour::WINDOW_SIZE` or
+        // `--tour-size`).
         props.insert(
             QString::from("tourMode"),
             QVariant::from(&tour_cfg.is_some()),
         );
-        if tour_cfg.is_some() {
-            let (w, h) = tour::WINDOW_SIZE;
+        if let Some(cfg) = tour_cfg.as_ref() {
+            let (w, h) = cfg.size;
             props.insert(QString::from("width"), QVariant::from(&w));
             props.insert(QString::from("height"), QVariant::from(&h));
         }

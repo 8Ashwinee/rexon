@@ -368,6 +368,11 @@ pub const PREVIEW_RULES: &[PreviewRule] = &[
     rule("cinnamondesklets", "значок пакета", package_icon_sample),
     rule("cinnamonext", "значок пакета", package_icon_sample),
     rule("nemoactions", "значок действия", package_icon_sample),
+    rule(
+        crate::categories::CAJA_ACTIONS_KEY,
+        "action icon",
+        package_icon_sample,
+    ),
 ];
 
 /// A ready tile picture: the source and the drawing operations.
@@ -1159,9 +1164,60 @@ fn frame_number(stem: &str) -> Option<(&str, u32)> {
     Some((series.trim_end_matches(['-', '_']), number.parse().ok()?))
 }
 
+/// Pictures of a Plymouth theme's password prompt and progress bar
+/// (`box.png`, `entry.png`, `lock.png`…): parts of a dialog, never the splash
+/// itself. Taken for the main image they gave the grey 290×78 password box
+/// as the sample of Script and Solar.
+pub const PLYMOUTH_PROMPT_PARTS: &[&str] = &[
+    "box",
+    "bullet",
+    "entry",
+    "lock",
+    "capslock",
+    "keyboard",
+    "keymap-render",
+    "progress_bar",
+    "progress-bar",
+    "progress_box",
+    "progress-box",
+];
+
+/// Whether `stem` (a file name without `.png`) is a prompt or progress part
+/// ([`PLYMOUTH_PROMPT_PARTS`]).
+pub fn plymouth_prompt_part(stem: &str) -> bool {
+    PLYMOUTH_PROMPT_PARTS
+        .iter()
+        .any(|p| stem.eq_ignore_ascii_case(p))
+}
+
+/// The background gradient a script theme sets
+/// (`Window.SetBackgroundTopColor(r, g, b)` and `…BottomColor`, components
+/// 0–1): `(top, bottom)`; a missing one repeats the other.
+pub fn plymouth_script_background(script: &str) -> Option<((u8, u8, u8), (u8, u8, u8))> {
+    let color = |call: &str| {
+        let at = script.find(call)? + call.len();
+        let rest = script[at..].trim_start().strip_prefix('(')?;
+        let args = &rest[..rest.find(')')?];
+        let v: Vec<f64> = args
+            .split(',')
+            .map(|a| a.trim().parse::<f64>().ok())
+            .collect::<Option<_>>()?;
+        let c = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+        (v.len() == 3).then(|| (c(v[0]), c(v[1]), c(v[2])))
+    };
+    let top = color("Window.SetBackgroundTopColor");
+    let bottom = color("Window.SetBackgroundBottomColor");
+    match (top, bottom) {
+        (Some(t), Some(b)) => Some((t, b)),
+        (Some(c), None) | (None, Some(c)) => Some((c, c)),
+        (None, None) => None,
+    }
+}
+
 /// A Plymouth boot splash: a background in its color and the main image — the
 /// emblem (`watermark`, `logo`), and if there is none — a frame of the longest
-/// animation.
+/// animation; pictures of the password prompt and the progress bar
+/// ([`PLYMOUTH_PROMPT_PARTS`]) never stand for the splash.
 fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
     let conf = dir
@@ -1178,6 +1234,7 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| n.to_ascii_lowercase().ends_with(".png"))
+        .filter(|n| !plymouth_prompt_part(&n[..n.len() - 4]))
         .collect();
     names.sort();
     let stem = |n: &str| n[..n.len() - 4].to_string();
@@ -1222,7 +1279,13 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
                 .find(|n| Some(*n) != background.as_ref())
                 .cloned()
         });
-    if main.is_none() && background.is_none() {
+    // A script theme paints its background from the script.
+    let scripted = (module == "script")
+        .then(|| ini_value(&conf, module, "ScriptFile"))
+        .flatten()
+        .and_then(|f| read_text(std::path::Path::new(f)))
+        .and_then(|text| plymouth_script_background(&text));
+    if main.is_none() && background.is_none() && scripted.is_none() {
         return None;
     }
     let hex = |key: &str| {
@@ -1230,7 +1293,8 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .and_then(|v| css_color(&format!("#{}", v.trim_start_matches("0x"))))
             .unwrap_or((0, 0, 0))
     };
-    let (start, end) = (hex("BackgroundStartColor"), hex("BackgroundEndColor"));
+    let (start, end) =
+        scripted.unwrap_or_else(|| (hex("BackgroundStartColor"), hex("BackgroundEndColor")));
     let full = (0.0, 0.0, PREVIEW_WIDTH as f64, PREVIEW_HEIGHT as f64);
     let half = PREVIEW_HEIGHT as f64 / 2.0;
     let path = |n: String| images.join(n).to_string_lossy().into_owned();
@@ -2403,9 +2467,11 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
                 ini_value(&text, "Desktop Entry", "Icon").map(str::to_string)
             })
             .or_else(|| {
-                // A Nemo action is a single file: the metadata lies in it.
+                // A Nemo or Caja action is a single file: the metadata lies in it.
                 let text = read_text(dir)?;
-                ini_value(&text, "Nemo Action", "Icon-Name").map(str::to_string)
+                ini_value(&text, "Nemo Action", "Icon-Name")
+                    .or_else(|| ini_value(&text, crate::caja_actions::CAJA_GROUP, "Icon"))
+                    .map(str::to_string)
             })
             .filter(|n| !n.is_empty())?;
         if name.starts_with('/') {
@@ -2416,9 +2482,10 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     // A Nemo action without an icon of its own (or naming one no theme has)
     // gets one shared "run an action" icon rather than the bare type emoji.
     let nemo_fallback = || {
-        input
-            .install_path
-            .ends_with(crate::installed_scan::NEMO_ACTION_EXT)
+        let p = input.install_path;
+        let caja =
+            p.ends_with(crate::caja_actions::FILE_EXT) && p.contains("/file-manager/actions/");
+        (p.ends_with(crate::installed_scan::NEMO_ACTION_EXT) || caja)
             .then(|| find_icon(NEMO_ACTION_FALLBACK_ICON))
             .flatten()
     };
@@ -3349,6 +3416,76 @@ mod card_picture_tests {
             PreviewSource::Placeholder
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plymouth_sample_never_shows_the_password_box() {
+        let root = tmp("plymouth-prompt");
+        // Solar: the dialog parts and the star — the star is the splash.
+        let solar = root.join("solar");
+        put(
+            &solar.join("solar.plymouth"),
+            "[Plymouth Theme]\nModuleName=space-flares\n",
+        );
+        for n in ["box", "bullet", "entry", "lock", "progress_bar", "star"] {
+            put(&solar.join(format!("{n}.png")), "");
+        }
+        let DrawOp::Image { path, .. } = picture("plymouth", &solar).ops.last().unwrap().clone()
+        else {
+            panic!("solar sample")
+        };
+        assert!(path.ends_with("/star.png"), "{path}");
+        // Script: only dialog and progress parts — the background from its
+        // script, no picture at all rather than the grey box.
+        let script = root.join("script");
+        let file = script.join("script.script");
+        put(
+            &script.join("script.plymouth"),
+            &format!(
+                "[Plymouth Theme]\nModuleName=script\n\n[script]\nScriptFile={}\n",
+                file.display()
+            ),
+        );
+        put(
+            &file,
+            "Window.SetBackgroundTopColor(0.234, 0.43, 0.705);\nWindow.SetBackgroundBottomColor (0.16, 0.25, 0.44);\n",
+        );
+        for n in [
+            "box",
+            "bullet",
+            "entry",
+            "lock",
+            "progress_bar",
+            "progress_box",
+        ] {
+            put(&script.join(format!("{n}.png")), "");
+        }
+        let got = picture("plymouth", &script);
+        assert_eq!(got.source, PreviewSource::Sample);
+        assert!(
+            !got.ops.iter().any(|o| matches!(o, DrawOp::Image { .. })),
+            "{:?}",
+            got.ops
+        );
+        assert!(got.ops.contains(&DrawOp::Fill {
+            rect: (0.0, 0.0, 300.0, 85.0),
+            color: (60, 110, 180, 255)
+        }));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn script_background_is_read_from_its_calls() {
+        assert_eq!(
+            plymouth_script_background("Window.SetBackgroundTopColor(1, 0, 0.5);"),
+            Some(((255, 0, 128), (255, 0, 128)))
+        );
+        assert_eq!(plymouth_script_background("logo = Image(\"x\");"), None);
+        assert_eq!(
+            plymouth_script_background("Window.SetBackgroundTopColor(a, b, c);"),
+            None
+        );
+        assert!(plymouth_prompt_part("Box") && !plymouth_prompt_part("star"));
     }
 
     /// A bitmap XPM image of a given size (one color).

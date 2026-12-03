@@ -2734,6 +2734,355 @@ pub fn declined_text(id: &str) -> String {
 }
 
 // ============================================================================
+// File manager actions (Nemo, Caja): what a menu item runs
+// ============================================================================
+//
+// A Nemo or Caja menu item runs a command with the person's rights every time it
+// is chosen, and a catalog action brings scripts with it. Like a Conky widget,
+// it is enabled only after the person has seen what it runs; the answer is
+// remembered by the fingerprint of its files (`~/.config/rexon/action-trust.json`),
+// an edited or updated action asks again.
+
+/// The action under question: its files and code.
+struct MenuAction {
+    /// The menu item file(s): the `.nemo_action`, or the caja `.desktop` and its
+    /// background menu companion.
+    files: Vec<String>,
+    /// The folder with the action's code (`~/.local/share/nemo/actions/<key>`),
+    /// or the folder of the item file when it has no code of its own.
+    base: String,
+    /// The commands as the menu item runs them, by file.
+    commands: Vec<(String, Vec<String>)>,
+    /// The name in the interface language.
+    title: String,
+}
+
+impl MenuAction {
+    fn widget(&self) -> Widget {
+        Widget {
+            path: self.base.clone(),
+            base: self.base.clone(),
+            confs: self.files.clone(),
+        }
+    }
+}
+
+/// The commands of a `.nemo_action`: `Exec` and the `exec` conditions, with the
+/// `<…>` form written out against the actions folder.
+fn nemo_commands(text: &str, dir: &str) -> Vec<String> {
+    let entries = crate::caja_actions::group_entries(text, crate::caja_actions::NEMO_GROUP);
+    let custom = |v: &str| {
+        let t = v.trim();
+        if t.starts_with('<') && t.ends_with('>') {
+            format!(
+                "{dir}/{}",
+                t.trim_start_matches('<')
+                    .split(['<', '>'])
+                    .next()
+                    .unwrap_or("")
+            )
+        } else {
+            t.to_string()
+        }
+    };
+    let mut out = Vec::new();
+    for e in &entries {
+        match e.key.as_str() {
+            "Exec" => out.push(custom(&e.value)),
+            "Conditions" => {
+                for c in e.value.split(';') {
+                    if let Some(cmd) = c.trim().strip_prefix("exec ") {
+                        out.push(custom(cmd));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The action behind the local tile `local:<section>:<file>` of the Nemo or
+/// Caja actions section. `None` — not such a tile, or its file is not there.
+fn menu_action(io: &dyn LookIo, ctx: &Ctx, item_id: &str) -> Option<MenuAction> {
+    use crate::caja_actions as ca;
+    let section = crate::de_apply::apply_kind_of_local_id(item_id)?;
+    let name = item_id.rsplit_once(':')?.1;
+    if name.contains('/') || name.starts_with('.') {
+        return None;
+    }
+    let kind = crate::categories::category_kind(section)?;
+    let row = crate::de_customization::row(kind)?;
+    let nemo_dir = crate::de_customization::row(crate::de_apply::NEMO_KIND)?.dest_path(&ctx.home);
+    let has_dir = |d: &str| !io.list_dir(d).is_empty();
+    if kind == crate::de_apply::NEMO_KIND {
+        let dirs = [
+            row.dest_path(&ctx.home),
+            crate::de_apply::system_dir(row, "/usr"),
+        ];
+        let dir = dirs
+            .into_iter()
+            .find(|d| io.read(&format!("{d}/{name}")).is_some())?;
+        let file = format!("{dir}/{name}");
+        let text = io.read(&file)?;
+        let code = format!(
+            "{dir}/{}",
+            name.strip_suffix(".nemo_action").unwrap_or(name)
+        );
+        let title =
+            crate::installed_scan::nemo_action_info(&text, &crate::i18n::current_language()).name;
+        return Some(MenuAction {
+            commands: vec![(file.clone(), nemo_commands(&text, &dir))],
+            files: vec![file],
+            base: if has_dir(&code) { code } else { dir },
+            title: if title.is_empty() {
+                name.to_string()
+            } else {
+                title
+            },
+        });
+    }
+    if kind != crate::de_apply::CAJA_KIND {
+        return None;
+    }
+    let dir = row.dest_path(&ctx.home);
+    let file = format!("{dir}/{name}");
+    let text = io.read(&file)?;
+    let mut files = vec![file.clone()];
+    let mut commands = vec![(file, ca::commands(&text))];
+    if let Some(key) = ca::key_of_file(name) {
+        let companion = format!("{dir}/{}", ca::file_names(key).1);
+        if companion != files[0] {
+            if let Some(t) = io.read(&companion) {
+                commands.push((companion.clone(), ca::commands(&t)));
+                files.push(companion);
+            }
+        }
+    }
+    let code = ca::origin(&text).map(|k| format!("{nemo_dir}/{k}"));
+    let title = ca::label(&text, &crate::i18n::current_language()).0;
+    Some(MenuAction {
+        files,
+        base: code.filter(|c| has_dir(c)).unwrap_or(dir),
+        commands,
+        title: if title.is_empty() {
+            name.to_string()
+        } else {
+            title
+        },
+    })
+}
+
+/// The permissions file of file manager actions: `~/.config/rexon/action-trust.json`.
+pub fn action_trust_path(ctx: &Ctx) -> String {
+    ctx.config("rexon/action-trust.json")
+}
+
+fn action_trusted_hash(io: &dyn LookIo, ctx: &Ctx, key: &str) -> Option<String> {
+    let text = io.read(&action_trust_path(ctx))?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("actions")?
+        .get(key)?
+        .get("sha256")?
+        .as_str()
+        .map(str::to_string)
+}
+
+/// Whether `item_id` is a tile of the Nemo or Caja actions section whose
+/// "Enable" now turns it ON (a press on an enabled one turns it off).
+fn enabling(io: &dyn LookIo, ctx: &Ctx, item_id: &str) -> bool {
+    let Some(section) = crate::de_apply::apply_kind_of_local_id(item_id) else {
+        return false;
+    };
+    let Some(kind) = crate::categories::category_kind(section) else {
+        return false;
+    };
+    let name = item_id.rsplit_once(':').map_or("", |(_, n)| n);
+    (kind == crate::de_apply::NEMO_KIND || kind == crate::de_apply::CAJA_KIND)
+        && !crate::de_apply::addon_enabled(io, ctx, kind, name)
+}
+
+/// The question before ENABLING a Nemo or Caja action (the local tile
+/// `item_id`): what the menu item runs, in words and as written. `None` — no
+/// question: this is not such a tile, the press turns it off, or the person
+/// already allowed it in its current form.
+pub fn action_enable_ask(io: &dyn LookIo, ctx: &Ctx, item_id: &str) -> Option<Question> {
+    if !enabling(io, ctx, item_id) {
+        return None;
+    }
+    let a = menu_action(io, ctx, item_id)?;
+    let w = a.widget();
+    let hash = fingerprint(io, &w, &[]);
+    let trusted = action_trusted_hash(io, ctx, &a.files[0]);
+    if trusted.as_deref() == Some(hash.as_str()) {
+        return None;
+    }
+    let ds = Describe { ctx, base: &a.base };
+    let mut lines: Vec<(String, String)> = Vec::new();
+    let mut details = String::new();
+    let push_details = |file: &str, cmds: &[String], details: &mut String| {
+        if cmds.is_empty() {
+            return;
+        }
+        if !details.is_empty() {
+            details.push_str("\n\n");
+        }
+        details.push_str(file);
+        details.push(':');
+        for c in cmds.iter().take(DETAILS_LIMIT) {
+            details.push_str("\n    ");
+            details.push_str(c);
+        }
+    };
+    // The item files are named by their role, not by a path (rule #13): the
+    // second one is the folder background menu of the same action.
+    for (i, (_, cmds)) in a.commands.iter().enumerate() {
+        let mut d = Deeds::default();
+        for c in cmds {
+            ds.line(&mut d, c, None, &a.base, &a.base);
+        }
+        let label = if i == 0 {
+            tr("the menu item")
+        } else {
+            tr("the menu item on the folder background")
+        };
+        lines.push((label.clone(), deeds_text(&d)));
+        push_details(&label, cmds, &mut details);
+    }
+    // The scripts in the action's folder: shell ones are read command by command,
+    // the others are named (their language is not parsed).
+    if a.base != a.files[0].rsplit_once('/').map_or("", |(d, _)| d) {
+        let mut all = Vec::new();
+        walk(io, &a.base, 1, &mut all);
+        all.sort();
+        for p in all {
+            let ext = ext_of(&p);
+            let Some(text) = io.read(&p) else { continue };
+            if matches!(ext.as_str(), "sh" | "bash")
+                || (ext.is_empty()
+                    && text.starts_with("#!/bin/")
+                    && text.lines().next().is_some_and(|l| l.contains("sh")))
+            {
+                let sh = ShellScript::parse(&text);
+                let script_dir = p
+                    .rsplit_once('/')
+                    .map_or(a.base.clone(), |(d, _)| d.to_string());
+                let mut d = Deeds::default();
+                let mut raw = Vec::new();
+                for cmd in sh.commands() {
+                    ds.command(&mut d, &cmd, Some(&sh), &a.base, &script_dir);
+                    if cmd.worth_showing(&sh) {
+                        add(&mut raw, cmd.text.clone());
+                    }
+                }
+                lines.push((rel(&a.base, &p), deeds_text(&d)));
+                push_details(&rel(&a.base, &p), &raw, &mut details);
+            } else if CODE_EXTS.contains(&ext.as_str()) || text.starts_with("#!") {
+                lines.push((
+                    rel(&a.base, &p),
+                    tr("a program in another language: Rexon can't tell what it does"),
+                ));
+            }
+        }
+    }
+    let mut text = String::new();
+    if trusted.is_some() {
+        text.push_str(&tr(
+            "⚠️ The action's files have changed since you allowed it.",
+        ));
+        text.push_str("\n\n");
+    }
+    text.push_str(&trf(
+        // TRANSLATORS: %1 is the name of a file manager menu item.
+        "The menu item “%1” runs programs on your computer with your rights each time you choose it. \
+         Check what it does before turning it on.",
+        &[&a.title],
+    ));
+    let programs = inside_programs(io, &w);
+    let binaries: Vec<&InsideProgram> = programs
+        .iter()
+        .filter(|p| p.kind == ProgramKind::Binary)
+        .collect();
+    if !binaries.is_empty() {
+        text.push_str("\n\n");
+        text.push_str(&ntr(
+            "⚠️ The action contains a ready-made program: its code can't be read or checked:",
+            "⚠️ The action contains ready-made programs: their code can't be read or checked:",
+            binaries.len() as u64,
+        ));
+        for p in binaries.iter().take(FILE_LIMIT) {
+            text.push_str(&format!("\n• {}", rel(&a.base, &p.path)));
+        }
+    }
+    text.push_str("\n\n");
+    text.push_str(&tr("What its files do:"));
+    for (file, words) in lines.iter().take(FILE_LIMIT) {
+        text.push_str(&format!("\n• {file}: {words}."));
+    }
+    if lines.len() > FILE_LIMIT {
+        text.push_str("\n• ");
+        text.push_str(&ntr(
+            "…and %n more.",
+            "…and %n more.",
+            (lines.len() - FILE_LIMIT) as u64,
+        ));
+    }
+    text.push_str("\n\n");
+    text.push_str(&tr(
+        "Turn it on only if you trust where the action came from. Rexon will remember the answer \
+         until the action's files change.",
+    ));
+    Some(Question {
+        title: tr("Allow the menu item to run commands?"),
+        text,
+        details: format!(
+            "{}\n\n{details}",
+            tr("The commands as they are written in the action's files:")
+        ),
+    })
+}
+
+/// Remember that the person allowed the action of tile `item_id` in its current
+/// form. `false` — the permissions file was not written (or no such action).
+pub fn remember_action(io: &dyn LookIo, ctx: &Ctx, item_id: &str) -> bool {
+    let Some(a) = menu_action(io, ctx, item_id) else {
+        return false;
+    };
+    let hash = fingerprint(io, &a.widget(), &[]);
+    let path = action_trust_path(ctx);
+    let mut v: serde_json::Value = io
+        .read(&path)
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({}));
+    v["version"] = serde_json::json!(1);
+    if !v.get("actions").is_some_and(serde_json::Value::is_object) {
+        v["actions"] = serde_json::json!({});
+    }
+    v["actions"][a.files[0].as_str()] = serde_json::json!({ "sha256": hash });
+    let text = serde_json::to_string_pretty(&v).unwrap_or_default();
+    io.write(&path, &format!("{text}\n"))
+}
+
+/// The outcome when the person did not allow the action.
+pub fn action_declined_text(io: &dyn LookIo, ctx: &Ctx, item_id: &str) -> String {
+    let name = menu_action(io, ctx, item_id).map_or_else(
+        || {
+            item_id
+                .rsplit_once(':')
+                .map_or(item_id, |(_, n)| n)
+                .to_string()
+        },
+        |a| a.title,
+    );
+    trf(
+        // TRANSLATORS: %1 is the name of a file manager menu item.
+        "“%1” stays off: you didn't allow it to run commands.",
+        &[&name],
+    )
+}
+
+// ============================================================================
 // Health: what the widget is missing (the parity plan, item 40)
 // ============================================================================
 
@@ -3434,6 +3783,74 @@ pub fn lua_xlib_compat(text: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// The question before turning on a Caja action: the commands of its menu item
+    /// and of the scripts in its folder, remembered by fingerprint; an edited
+    /// script asks again, a press that turns it off never asks.
+    #[test]
+    fn menu_action_asks_before_enabling() {
+        let home = std::env::temp_dir().join(format!("rexon-action-ask-{}", std::process::id()));
+        let code = home.join(".local/share/nemo/actions/a@b");
+        let menu = home.join(".local/share/file-manager/actions");
+        std::fs::create_dir_all(&code).unwrap();
+        std::fs::create_dir_all(&menu).unwrap();
+        std::fs::write(
+            code.join("run.sh"),
+            "#!/bin/bash\nrm -rf \"$1.tmp\"\ncurl https://example.org/x\n",
+        )
+        .unwrap();
+        let env = crate::caja_actions::Env {
+            actions_dir: home
+                .join(".local/share/nemo/actions")
+                .to_string_lossy()
+                .into_owned(),
+            home: home.to_string_lossy().into_owned(),
+            terminal: vec!["mate-terminal".into(), "-x".into()],
+            zenity: None,
+        };
+        let t = crate::caja_actions::translate(
+            "a@b",
+            "[Nemo Action]\nName=Clean up\nExec=<a@b/run.sh %F>\nSelection=notnone\nExtensions=any;\n",
+            &[],
+            &env,
+            false,
+        )
+        .unwrap();
+        std::fs::write(menu.join(&t.files[0].0), &t.files[0].1).unwrap();
+        let io = crate::animations::SystemIo;
+        let ctx = Ctx {
+            home: env.home.clone(),
+            xdg_config_home: None,
+            wayland: false,
+            de: "mate".into(),
+        };
+        let id = "local:cajaactions:rexon-a@b.desktop";
+        let q = action_enable_ask(&io, &ctx, id).expect("a question before the first enabling");
+        assert!(q.text.contains("Clean up"), "{}", q.text);
+        assert!(q.text.contains("run.sh"), "{}", q.text);
+        assert!(
+            !q.text.contains("file-manager/actions"),
+            "no paths for the item: {}",
+            q.text
+        );
+        assert!(q.details.contains("rm -rf"), "{}", q.details);
+        assert!(q.details.contains("run.sh %F"), "{}", q.details);
+        assert!(remember_action(&io, &ctx, id));
+        assert!(
+            action_enable_ask(&io, &ctx, id).is_none(),
+            "allowed as it is"
+        );
+        std::fs::write(code.join("run.sh"), "#!/bin/bash\nrm -rf ~\n").unwrap();
+        let again = action_enable_ask(&io, &ctx, id).expect("the script changed");
+        assert!(again.text.starts_with("⚠️"), "{}", again.text);
+        // Enabled now: the press turns it off, no question.
+        let on = crate::caja_actions::with_enabled(&t.files[0].1, true);
+        std::fs::write(menu.join(&t.files[0].0), on).unwrap();
+        assert!(action_enable_ask(&io, &ctx, id).is_none());
+        // Not an action tile at all.
+        assert!(action_enable_ask(&io, &ctx, "local:gtk:Adwaita").is_none());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
     #[test]
     fn lua_xlib_compat_adds_require_once() {
         // Jhalak: `require 'cairo'` is there, `cairo_xlib` is not.
@@ -3632,6 +4049,7 @@ It's ${execi 500 cat ~/.cache/weather.json | jq '.main.temp' | awk '{print int($
 
 #[cfg(test)]
 mod sed_expression_tests {
+
     /// «The Raven» (nixsalad): the sed expression of the BTC line is not a
     /// program — it used to come out as «.+».
     #[test]

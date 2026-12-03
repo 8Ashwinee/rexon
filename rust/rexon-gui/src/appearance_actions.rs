@@ -2597,6 +2597,18 @@ impl qobject::AppearanceActions {
             return;
         };
         let name = ap::local_theme_name(&item.id, &item.name);
+        // A Nemo or Caja menu item runs commands with the person's rights:
+        // before turning one on, show what it runs (`conky_safety::action_enable_ask`).
+        if !crate::extensions_actions::ask_action_safety(&item.id) {
+            let msg = rexon_core::conky_safety::action_declined_text(
+                &rexon_core::animations::SystemIo,
+                &de_apply::Ctx::live(),
+                &item.id,
+            );
+            self.as_mut()
+                .action_done(QString::from(&ap::action_result_status(false, &msg)), false);
+            return;
+        }
         self.apply_item(item, name);
     }
 
@@ -3727,6 +3739,7 @@ fn fetch_spices(state: &Arc<State>, req: &Value) -> String {
     };
     let force = req.get("force").and_then(Value::as_bool).unwrap_or(false);
     let mut refresh = cs::live_refresh(t, force);
+    refresh.spices.retain(|sp| cs::offered(t, &sp.key));
     let parts = part.map(|_| cs::live_refresh_parts(force));
     if let (Some(sec), Some(p)) = (part, parts.as_ref()) {
         refresh.spices = cs::themes_for_section(&refresh.spices, &p.parts, sec);

@@ -989,6 +989,13 @@ pub const UI_TEXTS: &[(&str, &str)] = &[
         "auto",
         crate::i18n::n_("Download models for other languages without asking"),
     ),
+    // The model shipped with Rexon is listed in its own group above the
+    // downloaded ones: under «Downloaded» right after «none yet» it read as a
+    // contradiction.
+    (
+        "builtinTitle",
+        crate::i18n::n_("Built-in translation model"),
+    ),
     (
         "listTitle",
         crate::i18n::n_("Downloaded translation models"),
@@ -996,7 +1003,6 @@ pub const UI_TEXTS: &[(&str, &str)] = &[
     ("listEmpty", crate::i18n::n_("No models downloaded yet")),
     // TRANSLATORS: %1 is a size in megabytes.
     ("size", crate::i18n::n_("%1 MB")),
-    ("builtin", crate::i18n::n_("built in")),
     ("outdated", crate::i18n::n_("a newer version is available")),
     ("update", crate::i18n::n_("Update")),
     ("remove", crate::i18n::n_("Delete")),

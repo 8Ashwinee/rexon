@@ -132,6 +132,7 @@ rust/target/release/rexon-main-window --tour=appearance/wallpapers --tour-out ~/
 rust/target/release/rexon-main-window --tour                 # the whole window
 #   --tour-query <word>    the search word (default: girl)
 #   --tour-timeout <s>     overall limit (default: 1200 s)
+#   --tour-size <W>x<H>    window size (default: 1366x860; layout checks: 1920x1080, 1024x768)
 #   without --tour-out — ~/.cache/rexon/tour
 ```
 
@@ -310,6 +311,13 @@ list and jumped right over a button (the live failure of 28.11); a target that l
 the tree brings a small step back. Each step writes the bar's value, the target's
 states and rectangle into the report; a failure dump (`tree-NN-failure.txt`) has
 the rectangle of every named element.
+An area WITHOUT a scroll bar (a list or a flickable: the Appearance side panel) is
+scrolled with the mouse wheel in the target's own column, over the nearest ancestor
+that clips the target (or the window when the tree names none); the first notches
+measure how far the target moves per notch, the next ones bring it to the middle.
+The same wheel takes over when a bar does not move the target in two steps: Qt
+Quick flattens the tree, and the bar of the page content passes for the bar of the
+side panel next to it.
 A card a grid has not created yet is looked for by moving every vertical
 scroll bar from the top down; as soon as the target appears in the tree, the
 precise scroll above takes over. The view stays where the search ended. Each
@@ -318,6 +326,17 @@ attempt is in the actions list of the report. Checking these paths on the stand:
 ignored for an element of a card — the live case; `=1` — for every target),
 `REXON_A11Y_STAND_WM=marco` (a window manager on the stand's display: frames,
 reparenting and focus as on a desktop).
+Without a window manager nothing keeps a desktop window under the others: the
+stand's wallpaper engine maps "waywallen screen" (`_NET_WM_WINDOW_TYPE_DESKTOP`)
+over the whole screen after Rexon, and every screenshot came out black. The robot
+lowers such windows on the stand's display before each step, each screenshot and
+while it waits (the first time goes into the actions list).
+The waywallen pages are built from QmlMaterial controls — plain items, not Qt Quick
+Controls — which publish no role, name or action to AT-SPI: a vendor button is
+missing from the tree or shows as a nameless `filler`. The controls declared in our
+own shell (`qml_ui/PageHost.qml`: Plugins, Settings, About; `AboutWaywallenPage.qml`)
+set `Accessible.*` themselves; the ones inside the vendor pages wait for QmlMaterial
+upstream.
 A page of Appearance holds as many cards as the window shows: in a small window a
 theme may be on another page — search for it first (`do = "type"` into the search
 field), as a person would.

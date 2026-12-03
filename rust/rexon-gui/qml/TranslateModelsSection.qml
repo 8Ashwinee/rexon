@@ -48,8 +48,26 @@ ColumnLayout {
 
     spacing: 8
 
+    readonly property var builtinRows: section.st.rows.filter(r => r.builtin)
+    readonly property var downloadedRows: section.st.rows.filter(r => !r.builtin)
+
+    // The model shipped with Rexon: its own group above the downloaded ones.
     RexonText {
         Layout.fillWidth: true
+        visible: section.builtinRows.length > 0
+        text: section.t.builtinTitle || ""
+        color: section.pal.text_primary
+        font.bold: true
+    }
+
+    Repeater {
+        model: section.builtinRows
+        delegate: rowDelegate
+    }
+
+    RexonText {
+        Layout.fillWidth: true
+        Layout.topMargin: section.builtinRows.length > 0 ? 8 : 0
         text: section.t.listTitle || ""
         color: section.pal.text_primary
         font.bold: true
@@ -57,15 +75,20 @@ ColumnLayout {
 
     RexonText {
         Layout.fillWidth: true
-        visible: !section.st.rows.some(r => !r.builtin)
+        visible: section.downloadedRows.length === 0
         text: section.t.listEmpty || ""
         color: section.pal.text_secondary
     }
 
     Repeater {
-        model: section.st.rows
+        model: section.downloadedRows
+        delegate: rowDelegate
+    }
 
-        delegate: ColumnLayout {
+    Component {
+        id: rowDelegate
+
+        ColumnLayout {
             id: row
             required property var modelData
             Layout.fillWidth: true
@@ -80,7 +103,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.modelData.label + " · "
                           + (section.t.size || "%1").replace("%1", row.modelData.sizeMb)
-                          + (row.modelData.builtin ? " · " + (section.t.builtin || "") : "")
                           + (row.modelData.updatable ? " · " + (section.t.outdated || "") : "")
                     color: section.pal.text_primary
                     wrapMode: Text.WordWrap

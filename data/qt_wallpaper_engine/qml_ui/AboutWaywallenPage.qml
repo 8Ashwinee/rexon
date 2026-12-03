@@ -89,6 +89,11 @@ MD.Page {
             anchors.centerIn: parent
             text: W.App.waywallenAuthorLabel
             mdState.type: MD.Enum.BtText
+            // QmlMaterial buttons publish nothing to accessibility by
+            // themselves (see `m_about` in PageHost.qml).
+            Accessible.role: Accessible.Link
+            Accessible.name: text
+            Accessible.onPressAction: click()
             onClicked: root.openGuarded(W.App.waywallenAuthorUrl)
         }
     }
@@ -164,6 +169,9 @@ MD.Page {
                 visible: W.App.rexonIssuesUrl.length > 0
                 text: W.App.rexonIssuesLabel
                 mdState.type: MD.Enum.BtFilledTonal
+                Accessible.role: Accessible.Link
+                Accessible.name: text
+                Accessible.onPressAction: click()
                 onClicked: root.openGuarded(W.App.rexonIssuesUrl)
             }
 
