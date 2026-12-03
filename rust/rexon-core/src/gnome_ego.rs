@@ -1210,21 +1210,47 @@ fn live_get(token: &crate::net::CancelToken) -> impl FnMut(&str) -> Result<Vec<u
     move |url: &str| crate::net::NetIo::get(&mut net, url, crate::ocs::USER_AGENT, TIMEOUT_SECS)
 }
 
-/// A storefront page from the live API.
+/// A storefront page — the listing works `range` (the page geometry is the
+/// shared `appearance_page::StoreLayout`) — from API pages of `server_size`
+/// works; `fetch(k)` is API page `k` (from zero). With no installed tiles
+/// before the store the window is exactly one API page, as before; when
+/// page 0 completes the installed rows, the later windows straddle two API
+/// pages of the same size, and the session memory serves the shared one.
+pub fn assemble_page(
+    range: std::ops::Range<usize>,
+    server_size: i64,
+    mut fetch: impl FnMut(i64) -> Result<ExtPage, FetchError>,
+) -> Result<ExtPage, FetchError> {
+    let server_size = server_size.clamp(1, 100) as usize;
+    let page = crate::appearance_page::slice_server_pages(range, server_size, |k| {
+        fetch(k).map(|p| (p.items, p.total, p.has_more))
+    })?;
+    Ok(ExtPage {
+        items: page.items,
+        total: page.total,
+        has_more: page.has_more,
+    })
+}
+
+/// A storefront page from the live API ([`assemble_page`]).
 pub fn live_page(
     query: &str,
     sort: &str,
-    page: i64,
-    size: i64,
+    range: std::ops::Range<usize>,
+    server_size: i64,
     shell: Option<&str>,
     force: bool,
     token: &crate::net::CancelToken,
 ) -> Result<ExtPage, FetchError> {
-    let url = listing_url(query, sort, page, size, shell);
-    let body = fetch_with(live_gate(), &url, force, &now_ms, &mut live_get(token))?;
-    let page = parse_listing(&body).map_err(FetchError::Parse)?;
-    remember_pictures(&page.items);
-    Ok(page)
+    let mut get = live_get(token);
+    let server_size = server_size.clamp(1, 100);
+    assemble_page(range, server_size, |k| {
+        let url = listing_url(query, sort, k, server_size, shell);
+        let body = fetch_with(live_gate(), &url, force, &now_ms, &mut get)?;
+        let page = parse_listing(&body).map_err(FetchError::Parse)?;
+        remember_pictures(&page.items);
+        Ok(page)
+    })
 }
 
 /// Which of `uuids` fit shell `shell` (checked in batches).
@@ -1348,6 +1374,50 @@ mod tests {
         for bad in ["", "abc", "3", "39.1", "0", "-1", "51.x"] {
             assert_eq!(parse_shell_version(bad), None, "{bad}");
         }
+    }
+
+    /// A storefront window from API pages of one size: without installed tiles
+    /// it is exactly one API page (one request, the server's "next" for "is
+    /// there more"); a shifted window straddles two, without repeats or gaps.
+    #[test]
+    fn storefront_windows_come_from_fixed_api_pages() {
+        let fake = |k: i64| -> Result<ExtPage, FetchError> {
+            let all = 47usize;
+            let start = (k as usize * 20).min(all);
+            let end = (start + 20).min(all);
+            let items = (start..end)
+                .map(|i| Extension {
+                    uuid: format!("e{i}@x"),
+                    ..Extension::default()
+                })
+                .collect();
+            Ok(ExtPage {
+                items,
+                total: all as i64,
+                has_more: end < all,
+            })
+        };
+        let ids = |p: &ExtPage| p.items.iter().map(|e| e.uuid.clone()).collect::<Vec<_>>();
+        let mut asked = Vec::new();
+        let p = assemble_page(20..40, 20, |k| {
+            asked.push(k);
+            fake(k)
+        })
+        .unwrap();
+        assert_eq!((asked, p.items.len(), p.has_more), (vec![1], 20, true));
+        let layout = crate::appearance_page::StoreLayout::new(20, 5, 3);
+        let mut seen = Vec::new();
+        let mut page = 0;
+        loop {
+            let p = assemble_page(layout.range(page), 20, fake).unwrap();
+            seen.extend(ids(&p));
+            if !p.has_more {
+                break;
+            }
+            page += 1;
+        }
+        assert_eq!(seen, (0..47).map(|i| format!("e{i}@x")).collect::<Vec<_>>());
+        assert_eq!(page + 1, layout.pages(47));
     }
 
     #[test]

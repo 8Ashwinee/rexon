@@ -832,6 +832,8 @@ const PHYSICAL_ZONES: &[(&str, &str, &str)] = &[
         "cmpParts",
         "части витрины рядом",
     ),
+    // The schematic preview of an application menu: a screen, its panel and the popup.
+    ("AppMenuSection.qml", "pv", "схема меню на экране"),
 ];
 
 /// Where mirroring is turned off not by a physical zone — by name: the vendored

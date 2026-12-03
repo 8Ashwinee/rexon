@@ -342,7 +342,8 @@ pub fn localized(s: &Spice, lang_long: &str) -> (String, String) {
 
 /// A storefront page: search (a case-insensitive substring in the name,
 /// the description — original and translated — the key and the author), sorting,
-/// slicing. `(page, how many matched in total)`.
+/// slicing to the storefront works `range` (`appearance_page::StoreLayout`).
+/// `(page, how many matched in total)`.
 ///
 /// Rexon sortings → site data: `new` — `last_edited` descending,
 /// `high` and `down` — `score` descending (the site has no download counts),
@@ -352,8 +353,7 @@ pub fn filter_sort_page(
     list: &[Spice],
     query: &str,
     sort: &str,
-    page: usize,
-    size: usize,
+    range: std::ops::Range<usize>,
     lang: &str,
 ) -> (Vec<Spice>, usize) {
     let q = query.trim().to_lowercase();
@@ -381,11 +381,10 @@ pub fn filter_sort_page(
         _ => hits.sort_by(|a, b| b.0.last_edited.cmp(&a.0.last_edited)),
     }
     let total = hits.len();
-    let size = size.max(1);
     let page = hits
         .into_iter()
-        .skip(page.saturating_mul(size))
-        .take(size)
+        .skip(range.start)
+        .take(range.len())
         .map(|(s, _)| s.clone())
         .collect();
     (page, total)
@@ -713,23 +712,23 @@ mod index_tests {
         let applets = load(type_for_key("applet").unwrap());
         let keys = |v: &[Spice]| v.iter().map(|s| s.key.clone()).collect::<Vec<_>>();
 
-        let (top, total) = filter_sort_page(&applets, "", "high", 0, 2, "en");
+        let (top, total) = filter_sort_page(&applets, "", "high", 0..2, "en");
         assert_eq!(total, 6);
         assert_eq!(top[0].key, "weather@mockturtl");
         assert!(top[0].score >= top[1].score);
         assert_eq!(
-            keys(&filter_sort_page(&applets, "", "down", 0, 10, "en").0),
-            keys(&filter_sort_page(&applets, "", "high", 0, 10, "en").0)
+            keys(&filter_sort_page(&applets, "", "down", 0..10, "en").0),
+            keys(&filter_sort_page(&applets, "", "high", 0..10, "en").0)
         );
 
-        let (new, _) = filter_sort_page(&applets, "", "new", 0, 10, "en");
+        let (new, _) = filter_sort_page(&applets, "", "new", 0..10, "en");
         assert!(new.windows(2).all(|w| w[0].last_edited >= w[1].last_edited));
         assert_eq!(
-            keys(&filter_sort_page(&applets, "", "???", 0, 10, "en").0),
+            keys(&filter_sort_page(&applets, "", "???", 0..10, "en").0),
             keys(&new)
         );
 
-        let (alpha, _) = filter_sort_page(&applets, "", "alpha", 0, 10, "en");
+        let (alpha, _) = filter_sort_page(&applets, "", "alpha", 0..10, "en");
         let names: Vec<String> = alpha.iter().map(|s| s.name.to_lowercase()).collect();
         let mut sorted = names.clone();
         sorted.sort();
@@ -737,7 +736,7 @@ mod index_tests {
 
         // Search: by the original name, by the translation, by the key, by the author.
         assert_eq!(
-            keys(&filter_sort_page(&applets, "WEATHER", "new", 0, 10, "ru").0),
+            keys(&filter_sort_page(&applets, "WEATHER", "new", 0..10, "ru").0),
             ["weather@mockturtl"]
         );
         let w = applets
@@ -746,26 +745,26 @@ mod index_tests {
             .unwrap();
         let ru = localized(w, "ru").0;
         assert_eq!(
-            keys(&filter_sort_page(&applets, &ru, "new", 0, 10, "ru").0),
+            keys(&filter_sort_page(&applets, &ru, "new", 0..10, "ru").0),
             ["weather@mockturtl"]
         );
         assert_eq!(
-            keys(&filter_sort_page(&applets, "mockturtl", "new", 0, 10, "en").0),
+            keys(&filter_sort_page(&applets, "mockturtl", "new", 0..10, "en").0),
             ["weather@mockturtl"]
         );
         assert_eq!(
-            filter_sort_page(&applets, "jvlianodorneles", "new", 0, 10, "en").1,
+            filter_sort_page(&applets, "jvlianodorneles", "new", 0..10, "en").1,
             1
         );
         assert_eq!(
-            filter_sort_page(&applets, "no-such-thing", "new", 0, 10, "en").1,
+            filter_sort_page(&applets, "no-such-thing", "new", 0..10, "en").1,
             0
         );
 
         // Page slicing.
-        let (p1, t) = filter_sort_page(&applets, "", "new", 1, 4, "en");
+        let (p1, t) = filter_sort_page(&applets, "", "new", 4..8, "en");
         assert_eq!((p1.len(), t), (2, 6));
-        assert!(filter_sort_page(&applets, "", "new", 9, 4, "en")
+        assert!(filter_sort_page(&applets, "", "new", 36..40, "en")
             .0
             .is_empty());
     }
@@ -4321,6 +4320,32 @@ pub fn live_install(
     };
     let _ = std::fs::remove_dir_all(&work);
     result
+}
+
+/// Install applet `uuid` from Cinnamon Spices by its key, without enabling it
+/// (the "Application menu" section puts it on the panel itself): the index from
+/// the daily cache (fetched if there is none), then [`live_install`].
+pub fn live_install_applet(uuid: &str) -> Result<(), String> {
+    let t = type_for_key("applet").ok_or_else(|| "no applet type".to_string())?;
+    let refreshed = live_refresh(t, false);
+    let Some(s) = refreshed.spices.iter().find(|s| s.key == uuid) else {
+        return Err(if refreshed.note.is_empty() {
+            trf("Couldn't find %1 in the Cinnamon Spices catalog. Refresh the section and try again.", &[&uuid])
+        } else {
+            refreshed.note
+        });
+    };
+    let item = theme_item(t, s, &crate::i18n::current_language());
+    let (ok, text) = live_install(
+        &item,
+        Box::new(|l: &str| crate::log_info!("spices", "{l}")),
+        None,
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err(text)
+    }
 }
 
 /// Remove a spice by the [`plan_uninstall`] plan through `sys`.

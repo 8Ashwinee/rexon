@@ -589,6 +589,9 @@ pub fn sidebar(home: &Path) -> Vec<ThemeCategory> {
     // "MATE panel" is not a theme catalog but ready panel layouts; it sits
     // among the MATE desktop sections.
     .chain(std::iter::once(mate_panel_category()))
+    // "Application menu" — only the menu button of the panel, on every desktop
+    // that has one (`app_menu`); next to the panel layouts.
+    .chain(std::iter::once(app_menu_category()))
     // "Animation" — the last "Appearance" section, as in KDE 6.8
     // (`kcm_animations`, weight 40 in the `appearance` category). "Desktop
     // effects" have no row of their own (Wehrwolfmann's decision of
@@ -876,6 +879,27 @@ pub fn mate_panel_category() -> ThemeCategory {
     }
 }
 
+/// The "Application menu" section key.
+pub const APP_MENU_KEY: &str = "appmenu";
+
+/// The "Application menu" section: choosing only the menu of the panel on every
+/// desktop that has one (`app_menu`). Like [`mate_panel_category`] it has no
+/// store and its own screen (`appearance_page::SCREEN_APP_MENU`); the number is
+/// synthetic, nothing depends on it.
+pub fn app_menu_category() -> ThemeCategory {
+    ThemeCategory {
+        store: CatalogSource::None,
+        ..cat(
+            929,
+            APP_MENU_KEY,
+            trc("appearance section", "Application Menu"),
+            "🚀",
+            String::new(),
+            "",
+        )
+    }
+}
+
 /// The "Conky widgets" section number ([`DE_SECTIONS`]): in the sidebar it stands
 /// next to "Widgets", not at the tail with the desktop sections.
 pub const CONKY_SECTION_ID: i64 = 124;
@@ -1123,6 +1147,12 @@ pub fn category_available_in(cat_key: &str, de_id: &str, session: Session) -> bo
     if cat_key == MATE_PANEL_KEY {
         return crate::de_customization::de_from_id(de_id)
             == Some(crate::de_customization::De::Mate);
+    }
+    // A menu to choose exists on the desktops `app_menu` knows; an unknown
+    // desktop — visible, like everything else (the section says what it can).
+    if cat_key == APP_MENU_KEY {
+        return crate::app_menu::desk_of(de_id).is_some()
+            || crate::de_customization::de_from_id(de_id).is_none();
     }
     if is_settings_panel(cat_key) {
         return settings_panel_available(cat_key, de_id, session);

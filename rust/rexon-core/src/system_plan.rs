@@ -2394,6 +2394,9 @@ pub fn pkg_helper_install_allowlist(family: PkgFamily) -> Vec<String> {
     for p in crate::distro_looks::builtin_package_names(family) {
         add(&p);
     }
+    for p in crate::app_menu::all_packages(fam) {
+        add(p);
+    }
     out
 }
 

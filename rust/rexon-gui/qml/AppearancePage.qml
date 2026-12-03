@@ -3694,6 +3694,28 @@ Item {
                     sty: page.sectionStyles
                 }
 
+                // "Application menu": only the menu button of the panel, on every
+                // desktop that has one (`AppMenuSection`, its own confirmation window).
+                // Built on the first visit: its snapshot reads the panel settings.
+                Loader {
+                    id: appMenuLoader
+                    objectName: "appMenuLoader"
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    visible: page.screen === "appmenu"
+                    active: page.screen === "appmenu" || appMenuLoader.built
+                    property bool built: false
+                    onLoaded: appMenuLoader.built = true
+
+                    sourceComponent: Component {
+                        AppMenuSection {
+                            shown: page.screen === "appmenu"
+                            pal: root.pal
+                            sty: page.sectionStyles
+                        }
+                    }
+                }
+
                 // Settings sections (animation, title bar buttons, the «⚙️ Settings» view
                 // of fonts and icons…) — the same ones that were in the "Settings" tab, as
                 // its page in single-section mode (`SettingsPage.panel`). Built on the

@@ -175,7 +175,7 @@ msgid "Open COSMIC Settings"
 msgstr "Ouvrir les paramètres de COSMIC"
 
 #: rust/rexon-core/src/accent.rs rust/rexon-core/src/animations.rs
-#: rust/rexon-core/src/screen_effects.rs
+#: rust/rexon-core/src/app_menu.rs rust/rexon-core/src/screen_effects.rs
 msgid "The program %1 is not installed."
 msgstr "Le programme %1 n'est pas installé."
 
@@ -945,6 +945,460 @@ msgid ""
 msgstr ""
 "❌ Erreur : impossible de lancer plasma-apply-lookandfeel — KDE Plasma est "
 "introuvable sur ce système. Rien n'a été modifié."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application menu"
+msgid "Application Launcher"
+msgstr "Menu de l'application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Plasma's standard menu: search, favourites and programs by category in one "
+"popup."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application menu"
+msgid "Application Menu"
+msgstr "Menu de l'application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A classic cascading menu: categories open submenus, like the Start menu of "
+"older Windows."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application"
+msgid "Application Dashboard"
+msgstr "Application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Programs as a full-screen grid of icons with search, like on a phone or "
+"tablet."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Radio button"
+msgid "Main menu button"
+msgstr "Bouton radio"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"MATE's own menu button: a cascading menu of programs, places and settings."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Classic"
+msgid "Classic menu bar"
+msgstr "Classiques"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Three menus right on the panel — Applications, Places and System — as in "
+"classic GNOME 2."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "MATE Menu applet"
+msgid "MATE Menu"
+msgstr "applet « Menu MATE »"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"The Ubuntu MATE start menu: search, favourites and programs by category."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Mint menu"
+msgid "Mint Menu"
+msgstr "menu Mint"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"The Linux Mint menu: places and the session on the left, programs by "
+"category on the right."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application menu"
+msgid "Applications Menu"
+msgstr "Menu de l'application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Xfce's own cascading menu: categories open submenus."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Whisker Menu"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A start menu with search, favourites, recently used programs and categories."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Cinnamon Theme"
+msgid "Cinnamon Menu"
+msgstr "Thème Cinnamon"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Cinnamon's standard menu: favourites, places and programs by category."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Mint menu"
+msgid "Cinnamenu"
+msgstr "menu Mint"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A flexible menu: programs as a list or a grid, with search and a file "
+"browser."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "CinnVIIStarkMenu"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A menu shaped like the Windows 7 Start menu: programs on the left, places on "
+"the right."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "MenuEleven"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A start menu laid out like the Windows 11 one: pinned programs and search."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Budgie add-ons"
+msgid "Budgie Menu"
+msgstr "modules Budgie"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Budgie's standard menu: search and programs by category."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application"
+msgid "Application grid"
+msgstr "Application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Programs as a grid of large icons with search (from Budgie Extras)."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Mint menu"
+msgid "Main menu"
+msgstr "menu Mint"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "LXQt's classic cascading menu with search."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Mint menu"
+msgid "Fancy menu"
+msgstr "menu Mint"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A start menu: categories on one side, their programs and search on the other."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "Activities overview"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"GNOME's own way: no menu on the panel — “Activities” or the Super key show "
+"all windows and programs on the whole screen."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Application menu"
+msgid "Applications menu"
+msgstr "Menu de l'application"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"An “Applications” menu with categories on the top bar, as in GNOME Classic."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "ArcMenu"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"A start menu button on the panel with search, favourites and categories; its "
+"layout can be changed in its settings."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"There is no application menu on the %1 panel, and Rexon only replaces an "
+"existing menu here. Add any menu to the panel once, then choose the one you "
+"like."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Could not change the settings of %1: %2. Nothing was changed."
+msgid "Couldn't read the %1 panel settings, so nothing was changed."
+msgstr "Impossible de modifier les réglages de %1 : %2. Rien n'a été modifié."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't reach the Plasma shell: neither qdbus nor dbus-send is installed."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Plasma Login Manager's helper refused the change."
+msgid "The Plasma shell refused the change: %1"
+msgstr "L'assistant de Plasma Login Manager a refusé la modification."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "%1 isn't in your distribution's official repositories."
+msgid "Will be installed from your distribution's repositories: %1."
+msgstr "%1 n'est pas dans les dépôts officiels de votre distribution."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Built from AUR: %1 — this takes a few minutes."
+msgid "Will be built from AUR: %1 — this takes a few minutes."
+msgstr "Compilés depuis AUR : %1 — cela prend quelques minutes."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "%1 isn't from Cinnamon Spices."
+msgid "Will be downloaded from Cinnamon Spices."
+msgstr "%1 ne provient pas de Cinnamon Spices."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Will be installed from extensions.gnome.org (GNOME asks you to confirm)."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Not available for your distribution: Rexon doesn't know where to install it "
+"from."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid ""
+#| "Rexon refused: it couldn't tell which desktop you are using, so it didn't "
+#| "remove anything."
+msgid ""
+"Rexon couldn't tell which desktop this is, so it doesn't know where its "
+"application menu lives."
+msgstr ""
+"Rexon a refusé : impossible de savoir quel bureau vous utilisez, rien n'a "
+"donc été supprimé."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid ""
+#| "%1 has no panel of its own: a bar such as Waybar is chosen separately, in "
+#| "the Shells block of its card in Desktops"
+msgid ""
+"%1 has no application menu of its own on a panel: programs are started from "
+"its launcher or bar, chosen in the Shells block of its card in Desktops."
+msgstr ""
+"%1 n'a pas de panneau propre : une barre comme Waybar se choisit à part, "
+"dans le bloc « Shells » de sa fiche dans l'onglet « Bureaux »"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Steam was not found on this computer."
+msgid "%1 is not installed on this computer."
+msgstr "Steam est introuvable sur cet ordinateur."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"GNOME has no menu on its panel: by default programs are opened from the "
+"Activities overview. A menu button comes from a GNOME extension — pick one "
+"below, and Rexon installs and turns it on."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Pick the menu you like and press “Apply”: only the menu button changes, the "
+"rest of the panel stays as it is."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "refreshing the application menu"
+msgid "Change the application menu?"
+msgstr "mise à jour du menu des applications"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"The menu extensions will be turned off, and programs will open from the "
+"Activities overview again."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"The application menu on your panel will be replaced with “%1”. The rest of "
+"the panel stays as it is. Rexon saves a copy of the panel first, so “Restore "
+"previous menu” brings the old one back."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "%1 will pick the copy up the next time you log in to it."
+msgid ""
+"%1 isn't running now: the new menu appears the next time you log in to it."
+msgstr ""
+"%1 reprendra la copie à la prochaine ouverture de session sur ce bureau."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"The panel will get back the menu it had before Rexon first changed it: “%1”."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid ""
+#| "The panel will go back to how it was before Rexon first changed its "
+#| "layout. Changes made to the panel since then will be lost."
+msgid ""
+"The panel will go back to the copy Rexon saved before it first changed the "
+"menu. Changes made to the panel since then will be lost."
+msgstr ""
+"Le panneau reviendra à l'état où il était avant le premier changement de "
+"disposition par Rexon. Les modifications faites au panneau depuis seront "
+"perdues."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Restore the previous MATE panel?"
+msgid "Restore the previous menu?"
+msgstr "Rétablir le panneau MATE précédent ?"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"“%1” is not available for your distribution: Rexon doesn't know where to "
+"install it from."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "staged does not belong to the caller: %1"
+msgid "This menu doesn't belong to the chosen desktop."
+msgstr "staged n'appartient pas à l'appelant : %1"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "The “%1” layout wasn't applied: couldn't install %2: %3."
+msgid "“%1” wasn't applied: couldn't install it: %2"
+msgstr ""
+"La disposition « %1 » n'a pas été appliquée : impossible d'installer %2 : %3."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "“%1” is already in the playlist."
+msgid "✅ “%1” is already on the panel."
+msgstr "« %1 » est déjà dans la playlist."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid ""
+#| "Couldn't save a backup copy of the LXQt desktop settings, so nothing was "
+#| "changed: %1"
+msgid "Couldn't save a copy of the panel, so nothing was changed: %1"
+msgstr ""
+"Impossible d'enregistrer une copie de sauvegarde des réglages du bureau "
+"LXQt, rien n'a donc été modifié : %1"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "Couldn't change the login screen: %1"
+msgid "Couldn't change the application menu: %1"
+msgstr "Impossible de changer l'écran de connexion : %1"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "✅ Application menu: “%1” is now on the panel."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "takes effect the next time you log in to GNOME"
+msgid "It appears the next time you log in to %1."
+msgstr "fonctionnera à la prochaine connexion à GNOME"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid ""
+#| "There is nothing to return: Rexon has no saved copy for this section."
+msgid ""
+"There is nothing to restore: Rexon hasn't changed the menu of this desktop."
+msgstr ""
+"Rien à rétablir : Rexon n'a pas de copie enregistrée pour cette section."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ The previous menu is back: “%1”."
+msgstr "L'ensemble « %1 » n'existe pas"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "The accent color is back as it was before Rexon."
+msgid "✅ The panel is back as it was before the menu was changed."
+msgstr "La couleur d'accentuation est revenue à ce qu'elle était avant Rexon."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"the previous menu is no longer installed, and there is no saved panel copy"
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "⚠️ Could not restore the previous panel: %1"
+msgid "Couldn't restore the previous menu: %1"
+msgstr "⚠️ Impossible de rétablir le panneau précédent : %1"
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "you cancelled it in the GNOME Shell window."
+msgid "you cancelled it in the GNOME Shell window"
+msgstr "l'installation a été annulée dans la fenêtre de GNOME Shell."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "%1 has to be built from AUR"
+msgstr ""
 
 #: rust/rexon-core/src/app_widgets.rs
 msgid "Icons only"
@@ -4432,6 +4886,13 @@ msgctxt "appearance section"
 msgid "MATE Panel"
 msgstr "Panneau MATE"
 
+#: rust/rexon-core/src/categories.rs rust/rexon-gui/qml/AppMenuSection.qml
+#, fuzzy
+#| msgid "Application menu"
+msgctxt "appearance section"
+msgid "Application Menu"
+msgstr "Menu de l'application"
+
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Login Screen (Plasma Login Manager)"
@@ -6547,6 +7008,7 @@ msgstr "Mémorise les widgets en cours d'exécution et le fond d'écran actuel."
 #: rust/rexon-core/src/conky_sets.rs rust/rexon-core/src/qt_desktops.rs
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/qt_steam.rs
 #: rust/rexon-core/src/themes.rs rust/rexon-core/src/widget_shot.rs
+#: rust/rexon-gui/qml/AppMenuSection.qml
 #: rust/rexon-gui/qml/LoginManagerSection.qml
 #: rust/rexon-gui/qml/MatePanelSection.qml
 #: rust/rexon-gui/qml/ScreenEffectsSection.qml
@@ -16992,6 +17454,13 @@ msgstr "automatique, avant le changement de bureau"
 msgid "automatically, before changing the layout"
 msgstr "automatique, avant le changement de disposition"
 
+#. TRANSLATORS: why a copy of the panel was made: the application menu was changed.
+#: rust/rexon-core/src/qt_settings.rs
+#, fuzzy
+#| msgid "automatically, before changing the layout"
+msgid "automatically, before changing the application menu"
+msgstr "automatique, avant le changement de disposition"
+
 #. TRANSLATORS: why a copy of the panel was made: an earlier Rexon version took it.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "by an earlier version of Rexon"
@@ -17433,6 +17902,7 @@ msgstr "Rexon — Paramètres"
 #. TRANSLATORS: button in a question dialog.
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/system_de_exec.rs
 #: rust/rexon-core/src/we_window.rs rust/rexon-gui/src/extensions_actions.rs
+#: rust/rexon-gui/qml/AppMenuSection.qml
 #: rust/rexon-gui/qml/MatePanelSection.qml
 msgid "Yes"
 msgstr "Oui"
@@ -17440,6 +17910,7 @@ msgstr "Oui"
 #. TRANSLATORS: button in a question dialog.
 #: rust/rexon-core/src/qt_settings.rs rust/rexon-core/src/system_de_exec.rs
 #: rust/rexon-core/src/we_window.rs rust/rexon-gui/src/extensions_actions.rs
+#: rust/rexon-gui/qml/AppMenuSection.qml
 #: rust/rexon-gui/qml/MatePanelSection.qml
 msgid "No"
 msgstr "Non"
@@ -30204,6 +30675,32 @@ msgstr "Effets :"
 msgid "Defaults"
 msgstr "Par défaut"
 
+#: rust/rexon-gui/qml/AppMenuSection.qml
+#, fuzzy
+#| msgid "%1 will pick the copy up the next time you log in to it."
+msgid ""
+"%1 isn't running now: changes take effect the next time you log in to it."
+msgstr ""
+"%1 reprendra la copie à la prochaine ouverture de session sur ce bureau."
+
+#: rust/rexon-gui/qml/AppMenuSection.qml
+#, fuzzy
+#| msgid "Restore previous panel"
+msgid "Restore previous menu"
+msgstr "Rétablir le panneau précédent"
+
+#: rust/rexon-gui/qml/AppMenuSection.qml
+msgid ""
+"Changing the menu… If something has to be installed, this can take a few "
+"minutes."
+msgstr ""
+
+#: rust/rexon-gui/qml/AppMenuSection.qml
+#, fuzzy
+#| msgid "Do not use"
+msgid "In use"
+msgstr "Ne pas utiliser"
+
 #: rust/rexon-gui/qml/AppWidgetsSection.qml
 msgid "Icons and toolbars in applications"
 msgstr "Icônes et barres d'outils dans les applications"
@@ -30830,6 +31327,60 @@ msgstr ""
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "Taille de la bordure des fenêtres :"
+
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "L'ensemble « %1 » n'existe pas"
+
+#~ msgid "About"
+#~ msgstr "À propos"
+
+#~ msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
+#~ msgstr ""
+#~ "✅ Installé. Aucune image trouvée : le logo rebondissant est affiché."
+
+#~ msgid "✅ Installed — %n picture."
+#~ msgid_plural "✅ Installed — %n pictures."
+#~ msgstr[0] "✅ Installé — %n image."
+#~ msgstr[1] "✅ Installé — %n images."
+
+#~ msgid "⚪ Not installed yet."
+#~ msgstr "⚪ Pas encore installé."
+
+#~ msgid "Global Theme applied, except: %1."
+#~ msgstr "Thème global appliqué, sauf : %1."
+
+#~ msgid "Theme applied, except: %1."
+#~ msgstr "Thème appliqué, sauf : %1."
+
+#~ msgid ""
+#~ "The theme “%1” wasn't applied: it comes with %2, which isn't installed. "
+#~ "Press “Apply” on the theme again and enter the password to install it."
+#~ msgid_plural ""
+#~ "The theme “%1” wasn't applied: it comes with %2, which aren't installed. "
+#~ "Press “Apply” on the theme again and enter the password to install them."
+#~ msgstr[0] ""
+#~ "Le thème « %1 » n'a pas été appliqué : il est prévu pour %2, absent de "
+#~ "l'ordinateur. Cliquez de nouveau sur « Appliquer » à côté du thème et "
+#~ "saisissez le mot de passe pour l'installer."
+#~ msgstr[1] ""
+#~ "Le thème « %1 » n'a pas été appliqué : il est prévu pour %2, absents de "
+#~ "l'ordinateur. Cliquez de nouveau sur « Appliquer » à côté du thème et "
+#~ "saisissez le mot de passe pour les installer."
+
+#~ msgid ""
+#~ "The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3."
+#~ msgstr ""
+#~ "Le thème « %1 » n'a pas été appliqué : impossible d'installer ce pour "
+#~ "quoi il est prévu — %2 : %3."
 
 #~ msgid "To decide it yourself, run in a terminal: %1"
 #~ msgstr "Pour régler cela vous-même, exécutez dans un terminal : %1"

@@ -576,5 +576,6 @@ After every edit:
 - `.rs` → `cd rust && cargo build-app` (a bare `cargo build` will not rebuild the tabs — see the section on the trap above)
 - `.cpp/.hpp` → diagnostics in the IDE (clang LSP); a full CMake build — by hand
 - screenshot-based regression → `scripts/image-diff new.png reference.png`
+- before a push that touches build scripts, dependencies or `.github/workflows/ci.yml` → `scripts/ci-local --job app` (or `--job all`): the CI jobs from ci.yml in a clean `archlinux:latest` podman container, read-only tree, target in `~/build/ci-local`. A locally green build is not enough: on 27.11.2026 CI failed for lack of qt6-shadertools, which the developer machine had
 
 ---

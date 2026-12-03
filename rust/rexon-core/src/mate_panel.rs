@@ -1748,17 +1748,17 @@ pub fn rollback_steps(undo: &str) -> Vec<Vec<String>> {
 // the panel. (Changing `applet-iid` of a loaded object in place is not picked
 // up by the panel: the applet is chosen when the object is loaded.)
 
-/// What [`brisk_migration`] does on the panel.
+/// What [`brisk_migration`] and [`menu_swap`] do on the panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BriskMigration {
-    /// Ids of the Brisk objects that are replaced.
+    /// Ids of the menu objects that are replaced.
     pub replaced: Vec<String>,
     /// The commands, in order (`dconf write` / `dconf reset`).
     pub commands: Vec<Vec<String>>,
 }
 
 /// Parse a GVariant string array as `dconf` prints it (`['a', 'b']`, `@as []`).
-fn gvariant_strings(value: &str) -> Vec<String> {
+pub fn gvariant_strings(value: &str) -> Vec<String> {
     let v = value.trim().trim_start_matches("@as").trim();
     let inner = v
         .strip_prefix('[')
@@ -1775,7 +1775,7 @@ fn gvariant_strings(value: &str) -> Vec<String> {
         .collect()
 }
 
-fn gvariant_string_array(items: &[String]) -> String {
+pub fn gvariant_string_array(items: &[String]) -> String {
     if items.is_empty() {
         return "@as []".to_string();
     }
@@ -1783,53 +1783,158 @@ fn gvariant_string_array(items: &[String]) -> String {
     format!("[{}]", quoted.join(", "))
 }
 
-/// The plan for moving the panel's Brisk menu objects to the MATE Menu applet
-/// (`mate_menu` — its applet is on the system) or to the built-in menu button.
-/// `dump` — `dconf dump /org/mate/panel/`. `None` — there is no Brisk menu on
-/// the panel.
-pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
-    let groups = parse_keyfile(dump);
-    let object_id = |g: &Group| {
-        g.name
-            .strip_prefix("objects/")
-            .filter(|id| !id.is_empty() && !id.contains('/'))
-            .map(str::to_string)
-    };
-    let brisk: Vec<(String, &Group)> = groups
-        .iter()
-        .filter(|g| g.get("applet-iid").map(|v| v.trim_matches('\'')) == Some(BRISK_MENU_IID))
-        .filter_map(|g| object_id(g).map(|id| (id, g)))
-        .collect();
-    if brisk.is_empty() {
-        return None;
+/// A menu the panel can hold: MATE's own buttons (`object-type` `menu` — the
+/// main menu button, `menu-bar` — the "Applications · Places · System" bar) or
+/// a menu applet by its `applet-iid`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuObject<'a> {
+    Builtin(&'a str),
+    Applet(&'a str),
+}
+
+impl MenuObject<'_> {
+    /// The keys that make an object this menu (GVariant values).
+    fn keys(&self) -> Vec<(&'static str, String)> {
+        match self {
+            MenuObject::Builtin(kind) => vec![("object-type", format!("'{kind}'"))],
+            MenuObject::Applet(iid) => vec![
+                ("object-type", "'applet'".to_string()),
+                ("applet-iid", format!("'{iid}'")),
+            ],
+        }
     }
-    let mut taken: BTreeSet<String> = groups.iter().filter_map(object_id).collect();
-    let mut list = groups
+}
+
+/// Menu applets mate-panel can hold (Brisk among them: it is still found on
+/// panels of earlier releases).
+pub const MENU_APPLET_IIDS: &[&str] = &[
+    "MintMenuAppletFactory::MintMenuApplet",
+    MATE_MENU_IID,
+    BRISK_MENU_IID,
+];
+
+fn unquote(v: &str) -> String {
+    v.trim().trim_matches('\'').to_string()
+}
+
+fn object_id(g: &Group) -> Option<String> {
+    g.name
+        .strip_prefix("objects/")
+        .filter(|id| !id.is_empty() && !id.contains('/'))
+        .map(str::to_string)
+}
+
+/// The menu a dump group is: `menu`, `menu-bar` or a menu applet iid.
+fn menu_kind(g: &Group) -> Option<String> {
+    match unquote(g.get("object-type")?).as_str() {
+        kind @ ("menu" | "menu-bar") => Some(kind.to_string()),
+        "applet" => {
+            let iid = unquote(g.get("applet-iid")?);
+            MENU_APPLET_IIDS.contains(&iid.as_str()).then_some(iid)
+        }
+        _ => None,
+    }
+}
+
+/// The menus on the live panel, from `dconf dump /org/mate/panel/`: (object
+/// id, `menu` / `menu-bar` / applet iid), in `object-id-list` order — only
+/// objects the panel actually loads.
+pub fn menu_objects(dump: &str) -> Vec<(String, String)> {
+    let groups = parse_keyfile(dump);
+    let Some(ids) = groups
         .iter()
         .find(|g| g.name == "general")
         .and_then(|g| g.get("object-id-list"))
+        .map(gvariant_strings)
+    else {
+        return Vec::new();
+    };
+    ids.iter()
+        .filter_map(|id| {
+            let g = groups
+                .iter()
+                .find(|g| object_id(g).as_deref() == Some(id.as_str()))?;
+            menu_kind(g).map(|kind| (id.clone(), kind))
+        })
+        .collect()
+}
+
+/// The plan for replacing the panel objects that `matches` picks with menu
+/// `target`; with `add` and no such object, the menu is put at the start of
+/// the first panel. `dump` — `dconf dump /org/mate/panel/`. `None` — nothing to
+/// do (no such object and nothing to add, or no panel to add to).
+///
+/// How: the replacement object is written under a NEW id first, then the id
+/// takes the old one's place in `object-id-list`, then the old object's
+/// branch is erased (see the section comment above).
+pub fn menu_swap(
+    dump: &str,
+    matches: &dyn Fn(&Group) -> bool,
+    target: MenuObject,
+    add: bool,
+) -> Option<BriskMigration> {
+    let groups = parse_keyfile(dump);
+    let found: Vec<(String, &Group)> = groups
+        .iter()
+        .filter(|g| matches(g))
+        .filter_map(|g| object_id(g).map(|id| (id, g)))
+        .collect();
+    let general = groups.iter().find(|g| g.name == "general");
+    let mut list = general
+        .and_then(|g| g.get("object-id-list"))
         .map(gvariant_strings);
+    let mut taken: BTreeSet<String> = groups.iter().filter_map(object_id).collect();
     let mut commands = Vec::new();
-    let mut replaced = Vec::new();
-    for (old, group) in brisk {
-        let mut new = format!("{old}-menu");
+    let fresh = |base: &str, taken: &mut BTreeSet<String>| {
+        let mut new = format!("{base}-menu");
         let mut n = 2;
         while taken.contains(&new) {
-            new = format!("{old}-menu-{n}");
+            new = format!("{base}-menu-{n}");
             n += 1;
         }
         taken.insert(new.clone());
+        new
+    };
+    if found.is_empty() {
+        if !add {
+            return None;
+        }
+        // No menu at all: one at the start of the first panel.
+        let first = gvariant_strings(general?.get("toplevel-id-list")?)
+            .into_iter()
+            .next()?;
+        let ids = list.as_mut()?;
+        let new = fresh("rexon-app", &mut taken);
         let key = |k: &str| format!("/org/mate/panel/objects/{new}/{k}");
-        if mate_menu {
-            commands.push(argv(&["dconf", "write", &key("object-type"), "'applet'"]));
-            commands.push(argv(&[
-                "dconf",
-                "write",
-                &key("applet-iid"),
-                &format!("'{MATE_MENU_IID}'"),
-            ]));
-        } else {
-            commands.push(argv(&["dconf", "write", &key("object-type"), "'menu'"]));
+        for (k, v) in target.keys() {
+            commands.push(argv(&["dconf", "write", &key(k), &v]));
+        }
+        commands.push(argv(&[
+            "dconf",
+            "write",
+            &key("toplevel-id"),
+            &format!("'{first}'"),
+        ]));
+        commands.push(argv(&["dconf", "write", &key("position"), "0"]));
+        commands.push(argv(&["dconf", "write", &key("locked"), "true"]));
+        ids.insert(0, new);
+        commands.push(argv(&[
+            "dconf",
+            "write",
+            "/org/mate/panel/general/object-id-list",
+            &gvariant_string_array(ids),
+        ]));
+        return Some(BriskMigration {
+            replaced: Vec::new(),
+            commands,
+        });
+    }
+    let mut replaced = Vec::new();
+    for (old, group) in found {
+        let new = fresh(&old, &mut taken);
+        let key = |k: &str| format!("/org/mate/panel/objects/{new}/{k}");
+        for (k, v) in target.keys() {
+            commands.push(argv(&["dconf", "write", &key(k), &v]));
         }
         // Where the old menu stood, as it was (the values are copied in GVariant form).
         for k in ["toplevel-id", "position", "panel-right-stick", "locked"] {
@@ -1845,7 +1950,7 @@ pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
         replaced.push(old);
     }
     // `object-id-list` missing from the dump is its schema default, which has no
-    // Brisk menu: then the Brisk objects are not on the panel and are only erased.
+    // such objects: then they are not on the panel and are only erased.
     if let Some(ids) = &list {
         commands.push(argv(&[
             "dconf",
@@ -1863,6 +1968,21 @@ pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
         ]));
     }
     Some(BriskMigration { replaced, commands })
+}
+
+/// The plan for moving the panel's Brisk menu objects to the MATE Menu applet
+/// (`mate_menu` — its applet is on the system) or to the built-in menu button.
+/// `dump` — `dconf dump /org/mate/panel/`. `None` — there is no Brisk menu on
+/// the panel.
+pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
+    let is_brisk =
+        |g: &Group| g.get("applet-iid").map(|v| v.trim_matches('\'')) == Some(BRISK_MENU_IID);
+    let target = if mate_menu {
+        MenuObject::Applet(MATE_MENU_IID)
+    } else {
+        MenuObject::Builtin("menu")
+    };
+    menu_swap(dump, &is_brisk, target, false)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

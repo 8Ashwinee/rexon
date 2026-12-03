@@ -79,6 +79,9 @@ const QML_FILES: &[&str] = &[
     // The "MATE panel" section: ready-made panel layouts — only in a MATE
     // session. A standalone component: it will later move to "Appearance".
     "qml/MatePanelSection.qml",
+    // The "Application menu" section of "Appearance": only the menu button of
+    // the panel, on every desktop that has one.
+    "qml/AppMenuSection.qml",
     // The "Extensions" tab — a class B tab in QML.
     "qml/ExtensionsPage.qml",
     // The "Steam" tab — a class B tab in QML.
@@ -234,6 +237,9 @@ const BRIDGE_FILES: &[&str] = &[
     // The "MATE panel" section: snapshot, apply, revert — the core's
     // (`mate_panel`).
     "src/mate_panel_actions.rs",
+    // The "Application menu" section: snapshot, apply, restore — the core's
+    // (`app_menu`).
+    "src/app_menu_actions.rs",
     // "Listen" buttons of sound themes (the core — `sound_preview`).
     "src/sound_preview_actions.rs",
     // The "Extensions" tab — a class B tab in QML.
