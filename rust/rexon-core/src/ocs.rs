@@ -1055,6 +1055,31 @@ pub fn safe_url(url: &str) -> String {
 /// superset of `\d+`, so the greedy `\d+` needs no backtracking, and a linear
 /// parse is enough: after `\d+ x \d+` go to the next `/` and check that `/img/`
 /// follows.
+/// The pling CDN resizer segment of every store preview (all 5919 cached
+/// previews on 29.11.2026 had exactly this one).
+pub const PLING_SCALED_SEGMENT: &str = "/cache/770x540-4";
+
+/// The addresses to try for a gallery frame, in order: the full-size original
+/// first, then pling's scaled-down copy. Some items have no full-size
+/// originals on the server at all (404 for every `/img/…`, Izar [ II ],
+/// OCS 1833103, 29.11.2026) while the 770×540 copies are there; without the
+/// fallback the card said «the screenshot did not load». A non-pling address
+/// or one that is already scaled is tried as is.
+pub fn gallery_frame_candidates(url: &str) -> Vec<String> {
+    let mut out = vec![url.to_string()];
+    const HOST: &str = "://images.pling.com/img/";
+    if let Some(at) = url.find(HOST) {
+        let split = at + "://images.pling.com".len();
+        out.push(format!(
+            "{}{}{}",
+            &url[..split],
+            PLING_SCALED_SEGMENT,
+            &url[split..]
+        ));
+    }
+    out
+}
+
 pub fn full_preview_url(url: &str) -> String {
     const CACHE: &str = "/cache/";
     let b = url.as_bytes();

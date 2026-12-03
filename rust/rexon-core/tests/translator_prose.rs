@@ -1571,3 +1571,19 @@ fn term_fixes_keep_the_engine_form() {
         "очень очень мило"
     );
 }
+
+/// Screen sizes inside a sentence do not make it technical (versions still
+/// do: `number_heavy_lines_are_not_prose`). Lines of nothing but numbers
+/// stay out.
+#[test]
+fn sizes_and_versions_inside_prose_do_not_block_it() {
+    for s in [
+        "For example, with sizes of 800x600 and 1024x768.",
+        "Tested on 1920x1080 and 2560x1440 screens.",
+    ] {
+        assert!(is_prose_segment(s), "should be prose: {s:?}");
+    }
+    for s in ["800x600 1024x768", "1.2.3 / 2.0.1", "v1.0, v2.0."] {
+        assert!(!is_prose_segment(s), "should stay technical: {s:?}");
+    }
+}

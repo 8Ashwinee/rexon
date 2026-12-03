@@ -6129,7 +6129,7 @@ impl qobject::AppearanceModel {
             let me = self.rust();
             (me.action_kind.clone(), me.action_item.clone())
         };
-        if ok && kind == ap::ACTION_INSTALL && !item_id.is_empty() {
+        if ap::restate_item_after_action(&kind, ok) && !item_id.is_empty() {
             self.as_mut().mark_action_item_installed(&item_id);
         }
         {

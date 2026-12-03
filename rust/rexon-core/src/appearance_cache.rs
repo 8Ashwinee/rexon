@@ -513,11 +513,17 @@ pub struct LiveCache {
 impl LiveCache {
     /// Open the database and bring the schema up to date (port of `__init__`).
     pub fn open(home: &str) -> Self {
-        let dir = cache_dir(home);
-        let previews = preview_dir(home);
-        let _ = std::fs::create_dir_all(&dir);
+        Self::open_dir(&cache_dir(home))
+    }
+
+    /// [`open`](Self::open) on an explicit cache directory (`<cache>/rexon`):
+    /// the accessibility robot seeds the catalog of a stand profile whose
+    /// `XDG_CACHE_HOME` is not the robot's own.
+    pub fn open_dir(dir: &str) -> Self {
+        let previews = format!("{dir}/ocs_previews");
+        let _ = std::fs::create_dir_all(dir);
         let _ = std::fs::create_dir_all(&previews);
-        let conn = rusqlite::Connection::open(db_path(home)).ok();
+        let conn = rusqlite::Connection::open(format!("{dir}/ocs_cache.db")).ok();
         let mut cache = LiveCache {
             conn,
             preview_dir: previews,

@@ -1439,6 +1439,12 @@ impl PreviewQueue {
         self.ready.clear();
         self.tries.clear();
         self.wanted.clear();
+        // The host forgets the cancelled requests together with the queue, so
+        // their answers never reach `finished`: without this every section
+        // change in mid-download kept slots forever, and after enough of them
+        // no store showed a picture at all.
+        self.inflight = 0;
+        self.low_inflight = 0;
     }
 
     /// The next ready preview, one per pass of the event loop.
@@ -4629,6 +4635,12 @@ pub const ACTION_LOCAL: &str = "local";
 /// button of an installed store item.
 pub const ACTION_SWITCH: &str = "switch";
 
+/// Removing an installed store item with the details button. Its finish
+/// restates the item ([`restate_item_after_action`]): without it the card
+/// and tile still said «Start» after the folder was gone, and the card listed
+/// every other widget as its parts (NowPlaying, 29.11.2026).
+pub const ACTION_UNINSTALL: &str = "uninstall";
+
 /// The status line label for the duration of a long action.
 pub fn action_busy_status(kind: &str, name: &str) -> String {
     match kind {
@@ -4637,6 +4649,7 @@ pub fn action_busy_status(kind: &str, name: &str) -> String {
         // TRANSLATORS: %1 is the item name; the button starts or stops it (Conky), or
         // enables or disables it (an add-on).
         ACTION_SWITCH => trf("⏳ Working on “%1”…", &[&name]),
+        ACTION_UNINSTALL => trf("Removing “%1”.", &[&name]),
         _ => trf("⬇️ Installing “%1”…", &[&name]),
     }
 }
@@ -4653,6 +4666,7 @@ pub fn store_begin_kind(home: &Path, item: &ThemeItem, kind: &str) -> &'static s
         ACTION_APPLY => ACTION_APPLY,
         ACTION_LOCAL => ACTION_LOCAL,
         ACTION_SWITCH => ACTION_SWITCH,
+        ACTION_UNINSTALL => ACTION_UNINSTALL,
         _ => ACTION_INSTALL,
     };
     if asked != ACTION_INSTALL || !item.installed {
@@ -4679,6 +4693,20 @@ pub fn store_begin_kind(home: &Path, item: &ThemeItem, kind: &str) -> &'static s
 /// process, and rebuilding at that very moment crashed the application.
 pub fn reload_after_action(kind: &str, ok: bool) -> bool {
     ok && kind == ACTION_APPLY
+}
+
+/// Whether to recompute the item's "installed" / "applied" state on its tile
+/// and details panel after the action has finished: after installing, applying
+/// starting/stopping (`ACTION_SWITCH`) and removing (`ACTION_UNINSTALL`).
+/// Starting matters for Conky
+/// widgets and add-ons: the button reads "▶️ Start" or "⏹️ Stop" from that
+/// state, and without the recompute it stayed at "Start" while the widget ran
+/// (regression of 29.11.2026, when starting got its own action kind).
+pub fn restate_item_after_action(kind: &str, ok: bool) -> bool {
+    ok && matches!(
+        kind,
+        ACTION_INSTALL | ACTION_APPLY | ACTION_SWITCH | ACTION_UNINSTALL
+    )
 }
 
 /// Whether to show the progress bar.

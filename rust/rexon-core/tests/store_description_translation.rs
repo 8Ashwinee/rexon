@@ -104,6 +104,7 @@ fn live_batman_description() {
         ("Core Pulse", "bobbycomet", CORE_PULSE),
         ("Karen", "walberthvieira", KAREN),
         ("The Raven - Conky Theme", "nixsalad", RAVEN),
+        ("Mulleca Conky", "aeohipo", MULLECA),
     ] {
         let markup = rexon_core::rich_text::store_description_html(text);
         let done = te::translate_live_guarded(
@@ -1022,6 +1023,9 @@ fn a_language_without_a_model_stays_the_original() {
 /// OCS 2135640 «The Raven - Conky Theme» (nixsalad): lower-case «conky»
 /// in prose («a custom conky theme» → «торфяная тема»).
 const RAVEN: &str = include_str!("data/store_descriptions/ocs_2135640_the_raven.html");
+/// Mulleca Conky (OCS 2349781, aeohipo): «applet» came out as «аппетит»,
+/// «skin» as «кожа», the folder name 'dolls' was translated (29.11.2026).
+const MULLECA: &str = include_str!("data/store_descriptions/ocs_2349781_mulleca_conky.html");
 
 #[test]
 fn conky_in_any_spelling_is_never_translated() {
@@ -1096,4 +1100,49 @@ fn infinity_comments_names_and_languages() {
         ),
         "Lutris мгновенно падал"
     );
+}
+
+/// «applet» is not «аппетит», a Conky «skin» is a «тема» (OCS 2349781).
+#[test]
+fn applet_and_skin_get_their_russian_terms() {
+    let fix = |src: &str, ru: &str| apply_term_fixes("en", "ru", src, ru);
+    assert_eq!(
+        fix(
+            "Conky is a monitoring applet for the Linux desktop.",
+            "Conky — это аппетит для мониторинга рабочего стола Linux."
+        ),
+        "Conky — это апплет для мониторинга рабочего стола Linux."
+    );
+    assert_eq!(
+        fix(
+            "This is a skin I made for the Conky program.",
+            "Это кожа, которую я сделал для программы Conky."
+        ),
+        "Это тема, которую я сделал для программы Conky."
+    );
+    assert_eq!(
+        fix(
+            "To launch the skin, run the script:",
+            "Для запуска кожи запустите скрипт:"
+        ),
+        "Для запуска темы запустите скрипт:"
+    );
+    assert_eq!(
+        fix("Kожа", "Кожа"),
+        "Кожа",
+        "no «skin» in the source — untouched"
+    );
+}
+
+/// A folder the person has to find on disk keeps its name: one quoted token
+/// after «named»/«called» is guarded; a quoted title of several words is not.
+#[test]
+fn a_quoted_folder_name_stays_as_written() {
+    let names = g::latin_names_in(
+        "Inside this folder, there is a subfolder named 'dolls'. Likewise, a subfolder called \"photos\".",
+    );
+    assert!(names.iter().any(|n| n == "dolls"), "{names:?}");
+    assert!(names.iter().any(|n| n == "photos"), "{names:?}");
+    let names = g::latin_names_in("A theme named 'Dark and Calm' for the desktop.");
+    assert!(!names.iter().any(|n| n.contains("Dark")), "{names:?}");
 }

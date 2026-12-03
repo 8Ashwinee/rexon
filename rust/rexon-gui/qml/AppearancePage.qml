@@ -4153,8 +4153,13 @@ Item {
                                     enabled: page.detailUninstallEnabled
                                     text: page.detailUninstallText
                                     onClicked: {
-                                        if (root.actions && root.actions.uninstall)
+                                        if (root.actions && root.actions.uninstall) {
+                                            // A store item: the finished removal restates
+                                            // the card and tile (the core's decision).
+                                            if (!page.detailItemId.startsWith("local:"))
+                                                page.actionBegin(page.detailItemId, "uninstall");
                                             root.actions.uninstall(page.detailItemJson());
+                                        }
                                     }
                                 }
 

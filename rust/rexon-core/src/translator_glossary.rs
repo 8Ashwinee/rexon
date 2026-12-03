@@ -688,6 +688,45 @@ fn screen_layout(source: &str) -> bool {
 /// the word Russian users write. Applied after the engine together with
 /// [`crate::translator::TERM_FIXES`] (one mechanism, one order).
 pub const GLOSSARY_TERM_FIXES: &[TermFix] = &[
+    // applet — «апплет». The engine heard «appetite»: «Conky — это аппетит
+    // для мониторинга рабочего стола» (OCS 2349781, 29.11.2026).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["applet"],
+        gate: compositor_gate,
+        forms: &[
+            TermForm::Word("аппетит", "апплет"),
+            TermForm::Word("аппетита", "апплета"),
+            TermForm::Word("аппетиту", "апплету"),
+            TermForm::Word("аппетитом", "апплетом"),
+            TermForm::Word("аппетите", "апплете"),
+            TermForm::Word("аппетиты", "апплеты"),
+            TermForm::Word("аппетитов", "апплетов"),
+        ],
+        collapse_repeats: false,
+    },
+    // skin — «тема» (a Conky or player skin). The engine: «кожа». «Тема» is
+    // feminine too, so the words agreeing with it stay right («эта кожа» →
+    // «эта тема»); «скин» would break them (OCS 2349781, 29.11.2026).
+    TermFix {
+        src: "en",
+        tgt: "ru",
+        source_words: &["skin"],
+        gate: compositor_gate,
+        forms: &[
+            TermForm::Word("кожа", "тема"),
+            TermForm::Word("кожи", "темы"),
+            TermForm::Word("коже", "теме"),
+            TermForm::Word("кожу", "тему"),
+            TermForm::Word("кожей", "темой"),
+            TermForm::Word("кож", "тем"),
+            TermForm::Word("кожам", "темам"),
+            TermForm::Word("кожами", "темами"),
+            TermForm::Word("кожах", "темах"),
+        ],
+        collapse_repeats: false,
+    },
     // compositor — «композитор» (how Russian Linux texts call KWin, picom,
     // compton). The engine writes «составитель», «компоновщик».
     TermFix {
@@ -1904,6 +1943,52 @@ pub fn latin_names_in(text: &str) -> Vec<String> {
             push(chain, &mut out);
         }
         k = j + 1;
+    }
+    // A name the author put in quotes after «named»/«called»: a folder, a file,
+    // a setting the person has to find as written («a subfolder named
+    // 'dolls'» became «под названием «куклы»», OCS 2349781, 29.11.2026).
+    for name in quoted_after_naming(text) {
+        push(name, &mut out);
+    }
+    out
+}
+
+/// One quoted token right after «named» / «called»: `named 'dolls'`,
+/// `called "photos"`, `named “Mulleca”`. Several words in quotes are a title
+/// to translate, not a name to type.
+fn quoted_after_naming(text: &str) -> Vec<&str> {
+    let lower = text.to_lowercase();
+    let mut out = Vec::new();
+    for lead in ["named ", "called "] {
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(lead) {
+            let start = from + at + lead.len();
+            from = start;
+            let Some(open) = text[start..].chars().next() else {
+                break;
+            };
+            let close = match open {
+                '\'' => '\'',
+                '"' => '"',
+                '‘' => '’',
+                '“' => '”',
+                '«' => '»',
+                _ => continue,
+            };
+            let body_start = start + open.len_utf8();
+            let Some(len) = text[body_start..].find(close) else {
+                continue;
+            };
+            let body = &text[body_start..body_start + len];
+            if !body.is_empty()
+                && body
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+                && body.chars().any(|c| c.is_ascii_alphabetic())
+            {
+                out.push(body);
+            }
+        }
     }
     out
 }

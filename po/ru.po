@@ -2765,6 +2765,13 @@ msgstr "🎨 Применение «%1»…"
 msgid "⏳ Working on “%1”…"
 msgstr "⏳ «%1»: выполняется…"
 
+#. TRANSLATORS: %1 is the name of anything removable on the Appearance
+#. tab (theme, icons, cursor, font, widget, GNOME extension, wallpaper);
+#. the removal is not done yet — a countdown with “Undo” follows.
+#: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/theme_removal.rs
+msgid "Removing “%1”."
+msgstr "Удаляем «%1»."
+
 #: rust/rexon-core/src/appearance_page.rs
 msgid "⬇️ Installing “%1”…"
 msgstr "⬇️ Установка «%1»…"
@@ -26263,13 +26270,6 @@ msgid_plural "%n items removed."
 msgstr[0] "Удалён %n элемент."
 msgstr[1] "Удалено %n элемента."
 msgstr[2] "Удалено %n элементов."
-
-#. TRANSLATORS: %1 is the name of anything removable on the Appearance
-#. tab (theme, icons, cursor, font, widget, GNOME extension, wallpaper);
-#. the removal is not done yet — a countdown with “Undo” follows.
-#: rust/rexon-core/src/theme_removal.rs
-msgid "Removing “%1”."
-msgstr "Удаляем «%1»."
 
 #: rust/rexon-core/src/theme_removal.rs
 msgid "Removing %n item."
