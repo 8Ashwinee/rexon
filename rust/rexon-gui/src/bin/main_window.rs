@@ -175,6 +175,15 @@ fn log_startup(args: &[String], language: &str, restart_of: Option<u32>) {
         unsafe { libc::getppid() },
         args.join(" ")
     );
+    if let Some(a) = rexon_core::self_locate::appimage() {
+        log_info!(
+            "start",
+            "AppImage {} (mount {}); removed from the environment of child processes: {}",
+            a.image,
+            a.appdir,
+            rexon_core::self_locate::scrubbed_vars().join(" ")
+        );
+    }
     let (run, build) = unsafe {
         (
             c_text(rexon_qt_runtime_version()),
@@ -212,6 +221,9 @@ fn log_startup(args: &[String], language: &str, restart_of: Option<u32>) {
 static POOL_LEFT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn main() {
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     // Trial launch before a restart (`settings_actions::probe_new_copy`):
     // getting here means the loader bound all the symbols, nothing more is
     // needed. Strictly the FIRST line: no lock, no log, no Qt.

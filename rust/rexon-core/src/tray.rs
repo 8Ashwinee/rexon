@@ -489,8 +489,11 @@ pub fn icon_candidates(repo_root: &str) -> Vec<String> {
         out.push(format!("{repo_root}/rexon_icon_128.png"));
         out.push(format!("{repo_root}/rexon_icon.png"));
     }
-    out.push("/usr/lib/rexon/rexon_icon.png".to_string());
-    out.push("/usr/local/lib/rexon/rexon_icon.png".to_string());
+    // The running copy's own icon (an AppImage, `/opt/rexon`, a depot), then
+    // the fixed installs.
+    out.extend(crate::self_locate::own_layout().map(|l| l.icon()));
+    out.push(crate::installer_exec::InstallLayout::package().icon());
+    out.push(crate::installer_exec::InstallLayout::system().icon());
     out.push("/usr/share/icons/hicolor/256x256/apps/rexon.png".to_string());
     out.push("/usr/share/pixmaps/rexon.png".to_string());
     out

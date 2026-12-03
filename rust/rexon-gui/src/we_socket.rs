@@ -2101,12 +2101,12 @@ fn start_gnome_display_extension() {
 pub(crate) fn display_host_binary() -> Option<String> {
     use rexon_core::we_client::DaemonFs;
     let mut fs = crate::we_env::FsProbe;
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| {
-            rexon_core::wallpaper_backend::rexon_display_host_sibling(&exe.to_string_lossy())
-        })
-        .filter(|cand| fs.is_exec_file(cand))
+    let exe = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    rexon_core::wallpaper_backend::rexon_display_host_candidates(&exe)
+        .into_iter()
+        .find(|cand| fs.is_exec_file(cand))
         .or_else(|| fs.which(rexon_core::wallpaper_engine::WALLPAPER_HOST_BINARY))
 }
 

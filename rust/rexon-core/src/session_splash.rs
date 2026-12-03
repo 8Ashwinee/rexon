@@ -3034,12 +3034,15 @@ pub fn wants_wayland_helper(
 /// (the workspace target rust/target and the crate target, release then debug;
 /// the PATH fallback is the executor's observation). `repo_root` — realpath of the root.
 pub fn splash_overlay_candidates(repo_root: &str) -> Vec<String> {
-    vec![
+    let mut out = vec![
         format!("{repo_root}/rust/target/release/{SPLASH_OVERLAY_BINARY}"),
         format!("{repo_root}/rust/target/debug/{SPLASH_OVERLAY_BINARY}"),
         format!("{repo_root}/rust/{SPLASH_OVERLAY_BINARY}/target/release/{SPLASH_OVERLAY_BINARY}"),
         format!("{repo_root}/rust/{SPLASH_OVERLAY_BINARY}/target/debug/{SPLASH_OVERLAY_BINARY}"),
-    ]
+    ];
+    // The running copy's own `bin/` (an AppImage, `/opt/rexon`, a depot).
+    out.extend(crate::self_locate::own_bin(SPLASH_OVERLAY_BINARY));
+    out
 }
 
 /// argv of rexon-splash-overlay — port of cmd in `_play_wayland_overlay`

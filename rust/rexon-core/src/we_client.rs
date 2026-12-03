@@ -264,8 +264,29 @@ impl EngineLayout {
 pub fn engine_layouts() -> Vec<EngineLayout> {
     vec![
         EngineLayout::system_in(SYSTEM_DAEMON, SYSTEM_ENGINE_DIR),
-        EngineLayout::bundled_in(ENGINE_DIR),
+        EngineLayout::bundled_in(&bundled_engine_dir()),
     ]
+}
+
+/// The bundled engine directory of the RUNNING copy: the one next to its own
+/// binary ([`crate::installer_exec::InstallLayout::engine_dir`] of
+/// [`crate::self_locate::own_layout`]) — an AppImage, `/opt/rexon`, a system or
+/// home folder install, a Steam depot — when the engine image lies there;
+/// otherwise the package's [`ENGINE_DIR`].
+pub fn bundled_engine_dir() -> String {
+    bundled_engine_dir_with(crate::self_locate::own_layout(), &|p| {
+        std::path::Path::new(p).is_file()
+    })
+}
+
+/// [`bundled_engine_dir`] with an explicit own layout and file probe (for checks).
+pub fn bundled_engine_dir_with(
+    own: Option<&crate::installer_exec::InstallLayout>,
+    is_file: &dyn Fn(&str) -> bool,
+) -> String {
+    own.map(|l| l.engine_dir())
+        .filter(|dir| is_file(&engine_appimage_path(dir)))
+        .unwrap_or_else(|| ENGINE_DIR.to_string())
 }
 
 /// The layout whose daemon is `binary` (the path from the daemon search, before links).
@@ -806,7 +827,7 @@ pub fn expanduser(path: &str, home: &str) -> String {
 ///
 /// ⚠️ The order between 2–3 and 4 is not final: see [`find_daemon_binary_in`].
 pub fn daemon_binary_candidates(rexon_pkg_dir: &str, home: &str) -> Vec<DaemonCandidate> {
-    daemon_binary_candidates_in(rexon_pkg_dir, home, ENGINE_DIR)
+    daemon_binary_candidates_in(rexon_pkg_dir, home, &bundled_engine_dir())
 }
 
 /// [`daemon_binary_candidates`] with an explicit bundle engine directory (for
@@ -886,7 +907,7 @@ pub fn find_daemon_binary<FS: DaemonFs>(
     rexon_pkg_dir: &str,
     home: &str,
 ) -> Option<String> {
-    find_daemon_binary_in(fs, rexon_pkg_dir, home, ENGINE_DIR)
+    find_daemon_binary_in(fs, rexon_pkg_dir, home, &bundled_engine_dir())
 }
 
 /// The package engine (bundled set or distribution package) or the managed

@@ -152,6 +152,8 @@ pub mod screensaver_bridge;
 /// Each desktop keeps its own screen saver: foreign launchers hidden, the session checked.
 pub mod screensaver_guard;
 pub mod screenshots;
+/// Where this Rexon lies (one rule from its own binary) and the AppImage runtime environment.
+pub mod self_locate;
 /// Guard before a Plasma session: logging in without AeroThemePlasma when it has drifted from Plasma.
 pub mod session_guard;
 pub mod session_splash;

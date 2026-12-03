@@ -1,0 +1,810 @@
+#!/usr/bin/env bash
+# Build the Rexon AppImage in podman, one command, reproducibly.
+#
+#   packaging/appimage/build            # everything, result in $CACHE/out
+#   packaging/appimage/build --shell    # a shell in the build container
+#   packaging/appimage/build --redeploy # only the AppImage part, on the
+#                                       # packaged tree of the last build
+#
+# WHY a container. The binaries of this machine need GLIBC_2.39+, OpenSSL 4,
+# ICU 78 and the system Qt; on other distributions they do not start. The
+# image is built by the conda-forge toolchain on a glibc 2.28 sysroot with its
+# own Qt 6.12.0 — the base of waywallen's AppImage (packaging/appimage/
+# environment.yml) — inside podman, so nothing of the host leaks in.
+#
+# WHAT is built: the recipe of the distribution package with the bundled
+# engine (packaging/PKGBUILD.bundled-engine on top of packaging/rexon/PKGBUILD
+# and scripts/package-build) — the same prepare/build/package functions, with
+# $pkgdir = the AppDir. The pins and checksums of every download (QmlMaterial,
+# fonts, translation model, waywallen, OWE, CEF, lito registry) are read from
+# those PKGBUILDs; this script only fetches what makepkg would. Then the
+# AppImage part: Qt libraries, plugins and QML imports (linuxdeploy and its Qt
+# plugin), qt.conf next to the binaries, AppRun, the desktop entry, appimagetool.
+#
+# The Qt contract (rexon_core::self_locate): our binaries find their Qt
+# through RUNPATH ($ORIGIN/..:$ORIGIN/../lib, REXON_BUNDLE_RPATH=1) and qt.conf;
+# AppRun sets NO LD_LIBRARY_PATH / QT_PLUGIN_PATH / QML2_IMPORT_PATH, because
+# Rexon starts dozens of system programs that must not inherit our Qt.
+#
+# Helpers that run as root (rexon-*-helper, polkit policies, login rescue
+# units) lie in the AppDir as files only, for "Install into the system"; the
+# AppImage itself never runs them.
+#
+# Everything is cached in $REXON_APPIMAGE_CACHE (default ~/build/rexon-appimage;
+# not /tmp — that is RAM here): downloads (checked by sha256), the conda
+# environment, Rust, the source builds of qtgrpc, extra-cmake-modules and
+# LayerShellQt, cargo's target directory. The build runs with nice 19 /
+# ionice idle, at most 4 jobs, in rexon-build.slice with a memory cap, and
+# waits until at least 6 GB of memory is available.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCH=x86_64
+JOBS="${REXON_APPIMAGE_JOBS:-4}"
+IMAGE_TAG="localhost/rexon-appimage-build"
+
+# Pinned tools: name|url|sha256. Tagged releases only (never "continuous"):
+# a moving build would change the image without a change in this file.
+TOOLS=(
+  "micromamba-linux-64|https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64|701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd"
+  "linuxdeploy-x86_64.AppImage|https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage|c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"
+  "linuxdeploy-plugin-qt-x86_64.AppImage|https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage|15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724"
+  "appimagetool-x86_64.AppImage|https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage|ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  "runtime-x86_64|https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64|2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+  "lito-v0.8.13-linux-x86_64.tar.gz|https://github.com/litocpp/lito/releases/download/v0.8.13/lito-v0.8.13-linux-x86_64.tar.gz|055399f009c95977e6727cce0b0f918bb3fbf51c9f806b5064ece459a31bfc4f"
+  "rustup-init|https://static.rust-lang.org/rustup/archive/1.29.0/x86_64-unknown-linux-gnu/rustup-init|4acc9acc76d5079515b46346a485974457b5a79893cfb01112423c89aeb5aa10"
+  # The source of the bundled ffmpeg (url and sha256 of conda-forge's recipe).
+  "ffmpeg-9.1.tar.gz|https://ffmpeg.org/releases/ffmpeg-9.1.tar.gz|a7a5c7219a9232e2017f7584922b50e96c1d6d7b55737184f94e394a229d13c7"
+  # conda-forge's libgcc/libstdcxx packages carry no license text: GCC's own.
+  "gcc-16.2.0-COPYING3|https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING3|8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  "gcc-16.2.0-COPYING.RUNTIME|https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-16.2.0/COPYING.RUNTIME|9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+)
+# Source builds: name|git url|tag|commit. Versions as on the developer machine
+# (layer-shell-qt 6.8.3 needs extra-cmake-modules >= 6.30, conda-forge has 6.24).
+SOURCES=(
+  "ecm|https://invent.kde.org/frameworks/extra-cmake-modules.git|v6.32.0|f694cada1ca4cba20bbf3848b2b142ec7f6a5de5"
+  "qtgrpc|https://code.qt.io/qt/qtgrpc.git|v6.12.0|743a5066f9072e34835a193e045df233a1762e1c"
+  "layer-shell-qt|https://invent.kde.org/plasma/layer-shell-qt.git|v6.8.3|aec8e40027e62823d8e1ac696f9f593715c74965"
+  "mpv|https://github.com/mpv-player/mpv.git|v0.42.0|b0841e8c4d156b8403dc1876c4cbd9011eb583f3"
+)
+# ffmpeg: the LGPL build of conda-forge (environment.yml), by its sha256.
+# Its source as conda-forge built it ships next to the image (LGPL §4/§6).
+FFMPEG_CONDA="ffmpeg-9.1.0-lgpl_hff9caec_800|e0078b05fffc3424242369f0f7ea153d415a1e7da287c636d104f719daad7ad4"
+# libmpv without the GPL parts (-Dgpl=false: LGPL-2.1-or-later). That build
+# loses only what the splash never uses: X11, DVD/Blu-ray/CD, DVB, JACK, OSS,
+# caca, Direct3D. The splash renders through the render API into its own EGL
+# Wayland surface (vo=libmpv, OpenGL via the caller's get_proc_address), so
+# mpv's own windowing is not needed. No VA-API either, as in conda-forge's
+# libmpv the image had before: with the splash's WL_DISPLAY parameter it
+# would need libva-wayland, which many systems lack, and the DRM path needs
+# parameters the splash does not pass; decoding is in software. Features
+# are named, so a missing one fails the build instead of disappearing.
+MPV_OPTIONS=(-Dgpl=false -Dlibmpv=true -Dcplayer=false -Dtests=false -Dbuild-date=false
+  -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled
+  -Dlua=disabled -Djavascript=disabled -Dcplugins=disabled -Dlibarchive=disabled
+  -Dlibbluray=disabled -Dlibcurl=disabled -Drubberband=disabled -Dvapoursynth=disabled
+  -Dzimg=disabled -Duchardet=disabled -Djpeg=disabled -Dlcms2=disabled -Dsdl2-audio=disabled
+  -Dsdl2-video=disabled -Dsdl2-gamepad=disabled -Dshaderc=disabled -Dspirv-cross=disabled
+  -Dvulkan=disabled -Dpipewire=disabled -Dopenal=disabled -Dsndio=disabled
+  -Dpulse=enabled -Dalsa=enabled -Dlibavdevice=enabled -Diconv=enabled -Dzlib=enabled
+  -Dgl=enabled -Dplain-gl=enabled -Degl=disabled -Dwayland=disabled -Ddrm=disabled
+  -Dvaapi=disabled -Dgbm=disabled -Ddmabuf-wayland=disabled -Dvdpau=disabled)
+
+info() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+die() { printf '\033[1;31mappimage/build:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# --------------------------------------------------------------------------
+# Host side
+# --------------------------------------------------------------------------
+
+fetch_verified() { # dir name url sha256
+  local dir=$1 name=$2 url=$3 sum=$4 f="$1/$2"
+  if [[ ! -f $f ]] || ! echo "$sum  $f" | sha256sum -c --status -; then
+    info "downloading $name"
+    curl -fsSL --retry 3 -o "$f.part" "$url"
+    mv "$f.part" "$f"
+  fi
+  echo "$sum  $f" | sha256sum -c --status - || die "sha256 mismatch: $f"
+}
+
+wait_for_memory() { # GiB
+  local need=$(( $1 * 1024 * 1024 )) avail
+  while :; do
+    avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+    (( avail >= need )) && return 0
+    echo "waiting: MemAvailable $(( avail / 1024 )) MiB < $1 GiB"
+    sleep 30
+  done
+}
+
+host_main() {
+  local root cache shell=0
+  root="$(cd "$HERE/../.." && pwd)"
+  cache="${REXON_APPIMAGE_CACHE:-$HOME/build/rexon-appimage}"
+  [[ ${1:-} == --shell ]] && shell=1
+  command -v podman >/dev/null || die "podman is not installed"
+  # lito (QExtra) crashes on non-ASCII paths; the cache is mounted as /work
+  # in the container, but keep the host path plain too.
+  LC_ALL=C grep -q '[^ -~]' <<<"$cache" && die "the cache must be an ASCII-only path: $cache"
+  mkdir -p "$cache"/{dl,git,src,out}
+
+  local t name url sum
+  for t in "${TOOLS[@]}"; do
+    IFS='|' read -r name url sum <<<"$t"
+    fetch_verified "$cache/dl" "$name" "$url" "$sum"
+  done
+
+  # The build image, tagged by the hash of its recipe.
+  local ctag
+  ctag="$IMAGE_TAG:$(sha256sum "$HERE/Containerfile" | cut -c1-12)"
+  if ! podman image exists "$ctag"; then
+    info "building the container image $ctag"
+    cp "$HERE/Containerfile" "$cache/dl/Containerfile"
+    nice -n 19 ionice -c 3 podman build -t "$ctag" -f "$cache/dl/Containerfile" "$cache/dl"
+  fi
+
+  # The tree as committed plus uncommitted changes of tracked files
+  # (`git stash create` writes a commit object and touches no ref or stash).
+  local rev desc
+  rev="$(git -C "$root" stash create 2>/dev/null || true)"
+  desc="g$(git -C "$root" rev-parse --short=8 HEAD)"
+  [[ -n $rev ]] && desc+="-dirty" || rev="$(git -C "$root" rev-parse HEAD)"
+  info "source: $desc ($rev)"
+  rm -rf "$cache/src/new"
+  mkdir -p "$cache/src/new"
+  git -C "$root" archive --format=tar "$rev" | tar -x -C "$cache/src/new"
+  echo "$desc" > "$cache/src/new/.appimage-build-version"
+  mkdir -p "$cache/srcdir/rexon"
+  # --checksum: unchanged files keep their times, so cargo rebuilds only what changed.
+  rsync -a --checksum --delete --filter='P /rust/target/' "$cache/src/new/" "$cache/srcdir/rexon/"
+  rm -rf "$cache/src/new"
+
+  local run=(nice -n 19 ionice -c 3 podman run --rm --init
+    --cgroup-parent=rexon-build.slice --memory=14g --cpus="$JOBS"
+    --security-opt label=disable
+    -v "$cache:/work" -e "REXON_APPIMAGE_JOBS=$JOBS" -e "REXON_APPIMAGE_REDEPLOY=$REDEPLOY" -w /work)
+  if (( shell )); then
+    exec "${run[@]}" -it "$ctag" bash
+  fi
+  wait_for_memory 6
+  info "building in the container (log: $cache/build.log)"
+  "${run[@]}" "$ctag" bash /work/srcdir/rexon/packaging/appimage/build --inside 2>&1 | tee "$cache/build.log"
+  local rc=${PIPESTATUS[0]}
+  (( rc == 0 )) || die "the build failed (exit $rc), see $cache/build.log"
+  ls -l "$cache"/out/*.AppImage
+}
+
+# --------------------------------------------------------------------------
+# Container side (`--inside`, cwd /work)
+# --------------------------------------------------------------------------
+
+W=/work
+ENV_PREFIX=$W/conda/env
+
+stamp_ok() { [[ -f $W/stamps/$1 && "$(cat "$W/stamps/$1")" == "$2" ]]; }
+stamp_set() { mkdir -p "$W/stamps"; echo "$2" > "$W/stamps/$1"; }
+
+inside_env() {
+  local want
+  want="$(sha256sum "$HERE/environment.yml" | cut -c1-16)"
+  if ! stamp_ok env "$want"; then
+    info "conda environment"
+    rm -rf "$ENV_PREFIX"
+    MAMBA_ROOT_PREFIX=$W/conda micromamba create -y -p "$ENV_PREFIX" -f "$HERE/environment.yml"
+    rm -f "$W"/stamps/src-*
+    stamp_set env "$want"
+  fi
+  export MAMBA_ROOT_PREFIX=$W/conda
+  set +u
+  eval "$(micromamba shell hook -s bash)"
+  micromamba activate "$ENV_PREFIX"
+  set -u
+  # conda's activation adds -rpath,$CONDA_PREFIX/lib: a build path must not
+  # end up in the image (linuxdeploy and our own RUNPATH do the job). It also
+  # adds --disable-new-dtags (legacy DT_RPATH, which outranks LD_LIBRARY_PATH
+  # and is refused by lito); the image uses DT_RUNPATH throughout.
+  LDFLAGS="$(sed -E -e 's/-Wl,-rpath,[^ ]*//g' -e 's/-Wl,--disable-new-dtags//g' <<<"${LDFLAGS:-}")"
+  export LDFLAGS
+  # The ffmpeg of the image is exactly the pinned LGPL build.
+  local fname fsum meta
+  IFS='|' read -r fname fsum <<<"$FFMPEG_CONDA"
+  meta="$ENV_PREFIX/conda-meta/$fname.json"
+  [[ -f $meta ]] || die "ffmpeg is not $fname: $(ls "$ENV_PREFIX"/conda-meta/ffmpeg-*.json 2>/dev/null)"
+  [[ "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' "$meta")" == "$fsum" ]] \
+    || die "sha256 of $fname differs from the pinned one"
+}
+
+inside_rust() {
+  export RUSTUP_HOME=$W/rustup CARGO_HOME=$W/cargo
+  if [[ ! -x $CARGO_HOME/bin/cargo ]]; then
+    info "Rust toolchain"
+    install -m755 "$W/dl/rustup-init" "$W/rustup-init"
+    "$W/rustup-init" -y --no-modify-path --profile minimal --default-toolchain stable
+    rm -f "$W/rustup-init"
+  fi
+  export PATH="$CARGO_HOME/bin:$PATH"
+  local target
+  target="$(rustc -vV | awk '/^host: / {print $2}')"
+  target="${target^^}"
+  # The Rust linker is conda's clang: the glibc 2.28 sysroot and conda's libraries.
+  export "CARGO_TARGET_${target//-/_}_LINKER=$CC"
+}
+
+inside_lito() {
+  if [[ ! -x $W/tools/lito/bin/lito ]]; then
+    rm -rf "$W/tools/lito"
+    mkdir -p "$W/tools/lito"
+    tar -xzf "$W/dl/lito-v0.8.13-linux-x86_64.tar.gz" -C "$W/tools/lito" --strip-components=1
+  fi
+  export LITO=$W/tools/lito/bin/lito
+}
+
+git_at() { # dir url commit
+  local dir=$1 url=$2 commit=$3
+  if [[ "$(git -C "$dir" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null || true)" != "$commit" ]]; then
+    rm -rf "$dir"
+    git init -q "$dir"
+    git -C "$dir" remote add origin "$url"
+    git -C "$dir" fetch -q --depth 1 origin "$commit"
+    git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  fi
+  [[ "$(git -C "$dir" rev-parse HEAD)" == "$commit" ]] || die "$dir is not at $commit"
+}
+
+inside_source_builds() {
+  local s name url tag commit src bld env_stamp
+  env_stamp="$(cat "$W/stamps/env")"
+  local cm=(-G Ninja -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
+    -DCMAKE_SYSROOT="$CONDA_BUILD_SYSROOT" -DCMAKE_PREFIX_PATH="$CONDA_PREFIX"
+    -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" -DCMAKE_INSTALL_LIBDIR=lib
+    -DBUILD_TESTING=OFF)
+  for s in "${SOURCES[@]}"; do
+    IFS='|' read -r name url tag commit <<<"$s"
+    stamp_ok "src-$name" "$commit-$env_stamp" && continue
+    info "$name $tag from source"
+    src="$W/git/$name"
+    bld="$W/build-$name"
+    git_at "$src" "$url" "$commit"
+    rm -rf "$bld"
+    case $name in
+      ecm) cmake -S "$src" -B "$bld" "${cm[@]}" -DBUILD_DOC=OFF ;;
+      qtgrpc) cmake -S "$src" -B "$bld" "${cm[@]}" -DQT_FEATURE_grpc=OFF \
+                -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF ;;
+      layer-shell-qt) cmake -S "$src" -B "$bld" "${cm[@]}" -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+                -DBUILD_WITH_QT6=ON ;;
+      mpv) PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig" \
+             meson setup "$bld" "$src" --prefix="$CONDA_PREFIX" --libdir=lib --buildtype=release \
+               --wrap-mode=nodownload "${MPV_OPTIONS[@]}"
+           grep -q "^#define HAVE_GPL 0" "$bld/config.h" || die "libmpv is not an LGPL build"
+           meson compile -C "$bld" -j "$JOBS"
+           meson install -C "$bld" --no-rebuild
+           rm -rf "$bld"
+           stamp_set "src-$name" "$commit-$env_stamp"
+           continue ;;
+    esac
+    cmake --build "$bld" --parallel "$JOBS"
+    cmake --install "$bld"
+    rm -rf "$bld"
+    stamp_set "src-$name" "$commit-$env_stamp"
+  done
+}
+
+# makepkg's source handling for the PKGBUILD arrays already in this shell:
+# fetch, check sha256 and lay the files out in $srcdir as makepkg would. The
+# rexon checkout itself is the tree being built; git sources are fetched at
+# their pinned commit.
+inside_fetch_sources() {
+  local i entry name url sum frag commit base f
+  for i in "${!source[@]}"; do
+    entry=${source[$i]} sum=${sha256sums[$i]}
+    name=${entry%%::*} url=${entry#*::}
+    [[ $entry == *::* ]] || { name=${entry##*/}; url=$entry; }
+    [[ $name == rexon ]] && continue
+    if [[ $url == git+* ]]; then
+      url=${url#git+}
+      frag=${url#*#}
+      url=${url%%#*}
+      [[ $frag == commit=* ]] || die "git source $name is not pinned to a commit: $frag"
+      commit=${frag#commit=}
+      commit=${commit%%\?*}
+      git_at "$W/git/src-$name" "$url" "$commit"
+      rm -rf "${srcdir:?}/$name"
+      cp -a "$W/git/src-$name" "$srcdir/$name"
+      continue
+    fi
+    f="$W/dl/src/$name"
+    mkdir -p "$W/dl/src"
+    [[ $sum == SKIP ]] && die "download $name has no checksum"
+    if [[ ! -f $f ]] || ! echo "$sum  $f" | sha256sum -c --status -; then
+      info "downloading $name"
+      curl -fsSL --retry 3 -o "$f.part" "$url"
+      mv "$f.part" "$f"
+    fi
+    echo "$sum  $f" | sha256sum -c --status - || die "sha256 mismatch: $name"
+    ln -sfn "$f" "$srcdir/$name"
+    # makepkg extracts what is not in noextract; here only .gz files occur.
+    if [[ " ${noextract[*]} " != *" $name "* && $name == *.gz ]]; then
+      base=${name%.gz}
+      gzip -dc "$f" > "$srcdir/$base"
+    fi
+  done
+}
+
+# Qt and the libraries of our binaries into the AppDir, plus Qt's plugins and
+# QML imports (linuxdeploy + linuxdeploy-plugin-qt, as waywallen does).
+inside_deploy_qt() {
+  local appdir=$1 tree=$2 tools=$W/tools/appimage
+  mkdir -p "$tools"
+  cp "$W/dl/linuxdeploy-x86_64.AppImage" "$W/dl/linuxdeploy-plugin-qt-x86_64.AppImage" "$tools/"
+  chmod 755 "$tools"/*.AppImage
+  local deps=() f
+  for f in "$appdir"/usr/lib/rexon/rexon-main-window "$appdir"/usr/lib/rexon/rexon-theme-shot \
+           "$appdir"/usr/bin/rexon-wallpaper-host "$appdir"/usr/bin/rexon-splash-overlay; do
+    deps+=(--deploy-deps-only "$f")
+  done
+  while IFS= read -r -d '' f; do
+    deps+=(--deploy-deps-only "$f")
+  done < <(find "$appdir/usr/lib/rexon/qml_modules" -name '*.so' -type f -print0)
+
+  # linuxdeploy also deploys the dependencies of every ELF already in the
+  # AppDir. Two parts are not ours to touch: the engine (waywallen's AppImage
+  # and the OWE plugin, whose renderer gets its libraries from the waywallen
+  # daemon at run time) and the Plasma wallpaper plugin in the kpackage
+  # (loaded by the system's plasmashell). They wait outside the AppDir.
+  local aside=$W/deploy-aside
+  rm -rf "$aside"
+  mkdir -p "$aside"
+  mv "$appdir/usr/lib/rexon/engine" "$aside/engine"
+  mv "$appdir/usr/lib/rexon/rexon/kpackage" "$aside/kpackage"
+  # linuxdeploy writes the given desktop entry over the package's one, which
+  # "Install into the system" installs as it is.
+  cp -a "$appdir/usr/share/applications/rexon.desktop" "$aside/rexon.desktop"
+
+  local qml_src="$tree/rust/rexon-gui/qml:$tree/data/qt_wallpaper_engine/qml_ui"
+  APPIMAGE_EXTRACT_AND_RUN=1 \
+  PATH="$tools:$PATH" \
+  LD_LIBRARY_PATH="$CONDA_PREFIX/lib" \
+  QMAKE="$CONDA_PREFIX/bin/qmake6" \
+  EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so" \
+  EXTRA_QT_PLUGINS="wayland-decoration-client;wayland-shell-integration;wayland-graphics-integration-client;platforminputcontexts;iconengines;imageformats;tls;multimedia" \
+  QML_SOURCES_PATHS="$qml_src" \
+  QML_MODULES_PATHS="$appdir/usr/lib/rexon/qml_modules" \
+    "$tools/linuxdeploy-x86_64.AppImage" --appdir "$appdir" "${deps[@]}" \
+      --desktop-file "$appdir/rexon.desktop" --plugin qt
+  # The Qt plugin copies the modules of QML_MODULES_PATHS into usr/qml too;
+  # Rexon imports its own from qml_modules, one copy is enough.
+  local q rel
+  while IFS= read -r -d '' q; do
+    rel=${q#"$appdir/usr/lib/rexon/qml_modules/"}
+    rel=${rel%/qmldir}
+    rm -rf "${appdir:?}/usr/qml/$rel"
+  done < <(find "$appdir/usr/lib/rexon/qml_modules" -name qmldir -print0)
+  find "$appdir/usr/qml" -mindepth 1 -type d -empty -delete
+
+  # The Wayland client plugins: the Qt plugin knows the waylandclient module
+  # but deploys none of them. Without wayland-shell-integration there is no
+  # xdg-shell window and no layer-shell wallpaper surface (LayerShellQt's
+  # liblayer-shell.so), without wayland-graphics-integration-client no EGL.
+  # wl-shell is left out: it needs Qt's deprecated WlShellIntegration library.
+  local kind plug
+  for kind in wayland-shell-integration wayland-decoration-client wayland-graphics-integration-client; do
+    mkdir -p "$appdir/usr/plugins/$kind"
+    for plug in "$CONDA_PREFIX/lib/qt6/plugins/$kind"/*.so; do
+      [[ ${plug##*/} == libwl-shell-plugin.so ]] && continue
+      install -m755 "$plug" "$appdir/usr/plugins/$kind/"
+      patchelf --set-rpath '$ORIGIN/../../lib' "$appdir/usr/plugins/$kind/${plug##*/}"
+    done
+  done
+  mv "$aside/engine" "$appdir/usr/lib/rexon/engine"
+  mv "$aside/kpackage" "$appdir/usr/lib/rexon/rexon/kpackage"
+  mv -f "$aside/rexon.desktop" "$appdir/usr/share/applications/rexon.desktop"
+  rmdir "$aside"
+}
+
+# qt.conf next to every binary that links Qt: Qt looks for it in the
+# directory of the executable and resolves its paths from there.
+inside_qt_conf() {
+  local appdir=$1
+  printf '[Paths]\nPrefix = ../\nPlugins = plugins\nImports = qml\nQml2Imports = qml\nTranslations = translations\n' \
+    > "$appdir/usr/bin/qt.conf"
+  printf '[Paths]\nPrefix = ../../\nPlugins = plugins\nImports = qml\nQml2Imports = qml\nTranslations = translations\n' \
+    > "$appdir/usr/lib/rexon/qt.conf"
+}
+
+# The AppImage entry: the window, or `rexon doctor` (login rescue, no Qt).
+# No REXON_PACKAGED (not a distribution package) and no library or plugin
+# variables (see the header).
+inside_apprun() {
+  local appdir=$1
+  cat > "$appdir/AppRun" <<'APPRUN'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = doctor ]; then
+  exec "$HERE/usr/lib/rexon/rexon-login-rescue" doctor
+fi
+exec "$HERE/usr/lib/rexon/rexon-main-window" "$@"
+APPRUN
+  chmod 755 "$appdir/AppRun"
+  # usr/bin/rexon of the package names /usr/lib/rexon; inside the image the
+  # same command must stay inside the image.
+  cat > "$appdir/usr/bin/rexon" <<'LAUNCHER'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = doctor ]; then
+  exec "$HERE/../lib/rexon/rexon-login-rescue" doctor
+fi
+exec "$HERE/../lib/rexon/rexon-main-window" "$@"
+LAUNCHER
+  chmod 755 "$appdir/usr/bin/rexon"
+  sed -e 's|^Exec=/usr/lib/rexon/rexon-main-window|Exec=rexon|' -e '/^TryExec=/d' \
+    "$appdir/usr/share/applications/rexon.desktop" > "$appdir/rexon.desktop"
+  cp "$appdir/usr/share/icons/hicolor/256x256/apps/rexon.png" "$appdir/rexon.png"
+  ln -sfn rexon.png "$appdir/.DirIcon"
+}
+
+# What linuxdeploy brings that must come from the system (as in waywallen's
+# image): GPU stack, ALSA, D-Bus, Kerberos. libpulse stays in the image: Qt
+# Multimedia links it, and a system without it (a minimal installation)
+# would not even start the window; its client protocol is stable and
+# PipeWire's pulse server speaks it. Our ELFs are then checked:
+# nothing needs more than GLIBC_2.28, no RUNPATH leaves the AppDir, every
+# needed library is in the image or in the list of system libraries.
+inside_prune_and_check() {
+  local appdir=$1 lib=$1/usr/lib f
+  rm -f "$lib"/libvulkan.so.* "$lib"/libva.so.* "$lib"/libva-*.so.* "$lib"/libdbus-1.so.* \
+        "$lib"/libcom_err.so.* "$lib"/libkrb5*.so* "$lib"/libk5crypto.so.* "$lib"/libgssapi_krb5.so.* \
+        "$lib"/libasound.so.* "$lib"/libdrm.so.* "$lib"/libgbm.so.* \
+        "$lib"/libwayland-client.so.* "$lib"/libwayland-egl.so.* "$lib"/libwayland-cursor.so.*
+  rm -f "$lib"/*.a
+  # The Qt plugin's AppRun hook exports QT_PLUGIN_PATH and friends; our
+  # AppRun never sources it (see the header), so it must not ship either.
+  rm -rf "$appdir/apprun-hooks"
+  # libstdc++ and libgcc_s of conda (GCC 16): newer than on any target base.
+  cp -L "$CONDA_PREFIX/lib/libstdc++.so.6" "$CONDA_PREFIX/lib/libgcc_s.so.1" "$lib/"
+
+  # conda's compiler wrappers bake -rpath,<env>/lib into every link: keep
+  # only the $ORIGIN entries (ours and linuxdeploy's). The engine and the
+  # Plasma plugin of the kpackage are upstream's release binaries, as shipped.
+  local rp keep
+  while IFS= read -r -d '' f; do
+    [[ "$(head -c4 "$f" | od -An -c | tr -d ' ')" == '177ELF' ]] || continue
+    rp=$(patchelf --print-rpath "$f" 2>/dev/null) || continue
+    [[ -n $rp ]] || continue
+    keep=$(tr ':' '\n' <<<"$rp" | { grep -E '^\$ORIGIN(/|$)' || true; } | paste -sd: -)
+    if [[ -z $keep ]]; then
+      patchelf --remove-rpath "$f"
+    elif [[ $keep != "$rp" ]]; then
+      patchelf --set-rpath "$keep" "$f"
+    fi
+  done < <(find "$appdir" \( -path "$appdir/usr/lib/rexon/engine" \
+                 -o -path "$appdir/usr/lib/rexon/rexon/kpackage" \) -prune -o -type f -print0)
+  # Qt plugins all sit two levels below usr: one RUNPATH for every one of
+  # them (some keep conda's $ORIGIN/../../.., which leads nowhere here).
+  while IFS= read -r -d '' f; do
+    patchelf --set-rpath '$ORIGIN/../../lib' "$f"
+  done < <(find "$appdir/usr/plugins" -mindepth 2 -maxdepth 2 -name '*.so' -type f -print0)
+
+  info "checking the image"
+  local bad=0 max
+  while IFS= read -r -d '' f; do
+    [[ "$(head -c4 "$f" | od -An -c | tr -d ' ')" == '177ELF' ]] || continue
+    case $f in "$appdir"/usr/lib/rexon/engine/*|"$appdir"/usr/lib/rexon/rexon/kpackage/*) continue ;; esac
+    max=$(objdump -T "$f" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n1 || true)
+    if [[ -n $max && "$(printf '%s\nGLIBC_2.28\n' "$max" | sort -V | tail -n1)" != GLIBC_2.28 ]]; then
+      echo "needs $max: ${f#"$appdir"/}"; bad=1
+    fi
+    rp=$(patchelf --print-rpath "$f" 2>/dev/null || true)
+    if [[ -n $rp ]] && tr ':' '\n' <<<"$rp" | grep -qvE '^\$ORIGIN(/|$)'; then
+      echo "RUNPATH outside the image ($rp): ${f#"$appdir"/}"; bad=1
+    fi
+  done < <(find "$appdir" -type f -print0)
+  # Every library our ELFs need is in the image, reachable through their
+  # RUNPATH, or comes from the system; Qt, LayerShellQt, libmpv, ffmpeg, libpulse and the
+  # libraries newer than any target base must never come from the system.
+  local need dir found sys=$W/out/system-libraries.txt
+  : > "$sys.all"
+  while IFS= read -r -d '' f; do
+    [[ "$(head -c4 "$f" | od -An -c | tr -d ' ')" == '177ELF' ]] || continue
+    case $f in "$appdir"/usr/lib/rexon/engine/*|"$appdir"/usr/lib/rexon/rexon/kpackage/*) continue ;; esac
+    rp=$(patchelf --print-rpath "$f" 2>/dev/null || true)
+    for need in $(patchelf --print-needed "$f" 2>/dev/null); do
+      # libgcc_s is part of every glibc system (the login rescue, no Qt and
+      # meant to run outside the image too, takes the system's).
+      [[ $need == libgcc_s.so.1 ]] && continue
+      if [[ -e $lib/$need || -e ${f%/*}/$need ]]; then
+        found=0
+        while IFS= read -r dir; do
+          [[ -n $dir && -e ${dir/\$ORIGIN/${f%/*}}/$need ]] && { found=1; break; }
+        done < <(tr ':' '\n' <<<"$rp")
+        (( found )) || { echo "RUNPATH does not reach $need: ${f#"$appdir"/}"; bad=1; }
+        continue
+      fi
+      case $need in
+        libQt6*|libLayerShellQt*|libmpv*|libav*|libsw*|libpulse*|libicu*|libssl*|libcrypto*|libstdc++*)
+          echo "not in the image: $need (${f#"$appdir"/})"; bad=1 ;;
+        *) echo "$need" >> "$sys.all" ;;
+      esac
+    done
+  done < <(find "$appdir" -type f -print0)
+  sort -u "$sys.all" > "$sys"
+  rm -f "$sys.all"
+  echo "libraries taken from the system: $(wc -l < "$sys") ($sys)"
+  (( bad == 0 )) || die "the image check failed"
+}
+
+# Licenses of everything the AppImage bundles besides Rexon's own parts (those
+# are in the package's usr/share/licenses/rexon already): each library is
+# traced to its conda-forge package or to its source build here, and gets
+# that package's license files, its upstream source and sha256, and the
+# feedstock commit it was built from. The written offer for the complete
+# source of the LGPL parts goes with them; the sources of ffmpeg and libmpv
+# (the two built for this image's licence choice) ship next to the image.
+# A GPL-only library outside the engine fails the build: the window and the
+# wallpaper host load Qt Multimedia's ffmpeg plugin, so nothing copyleft
+# beyond LGPL may sit in their process (Rexon's rule for copyleft code).
+inside_licenses() {
+  local appdir=$1 tree=$2 dest=$1/usr/share/licenses/rexon/bundled
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  local s name url tag commit
+  for s in "${SOURCES[@]}"; do
+    IFS='|' read -r name url tag commit <<<"$s"
+    printf '%s|%s|%s|%s\n' "$name" "$url" "$tag" "$commit"
+  done > "$W/source-builds.txt"
+  python3 -I - "$appdir" "$dest" "$ENV_PREFIX" "$W/git" "$W/source-builds.txt" <<'PY'
+import json, os, re, shutil, sys
+appdir, dest, env, gitdir, srcfile = sys.argv[1:6]
+builds = {}
+for line in open(srcfile):
+    n, url, tag, commit = line.strip().split('|')
+    builds[n] = (url, tag, commit)
+# Libraries built from source by this script: name -> (build, license, license files).
+SRC = [
+    (re.compile(r'^libmpv\.so'), 'mpv', 'LGPL-2.1-or-later', ['LICENSE.LGPL', 'Copyright']),
+    (re.compile(r'^(libLayerShellQt|liblayer-shell)'), 'layer-shell-qt', 'LGPL-3.0-or-later', ['LICENSES']),
+    (re.compile(r'^(libQt6Protobuf|libprotobufquickplugin|libprotobuf.*plugin)'), 'qtgrpc',
+     'LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only', ['LICENSES']),
+]
+# conda-forge labels qt6-multimedia GPL-3.0-only as a whole because of Qt
+# Spatial Audio for Quick3D, which is not in the image. What is (Qt6Multimedia,
+# Qt6MultimediaQuick, the QML plugin, the ffmpeg media plugin) is under Qt's
+# usual terms by the SPDX header of every source file of src/multimedia,
+# src/multimediaquick and src/plugins/multimedia/ffmpeg (checked for 6.12.0).
+# ffmpeg: conda-forge says LGPL-2.1-or-later, but its build is configured
+# with --enable-version3 (avutil_license(): "LGPL version 3 or later").
+LICENSE_OVERRIDE = {
+    'qt6-multimedia': 'LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only',
+    'ffmpeg': 'LGPL-3.0-or-later',
+}
+# Extra license texts: package -> files in the download cache or other packages.
+EXTRA_TEXTS = {
+    'libgcc': ['/work/dl/gcc-16.2.0-COPYING3', '/work/dl/gcc-16.2.0-COPYING.RUNTIME'],
+    'libstdcxx': ['/work/dl/gcc-16.2.0-COPYING3', '/work/dl/gcc-16.2.0-COPYING.RUNTIME'],
+    'qt6-multimedia': ['pkg:qt6-main'],
+    'ffmpeg': ['/work/dl/gcc-16.2.0-COPYING3'],
+}
+owner = {}
+for f in os.listdir(os.path.join(env, 'conda-meta')):
+    if not f.endswith('.json'):
+        continue
+    m = json.load(open(os.path.join(env, 'conda-meta', f)))
+    for path in m.get('files', []):
+        owner.setdefault(os.path.basename(path), m)
+skip = (os.path.join(appdir, 'usr/lib/rexon') + '/', os.path.join(appdir, 'usr/bin') + '/')
+# Rexon's own: its root helpers and the libraries of its QML modules
+# (QmlMaterial, waywallen.control; licenses in usr/share/licenses/rexon).
+OWN = re.compile(r'^(rexon-.*|libqml_material.*\.so.*|libwaywallen-control\.so.*)$')
+rows, pkgs, unknown = [], {}, []
+for root, dirs, files in os.walk(appdir):
+    for fn in sorted(files):
+        p = os.path.join(root, fn)
+        if p.startswith(skip) or os.path.islink(p):
+            continue
+        with open(p, 'rb') as fh:
+            if fh.read(4) != b'\x7fELF':
+                continue
+        rel = os.path.relpath(p, appdir)
+        if OWN.match(fn) and fn not in owner:
+            continue
+        hit = next((x for x in SRC if x[0].search(fn)), None)
+        if hit:
+            n, lic = hit[1], hit[2]
+            url, tag, commit = builds[n]
+            rows.append((rel, n, tag, 'source build', lic, url, 'git ' + commit))
+            pkgs.setdefault('src:' + n, (n, tag, lic, hit[3]))
+            continue
+        m = owner.get(fn)
+        if m is None:
+            unknown.append(rel)
+            continue
+        d = m['extracted_package_dir']
+        about = json.load(open(os.path.join(d, 'info/about.json')))
+        src_url = src_sum = ''
+        meta = next((os.path.join(d, 'info/recipe', x) for x in ('meta.yaml', 'rendered_recipe.yaml')
+                     if os.path.exists(os.path.join(d, 'info/recipe', x))), None)
+        if meta:
+            txt = open(meta).read()
+            u = re.search(r'^\s*-?\s*url:\s*(\S+)', txt, re.M)
+            h = re.search(r'^\s*sha256:\s*(\S+)', txt, re.M)
+            src_url, src_sum = (u.group(1) if u else ''), (h.group(1) if h else '')
+        feed = '%s@%s' % (about.get('extra', {}).get('remote_url', ''), about.get('extra', {}).get('sha', ''))
+        lic = LICENSE_OVERRIDE.get(m['name'], m.get('license', '?'))
+        rows.append((rel, m['name'], m['version'], m['build'], lic, src_url,
+                     'sha256 %s; recipe %s' % (src_sum, feed)))
+        pkgs.setdefault(m['name'], (m['name'], m['version'], lic, d))
+if unknown:
+    sys.exit('libraries of unknown origin:\n  ' + '\n  '.join(unknown))
+bad = []
+for key, (n, ver, lic, where) in sorted(pkgs.items()):
+    out = os.path.join(dest, '%s-%s' % (n, ver))
+    os.makedirs(out, exist_ok=True)
+    if key.startswith('src:'):
+        for item in where:
+            sp = os.path.join(gitdir, n, item)
+            (shutil.copytree if os.path.isdir(sp) else shutil.copy)(sp, os.path.join(out, item))
+    else:
+        ld = os.path.join(where, 'info/licenses')
+        if os.path.isdir(ld):
+            shutil.copytree(ld, out, dirs_exist_ok=True)
+        for extra in EXTRA_TEXTS.get(n, []):
+            if extra.startswith('pkg:'):
+                other = next(mm for mm in owner.values() if mm['name'] == extra[4:])
+                shutil.copytree(os.path.join(other['extracted_package_dir'], 'info/licenses'), out,
+                                dirs_exist_ok=True)
+            else:
+                shutil.copy(extra, os.path.join(out, os.path.basename(extra).split('-', 2)[-1]))
+    if not os.listdir(out):
+        bad.append('%s: no license files' % n)
+    # GPL is allowed only as an alternative (Qt: LGPL OR GPL) or with the
+    # GCC runtime exception (libstdc++, libgcc_s).
+    alts = [a.strip() for a in re.split(r'\bOR\b', lic.replace('(', ' ').replace(')', ' '))]
+    def ok(a):
+        return not re.search(r'(?<!L)GPL', a) or 'exception' in a.lower()
+    if not any(ok(a) for a in alts):
+        bad.append('%s %s: %s' % (n, ver, lic))
+with open(os.path.join(dest, 'LIBRARIES.tsv'), 'w') as fh:
+    fh.write('file\tpackage\tversion\tbuild\tlicense\tsource\tchecksum and recipe\n')
+    for r in sorted(rows):
+        fh.write('\t'.join(r) + '\n')
+if bad:
+    sys.exit('license check failed:\n  ' + '\n  '.join(bad))
+print('bundled libraries: %d files, %d packages' % (len(rows), len(pkgs)))
+PY
+  local mpv_opts="${MPV_OPTIONS[*]}"
+  cat > "$dest/README.txt" <<README
+Third-party libraries in the Rexon AppImage
+===========================================
+
+Every library of this AppImage that is not part of Rexon itself is listed in
+LIBRARIES.tsv with its package, version, license, the upstream source it was
+built from (URL and sha256) and the conda-forge recipe (feedstock commit) of
+the build. The license texts of each package are in the directory of the
+same name. Rexon's own licenses are one directory up.
+
+Libraries under the GNU Lesser General Public License (Qt, ffmpeg, libmpv,
+libplacebo, PulseAudio's libpulse, GLib, and the others marked LGPL in
+LIBRARIES.tsv) are dynamically linked, unmodified, and can be replaced: the
+AppImage can be extracted (--appimage-extract) and any of them swapped for a
+compatible build.
+
+ffmpeg is the LGPL build of conda-forge (no GPL components; configured with
+--enable-version3, so LGPL-3.0-or-later; the GPL-3.0 text it builds on is
+COPYING3 in its directory). libmpv is built
+from mpv's source at the tag and commit in LIBRARIES.tsv with the options
+
+  meson setup $mpv_opts
+
+The complete corresponding source of ffmpeg and libmpv as built here is
+published next to this AppImage (ffmpeg-9.1.tar.gz with conda-forge's recipe
+and patches, mpv-0.42.0-src.tar.xz). The Open Wallpaper Engine plugin
+(GPL-2.0) runs in the engine's own process; its complete source is in
+usr/share/rexon/sources/ and next to the AppImage.
+
+Written offer: for at least three years after the last distribution of this
+AppImage, the complete corresponding source code of every LGPL- or
+GPL-licensed component in it is available, at no charge beyond the cost of
+physically performing the source distribution, from the Rexon project:
+https://github.com/wehrwolfmann/rexon/issues
+README
+}
+
+inside_main() {
+  info "build environment"
+  inside_env
+  inside_rust
+  inside_lito
+  inside_source_builds
+
+  srcdir=$W/srcdir
+  local tree=$srcdir/rexon appdir=$W/AppDir
+  # The recipe: the package with the bundled engine (see the header).
+  startdir=$tree/packaging/rexon CARCH=$ARCH
+  vercmp() { # pacman's vercmp for plain dotted versions
+    [[ $1 == "$2" ]] && { echo 0; return; }
+    [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" == "$1" ]] && echo -1 || echo 1
+  }
+  # shellcheck disable=SC1091
+  source "$tree/packaging/PKGBUILD.bundled-engine"
+  local build_id
+  build_id="$(cat "$tree/.appimage-build-version")"
+  info "Rexon $pkgver ($build_id), sources"
+  inside_fetch_sources
+
+  # The Qt, LayerShellQt and libmpv of the environment; RUNPATH for the bundle
+  # (rust/build-support/qt_env.rs). Jobs: cargo, cmake (MAKEFLAGS) and lito.
+  export QMAKE=$CONDA_PREFIX/bin/qmake6 LAYER_SHELL_QT_PREFIX=$CONDA_PREFIX \
+         REXON_MPV_LIB_DIR=$CONDA_PREFIX/lib REXON_BUNDLE_RPATH=1 QML_CXX=$CXX \
+         CMAKE_PREFIX_PATH=$CONDA_PREFIX OPENSSL_DIR=$CONDA_PREFIX OPENSSL_NO_VENDOR=1 \
+         PKG_CONFIG_PATH=$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig \
+         JAVA_HOME=$CONDA_PREFIX/lib/jvm MAKEFLAGS="-j$JOBS" CARGO_BUILD_JOBS=$JOBS
+  export RUSTFLAGS="-C link-arg=-Wl,-rpath-link,$CONDA_PREFIX/lib"
+  [[ -d $JAVA_HOME ]] || JAVA_HOME=$CONDA_PREFIX
+
+  # The package step's result is kept in $pkgroot: --redeploy starts from it
+  # and repeats only the AppImage part (deploying Qt changes the AppDir).
+  local pkgroot=$W/AppDir.package
+  if [[ $REDEPLOY == 1 && -d $pkgroot ]]; then
+    info "redeploy: the packaged tree of the last build"
+  else
+    cd "$srcdir"
+    info "prepare"
+    prepare
+    cd "$srcdir"
+    info "build"
+    build
+    cd "$srcdir"
+    info "package into the AppDir"
+    rm -rf "$pkgroot"
+    mkdir -p "$pkgroot"
+    pkgdir=$pkgroot
+    package
+  fi
+  rm -rf "$appdir"
+  cp -a --reflink=auto "$pkgroot" "$appdir"
+
+  # AppRun and the root desktop entry first: linuxdeploy takes the
+  # executable from the entry's Exec= and keeps an existing AppRun.
+  inside_apprun "$appdir"
+  inside_deploy_qt "$appdir" "$tree"
+  # linuxdeploy wraps our AppRun into one that sources the Qt plugin's hook
+  # (QT_PLUGIN_PATH, …) and links the root entry and icon to the package's
+  # files: put ours back (remove the links first, never write through them).
+  rm -f "$appdir"/{AppRun,AppRun.wrapped,rexon.desktop,rexon.png,.DirIcon}
+  inside_apprun "$appdir"
+  inside_qt_conf "$appdir"
+  inside_prune_and_check "$appdir"
+  inside_licenses "$appdir" "$tree"
+
+  info "appimagetool"
+  local tools=$W/tools/appimage out
+  cp "$W/dl/appimagetool-x86_64.AppImage" "$tools/"
+  chmod 755 "$tools/appimagetool-x86_64.AppImage"
+  out="$W/out/Rexon-$pkgver-$build_id-$ARCH.AppImage"
+  rm -f "$out" "$out.zsync"
+  # appimagetool writes the .zsync into the working directory.
+  cd "$W/out"
+  APPIMAGE_EXTRACT_AND_RUN=1 ARCH=$ARCH "$tools/appimagetool-x86_64.AppImage" \
+    --no-appstream --runtime-file "$W/dl/runtime-x86_64" \
+    --updateinformation "gh-releases-zsync|wehrwolfmann|rexon|latest|Rexon-*-$ARCH.AppImage.zsync" \
+    "$appdir" "$out"
+  sha256sum "$out" > "$out.sha256"
+  # The complete source of the GPL-2.0 OWE plugin ships next to the image (§3(a)),
+  # and so does that of the LGPL ffmpeg and libmpv (see inside_licenses).
+  cp "$srcdir/owe-src/open-wallpaper-engine-${_owe_ver}-src.tar.xz" "$W/out/"
+  cp "$W/dl/ffmpeg-9.1.tar.gz" "$W/out/"
+  local fname fsum
+  IFS='|' read -r fname fsum <<<"$FFMPEG_CONDA"
+  tar -C "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["extracted_package_dir"])' \
+             "$ENV_PREFIX/conda-meta/$fname.json")/info" -cJf "$W/out/$fname-conda-forge-recipe.tar.xz" recipe about.json
+  git -C "$W/git/mpv" archive --format=tar --prefix=mpv-0.42.0/ HEAD | xz -T0 -9 > "$W/out/mpv-0.42.0-src.tar.xz"
+  ls -l "$W/out"
+}
+
+REDEPLOY=${REXON_APPIMAGE_REDEPLOY:-0}
+case ${1:-} in
+  --inside) inside_main ;;
+  ""|--shell) host_main "${1:-}" ;;
+  --redeploy) REDEPLOY=1 host_main ;;
+  *) die "usage: packaging/appimage/build [--shell|--redeploy]" ;;
+esac

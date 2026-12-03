@@ -75,6 +75,9 @@ fn qt(args: &rexon_core::widget_shot::HelperArgs) -> i32 {
 }
 
 fn main() {
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let args = match rexon_core::widget_shot::parse_helper_args(&raw) {
         Ok(a) => a,

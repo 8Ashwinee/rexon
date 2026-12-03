@@ -1098,9 +1098,8 @@ pub fn recover_route_live(out: &mut dyn FnMut(&str)) -> i32 {
 /// `rexon --gamemode-guard-install|--gamemode-guard-remove`.
 pub fn hook_route_live(install: bool, out: &mut dyn FnMut(&str)) -> i32 {
     let paths = GamemodePaths::live();
-    let program = std::env::current_exe()
-        .ok()
-        .map(|p| p.to_string_lossy().into_owned());
+    // The hook outlives this process: from an AppImage it names the image file.
+    let program = crate::self_locate::own_entry_program();
     if install {
         let supported = std::fs::read_to_string(SESSION_SCRIPT)
             .map(|t| session_script_supported(&t))

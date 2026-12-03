@@ -1535,6 +1535,19 @@ pub fn rexon_display_host_sibling(self_exe: &str) -> Option<String> {
     )
 }
 
+/// Where the host output client is looked for, in order: next to the binary
+/// (the developer tree, where all builds share `target/release`), then the
+/// `bin/` of the running copy's own layout (package `/usr/bin`, an AppImage,
+/// `/opt/rexon` — the window lies in `lib/rexon`, the host in `bin`). The
+/// caller checks the files and falls back to `PATH`.
+pub fn rexon_display_host_candidates(self_exe: &str) -> Vec<String> {
+    let mut out: Vec<String> = rexon_display_host_sibling(self_exe).into_iter().collect();
+    out.extend(crate::self_locate::own_bin(
+        crate::wallpaper_engine::WALLPAPER_HOST_BINARY,
+    ));
+    out
+}
+
 /// The command line with which Rexon launches the host output client itself —
 /// the same as the daemon's from the output definition
 /// (`bin --socket <path> <extra_args>`): one switch parser in the host for
