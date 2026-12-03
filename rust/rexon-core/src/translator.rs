@@ -96,7 +96,14 @@ use serde::Serialize;
 /// dictionary of stable terms — «тема значков», «тема курсоров»,
 /// «Примечание», «заявка», «запрос на слияние», «виджет Plasma». Without the
 /// bump «моему Сладкий тема темы» would live in the cache until the TTL ended.
-pub const TRANSLATOR_VERSION: u32 = 8;
+///
+/// `9` — THE «Batman conky theme» DESCRIPTION (28.11, OCS 2366693): the
+/// glossary «as written in Russian» ([`crate::translator_glossary`]: Lua,
+/// Cairo, KWin and fonts in Latin, «Мистер Фриз», «Готэм», «композитор»,
+/// «разрешение экрана»), ready labels («Требования»), name-like Latin
+/// chains guarded, sentences no longer split after «Mr.»/«etc.». Without
+/// the bump «Conky с Луа + Каир» would live in the cache until the TTL ended.
+pub const TRANSLATOR_VERSION: u32 = 9;
 
 // ── src_hash (translation cache key) ───────────────────────────────────────
 
@@ -803,6 +810,7 @@ pub fn is_technical_token(tok: &str) -> bool {
         || tok.contains("--")
         || tok.contains('$')
         || tok.contains('@')
+        || is_plus_joined(tok)
     {
         return true;
     }
@@ -815,6 +823,17 @@ pub fn is_technical_token(tok: &str) -> bool {
         .any(|ext| lower.ends_with(ext) || base.ends_with(ext))
 }
 
+/// Words joined by `+` without spaces — a value written for a config file
+/// or a URL query: «EX: Cincinnati+OH, New+York+NY» (OCS 2287070, 28.11:
+/// «Цинциннати+О, Нью+Йорк+Нью»). `Vanilla+`, `C++` and «Lua + Cairo» are
+/// not this: the `+` must stand between two letters or digits.
+fn is_plus_joined(tok: &str) -> bool {
+    let chars: Vec<char> = tok.chars().collect();
+    chars
+        .windows(3)
+        .any(|w| w[0].is_alphanumeric() && w[1] == '+' && w[2].is_alphanumeric())
+}
+
 /// A whole product name (case-insensitive, punctuation trimmed at the edges).
 ///
 /// Case does not matter here on purpose: the fate of a WHOLE segment is
@@ -825,6 +844,7 @@ pub fn is_product_name_token(tok: &str) -> bool {
     let t = trim_token_punct(tok);
     !t.is_empty()
         && (PRODUCT_NAMES.iter().any(|n| n.eq_ignore_ascii_case(t))
+            || crate::translator_glossary::is_latin_word(t)
             || is_de_display_word(t)
             || is_distro_id_word(t))
 }
@@ -1026,6 +1046,32 @@ pub fn is_prose_segment(text: &str) -> bool {
         return false;
     }
     let spans = technical_spans(trimmed);
+    // An example of values for a config file: «EX: Cincinnati+OH,
+    // New+York+NY, London.», «e.g. 1920x1080» (OCS 2287070, 28.11: «Экс:
+    // …, Лондон»). The author wrote what to type — none of it is prose.
+    let example_label = {
+        let head = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_lowercase();
+        let head = head.trim_start_matches(['(', '[']);
+        [
+            "ex:",
+            "ex.",
+            "eg:",
+            "e.g.",
+            "e.g.:",
+            "e.g.,",
+            "example:",
+            "examples:",
+            "i.e.",
+        ]
+        .contains(&head)
+    };
+    if example_label && !spans.is_empty() {
+        return false;
+    }
     if !spans.is_empty() {
         // Technical start. The exception is a list of names through a slash
         // (`Fedora/RedHat distros:`, a live heading of the Qogir description):
@@ -1206,6 +1252,7 @@ fn is_masked_name(word: &str) -> bool {
         name_casing_matches(n, word) || (is_acronym_name(n) && word.eq_ignore_ascii_case(n))
     }) || is_de_display_word(word)
         || is_distro_id_word(word)
+        || crate::translator_glossary::is_latin_word(word)
 }
 
 /// Word boundaries: maximal runs of letters and digits. They are what give
@@ -1251,7 +1298,8 @@ fn is_name_glue(sep: &str) -> bool {
 /// ([`is_name_glue`]): that one decides the fate of words foreign to each
 /// other, while this one is the seam of a name known in advance.
 fn is_guarded_gap(sep: &str) -> bool {
-    matches!(sep.trim(), "" | "," | "/" | "-" | "–" | "—" | "_")
+    // `.` — the honorific of `Mr. Freeze`-like names ([`crate::translator_glossary::latin_names_in`]).
+    matches!(sep.trim(), "" | "," | "/" | "-" | "–" | "—" | "_" | ".")
 }
 
 /// How many characters a caller's name must have to be hidden at all.
@@ -1339,6 +1387,12 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
         }
         out.extend(group.into_iter().map(|w| vec![w]));
     }
+    // A word of an established Russian name («Batman» of «Batman conky
+    // theme») is not guarded in Latin on its own: Russian writes «Бэтмен»
+    // ([`crate::translator_glossary::ESTABLISHED_NAMES`]).
+    out.retain(|words| {
+        !(words.len() == 1 && crate::translator_glossary::is_established_word(&words[0]))
+    });
     let mut seen: Vec<Vec<String>> = Vec::with_capacity(out.len());
     out.retain(|words| {
         let fresh = !seen.contains(words);
@@ -1367,6 +1421,28 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
 ///     translated («тёмная тема»), while «Dark» as an item name must not.
 ///     This is exactly the rule `Mate`, `Unity`, `Cinnamon` from the shared
 ///     list already live by (rule #12: one rule for both lists).
+/// Words after which a lower-case word is still the item's name: «the
+/// infinity theme», «choose infinity dark» (OCS 2112373 comments, 28.11:
+/// «темой бесконечности», «темную темную»).
+const NAME_FOLLOWERS: &[&str] = &[
+    "theme", "themes", "icons", "icon", "pack", "set", "dark", "light", "variant", "version",
+    "cursors",
+];
+
+/// A lower-case spelling of a ONE-word item name still counts as the name
+/// when it is quoted («"coffee" icon theme») or followed by a theme word.
+fn lowercase_name_in_context(text: &str, runs: &[(usize, usize)], k: usize) -> bool {
+    let (s, e) = runs[k];
+    let quote = |c: Option<char>| c.is_some_and(|c| "\"'“”«»‘’".contains(c));
+    if quote(text[..s].chars().next_back()) && quote(text[e..].chars().next()) {
+        return true;
+    }
+    runs.get(k + 1).is_some_and(|(ns, ne)| {
+        text[e..*ns].trim().is_empty()
+            && NAME_FOLLOWERS.contains(&text[*ns..*ne].to_lowercase().as_str())
+    })
+}
+
 fn guarded_name_at(
     text: &str,
     runs: &[(usize, usize)],
@@ -1382,6 +1458,8 @@ fn guarded_name_at(
             let found = &text[s..e];
             let same = if words.len() == 1 {
                 name_casing_matches(word, found)
+                    || (found.eq_ignore_ascii_case(word)
+                        && lowercase_name_in_context(text, runs, k))
             } else {
                 found.to_lowercase() == word.to_lowercase()
             };
@@ -1430,6 +1508,15 @@ pub fn mask_tech_names(text: &str) -> MaskedNames {
 /// spelling that stood in the source text, not the one from the caller), and
 /// if the placeholders do not match, the segment is returned as the original.
 pub fn mask_names(text: &str, guarded: &[&str]) -> MaskedNames {
+    mask_names_exact(text, guarded, &[])
+}
+
+/// The same as [`mask_names`], plus names guarded only as a WHOLE chain
+/// (`exact`): names the core guessed from the text itself
+/// ([`crate::translator_glossary::latin_names_in`]). Splitting «Villain
+/// Case File» into words would guard every capitalized «File» of the
+/// description.
+pub fn mask_names_exact(text: &str, guarded: &[&str], exact: &[&str]) -> MaskedNames {
     if text.contains(NAME_PLACEHOLDER_MARK) {
         return MaskedNames {
             text: text.to_string(),
@@ -1444,6 +1531,7 @@ pub fn mask_names(text: &str, guarded: &[&str]) -> MaskedNames {
         .iter()
         .flat_map(|n| guarded_name_variants(n))
         .collect();
+    extra.extend(exact.iter().filter_map(|n| guarded_name_words(n)));
     extra.sort_by(|a, b| b.len().cmp(&a.len()));
 
     // Technical text inside a phrase (path, link, file, variable, `code`) —
@@ -2300,7 +2388,8 @@ pub const TERM_FIXES: &[TermFix] = &[
     TermFix {
         src: "en",
         tgt: "ru",
-        source_words: &["install"],
+        // «instalation» — the authors' frequent typo (OCS 2200954).
+        source_words: &["install", "instalation"],
         gate: always,
         forms: &[
             TermForm::Word("инсталляция", "установка"),
@@ -2692,7 +2781,7 @@ fn right_forms(fix: &TermFix) -> Vec<String> {
 }
 
 /// Apply one group to the translation.
-fn apply_term_fix(fix: &TermFix, translated: &str) -> String {
+pub(crate) fn apply_term_fix(fix: &TermFix, translated: &str) -> String {
     let runs = letter_runs(translated);
     let mut out = String::with_capacity(translated.len());
     let mut copied = 0usize;
@@ -2748,7 +2837,11 @@ pub fn apply_term_fixes(src: &str, tgt: &str, source: &str, translated: &str) ->
     let lower = source.to_lowercase();
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let mut out = translated.to_string();
-    for fix in TERM_FIXES.iter().filter(|f| f.src == src && f.tgt == tgt) {
+    // The core's fixes and the glossary's Cyrillic terms — one mechanism, one pass.
+    let all = TERM_FIXES
+        .iter()
+        .chain(crate::translator_glossary::GLOSSARY_TERM_FIXES.iter());
+    for fix in all.filter(|f| f.src == src && f.tgt == tgt) {
         let has_term = fix
             .source_words
             .iter()
@@ -3059,7 +3152,33 @@ fn is_name_shaped_link_text(text: &str) -> bool {
 /// The link is a proper name: the text looks like a name and leads to an item
 /// or repository page. Such text is never translated.
 pub fn is_name_link(text: &str, href: &str) -> bool {
-    is_name_shaped_link_text(text) && is_product_page_url(href)
+    (is_name_shaped_link_text(text) || is_store_item_title(text, href)) && is_product_page_url(href)
+}
+
+/// A link to an item page of a STORE whose text starts with a capital is
+/// that item's title — «Mimosa Dark - Conky theme», «Mimosa Dark ( Calendar
+/// version ) - Conky theme» (OCS 2200954, 28.11: «Мимоза Темнота - Conky
+/// тема»). A title is a name as a whole, whatever words it is made of.
+fn is_store_item_title(text: &str, href: &str) -> bool {
+    let lower = href.to_lowercase();
+    let store = STORE_HOSTS
+        .iter()
+        .any(|h| lower.contains(&format!("{h}/")) || lower.contains(&format!(".{h}/")));
+    let words: Vec<&str> = text.split_whitespace().collect();
+    // «Download», «Get it here», «See more» lead to an item page too, but
+    // they are link words, not a title.
+    const LINK_VERBS: &[&str] = &[
+        "get", "see", "visit", "check", "buy", "go", "open", "more", "read",
+    ];
+    let first = words
+        .first()
+        .map(|w| trim_token_punct(w).to_lowercase())
+        .unwrap_or_default();
+    store
+        && (1..=10).contains(&words.len())
+        && text.trim().chars().next().is_some_and(char::is_uppercase)
+        && !LINK_WORDS_NOT_NAMES.contains(&first.as_str())
+        && !LINK_VERBS.contains(&first.as_str())
 }
 
 /// The address from the opening `<a …>` tag (attribute name case-insensitive).

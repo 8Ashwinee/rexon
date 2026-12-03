@@ -1,0 +1,1099 @@
+//! Store descriptions: rendering and machine translation of a real item.
+//!
+//! The fixture is the description of the OCS item 2366693 «Batman conky
+//! theme» (Conky section, author bobbycomet) exactly as the store API sends
+//! it: the whole text wrapped in one `<h1>`, Markdown headings and a
+//! Markdown table inside HTML, code written as escaped `&lt;br&gt;` lines.
+
+use std::sync::Mutex;
+
+use rexon_core::appearance_cache::LiveCache;
+use rexon_core::rich_text::{store_description_html, TABLE_OPEN};
+use rexon_core::translator::apply_term_fixes;
+use rexon_core::translator_engine::{self as te, TranslateEngine};
+use rexon_core::translator_glossary as g;
+
+const BATMAN: &str = include_str!("data/store_descriptions/ocs_2366693_batman_conky.html");
+/// OCS 2347645 «ShelyakDark_Modified» (Conky, LuDreamst1): lower-case
+/// program names («a conky widget», «github repo»), a source theme name.
+/// OCS 2328802 «Ridge V2» (Conky, darmstadtium): a tight dash requirements
+/// list of package names, a «DISCLAIMER:» paragraph.
+const RIDGE: &str = include_str!("data/store_descriptions/ocs_2328802_ridge_v2.html");
+/// OCS 2200954 «Ouranos [ II ] - Conky themes pack» (closebox73x): links
+/// to other items by title, credits with nicknames, services; comments.
+const OURANOS: &str = include_str!("data/store_descriptions/ocs_2200954_ouranos_ii.html");
+const OURANOS_COMMENTS: &str =
+    include_str!("data/store_descriptions/ocs_2200954_ouranos_ii_comments.json");
+/// OCS 2287070 «Dovahkiin Desktop Status» (bobbycomet): a whole description
+/// in `<h1>`, `* item` lists turned into emphasis, config values «New+York+NY».
+const DOVAHKIIN: &str =
+    include_str!("data/store_descriptions/ocs_2287070_dovahkiin_desktop_status.html");
+/// AUR `skyrim-cursor-theme` — the package description.
+const AUR_SKYRIM: &str = include_str!("data/store_descriptions/aur_skyrim_cursor_theme.txt");
+/// OCS 2367501 «Core Pulse» (bobbycomet): a CamelCase title, «Conky Studio».
+const CORE_PULSE: &str = include_str!("data/store_descriptions/ocs_2367501_core_pulse.html");
+const SHELYAK: &str = include_str!("data/store_descriptions/ocs_2347645_shelyakdark_modified.html");
+
+struct TempHome(String);
+
+impl TempHome {
+    fn new(tag: &str) -> Self {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = std::env::temp_dir().join(format!("rexon-desc-{tag}-{nanos}"));
+        std::fs::create_dir_all(&path).expect("temp home");
+        TempHome(path.to_string_lossy().into_owned())
+    }
+}
+
+impl Drop for TempHome {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The live model: prints the whole translated description.
+#[test]
+#[ignore = "needs the Firefox en→ru model (REXON_TRANSLATE_MODEL_DIR)"]
+fn live_batman_description() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, "/usr/lib/rexon/rexon/translate/enru");
+    }
+    let engine = te::LiveEngine::new();
+    assert!(engine.available("en", "ru"), "no model");
+    let home = TempHome::new("live-batman");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = rexon_core::rich_text::store_description_html(BATMAN);
+    println!("MARKUP:\n{markup}\n");
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Batman conky theme", "bobbycomet"],
+    );
+    println!("TRANSLATED ({}):\n{}", done.was_translated, done.text);
+    let markup = rexon_core::rich_text::store_description_html(SHELYAK);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["ShelyakDark_Modified", "LuDreamst1"],
+    );
+    println!("SHELYAK ({}):\n{}", done.was_translated, done.text);
+    let markup = rexon_core::rich_text::store_description_html(RIDGE);
+    println!("RIDGE MARKUP:\n{markup}");
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Ridge V2", "darmstadtium"],
+    );
+    println!("RIDGE ({}):\n{}", done.was_translated, done.text);
+    let markup = rexon_core::rich_text::store_description_html(OURANOS);
+    let guarded = ["Ouranos [ II ] - Conky themes pack", "closebox73x"];
+    let done = te::translate_live_guarded(&markup, "ru_RU.UTF-8", &engine, &mut cache, &guarded);
+    println!("OURANOS ({}):\n{}", done.was_translated, done.text);
+    for (name, author, text) in [
+        ("Dovahkiin Desktop Status", "bobbycomet", DOVAHKIIN),
+        ("skyrim-cursor-theme", "ru5tyshark", AUR_SKYRIM),
+        ("Core Pulse", "bobbycomet", CORE_PULSE),
+        ("Karen", "walberthvieira", KAREN),
+        ("The Raven - Conky Theme", "nixsalad", RAVEN),
+    ] {
+        let markup = rexon_core::rich_text::store_description_html(text);
+        let done = te::translate_live_guarded(
+            &markup,
+            "ru_RU.UTF-8",
+            &engine,
+            &mut cache,
+            &[name, author],
+        );
+        println!("{name} ({}):\n{}", done.was_translated, done.text);
+    }
+    let comments = ouranos_comments();
+    let texts: Vec<&str> = comments.iter().map(String::as_str).collect();
+    for c in te::translate_live_batch_guarded(&texts, "ru_RU.UTF-8", &engine, &mut cache, &guarded)
+    {
+        println!("COMMENT ({}): {}", c.was_translated, c.text);
+    }
+    let comments = comments_of(INFINITY_COMMENTS);
+    let texts: Vec<&str> = comments.iter().map(String::as_str).collect();
+    let guarded = ["Infinity Glass Icon Theme", "naruto-uzumaki"];
+    for c in te::translate_live_batch_guarded(&texts, "ru_RU.UTF-8", &engine, &mut cache, &guarded)
+    {
+        println!("INFINITY ({}): {}", c.was_translated, c.text);
+    }
+}
+
+/// The comment texts of the Ouranos fixture, the way the panel gets them.
+fn ouranos_comments() -> Vec<String> {
+    comments_of(OURANOS_COMMENTS)
+}
+
+/// OCS 2112373 «Infinity Glass Icon Theme» (naruto-uzumaki): comments in
+/// English and Portuguese, a long one with code.
+const INFINITY_COMMENTS: &str =
+    include_str!("data/store_descriptions/ocs_2112373_infinity_glass_comments.json");
+
+/// Comment texts of a store comments response, the way the panel gets them
+/// (the API sends fields either as `{"@text": …}` or as plain strings).
+fn comments_of(json: &str) -> Vec<String> {
+    fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
+        let list = v
+            .get("comment")
+            .and_then(|c| c.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for c in list {
+            let text = c
+                .pointer("/text/@text")
+                .or_else(|| c.get("text"))
+                .and_then(|t| t.as_str());
+            if let Some(t) = text {
+                out.push(rexon_core::appearance_page::clean_comment_text(t));
+            }
+            if let Some(ch) = c.get("children") {
+                walk(ch, out);
+            }
+        }
+    }
+    let v: serde_json::Value = serde_json::from_str(json).expect("comments json");
+    let mut out = Vec::new();
+    walk(&v["data"], &mut out);
+    out
+}
+
+// ── A fake engine that breaks names the way the live model did ───────────
+
+/// Mangles exactly what the live model mangled on 28.11 (Lua → Луа, Share
+/// Tech Mono → Поделиться Tech Mono, Kwin → Квин, «Gotham Watch» → «Готэм
+/// Смотреть», «Mr. Freeze» → «Мистер Заморозка», «Requirements» →
+/// «Требования к требованиям»), keeps placeholders, and marks every
+/// sentence it saw with `«рус»` so the test can tell translated text from
+/// the original. Logs every sentence it was given.
+struct Mangler {
+    seen: Mutex<Vec<String>>,
+}
+
+impl Mangler {
+    fn new() -> Self {
+        Mangler {
+            seen: Mutex::new(Vec::new()),
+        }
+    }
+    fn seen(&self) -> Vec<String> {
+        self.seen.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+}
+
+const MANGLES: &[(&str, &str)] = &[
+    ("Requirements", "Требования к требованиям"),
+    ("Share Tech Mono", "Поделиться Tech Mono"),
+    ("Orbitron", "Орбитрон"),
+    ("Lua", "Луа"),
+    ("Cairo", "Каир"),
+    ("Kwin", "Квин"),
+    ("Gotham Watch", "Готэм Смотреть"),
+    ("Data Stream", "Поток данных"),
+    ("Threat Level", "Уровень угрозы"),
+    ("Mr. Freeze", "Мистер Заморозка"),
+    ("Harley Quinn", "Харли Куинн"),
+    ("Penguin", "пингвин"),
+    ("Riddler", "загадочник"),
+    ("compositor", "Составитель"),
+    ("resolution", "решение"),
+    ("Default layout", "Планировка по умолчанию"),
+];
+
+impl TranslateEngine for Mangler {
+    fn available(&self, src: &str, tgt: &str) -> bool {
+        src == "en" && tgt == "ru"
+    }
+    fn translate_block(&self, _src: &str, _tgt: &str, block: &[&str]) -> Vec<String> {
+        block
+            .iter()
+            .map(|s| {
+                if let Ok(mut seen) = self.seen.lock() {
+                    seen.push(s.to_string());
+                }
+                let mut out = s.to_string();
+                for (en, ru) in MANGLES {
+                    out = out.replace(en, ru);
+                }
+                format!("«рус» {out}")
+            })
+            .collect()
+    }
+}
+
+/// `word` stands in `text` as a whole word.
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(at, _)| {
+        let before = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let after = text[at + word.len()..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
+        before && after
+    })
+}
+
+fn translate_batman(engine: &Mangler) -> String {
+    let home = TempHome::new("batman");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(BATMAN);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        engine,
+        &mut cache,
+        &["Batman conky theme", "bobbycomet"],
+    );
+    assert!(done.was_translated, "nothing translated");
+    done.text
+}
+
+/// Names Russian users write in Latin survive a mangling engine; code,
+/// paths, file names and variables never reach it.
+#[test]
+fn latin_names_code_and_paths_survive_translation() {
+    let engine = Mangler::new();
+    let out = translate_batman(&engine);
+    for kept in [
+        "Lua",
+        "Cairo",
+        "KWin",
+        "Share Tech Mono",
+        "Orbitron",
+        "Gotham Watch",
+        "Data Stream",
+        "Conky Studio",
+        "<code>NET_IFACE</code>",
+        "<code>COL_PRIMARY</code>",
+        "<code>conky.conf</code>",
+        "<code>batcomputer.lua</code>",
+        "<code>nvidia-smi</code>",
+        "<code>conky -c</code>",
+        "~/.config/conky/Batman/start.sh",
+        "WEATHER_UPDATE_INTERVAL=900",
+        "https://github.com/bobbycomet/Conky-Studio",
+    ] {
+        assert!(out.contains(kept), "«{kept}» did not survive:\n{out}");
+    }
+    for broken in [
+        "Луа",
+        "Каир",
+        "Квин",
+        "Поделиться",
+        "Орбитрон",
+        "Смотреть",
+        "Kwin",
+    ] {
+        assert!(
+            !has_word(&out, broken),
+            "«{broken}» in the translation:\n{out}"
+        );
+    }
+    assert!(!out.contains('@'), "a placeholder leaked:\n{out}");
+    // Code blocks and inline code never reach the engine.
+    for sentence in engine.seen() {
+        for code in [
+            "mkdir",
+            "chmod",
+            "NET_IFACE",
+            "start.sh",
+            "WIDTH",
+            "nvidia-smi",
+        ] {
+            assert!(
+                !sentence.contains(code),
+                "the engine saw code «{code}»: {sentence}"
+            );
+        }
+    }
+}
+
+/// The glossary «as written in Russian»: established names, Cyrillic terms,
+/// ready labels, no echoes.
+#[test]
+fn the_glossary_fixes_names_and_terms() {
+    let engine = Mangler::new();
+    let out = translate_batman(&engine);
+    for right in [
+        "Мистер Фриз",
+        "Харли Квинн",
+        "Пингвин",
+        "Загадочник",
+        "Композитор",
+        "разрешение экрана",
+        "Расположение по умолчанию",
+        "<h3>Требования</h3>",
+        "<h3>Установка</h3>",
+        "<h3>Запуск</h3>",
+        "Фазы Луны",
+    ] {
+        assert!(out.contains(right), "«{right}» missing:\n{out}");
+    }
+    for wrong in [
+        "Заморозка",
+        "Куинн",
+        "Составитель",
+        "решение",
+        "Планировка",
+        "к требованиям",
+        "пингвин",
+        "загадочник",
+    ] {
+        assert!(
+            !has_word(&out, wrong),
+            "«{wrong}» in the translation:\n{out}"
+        );
+    }
+    // «Mr. Freeze» is not cut into two sentences, «etc.» neither.
+    let seen = engine.seen();
+    assert!(
+        seen.iter().any(|s| s.contains("Mr. Freeze, Penguin")),
+        "Mr. split the sentence: {seen:?}"
+    );
+    assert!(
+        seen.iter().any(|s| s.contains("etc.) comes from")),
+        "etc. split the sentence: {seen:?}"
+    );
+    // Labels go to the engine never: they are ready.
+    assert!(
+        !seen
+            .iter()
+            .any(|s| s.trim() == "Requirements" || s.trim() == "Install"),
+        "{seen:?}"
+    );
+}
+
+/// The Batman description renders with a sane hierarchy and a real table.
+#[test]
+fn batman_description_renders_headings_table_and_code() {
+    let out = store_description_html(BATMAN);
+    assert!(
+        out.starts_with("<h3>ArkhamOS/Batcomputer Conky HUD</h3>A Batman-themed"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("<h1") && !out.contains("<h2") && !out.contains("<h5"),
+        "{out}"
+    );
+    assert!(!out.contains("</h1>"), "{out}");
+    for h in [
+        "What it shows",
+        "Requirements",
+        "Install",
+        "Launch",
+        "Screen size",
+        "Quick customization",
+    ] {
+        assert!(
+            out.contains(&format!("<h3>{h}</h3>")),
+            "heading «{h}»: {out}"
+        );
+    }
+    assert!(
+        out.contains(&format!(
+            "{TABLE_OPEN}<tr><th>Setting</th><th>Purpose</th></tr>"
+        )),
+        "{out}"
+    );
+    assert!(out.contains("<tr><td><code>NET_IFACE</code></td><td>Network interface (<code>'auto'</code> is fine)</td></tr>"), "{out}");
+    assert!(!out.contains("|---") && !out.contains("| Setting"), "{out}");
+    assert!(
+        out.contains("<pre>~/.config/conky/Batman/start.sh</pre>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<pre>mkdir -p ~/.config/conky\ncp -r Batman"),
+        "{out}"
+    );
+    assert_eq!(
+        store_description_html(&out),
+        out,
+        "rendering is not idempotent"
+    );
+}
+
+#[test]
+fn ready_labels_and_echoes() {
+    assert_eq!(
+        g::glossary_segment("en", "ru", "Requirements").as_deref(),
+        Some("Требования")
+    );
+    assert_eq!(
+        g::glossary_segment("en", "ru", "INSTALL:").as_deref(),
+        Some("УСТАНОВКА:")
+    );
+    assert_eq!(g::glossary_segment("en", "de", "Install"), None);
+    assert_eq!(g::glossary_segment("en", "ru", "Install the theme"), None);
+    assert_eq!(
+        g::drop_echo("Requirements", "Требования к требованиям"),
+        "Требования"
+    );
+    assert_eq!(
+        g::drop_echo("Requirements:", "Требования к требованиям:"),
+        "Требования:"
+    );
+    assert_eq!(
+        g::drop_echo("very very nice", "очень очень мило"),
+        "очень очень мило"
+    );
+    assert_eq!(
+        g::drop_echo(
+            "A long sentence about themes here",
+            "Требования к требованиям"
+        ),
+        "Требования к требованиям"
+    );
+}
+
+#[test]
+fn cyrillic_terms_follow_the_source() {
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "A compositor (for transparency)",
+            "Составитель (для прозрачности)"
+        ),
+        "Композитор (для прозрачности)"
+    );
+    assert_eq!(
+        fix(
+            "if your resolution is different",
+            "если ваше решение отличается"
+        ),
+        "если ваше разрешение экрана отличается"
+    );
+    assert_eq!(
+        fix("the resolution of this issue", "решение этой проблемы"),
+        "решение этой проблемы"
+    );
+    assert_eq!(
+        fix(
+            "Default layout is for 1920x1080",
+            "Планировка по умолчанию для 1920x1080"
+        ),
+        "Расположение по умолчанию для 1920x1080"
+    );
+    assert_eq!(
+        fix(
+            "Switch the keyboard layout",
+            "Переключите планировку клавиатуры"
+        ),
+        "Переключите раскладку клавиатуры"
+    );
+    assert_eq!(
+        fix("Install the NVIDIA driver", "Установите водитель NVIDIA"),
+        "Установите драйвер NVIDIA"
+    );
+    assert_eq!(
+        fix("Re-running the script", "Перезапуск сценария"),
+        "Перезапуск скрипта"
+    );
+    assert_eq!(fix("Moon phases", "Инопланетные фазы"), "Фазы Луны");
+}
+
+#[test]
+fn established_names_follow_russian_releases() {
+    let fix = |src: &str, tr: &str| g::apply_established_names("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "profiles of Mr. Freeze, Penguin and Riddler",
+            "профили Мистера Заморозки, пингвина и загадочника"
+        ),
+        "профили Мистера Фриза, Пингвина и Загадочника"
+    );
+    assert_eq!(fix("Harley Quinn", "Харли Куинн"), "Харли Квинн");
+    // Left in Latin → the Russian name; a compound → «в стиле …».
+    assert_eq!(
+        fix("Because Batman needs it", "Потому что Batman нужно"),
+        "Потому что Бэтмен нужно"
+    );
+    assert_eq!(
+        fix("A Batman-themed panel", "Batman-themed панель"),
+        "в стиле Бэтмена панель"
+    );
+    // A path and a longer Latin label are not names.
+    assert_eq!(
+        fix(
+            "Batman goes to ~/.config/conky/Batman",
+            "Batman идёт в ~/.config/conky/Batman"
+        ),
+        "Бэтмен идёт в ~/.config/conky/Batman"
+    );
+    assert_eq!(
+        fix("Gotham Watch panel", "Gotham Watch панель"),
+        "Gotham Watch панель"
+    );
+    // A lower-case «penguin» is a bird.
+    assert_eq!(fix("a penguin icon", "значок пингвин"), "значок пингвин");
+    // Other languages are not touched.
+    assert_eq!(
+        g::apply_established_names("en", "de", "Batman", "Batman"),
+        "Batman"
+    );
+}
+
+#[test]
+fn latin_names_are_guessed_from_prose() {
+    let names = |t: &str| g::latin_names_in(t);
+    assert_eq!(
+        names("Fonts: Share Tech Mono and Orbitron"),
+        vec!["Share Tech Mono".to_string()]
+    );
+    assert_eq!(names("Threat Level"), vec!["Threat Level".to_string()]);
+    assert!(names("Quick Customization").is_empty());
+    assert!(
+        names("Villain Case File").is_empty(),
+        "{:?}",
+        names("Villain Case File")
+    );
+    assert!(names("Moon phases").is_empty());
+    assert!(names("A Batman-themed Conky dashboard with Gotham-flavored panels").is_empty());
+    // Established names get their Russian form, not Latin.
+    assert!(
+        names("profiles of Joker, Harley Quinn, Bane, Mr. Freeze and the Iron Man theme")
+            .is_empty(),
+        "{:?}",
+        names("profiles of Joker, Harley Quinn, Bane, Mr. Freeze and the Iron Man theme")
+    );
+    assert_eq!(
+        names("works great with Fooland and friends"),
+        vec!["Fooland".to_string()]
+    );
+    assert!(names("Works in English and in March").is_empty());
+    assert!(names("Open System Settings and pick it").is_empty());
+}
+
+#[test]
+fn latin_spellings_and_imperatives() {
+    assert_eq!(
+        g::canonical_spelling("Тестировался на Kwin и Pipewire"),
+        "Тестировался на KWin и PipeWire"
+    );
+    assert_eq!(
+        g::canonical_spelling("путь ~/.config/kwin/Kwin"),
+        "путь ~/.config/kwin/Kwin"
+    );
+    assert_eq!(
+        g::imperative_start("Open the file and look", "Открыть файл и взгляните"),
+        "Откройте файл и взгляните"
+    );
+    assert_eq!(g::imperative_start("Edit", "Править"), "Измените");
+    assert_eq!(g::imperative_start("Install", "Установить"), "Установить");
+    assert_eq!(
+        g::fix_abbreviations("(CPU, etc.) comes from", "(CPU и т. Д.) Поступает из"),
+        "(CPU и т. д.) поступает из"
+    );
+}
+
+/// A lower-case program name is still a name; the source theme name stays
+/// Latin; «github repo» → «репозиторий на GitHub», «guide» → «инструкция».
+#[test]
+fn shelyak_names_in_any_case_and_terms() {
+    assert!(g::is_latin_word("conky") && g::is_latin_word("github") && g::is_latin_word("Kwin"));
+    assert!(!g::is_latin_word("rust") && !g::is_latin_word("breeze"));
+    assert_eq!(
+        g::latin_names_in("a conky widget based on Shelyak."),
+        vec!["Shelyak".to_string()]
+    );
+    assert_eq!(
+        g::canonical_spelling("виджет conky для github"),
+        "виджет conky для GitHub"
+    );
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix("checking the github repo", "проверив github репо"),
+        "проверив репозиторий на GitHub"
+    );
+    assert_eq!(
+        fix("You can see a guide", "Можно увидеть гида"),
+        "Можно увидеть инструкцию"
+    );
+    assert_eq!(
+        fix("a link to the guide", "ссылка на гида"),
+        "ссылка на инструкции"
+    );
+
+    // Through the whole path on a mangling engine: what reaches the engine
+    // has the names under placeholders once the bare answer lost them.
+    struct Garbler;
+    impl TranslateEngine for Garbler {
+        fn available(&self, _: &str, _: &str) -> bool {
+            true
+        }
+        fn translate_block(&self, _: &str, _: &str, block: &[&str]) -> Vec<String> {
+            block
+                .iter()
+                .map(|s| {
+                    s.replace(
+                        "a conky widget based on Shelyak.",
+                        "бонрекидный виджет, основанный на Шеляке.",
+                    )
+                    .replace(
+                        "a @0@ widget based on @1@.",
+                        "виджет @0@, основанный на @1@.",
+                    )
+                    .replace(
+                        "a @0@ widget based on Shelyak.",
+                        "виджет @0@, основанный на Шеляке.",
+                    )
+                    .replace("You can see a guide", "Можно увидеть гида")
+                    .replace(" by checking the ", ", проверив ")
+                    .replace("github repo", "гитуб репо")
+                    .replace(" repo", " репо")
+                    .replace("Hope you enjoy it~", "Надеюсь, вам понравится~")
+                })
+                .collect()
+        }
+    }
+    let home = TempHome::new("shelyak");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(SHELYAK);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &Garbler,
+        &mut cache,
+        &["ShelyakDark_Modified", "LuDreamst1"],
+    );
+    let out = done.text;
+    assert!(
+        out.to_lowercase().contains("conky") && out.contains("Shelyak"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("бонрекидный") && !out.contains("Шеляк"),
+        "{out}"
+    );
+    assert!(out.contains("инструкцию"), "{out}");
+    assert!(!out.contains("гитуб"), "{out}");
+}
+
+/// Probe: what the live engine answers for single sentences (diagnostics).
+#[test]
+#[ignore = "needs the Firefox en→ru model (REXON_TRANSLATE_MODEL_DIR)"]
+fn live_probe_sentences() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, "/usr/lib/rexon/rexon/translate/enru");
+    }
+    let engine = te::LiveEngine::new();
+    for s in [
+        "DISCLAIMER: this theme was made on Gnome and as such, some functions use Gnome commands (for example, the Home widget launches the Home directory on Nautilus, the power widgets use gnome-session-quit, etc).",
+        "And in the future (maybe) will not get any updates, unless there is a change in the syntax of conky. and in general each theme will come with a Celcius variant with playerctl as an application to get media player information.",
+        "and in general each theme will come with a Celcius variant with playerctl as an application to get media player information.",
+        "Setting",
+    ] {
+        let bare = engine.translate_block("en", "ru", &[s]);
+        println!("SRC  {s}\nBARE {bare:?}\nGUESS {:?}", g::latin_names_in(s));
+        let masked = rexon_core::translator::mask_names_exact(s, &[], &g::latin_names_in(s).iter().map(String::as_str).collect::<Vec<_>>());
+        println!("MASK {:?}\nMANS {:?}", masked, engine.translate_block("en", "ru", &[masked.text.as_str()]));
+        if let Some(b) = bare.first() {
+            println!("INVENTED {:?}", rexon_core::translator::invented_latin_word(s, b));
+        }
+    }
+}
+
+/// Ouranos: titles of other store items in links, nicknames in credits and
+/// services stay as written; the whole path never translates them.
+#[test]
+fn ouranos_titles_nicknames_and_services_are_kept() {
+    use rexon_core::translator::is_name_link;
+    assert!(is_name_link(
+        "Mimosa Dark - Conky theme",
+        "https://www.pling.com/p/1869486"
+    ));
+    assert!(is_name_link(
+        "Mimosa Dark ( Calendar version ) - Conky theme",
+        "https://www.pling.com/p/2073359"
+    ));
+    assert!(!is_name_link(
+        "open an issue",
+        "https://github.com/a/b/issues"
+    ));
+    assert_eq!(
+        g::trailing_nickname("Bargraph : wlourf").as_deref(),
+        Some("wlourf")
+    );
+    assert_eq!(
+        g::trailing_nickname("Theme by eliverlara").as_deref(),
+        Some("eliverlara")
+    );
+    assert_eq!(g::trailing_nickname("Made with love"), None);
+    assert_eq!(g::trailing_nickname("look at the table: Setting"), None);
+    assert!(
+        g::latin_names_in("Maybe you want to Buy me a coffee to get rid of sleepiness")
+            .contains(&"Buy me a coffee".to_string())
+    );
+    assert!(g::latin_names_in("Fully customizable Clickable launchers").is_empty());
+    assert!(g::latin_names_in("change to your Desktop Environment's specific commands").is_empty());
+    assert!(
+        g::is_latin_word("Openweathermap")
+            && g::canonical_latin_word("Openweathermap") == Some("OpenWeatherMap")
+    );
+
+    let engine = Mangler::new();
+    let home = TempHome::new("ouranos");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(OURANOS);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Ouranos [ II ] - Conky themes pack", "closebox73x"],
+    );
+    for kept in [
+        ">Mimosa Dark - Conky theme<",
+        ">Sirius - Conky theme<",
+        ">Shelyak - Conky theme<",
+        "<b>wlourf</b>",
+        "<b>easysid</b>",
+        "<b>londonali1010</b>",
+    ] {
+        assert!(done.text.contains(kept), "«{kept}» changed:\n{}", done.text);
+    }
+    for sentence in engine.seen() {
+        for name in ["Mimosa", "Regulus", "wlourf", "easysid", "londonali1010"] {
+            assert!(
+                !sentence.contains(name),
+                "the engine saw «{name}»: {sentence}"
+            );
+        }
+    }
+}
+
+/// A sentence the engine cannot give cleanly spoils its paragraph: the
+/// paragraph is translated whole or stays the original whole.
+#[test]
+fn a_paragraph_is_translated_whole_or_not_at_all() {
+    struct Inventor;
+    impl TranslateEngine for Inventor {
+        fn available(&self, _: &str, _: &str) -> bool {
+            true
+        }
+        fn translate_block(&self, _: &str, _: &str, block: &[&str]) -> Vec<String> {
+            block
+                .iter()
+                .map(|s| {
+                    if s.contains("First") {
+                        "Первое предложение хорошее.".to_string()
+                    } else if s.contains("@0@") {
+                        // Even under a placeholder the engine invents a word.
+                        "Второе с @0@ и zzqx.".to_string()
+                    } else {
+                        "Второе с optl.".to_string()
+                    }
+                })
+                .collect()
+        }
+    }
+    let home = TempHome::new("whole");
+    let mut cache = LiveCache::open(&home.0);
+    let text = "First sentence is fine. Second one uses playerctl here.";
+    let done = te::translate_live(text, "ru_RU.UTF-8", &Inventor, &mut cache);
+    assert_eq!(done.text, text, "half a paragraph was translated");
+
+    // The retry under placeholders heals the mangled name.
+    struct Healer;
+    impl TranslateEngine for Healer {
+        fn available(&self, _: &str, _: &str) -> bool {
+            true
+        }
+        fn translate_block(&self, _: &str, _: &str, block: &[&str]) -> Vec<String> {
+            block
+                .iter()
+                .map(|s| {
+                    if s.contains("First") {
+                        "Первое предложение хорошее.".to_string()
+                    } else if s.contains("@0@") {
+                        "Второе использует @0@ здесь.".to_string()
+                    } else {
+                        "Второе использует optl здесь.".to_string()
+                    }
+                })
+                .collect()
+        }
+    }
+    let home = TempHome::new("heal");
+    let mut cache = LiveCache::open(&home.0);
+    let done = te::translate_live(text, "ru_RU.UTF-8", &Healer, &mut cache);
+    assert_eq!(
+        done.text,
+        "Первое предложение хорошее. Второе использует playerctl здесь."
+    );
+}
+
+#[test]
+fn punctuation_entities_are_decoded_only_in_text() {
+    assert_eq!(
+        g::decode_punctuation_entities("I&#x27;m &quot;here&quot; &amp; &lt;b&gt;"),
+        "I'm \"here\" &amp; &lt;b&gt;"
+    );
+    assert_eq!(
+        g::decode_punctuation_entities("<a href=\"x&quot;y\">it&#39;s</a>"),
+        "<a href=\"x&quot;y\">it's</a>"
+    );
+    assert_eq!(
+        g::canonical_spelling("используют gnome-session-quit и Gnome"),
+        "используют gnome-session-quit и Gnome"
+    );
+    assert_eq!(g::canonical_spelling("на kde и Kwin"), "на kde и KWin");
+}
+
+/// Dovahkiin: one `<h1>` around everything, emphasis instead of list
+/// markers, config values that must never be translated.
+#[test]
+fn dovahkiin_renders_as_a_list_and_keeps_config_values() {
+    let out = store_description_html(DOVAHKIIN);
+    assert!(
+        out.starts_with("<h3>Skyrim Conky &ndash; Vanilla Edition and Vanilla+ Edition</h3>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<li>CPU, RAM, storage, and network usage</li>"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<li>Moon phases</li>")
+            && out.contains("<li>Copy the theme to the correct location.</li>"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("<em>") && !out.contains("</em>") && !out.contains("<h1"),
+        "{out}"
+    );
+    assert!(out.contains("<h3>Installation of Vanilla+</h3>"), "{out}");
+    assert_eq!(store_description_html(&out), out);
+
+    let engine = Mangler::new();
+    let home = TempHome::new("dova");
+    let mut cache = LiveCache::open(&home.0);
+    let done = te::translate_live_guarded(
+        &out,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Dovahkiin Desktop Status", "bobbycomet"],
+    );
+    assert!(
+        done.text.contains("Cincinnati+OH, New+York+NY"),
+        "{}",
+        done.text
+    );
+    assert!(done.text.contains("<li>Фазы Луны</li>"), "{}", done.text);
+    for sentence in engine.seen() {
+        assert!(
+            !sentence.contains("New+York"),
+            "the engine saw config values: {sentence}"
+        );
+        assert!(
+            !sentence.contains("install.sh"),
+            "the engine saw code: {sentence}"
+        );
+    }
+    assert!(rexon_core::translator::is_technical_token("New+York+NY"));
+    assert!(!rexon_core::translator::is_technical_token("Vanilla+"));
+    assert!(!rexon_core::translator::is_technical_token("C++"));
+}
+
+#[test]
+fn camel_case_titles_and_program_names_are_kept() {
+    assert_eq!(
+        g::latin_names_in("CorePulse"),
+        vec!["CorePulse".to_string()]
+    );
+    assert!(g::latin_names_in("Get Conky Studio Here").contains(&"Conky Studio".to_string()));
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "drop this whole folder into ~/.config/conky/ and launch",
+            "опустите всю эту папку в ~/.config/conky/ и запуск"
+        ),
+        "положите всю эту папку в ~/.config/conky/ и запустите"
+    );
+    let out = store_description_html(CORE_PULSE);
+    assert!(out.starts_with("<h3>CorePulse</h3>A sci-fi theme"), "{out}");
+    assert!(out.contains("<pre>./start.sh</pre>"), "{out}");
+}
+
+#[test]
+fn examples_names_only_and_cursor_themes() {
+    use rexon_core::translator::is_prose_segment;
+    assert!(!is_prose_segment("EX: Cincinnati+OH, New+York+NY, London."));
+    assert!(!is_prose_segment("e.g. ~/.config/conky/location.conf"));
+    assert!(is_prose_segment("Use a + for spaces."));
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "Skyrim — X11/Wayland cursor theme by ru5tyshark",
+            "Skyrim — X11/Wayland cursor Тема от ru5tyshark"
+        ),
+        "Skyrim — X11/Wayland тема курсоров от ru5tyshark"
+    );
+    assert_eq!(
+        fix(
+            "Extract Skyrim-conky-vanilla+.tar.gz.",
+            "Выписка из них Skyrim-conky-vanilla+.tar.gz."
+        ),
+        "Распакуйте Skyrim-conky-vanilla+.tar.gz."
+    );
+
+    // A heading of names only never reaches the engine.
+    let engine = Mangler::new();
+    let home = TempHome::new("names-only");
+    let mut cache = LiveCache::open(&home.0);
+    let done = te::translate_live_guarded(
+        "<h3>CorePulse</h3>A sci-fi theme with a CRT effect.",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Core Pulse", "bobbycomet"],
+    );
+    assert!(done.text.starts_with("<h3>CorePulse</h3>"), "{}", done.text);
+    assert!(
+        !engine.seen().iter().any(|s| s.contains("CorePulse")),
+        "{:?}",
+        engine.seen()
+    );
+}
+
+/// OCS 2132097 «Karen» (walberthvieira): a Portuguese description.
+const KAREN: &str = include_str!("data/store_descriptions/ocs_2132097_karen.html");
+
+/// A language without a model is not translated at all — never through the
+/// English model, never half.
+#[test]
+fn a_language_without_a_model_stays_the_original() {
+    assert_eq!(
+        g::latin_language("Painel simples para o conky. Copie a pasta Karen para ~/.config/conky"),
+        Some("pt")
+    );
+    assert_eq!(
+        g::latin_language("A Batman-themed Conky dashboard that fills the screen."),
+        Some("en")
+    );
+    assert_eq!(g::latin_language("Nice simple theme bro"), Some("en"));
+    assert_eq!(
+        g::latin_language("Eine einfache Leiste für Conky und nicht mehr"),
+        Some("de")
+    );
+    assert_eq!(g::latin_language("Calendar"), Some("en"));
+
+    let engine = Mangler::new(); // only en→ru
+    let home = TempHome::new("karen");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(KAREN);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Karen", "walberthvieira"],
+    );
+    assert!(!done.was_translated, "{}", done.text);
+    assert_eq!(done.text, markup);
+    assert!(
+        engine.seen().is_empty(),
+        "the engine got Portuguese: {:?}",
+        engine.seen()
+    );
+    // An English comment of the same page is still translated.
+    let out = te::translate_live_batch(
+        &[markup.as_str(), "Nice simple theme bro"],
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+    );
+    assert!(!out[0].was_translated && out[1].was_translated);
+}
+
+/// OCS 2135640 «The Raven - Conky Theme» (nixsalad): lower-case «conky»
+/// in prose («a custom conky theme» → «торфяная тема»).
+const RAVEN: &str = include_str!("data/store_descriptions/ocs_2135640_the_raven.html");
+
+#[test]
+fn conky_in_any_spelling_is_never_translated() {
+    for w in ["conky", "Conky", "CONKY"] {
+        assert!(g::is_latin_word(w), "{w}");
+    }
+    let engine = Mangler::new();
+    let home = TempHome::new("raven");
+    let mut cache = LiveCache::open(&home.0);
+    let markup = store_description_html(RAVEN);
+    let done = te::translate_live_guarded(
+        &markup,
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["The Raven - Conky Theme", "nixsalad"],
+    );
+    for kept in [
+        "the-raven-conky-theme",
+        "~/.config/conky/the-raven-conky-theme",
+        "nixsalad",
+        "picom",
+        "conky-mpd",
+    ] {
+        assert!(done.text.contains(kept), "«{kept}»: {}", done.text);
+    }
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "music \"now playing\" with mpd",
+            "музыка \"теперь играть сейчас\" с mpd"
+        ),
+        "музыка \"сейчас играет\" с mpd"
+    );
+    assert_eq!(
+        fix("bitcoin current price", "биткойн текущая цена bitcoin"),
+        "текущий курс биткойна"
+    );
+    // Neighbouring names keep working.
+    assert!(g::latin_names_in("Get Conky Studio and Conky Manager")
+        .contains(&"Conky Studio".to_string()));
+    assert!(rexon_core::translator::is_technical_token("conky.conf"));
+}
+
+/// Infinity Glass comments: Portuguese stays the original; quoted program
+/// names, camel-case distributions and lower-case item names are names.
+#[test]
+fn infinity_comments_names_and_languages() {
+    assert_eq!(g::latin_language("Reapareceu! Mandei msg pra vc tempos atrás. Queria saber como está o andamento do ícones."), Some("pt"));
+    assert!(
+        g::latin_names_in("This icon set breaks \"solaar\" in Arch linux.")
+            .contains(&"solaar".to_string())
+    );
+    assert!(g::is_latin_word("regataOS") && g::is_latin_word("solaar"));
+    assert!(g::latin_names_in("with kde plasma 6.2.2").contains(&"plasma".to_string()));
+    assert!(g::latin_names_in("a plasma ball").is_empty());
+    assert!(g::latin_names_in("Really Nice icon pack").is_empty());
+    let masked = rexon_core::translator::mask_names(
+        "I enjoy the infinity theme",
+        &["Infinity Glass Icon Theme"],
+    );
+    assert!(masked.names.contains(&"infinity".to_string()), "{masked:?}");
+    let masked = rexon_core::translator::mask_names("a \"coffee\" icon theme", &["Coffee"]);
+    assert!(masked.names.contains(&"coffee".to_string()), "{masked:?}");
+    let masked = rexon_core::translator::mask_names("I need more coffee today", &["Coffee"]);
+    assert!(masked.names.is_empty(), "{masked:?}");
+    let fix = |src: &str, tr: &str| apply_term_fixes("en", "ru", src, tr);
+    assert_eq!(
+        fix(
+            "Lutris would instantly crash",
+            "Lutris мгновенно разбивался"
+        ),
+        "Lutris мгновенно падал"
+    );
+}
