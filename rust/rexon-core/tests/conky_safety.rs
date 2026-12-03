@@ -1151,3 +1151,128 @@ fn widget_is_called_by_its_store_title() {
         "YouTube Music"
     );
 }
+
+const CLEANER: &str = "/home/u/.config/conky/cleaner";
+
+/// `find` with an action, `xargs` with a command and `eval` are not "text tools":
+/// they delete, run commands or run code put together at run time, and the question
+/// says so — in a settings file and in the theme's scripts alike.
+#[test]
+fn find_xargs_and_eval_are_described_by_what_they_run() {
+    let _lang = i18n_pin::en();
+    let m = Machine::new(&[
+        (
+            &format!("{CLEANER}/conky.conf"),
+            "conky.config = {}\nconky.text = [[\n${execi 3600 find ~/Downloads -mtime +30 -delete}\n]]\n",
+        ),
+        (
+            &format!("{CLEANER}/start.sh"),
+            "#!/bin/bash\nconky -c conky.conf &\n",
+        ),
+        (&format!("{CLEANER}/scripts/a_delete.sh"), "#!/bin/bash\nfind ~/x -delete\n"),
+        (
+            &format!("{CLEANER}/scripts/b_exec.sh"),
+            "#!/bin/bash\nfind /tmp/cache -name '*.png' -exec rm {} \\;\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/c_pipe.sh"),
+            "#!/bin/bash\nls ~/old | xargs -0 rm -f\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/d_eval.sh"),
+            "#!/bin/bash\ncmd=\"$(cat ~/cmd)\"\neval \"$cmd\"\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/e_admin.sh"),
+            "#!/bin/bash\nsudo -u root find /var/log -name '*.gz' -delete\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/f_source.sh"),
+            "#!/bin/bash\n. \"$(cat ~/plugin)\"\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/g_harmless.sh"),
+            "#!/bin/bash\nfind . -name '*.txt' | xargs\nfind ~/x -type f | xargs -n 1 basename\n",
+        ),
+    ]);
+    let q = cs::start_ask(&m, &ctx(), CLEANER).expect("a question is required");
+    let line = |file: &str| {
+        q.text
+            .lines()
+            .find(|l| l.starts_with(&format!("• {file}: ")))
+            .unwrap_or_else(|| panic!("no line about {file} in:\n{}", q.text))
+            .to_string()
+    };
+    assert_eq!(
+        line("conky.conf"),
+        "• conky.conf: deletes files in the folder ~/Downloads."
+    );
+    assert_eq!(
+        line("scripts/a_delete.sh"),
+        "• scripts/a_delete.sh: deletes files in the folder ~/x."
+    );
+    assert_eq!(
+        line("scripts/b_exec.sh"),
+        "• scripts/b_exec.sh: deletes files in the temporary folder."
+    );
+    assert_eq!(
+        line("scripts/c_pipe.sh"),
+        "• scripts/c_pipe.sh: deletes files."
+    );
+    assert_eq!(
+        line("scripts/d_eval.sh"),
+        "• scripts/d_eval.sh: runs code it puts together while working: what exactly cannot be known in advance."
+    );
+    assert_eq!(
+        line("scripts/e_admin.sh"),
+        "• scripts/e_admin.sh: asks for administrator rights; deletes files in the folder /var/log."
+    );
+    assert_eq!(
+        line("scripts/f_source.sh"),
+        "• scripts/f_source.sh: runs code it puts together while working: what exactly cannot be known in advance."
+    );
+    assert_eq!(
+        line("scripts/g_harmless.sh"),
+        "• scripts/g_harmless.sh: only reads and formats data, starts no other programs."
+    );
+    for raw in [
+        "find ~/x -delete",
+        "-exec rm {}",
+        "xargs -0 rm -f",
+        "eval \"$cmd\"",
+        "sudo -u root find",
+    ] {
+        assert!(q.details.contains(raw), "«{raw}» not in:\n{}", q.details);
+    }
+    assert!(!q.details.contains("xargs -n 1 basename"), "{}", q.details);
+}
+
+#[test]
+fn find_xargs_and_eval_texts_are_russian_in_russian() {
+    let _lang = i18n_pin::ru();
+    let m = Machine::new(&[
+        (
+            &format!("{CLEANER}/start.sh"),
+            "#!/bin/bash\nconky -c conky.conf &\n",
+        ),
+        (
+            &format!("{CLEANER}/conky.conf"),
+            "conky.text = [[${exec true}]]\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/d_eval.sh"),
+            "#!/bin/bash\neval \"$1\"\n",
+        ),
+    ]);
+    let q = cs::start_ask(&m, &ctx(), CLEANER).expect("a question is required");
+    let line = q
+        .text
+        .lines()
+        .find(|l| l.contains("d_eval.sh"))
+        .unwrap()
+        .to_string();
+    assert!(
+        line.chars().any(|c| ('а'..='я').contains(&c)),
+        "not translated: {line}"
+    );
+}

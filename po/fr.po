@@ -31733,6 +31733,12 @@ msgstr ""
 msgid "✅ Every panel has its previous menu back."
 msgstr "L'ensemble « %1 » n'existe pas"
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr ""
+
 #~ msgid "Runs commands:"
 #~ msgstr "Exécute des commandes :"
 

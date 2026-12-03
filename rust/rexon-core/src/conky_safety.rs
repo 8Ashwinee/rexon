@@ -1012,6 +1012,13 @@ struct ShellCmd {
     args: Vec<String>,
     /// Where the output goes (`> file`), without quotes; `/dev/…` and `>&2` are left out.
     outputs: Vec<String>,
+    /// Commands this one runs by itself: the `-exec`/`-ok` command and the `-delete`
+    /// of `find` (as an `rm` of its starting folders), the command of `xargs`, the
+    /// `-c` command of `su`. `find` and `xargs` are harmless only when these are.
+    nested: Vec<ShellCmd>,
+    /// Runs code put together at run time (`eval`): what it does cannot be known
+    /// before the launch. `source "$x"` — see [`ShellCmd::runs_dynamic_code`].
+    dynamic: bool,
 }
 
 /// What a segment of a shell line is.
@@ -1024,7 +1031,161 @@ enum Segment {
 }
 
 fn parse_segment(seg: &str, functions: &[String]) -> Segment {
-    let words = shell_words(seg);
+    parse_words(&shell_words(seg), seg, functions)
+}
+
+/// Options of `sudo`/`doas` followed by a value (`sudo -u user cmd`).
+const ADMIN_VALUE_OPTIONS: &[&str] = &[
+    "-u",
+    "-g",
+    "-C",
+    "-D",
+    "-p",
+    "-r",
+    "-t",
+    "-U",
+    "-T",
+    "--user",
+    "--group",
+    "--chdir",
+    "--host",
+    "--prompt",
+    "--role",
+    "--type",
+    "--other-user",
+    "--command-timeout",
+];
+
+/// `find` actions that change something or run a command; the rest of a
+/// `find` expression only selects and prints.
+const FIND_EXEC: &[&str] = &["-exec", "-execdir", "-ok", "-okdir"];
+
+/// `find` actions that write their output into a file (the next word).
+const FIND_WRITE: &[&str] = &["-fprint", "-fprint0", "-fprintf", "-fls"];
+
+/// `xargs` options followed by a separate value (`-n 1`, `-I {}`).
+const XARGS_VALUE_OPTIONS: &[&str] = &[
+    "-a",
+    "-d",
+    "-E",
+    "-I",
+    "-L",
+    "-n",
+    "-P",
+    "-s",
+    "--arg-file",
+    "--delimiter",
+    "--max-lines",
+    "--max-args",
+    "--max-procs",
+    "--max-chars",
+    "--process-slot-var",
+];
+
+/// What `find` does besides selecting and printing: `-delete` becomes an `rm` of
+/// its starting folders, `-exec CMD … ;` the command (`{}` — the starting folder
+/// when there is one), `-fprint FILE` an output. `words` — after `find`, as written.
+fn find_actions(
+    words: &[String],
+    functions: &[String],
+    outputs: &mut Vec<String>,
+) -> Vec<ShellCmd> {
+    let mut k = 0;
+    // `-H`, `-L`, `-P`, `-D debugopts`, `-O3` before the starting folders.
+    while let Some(w) = words.get(k).map(|w| unquote(w)) {
+        if w == "-D" {
+            k += 2;
+        } else if ["-H", "-L", "-P"].contains(&w.as_str()) || w.starts_with("-O") {
+            k += 1;
+        } else {
+            break;
+        }
+    }
+    let mut roots: Vec<String> = Vec::new();
+    while let Some(w) = words.get(k) {
+        let bare = unquote(w);
+        if bare.starts_with('-') || bare == "(" || bare == "\\(" || bare == "!" || bare == "\\!" {
+            break;
+        }
+        roots.push(w.clone());
+        k += 1;
+    }
+    if roots.is_empty() {
+        roots.push(".".to_string());
+    }
+    let mut out = Vec::new();
+    while k < words.len() {
+        let bare = unquote(&words[k]);
+        if bare == "-delete" {
+            out.push(ShellCmd {
+                text: format!("rm -r {}", roots.join(" ")),
+                admin: false,
+                program: "rm".to_string(),
+                args: roots.iter().map(|r| unquote(r)).collect(),
+                outputs: Vec::new(),
+                nested: Vec::new(),
+                dynamic: false,
+            });
+        } else if FIND_EXEC.contains(&bare.as_str()) {
+            let mut inner: Vec<String> = Vec::new();
+            k += 1;
+            while let Some(w) = words.get(k) {
+                let b = unquote(w);
+                if b == ";" || b == "\\;" || b == "+" {
+                    break;
+                }
+                let w = if roots.len() == 1 {
+                    w.replace("{}", unquote(&roots[0]).trim_end_matches('/'))
+                } else {
+                    w.clone()
+                };
+                inner.push(w);
+                k += 1;
+            }
+            let text = inner.join(" ");
+            if let Segment::Command(c) = parse_words(&inner, &text, functions) {
+                out.push(c);
+            }
+        } else if FIND_WRITE.contains(&bare.as_str()) {
+            if let Some(f) = words.get(k + 1) {
+                outputs.push(unquote(f));
+            }
+            k += 1;
+        }
+        k += 1;
+    }
+    out
+}
+
+/// The command `xargs` runs (`xargs rm`, `xargs -I{} cp {} /x`); without one
+/// it runs `echo`, which is harmless. `words` — after `xargs`, as written.
+fn xargs_command(words: &[String], functions: &[String]) -> Option<ShellCmd> {
+    let mut k = 0;
+    while let Some(w) = words.get(k) {
+        let bare = unquote(w);
+        if bare == "--" {
+            k += 1;
+            break;
+        }
+        if !bare.starts_with('-') {
+            break;
+        }
+        k += if XARGS_VALUE_OPTIONS.contains(&bare.as_str()) {
+            2
+        } else {
+            1
+        };
+    }
+    let inner = words.get(k..).unwrap_or_default();
+    let text = inner.join(" ");
+    match parse_words(inner, &text, functions) {
+        Segment::Command(c) => Some(c),
+        _ => None,
+    }
+}
+
+/// A simple command from its words (`seg` — the same command as written, for its text).
+fn parse_words(words: &[String], seg: &str, functions: &[String]) -> Segment {
     let mut k = 0;
     while k < words.len() && CONTROL_WORDS.contains(&words[k].as_str()) {
         k += 1;
@@ -1081,6 +1242,44 @@ fn parse_segment(seg: &str, functions: &[String]) -> Segment {
         } else if ADMIN.contains(&bare.as_str()) {
             admin = true;
             j += 1;
+            // `su -c 'cmd'`: the command is the value of `-c`.
+            if bare == "su" {
+                let code = words[j..]
+                    .iter()
+                    .position(|w| w == "-c" || w == "--command")
+                    .and_then(|p| words.get(j + p + 1));
+                if let Some(code) = code {
+                    let code = unquote(code);
+                    let nested = simple_commands(&code)
+                        .iter()
+                        .filter_map(|s| match parse_segment(s, functions) {
+                            Segment::Command(c) => Some(c),
+                            _ => None,
+                        })
+                        .collect();
+                    return Segment::Command(ShellCmd {
+                        text,
+                        admin,
+                        program: "su".to_string(),
+                        args: Vec::new(),
+                        outputs: Vec::new(),
+                        nested,
+                        dynamic: false,
+                    });
+                }
+            }
+            // `sudo -u user cmd`: the option value is not the program.
+            while let Some(o) = words
+                .get(j)
+                .map(|w| unquote(w))
+                .filter(|w| w.starts_with('-'))
+            {
+                j += if ADMIN_VALUE_OPTIONS.contains(&o.as_str()) {
+                    2
+                } else {
+                    1
+                };
+            }
         } else if bare == "command" {
             // `command -v x` only checks that a program exists.
             if words.get(j + 1).is_some_and(|n| n == "-v" || n == "-V") {
@@ -1099,10 +1298,18 @@ fn parse_segment(seg: &str, functions: &[String]) -> Segment {
             break;
         }
     }
-    let program = unquote(&words[j]);
-    let _ = functions;
+    let Some(program) = words.get(j).map(|w| unquote(w)) else {
+        return Segment::Nothing;
+    };
     let mut args = Vec::new();
     let mut outputs = Vec::new();
+    let after = &words[j + 1..];
+    let (nested, dynamic) = match program.rsplit('/').next().unwrap_or("") {
+        "find" => (find_actions(after, functions, &mut outputs), false),
+        "xargs" => (xargs_command(after, functions).into_iter().collect(), false),
+        "eval" => (Vec::new(), true),
+        _ => (Vec::new(), false),
+    };
     let mut n = j + 1;
     while n < words.len() {
         let w = unquote(&words[n]);
@@ -1137,6 +1344,8 @@ fn parse_segment(seg: &str, functions: &[String]) -> Segment {
         program,
         args,
         outputs,
+        nested,
+        dynamic,
     })
 }
 
@@ -1406,6 +1615,26 @@ fn function_name(line: &str) -> Option<String> {
 }
 
 impl ShellCmd {
+    /// Runs code put together at run time: `eval`, or `source`/`.` of a file
+    /// whose name is known only at run time (`. "$(cat ~/plugin)"`). A variable
+    /// the script sets to a fixed path (`source "$CONF"`) is not dynamic.
+    fn runs_dynamic_code(&self, sh: Option<&ShellScript>) -> bool {
+        if self.dynamic {
+            return true;
+        }
+        if !matches!(self.program.as_str(), "source" | ".") {
+            return false;
+        }
+        let Some(file) = self.args.first() else {
+            return false;
+        };
+        let file = match sh {
+            Some(sh) => sh.expand(file, "~", "."),
+            None => file.clone(),
+        };
+        file.contains('$') || file.contains('`') || file.contains(UNKNOWN_PART)
+    }
+
     /// Whether the command does something the person should see: starts a
     /// program, writes or deletes files.
     fn worth_showing(&self, sh: &ShellScript) -> bool {
@@ -1416,6 +1645,8 @@ impl ShellCmd {
         let self_call = p == "$0" || p == "${0}";
         !self.outputs.is_empty()
             || self.admin
+            || self.runs_dynamic_code(Some(sh))
+            || self.nested.iter().any(|c| c.worth_showing(sh))
             || (!plumbing && !own_function && !self_call && !p.is_empty())
     }
 }
@@ -1864,6 +2095,8 @@ struct Deeds {
     lua: Vec<String>,
     /// Runs a command assembled while the widget works.
     opaque: bool,
+    /// Runs code put together at run time (`eval`, `source "$x"`).
+    dynamic: bool,
 }
 
 fn add<T: PartialEq>(list: &mut Vec<T>, item: T) {
@@ -1973,7 +2206,8 @@ impl Describe<'_> {
         if t.is_empty() || t == "-" || t.starts_with("/dev/") {
             return None;
         }
-        if t.contains('$') || t.contains(UNKNOWN_PART) {
+        // `{}` — a file `xargs`/`find -exec` hands over.
+        if t.contains('$') || t.contains(UNKNOWN_PART) || t.contains("{}") {
             return Some(Place::Unknown);
         }
         let abs = resolve(self.ctx, work_dir, t)
@@ -2029,6 +2263,13 @@ impl Describe<'_> {
         let p = cmd.program.as_str();
         if cmd.admin {
             d.admin = true;
+        }
+        if cmd.runs_dynamic_code(sh) {
+            d.dynamic = true;
+        }
+        // What `find`/`xargs`/`su -c` run themselves is described as their own command.
+        for inner in &cmd.nested {
+            self.command(d, inner, sh, work_dir, script_dir);
         }
         for o in &cmd.outputs {
             if let Some(pl) = self.place(&expand(o), work_dir, false) {
@@ -2232,6 +2473,11 @@ fn deeds_text(d: &Deeds) -> String {
     if d.opaque {
         facts.push(tr(
             "runs a command it puts together while working (see the details)",
+        ));
+    }
+    if d.dynamic {
+        facts.push(tr(
+            "runs code it puts together while working: what exactly cannot be known in advance",
         ));
     }
     if !d.writes.is_empty() {

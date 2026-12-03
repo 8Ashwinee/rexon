@@ -30666,6 +30666,12 @@ msgstr "Не удалось запомнить текущее меню (файл
 msgid "✅ Every panel has its previous menu back."
 msgstr "✅ На каждую панель вернулось её прежнее меню."
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr "выполняет код, собранный на ходу: что именно, заранее не узнать"
+
 #~ msgid "Runs commands:"
 #~ msgstr "Выполняет команды:"
 

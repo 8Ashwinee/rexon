@@ -534,6 +534,11 @@ pub fn missing_foreign(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<(String, &'s
 // name), so the theme's own `killall conky` has nothing left to do: a
 // stand-in `killall`/`pkill` first in `PATH` skips calls aimed at every
 // conky and passes any other call to the real program.
+//
+// `sudo killall conky` does not look `killall` up in our `PATH` (sudo uses its
+// own `secure_path`, pkexec and doas reset the environment), so the guard also
+// stands in for `sudo`, `pkexec` and `doas`: a call whose command is a
+// `killall`/`pkill` of every conky is skipped, any other goes to the real one.
 
 /// The first line after `#!` of a guard script.
 pub const GUARD_MARK: &str = "# Rexon guard: a Conky theme's script must not stop every conky.";
@@ -548,6 +553,32 @@ pub fn guard_dir(ctx: &Ctx) -> String {
 
 /// Arguments that aim at every conky process (`conky`, `^conky$`).
 const ALL_CONKY: &[&str] = &["conky", "^conky$", "conky$", "^conky"];
+
+/// Programs that run a command with administrator rights: the guard stands in
+/// for them too.
+const ADMIN_RUNNERS: &[&str] = &["sudo", "pkexec", "doas"];
+
+/// Options of `sudo`/`pkexec`/`doas` followed by a value (`sudo -u root …`).
+const ADMIN_VALUE_OPTIONS: &[&str] = &[
+    "-u",
+    "-g",
+    "-C",
+    "-D",
+    "-p",
+    "-r",
+    "-t",
+    "-U",
+    "-T",
+    "--user",
+    "--group",
+    "--chdir",
+    "--host",
+    "--prompt",
+    "--role",
+    "--type",
+    "--other-user",
+    "--command-timeout",
+];
 
 /// Whether a shell script stops every conky: `killall conky`, `pkill conky`,
 /// `pkill -x conky`, `pkill -f conky`, also after `sudo`. `pkill -f "conky -c
@@ -572,26 +603,63 @@ pub fn kills_all_conky(script: &str) -> bool {
                     }
                 })
                 .collect();
-            let start = words
-                .iter()
-                .position(|w| *w != "sudo" && *w != "exec" && *w != "command")
-                .unwrap_or(0);
+            // `sudo -u root`, `pkexec --user x`, `doas -n`, `exec`, `command`, `VAR=x`.
+            let mut start = 0;
+            while let Some(w) = words.get(start) {
+                let name = w.rsplit('/').next().unwrap_or(w);
+                if ADMIN_VALUE_OPTIONS.contains(w) {
+                    start += 2;
+                } else if ADMIN_RUNNERS.contains(&name)
+                    || ["exec", "command", "--"].contains(w)
+                    || (start > 0 && (w.starts_with('-') || w.contains('=')))
+                {
+                    start += 1;
+                } else {
+                    break;
+                }
+            }
             let Some(prog) = words.get(start).map(|w| w.rsplit('/').next().unwrap_or(w)) else {
                 return false;
             };
             (prog == "killall" || prog == "pkill")
-                && words[start + 1..].iter().any(|a| ALL_CONKY.contains(a))
+                && words
+                    .get(start + 1..)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|a| ALL_CONKY.contains(a))
         })
     })
 }
 
-/// The guard script for `program` (`killall` or `pkill`).
+/// The guard script for `program` (`killall`, `pkill` or one of
+/// [`ADMIN_RUNNERS`]).
 pub fn guard_script(program: &str) -> String {
     let patterns = ALL_CONKY
         .iter()
         .map(|a| format!("'{a}'"))
         .collect::<Vec<_>>()
         .join("|");
+    if ADMIN_RUNNERS.contains(&program) {
+        // The options before the command are skipped (with their values); the
+        // command is checked as the guard of `killall`/`pkill` checks its arguments.
+        let values = ADMIN_VALUE_OPTIONS.join("|");
+        return format!(
+            "#!/bin/sh\n{GUARD_MARK}\n\
+             here=$(dirname \"$0\")\n\
+             skip=0\nprog=\n\
+             for a in \"$@\"; do\n  \
+             if [ -z \"$prog\" ]; then\n    \
+             if [ \"$skip\" = 1 ]; then skip=0; continue; fi\n    \
+             case \"$a\" in\n      {values}) skip=1; continue ;;\n      -*|*=*) continue ;;\n    esac\n    \
+             prog=${{a##*/}}\n    \
+             case \"$prog\" in killall|pkill) continue ;; *) break ;; esac\n  \
+             fi\n  \
+             case \"$a\" in\n    {patterns})\n      \
+             echo \"{program} $*: skipped by Rexon, other Conky widgets keep running\" >&2\n      exit 0 ;;\n  esac\ndone\n\
+             p=$(printf '%s' \"$PATH\" | tr ':' '\\n' | grep -vxF \"$here\" | paste -sd: -)\n\
+             PATH=\"$p\" exec {program} \"$@\"\n"
+        );
+    }
     format!(
         "#!/bin/sh\n{GUARD_MARK}\n\
          here=$(dirname \"$0\")\n\
@@ -607,7 +675,7 @@ pub fn ensure_guard(ctx: &Ctx) -> Option<String> {
     use std::os::unix::fs::PermissionsExt;
     let dir = guard_dir(ctx);
     std::fs::create_dir_all(&dir).ok()?;
-    for program in ["killall", "pkill"] {
+    for program in ["killall", "pkill"].iter().chain(ADMIN_RUNNERS) {
         let path = format!("{dir}/{program}");
         let text = guard_script(program);
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
@@ -1004,6 +1072,11 @@ mod tests {
             "pkill -x conky &",
             "pkill -f 'conky'",
             "x; killall \"conky\"",
+            "sudo -u root killall conky",
+            "pkexec killall conky",
+            "/usr/bin/pkexec --user root pkill -x conky",
+            "doas -n pkill conky",
+            "sudo -- killall conky",
         ] {
             assert!(kills_all_conky(s), "{s}");
         }
@@ -1012,6 +1085,8 @@ mod tests {
             "# killall conky",
             "killall cava",
             "echo killall",
+            "sudo -u conky true",
+            "pkexec cp conky /usr/bin",
         ] {
             assert!(!kills_all_conky(s), "{s}");
         }
@@ -1058,6 +1133,37 @@ mod tests {
         assert_eq!(
             run("killall", &["cava"]),
             (true, "real-killall cava".to_string())
+        );
+        // `sudo killall conky` does not reach the `killall` guard (sudo has its
+        // own PATH): the guard of `sudo`/`pkexec`/`doas` skips it.
+        for prog in ["sudo", "pkexec", "doas"] {
+            exe(&guard.join(prog), &guard_script(prog));
+            exe(
+                &bin.join(prog),
+                &format!("#!/bin/sh\necho real-{prog} \"$@\"\n"),
+            );
+        }
+        assert_eq!(run("sudo", &["killall", "conky"]), (true, String::new()));
+        assert_eq!(
+            run("sudo", &["-u", "root", "-n", "pkill", "-x", "conky"]),
+            (true, String::new())
+        );
+        assert_eq!(
+            run("pkexec", &["--user", "root", "/usr/bin/killall", "conky"]),
+            (true, String::new())
+        );
+        assert_eq!(run("doas", &["pkill", "conky"]), (true, String::new()));
+        assert_eq!(
+            run("sudo", &["-u", "conky", "systemctl", "restart", "x"]),
+            (true, "real-sudo -u conky systemctl restart x".to_string())
+        );
+        assert_eq!(
+            run("sudo", &["killall", "cava"]),
+            (true, "real-sudo killall cava".to_string())
+        );
+        assert_eq!(
+            run("pkexec", &["pkill", "-f", "conky -c /w/a.conf"]),
+            (true, "real-pkexec pkill -f conky -c /w/a.conf".to_string())
         );
         let _ = std::fs::remove_dir_all(&d);
     }

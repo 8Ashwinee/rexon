@@ -6213,6 +6213,12 @@ msgstr ""
 msgid "runs a command it puts together while working (see the details)"
 msgstr ""
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr ""
+
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
 #: rust/rexon-core/src/conky_safety.rs
 msgid "writes files %1"
