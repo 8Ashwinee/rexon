@@ -127,6 +127,7 @@ pub mod ocs;
 pub mod ocs_store;
 pub mod onboarding;
 pub mod partial_install;
+pub mod pkg_recovery;
 pub mod plasma_login;
 pub mod plugin_journal;
 pub mod plugin_l10n;

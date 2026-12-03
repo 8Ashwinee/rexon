@@ -230,6 +230,7 @@ shots = true                         # a screenshot after every step (default)
 env = { XDG_CURRENT_DESKTOP = "MATE" }   # the window's environment on the stand
 share = ["~/.local/share/Steam"]     # live paths shown READ-ONLY in the stand HOME
 offline = true                       # the window gets no network (bwrap --unshare-net)
+expect_blocked = true                # the window will call pkexec (a stub): go on, do not stop
 
 [[stand.file]]                       # a file written into the stand profile first
 path = "~/.config/conky/W/conky.conf"   # ~/ or $XDG_{CONFIG,DATA,CACHE,STATE}_HOME/
@@ -425,7 +426,11 @@ The robot never types a password and never answers a polkit window. When a step
 reaches one, the run stops with code 4 and says where. On the stand that is the
 moment the window runs `pkexec`/`sudo`/`paru`/`yay`/… — they are stubs there (see
 below), so a step that would install a package stops at that point; a scenario
-for the stand keeps installation out of its steps (`only = "live"` for those).
+for the stand keeps installation out of its steps (`only = "live"` for those). A scenario that checks how the window handles the failed
+privileged step (the desktop operation window, `desktop-install-details`)
+declares `[stand] expect_blocked = true`: the stub call is written into the
+actions list and the run goes on (`a11y_scenario::blocked_call_stops`; a live
+run stops anyway, and a password WINDOW stops every run).
 
 The stand (default) — nothing on the live desktop is touched:
 

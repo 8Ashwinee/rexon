@@ -11,7 +11,7 @@
 //! Labels go through the translation catalog (`crate::i18n`): the source
 //! language is English, Russian lives in `po/ru.po`.
 
-use crate::i18n::{n_, tr, trf};
+use crate::i18n::{fill, n_, tr, trc, trf};
 
 /// Stage titles. A stage that is not listed here does NOT change the title —
 /// that is how `warning` and any unknown stage behave.
@@ -87,9 +87,26 @@ pub fn log_done_plain() -> String {
 /// A success message that counts as empty.
 pub const MSG_OK: &str = "ok";
 
+/// A result message with a note added after it. [`MSG_OK`] is the executor's
+/// "nothing to add", not words for the person: joined blindly it ended a
+/// Deepin install with "✅ ok" in the window (29.11.2026).
+pub fn join_result_message(message: &str, extra: &str) -> String {
+    let message = message.trim();
+    let message = if message == MSG_OK { "" } else { message };
+    format!("{message}\n\n{}", extra.trim()).trim().to_string()
+}
+
 /// The stage whose message goes to the log WITHOUT a mark and without trimming
 /// whitespace at the ends: raw package manager output.
 pub const STAGE_RAW: &str = "raw";
+/// Our own line without a mark (a Rexon note in the interface language), put
+/// into the log like [`STAGE_RAW`] but shown with the steps, not only under
+/// "Details".
+pub const STAGE_NOTE: &str = "note";
+/// Stages whose message is the output of another program as it is: it goes to
+/// "Details" only. `section` is a "📌 <pacman header>" line, `package` a line of
+/// the appearance builder (`aeroshell::REBUILD_LINE_STAGE`).
+pub const STAGES_DETAIL: &[&str] = &[STAGE_RAW, "section", "package"];
 /// The stage whose message is shown as the current package line.
 pub const STAGE_PKG_INSTALL: &str = "pkg_install";
 /// Stages whose message also goes to the current package line, but only when
@@ -119,6 +136,10 @@ pub struct ProgressUpdate {
     pub current: Option<String>,
     /// A line appended to the log as a separate paragraph.
     pub log_line: Option<String>,
+    /// The line is one of the operation's steps in the interface language and
+    /// is shown in the window; otherwise it is program output or a counted
+    /// item and goes to "Details" only (see [`line_is_step`]).
+    pub step: bool,
 }
 
 /// The bar value for a completed fraction.
@@ -169,7 +190,8 @@ pub fn on_progress(stage: &str, message: &str, fraction: Option<f64>) -> Progres
         update.current = Some(message.to_string());
     }
 
-    update.log_line = if stage == STAGE_RAW {
+    update.step = line_is_step(stage, message);
+    update.log_line = if stage == STAGE_RAW || stage == STAGE_NOTE {
         let text = message.trim();
         (!text.is_empty()).then(|| text.to_string())
     } else if message.is_empty() {
@@ -194,6 +216,258 @@ pub fn on_progress(stage: &str, message: &str, fraction: Option<f64>) -> Progres
     };
 
     update
+}
+
+// ── Steps and details ──────────────────────────────────────────────────────
+//
+// Rexon runs pacman, makepkg and the compilers under LC_ALL=C on purpose: their
+// output is parsed (why a step failed, what got installed). So that output is
+// English, and on 29.11.2026 a whole Deepin install showed "resolving
+// dependencies...", "[42/76] Building CXX object …" and compiler warnings to a
+// person whose interface is Russian. The window now shows the steps (our lines)
+// and one counter line ("Installing packages: 5 of 86"); the program output
+// stays complete under the "Details" fold. The decision which line is which and
+// the counting live here, one engine for every window of this kind (rule #12).
+
+/// Whether the message of `stage` is a step of the operation (shown in the
+/// window) rather than program output or one counted item (only in "Details").
+pub fn line_is_step(stage: &str, message: &str) -> bool {
+    use crate::system_plan as plan;
+    if STAGES_DETAIL.contains(&stage) {
+        return false;
+    }
+    match stage {
+        // One line per package / hook / file: counted, not listed.
+        STAGE_PKG_INSTALL | "hook" | "check" => false,
+        "download" => plan::pkg_counter_of_message(message).is_none(),
+        // The AUR tail: our parsed lines ("✅ already installed: x") are steps,
+        // the counted ones are not, and the helper's own headers
+        // ("==> Making package: x", ":: Synchronizing…", "-> Found …") are
+        // program output.
+        "aur" => {
+            let t = message.trim();
+            !(plan::AUR_PROGRESS_MARKERS
+                .iter()
+                .any(|m| t.starts_with(m.trim()))
+                || plan::pkg_counter_of_message(t).is_some())
+        }
+        _ => true,
+    }
+}
+
+/// `[42/76] Building CXX object …` (ninja, meson) → `(42, 76)`.
+fn ninja_counter(line: &str) -> Option<(u64, u64)> {
+    let rest = line.trim_start().strip_prefix('[')?;
+    let (inside, _) = rest.split_once(']')?;
+    let (cur, total) = inside.split_once('/')?;
+    let cur: u64 = cur.trim().parse().ok()?;
+    let total: u64 = total.trim().parse().ok()?;
+    (total > 0 && cur <= total).then_some((cur, total))
+}
+
+/// `[ 42%] Building CXX object …` (make from CMake) → `42`.
+fn percent_counter(line: &str) -> Option<u64> {
+    let rest = line.trim_start().strip_prefix('[')?;
+    let (inside, _) = rest.split_once("%]")?;
+    let value: u64 = inside.trim().parse().ok()?;
+    (value <= 100).then_some(value)
+}
+
+/// "Installing packages: 5 of 86" / "Installing packages: 5".
+fn count_text(label: &str, current: u64, total: Option<u64>) -> String {
+    match total {
+        // TRANSLATORS: %1 is what is being done ("Installing packages"), %2 how
+        // many are done, %3 how many there are.
+        Some(total) if total >= current => fill(
+            &trc("progress counter", "%1: %2 of %3"),
+            &[&label, &current, &total],
+        ),
+        // TRANSLATORS: %1 is what is being done, %2 how many are done.
+        _ => fill(&trc("progress counter", "%1: %2"), &[&label, &current]),
+    }
+}
+
+/// The subject of a build counter: the last step line ("🔨 Building x…")
+/// without its trailing ellipsis.
+fn build_subject(step: &str) -> String {
+    let t = step.trim();
+    let t = t
+        .strip_suffix('…')
+        .or_else(|| t.strip_suffix("..."))
+        .unwrap_or(t)
+        .trim_end();
+    if t.is_empty() {
+        tr("Building")
+    } else {
+        t.to_string()
+    }
+}
+
+/// The progress window's memory over one operation: what the counters have
+/// counted so far and the last step. Owned by the window's state, made anew
+/// for each operation; [`ProgressTracker::on_progress`] is [`on_progress`]
+/// plus the counter line.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProgressTracker {
+    /// Packages in the current transaction ("Packages (86)"), if said.
+    total: Option<u64>,
+    downloads: u64,
+    packages: u64,
+    /// The last step line: the subject of a build counter.
+    last_step: String,
+    /// The last title: a new title clears the counter line.
+    last_title: Option<String>,
+}
+
+impl ProgressTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Parse a progress message, counting.
+    pub fn on_progress(
+        &mut self,
+        stage: &str,
+        message: &str,
+        fraction: Option<f64>,
+    ) -> ProgressUpdate {
+        use crate::system_plan as plan;
+        let mut update = on_progress(stage, message, fraction);
+
+        let counter = self.counter_line(stage, message);
+        let title_changed = update.status.is_some() && update.status != self.last_title;
+        if update.status.is_some() {
+            self.last_title = update.status.clone();
+        }
+        match counter {
+            Some((text, package_ratio)) => {
+                update.current = Some(text);
+                // pacman without a progress bar prints no "(N/M)", and the bar stood
+                // at the start of the install step for the whole of it. The count
+                // gives the same fraction a counted line would.
+                if update.bar.is_none() && stage == STAGE_PKG_INSTALL {
+                    if let Some((cur, total)) = package_ratio {
+                        update.bar = bar_value(plan::install_de_fraction(
+                            STAGE_PKG_INSTALL,
+                            &format!("({cur}/{total})"),
+                        ));
+                    }
+                }
+            }
+            // A new stage: the counter of the previous one is over.
+            None if title_changed && update.current.is_none() => {
+                update.current = Some(String::new());
+            }
+            None => {}
+        }
+        if update.step {
+            if let Some(line) = &update.log_line {
+                self.last_step = line.clone();
+            }
+        }
+        update
+    }
+
+    /// The counter line for this message, if it counts something, and for a
+    /// package the "done of total" pair.
+    fn counter_line(&mut self, stage: &str, message: &str) -> Option<(String, Option<(u64, u64)>)> {
+        use crate::system_plan as plan;
+        let mut build: Option<(u64, u64)> = None;
+        let mut percent: Option<u64> = None;
+        let counter = if STAGES_DETAIL.contains(&stage) {
+            // Program output: pacman's own lines (the rebuild, the rollback, the
+            // SteamOS helper pass them on unparsed) or a build tool's.
+            match plan::parse_pacman_line(message) {
+                Some(p) if p.stage == "summary" && p.count.is_some() => {
+                    self.new_transaction(p.count);
+                    None
+                }
+                Some(p) => plan::pkg_counter_of_line(&p),
+                None => {
+                    build = ninja_counter(message);
+                    if build.is_none() {
+                        percent = percent_counter(message);
+                    }
+                    None
+                }
+            }
+        } else if stage == "summary" {
+            if let Some(n) = plan::pkg_total_of_message(message) {
+                self.new_transaction(Some(n));
+            }
+            None
+        } else if matches!(
+            stage,
+            STAGE_PKG_INSTALL | "hook" | "check" | "download" | "aur"
+        ) {
+            plan::pkg_counter_of_message(message)
+        } else {
+            None
+        };
+
+        if let Some((cur, total)) = build {
+            return Some((
+                count_text(&build_subject(&self.last_step), cur, Some(total)),
+                None,
+            ));
+        }
+        if let Some(value) = percent {
+            return Some((
+                // TRANSLATORS: %1 is what is being built, %2 a percentage.
+                fill(
+                    &trc("progress counter", "%1: %2%"),
+                    &[&build_subject(&self.last_step), &value],
+                ),
+                None,
+            ));
+        }
+        let c = counter?;
+        Some(match c.kind {
+            plan::PkgCounterKind::Download => {
+                self.downloads = c.current.unwrap_or(self.downloads + 1);
+                let total = c.total.or(self.total);
+                (
+                    count_text(&tr("Downloading packages"), self.downloads, total),
+                    None,
+                )
+            }
+            plan::PkgCounterKind::Package(action) => {
+                self.packages = c.current.unwrap_or(self.packages + 1);
+                let total = c.total.or(self.total);
+                let label = match action {
+                    plan::PkgAction::Install => tr("Installing packages"),
+                    plan::PkgAction::Upgrade => tr("Updating packages"),
+                    plan::PkgAction::Remove => tr("Removing packages"),
+                };
+                (
+                    count_text(&label, self.packages, total),
+                    total
+                        .filter(|t| *t >= self.packages)
+                        .map(|t| (self.packages, t)),
+                )
+            }
+            plan::PkgCounterKind::Hook => (
+                count_text(&tr("Finishing the installation"), c.current?, c.total),
+                None,
+            ),
+            plan::PkgCounterKind::Check => (
+                count_text(&tr("Checking packages"), c.current?, c.total),
+                None,
+            ),
+        })
+    }
+
+    /// "Packages (N)": a new transaction starts, its counters from zero.
+    fn new_transaction(&mut self, total: Option<u64>) {
+        self.total = total;
+        self.downloads = 0;
+        self.packages = 0;
+    }
+}
+
+/// The label of the fold with the program output in the progress window.
+pub fn details_label() -> String {
+    trc("operation window", "Details")
 }
 
 /// What the dialog becomes when the operation has finished.

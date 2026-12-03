@@ -6175,7 +6175,7 @@ mod tests {
             true,
         );
         assert!(!res.ok);
-        assert!(res.message.contains("DankMaterialShell"), "{}", res.message);
+        assert!(res.message.contains("Dux Shell"), "{}", res.message);
         assert!(e.sys_mut().spawned.is_empty() && e.sys_mut().ran.is_empty());
     }
 

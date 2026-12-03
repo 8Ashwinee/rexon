@@ -232,6 +232,14 @@ fn panel_backup_failed(de: &str, e: &str) -> String {
     trf("The panel copy of %1 wasn't saved: %2", &[&de, &e])
 }
 
+fn panel_backup_failed_see_details(de: &str) -> String {
+    // TRANSLATORS: %1 is a desktop name; “Details” is the fold of the progress window.
+    trf(
+        "The panel copy of %1 wasn't saved — the reason is under “Details”",
+        &[&de],
+    )
+}
+
 fn install_intro(main: usize, aur: usize) -> String {
     let head = ntr(
         "📦 Installing: %n package",
@@ -265,6 +273,20 @@ fn check_intro(main: usize, aur: usize) -> String {
 /// Result of the main step when pacman answered "there is nothing to do".
 fn main_already_installed() -> String {
     tr("✅ The main packages are all in place — nothing to install")
+}
+
+/// Result of the main step when the transaction was larger than the request:
+/// a group is one name in the request but many packages, and dependencies come
+/// along. "Main packages installed (3 packages)" after 86 were installed was
+/// untrue (live Pantheon install, 29.11.2026).
+fn main_installed_counted(requested: usize, installed: u64) -> String {
+    // TRANSLATORS: %1 is how many names the desktop's set has (a group counts as
+    // one), %2 how many packages pacman installed for them.
+    trf(
+        "✅ Main packages installed — requested: %1, installed together with groups \
+         and dependencies: %2",
+        &[&requested, &installed],
+    )
 }
 
 /// Result of «Check / Repair»: nothing was needed.
@@ -762,6 +784,8 @@ pub struct DeOpsExec<'a, IO: DeOpsIo + ?Sized> {
     restart_needed: Cell<bool>,
     /// The main install step installed nothing (everything was already there).
     main_nothing_to_do: Cell<bool>,
+    /// How many packages the main step's transaction had (`Packages (N)`).
+    main_transaction: Cell<Option<u64>>,
 }
 
 impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
@@ -777,6 +801,7 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             cancellable: Cell::new(None),
             restart_needed: Cell::new(false),
             main_nothing_to_do: Cell::new(false),
+            main_transaction: Cell::new(None),
         }
     }
 
@@ -798,13 +823,23 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     .iter()
                     .find(|m| m.id == de)
                     .map_or(de.as_str(), |m| m.display_name);
-                self.warn(&panel_backup_failed(name, &msg));
+                crate::log_warn!("backup", "panel copy of {de} not saved: {msg}");
+                // A short reason fits the warning; a program's output (several
+                // lines of a Qt log) goes under "Details", the warning says so.
+                let msg = msg.trim();
+                if msg.contains('\n') || msg.chars().count() > 120 {
+                    self.warn(&panel_backup_failed_see_details(name));
+                    self.emit(de_progress::STAGE_RAW, msg, None);
+                } else {
+                    self.warn(&panel_backup_failed(name, msg));
+                }
             }
         }
     }
 
-    fn raw(&self, message: &str) {
-        self.emit(de_progress::STAGE_RAW, message, None);
+    /// Our own line without a mark (see `de_progress::STAGE_NOTE`).
+    fn note(&self, message: &str) {
+        self.emit(de_progress::STAGE_NOTE, message, None);
     }
 
     /// Default applications log: in full to the Rexon log, to the window the
@@ -814,9 +849,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             crate::log_info!("appdefaults", "{}", line.trim());
         }
         for line in window_defaults_lines(lines) {
-            self.raw(&line);
+            self.note(&line);
         }
-        self.raw(&format!("  {}", defaults_set_message(display)));
+        self.note(&format!("  {}", defaults_set_message(display)));
     }
 
     fn set_cancellable(&self, allowed: bool) {
@@ -1203,6 +1238,7 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             .cloned()
             .collect();
         self.main_nothing_to_do.set(false);
+        self.main_transaction.set(None);
         let intro = if checking {
             check_intro(main_pkgs.len(), aur_pkgs.len())
         } else {
@@ -1305,14 +1341,14 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     crate::log_info!("desktops", "умолчание {app_type}: {status}");
                     if status == "restored" {
                         restored += 1;
-                        self.raw(&format!(
+                        self.note(&format!(
                             "  {}",
                             default_restored_line(&dfl::app_type_label(&app_type))
                         ));
                     }
                 }
                 if restored == 0 {
-                    self.raw(&format!("  {}", defaults_kept_message()));
+                    self.note(&format!("  {}", defaults_kept_message()));
                 }
             }
             Err(e) => self.warn(&restore_failed(&e)),
@@ -1332,7 +1368,7 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             installed.push(de_id.to_string());
         }
         for line in self.protect_de_mimeapps(current_de, &installed) {
-            self.raw(&line);
+            self.note(&line);
         }
 
         let done = if checking {
@@ -1696,7 +1732,7 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                         // package manager output stays as the result for the code, as in the
                         // original.
                         if !removal.success_note.trim().is_empty() {
-                            self.raw(removal.success_note.trim());
+                            self.note(removal.success_note.trim());
                         }
                         let removed = tr("Removed");
                         let out = if r.stdout.is_empty() {
@@ -1763,7 +1799,13 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             replace,
             aur_packages,
             aur_helper,
-            true,
+            // ⛔ No database sync before the install on pacman: `-Sy` followed by
+            // `-S` is a partial upgrade, which Arch does not support (a new package
+            // next to old libraries). A stale database shows up as 404 from every
+            // mirror, and the window offers the full `-Syu` for it
+            // (`crate::pkg_recovery`). apt/dnf/zypper refresh metadata as usual;
+            // the SteamOS image path is left as it was (no recovery there).
+            family != PkgFamily::Arch || steamos,
             Some(de_id),
             self.sys.de_helper_available(),
             &tmp_sh,
@@ -1835,7 +1877,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 "steamos",
                 &tr("⚠️ Packages may be removed when SteamOS updates!"),
             );
-        } else if !packages.is_empty() {
+        } else if !packages.is_empty() && family != PkgFamily::Arch {
+            // Only where the database really is refreshed first (see the plan call
+            // above): on pacman the line used to promise a step that did not happen.
             self.out
                 .pkg("update", &tr("📥 Updating the package database…"));
         }
@@ -1878,8 +1922,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     .cloned()
                     .collect(),
                 replace: replace.to_vec(),
-                // The plan wrapper updates the database before installing: same here.
-                update_first: true,
+                // As in the plan wrapper: no `-Sy` before `-S` on pacman (partial
+                // upgrade); a stale database is cured by `crate::pkg_recovery`.
+                update_first: false,
             })
         } else {
             None
@@ -1943,27 +1988,72 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                             "install",
                             &plan::pkg_install_start_message(packages.len(), steamos),
                         );
-                        let mut tail = self.io.tail_log(
-                            &tmp_log,
-                            LogTailKind::Pacman,
-                            self.out.pkg_callback(),
-                        );
-                        // The session helper's progress goes to the same log `tail_log` reads, so
-                        // the person sees the same lines.
-                        let via_session = session_op
-                            .as_ref()
-                            .and_then(|op| self.io.run_priv(op, &[], Some(&tmp_log)));
-                        session_used = via_session.is_some();
-                        let r = via_session.unwrap_or_else(|| {
-                            self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c)
-                        });
-                        if let Some(t) = tail.as_mut() {
-                            t.stop();
-                        }
+                        // Someone else (a background PackageKit, the person's own
+                        // terminal) may take the database lock between our wait and
+                        // pacman's start: pacman then changes nothing, so we wait for the
+                        // lock again and repeat (`pkg_recovery::LOCK_RETRIES`).
+                        let mut attempt = 0;
+                        let (r, log) = loop {
+                            attempt += 1;
+                            let mut tail = self.io.tail_log(
+                                &tmp_log,
+                                LogTailKind::Pacman,
+                                self.out.pkg_callback(),
+                            );
+                            // The session helper's progress goes to the same log `tail_log`
+                            // reads, so the person sees the same lines.
+                            let via_session = session_op
+                                .as_ref()
+                                .and_then(|op| self.io.run_priv(op, &[], Some(&tmp_log)));
+                            session_used = via_session.is_some();
+                            let mut r = via_session.unwrap_or_else(|| {
+                                self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c)
+                            });
+                            if let Some(t) = tail.as_mut() {
+                                t.stop();
+                            }
+                            let log = self.io.read_text(&tmp_log).unwrap_or_default();
+                            // The old wrapper writes pacman's output only into the log: the
+                            // failure is classified from there.
+                            if r.stdout.trim().is_empty() && !log.trim().is_empty() {
+                                r.stdout = log.clone();
+                            }
+                            let locked = r.rc() != Some(0)
+                                && crate::pkg_recovery::classify(&format!(
+                                    "{}\n{}",
+                                    r.stdout, r.stderr
+                                )) == Some(crate::pkg_recovery::PkgFailure::DatabaseLocked);
+                            if !locked || attempt >= crate::pkg_recovery::LOCK_RETRIES {
+                                break (r, log);
+                            }
+                            crate::log_info!(
+                                "pkg",
+                                "package database locked by another program, waiting (attempt {attempt})"
+                            );
+                            match self.wait_pkg_lock(
+                                &self.io.pkg_lock_paths(family),
+                                plan::PKG_LOCK_TIMEOUT_SECS,
+                            ) {
+                                Err(stop) => {
+                                    cleanup();
+                                    return Err(stop);
+                                }
+                                Ok((false, msg)) => {
+                                    cleanup();
+                                    return Err(Stop::Failed(msg));
+                                }
+                                Ok(_) => {}
+                            }
+                            // A fresh log for the repeat: the reader starts from the top.
+                            let _ = self.io.write_file_mode(&tmp_log, "", 0o666);
+                        };
                         // "there is nothing to do": the whole set was already installed.
-                        let log = self.io.read_text(&tmp_log).unwrap_or_default();
                         self.main_nothing_to_do
                             .set(pacman_nothing_to_do(&log) || pacman_nothing_to_do(&r.stdout));
+                        self.main_transaction.set(
+                            plan::pkg_transaction_size(&log)
+                                .or_else(|| plan::pkg_transaction_size(&r.stdout)),
+                        );
                         r_main = Some(r);
                         main_seen = true;
                         main_pending = false;
@@ -2040,6 +2130,13 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             // number there is the set's names (groups), not what was installed.
             if stage == "done_main" && self.main_nothing_to_do.get() {
                 self.out.pkg(stage, &main_already_installed());
+            } else if let Some(n) = self
+                .main_transaction
+                .get()
+                .filter(|n| stage == "done_main" && *n != packages.len() as u64)
+            {
+                self.out
+                    .pkg(stage, &main_installed_counted(packages.len(), n));
             } else {
                 self.out.pkg(stage, message);
             }
@@ -3536,7 +3633,19 @@ impl<C: ComplianceIo, IO: DeOpsIo + ?Sized> FixRouter<'_, '_, C, IO> {
             RunOutcome::Ok | RunOutcome::Failed => {
                 let ok = r.returncode == Some(0);
                 if !ok {
-                    self.exec.warn(&fix_failed_message(&run_why(&r)));
+                    // A stale package database is said in words (a missing target keeps
+                    // pacman's own line: it names the package), and the window gets the
+                    // marker for the update offer (`crate::pkg_recovery`).
+                    use crate::pkg_recovery as pr;
+                    let failure = pr::classify(&format!("{}\n{}", r.stdout, r.stderr));
+                    if failure == Some(pr::PkgFailure::StaleDatabase) {
+                        self.exec.warn(&pr::stale_db_message());
+                    } else {
+                        self.exec.warn(&fix_failed_message(&run_why(&r)));
+                    }
+                    if let Some(stage) = failure.and_then(pr::marker_stage) {
+                        self.exec.emit(stage, "", None);
+                    }
                 }
                 Some(comp::RunResult {
                     ok,
@@ -4450,6 +4559,160 @@ pub fn rebuild_aeroshell_with<IO: DeOpsIo + ?Sized>(
     packages: &[String],
 ) -> DeOpOutcome {
     DeOpsExec::new(io, sink, cancel).rebuild_aeroshell(packages)
+}
+
+/// The full system update after a stale package database
+/// ([`crate::pkg_recovery`]) on the live machine: what the operation window
+/// runs when the person pressed «Update the system and continue». The
+/// interrupted step is repeated by the window after a success.
+pub fn system_upgrade_live(
+    sink: Arc<dyn DeOpSink>,
+    cancel: CancelToken,
+    level: crate::pkg_recovery::Level,
+) -> DeOpOutcome {
+    let io = LiveDeOpsIo::new();
+    // SAFETY: getuid has no preconditions and cannot fail.
+    let uid = unsafe { libc::getuid() };
+    DeOpsExec::new(&io, sink, cancel).system_upgrade(level, dc::running_on_steamos(), uid)
+}
+
+impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
+    /// See [`system_upgrade_live`]. `uid` is for the update guard check.
+    pub fn system_upgrade(
+        &self,
+        level: crate::pkg_recovery::Level,
+        steamos: bool,
+        uid: u32,
+    ) -> DeOpOutcome {
+        let step = self.system_upgrade_steps(level, steamos, uid);
+        self.finish(step)
+    }
+
+    fn system_upgrade_steps(
+        &self,
+        level: crate::pkg_recovery::Level,
+        steamos: bool,
+        uid: u32,
+    ) -> Step<String> {
+        use crate::pkg_recovery as pr;
+        self.set_cancellable(true);
+        let family = self.sys.family();
+        if family != PkgFamily::Arch || steamos {
+            return Err(Stop::Failed(pr::upgrade_unsupported_message()));
+        }
+        let unit = match level {
+            pr::Level::Upgrade => None,
+            pr::Level::Mirrors => match pr::mirror_refresh_unit(&|p| self.io.exists(p)) {
+                Some(unit) => Some(unit),
+                None => return Err(Stop::Failed(pr::no_mirror_tool_message())),
+            },
+        };
+        self.emit(
+            pr::STAGE_UPGRADE,
+            &pr::upgrade_start_message(level),
+            Some(0.02),
+        );
+        // ⛔ Foolproofing: the update guard knows when the update available right
+        // now would split Qt or Plasma (07.10.2026: a black screen after
+        // `pacman -Syu`). Then the system is not updated at all.
+        let held: Vec<String> = crate::update_guard::advise(self.io, family, uid)
+            .findings
+            .iter()
+            .filter(|f| f.stage == crate::update_guard::Stage::Hold)
+            .map(|f| f.set.name.to_string())
+            .collect();
+        if !held.is_empty() {
+            return Err(Stop::Failed(pr::upgrade_held_message(&held)));
+        }
+        self.checkpoint()?;
+        let lock_paths = self.io.pkg_lock_paths(family);
+        let log = self
+            .io
+            .temp_file("rexon_upgrade_", ".log")
+            .map_err(|e| Stop::Failed(temp_failed(&e)))?;
+        let op = PrivOp::SystemUpgrade {
+            mirrors: level == pr::Level::Mirrors,
+        };
+        let mut attempt = 0;
+        let r = loop {
+            attempt += 1;
+            let (free, message) = self.wait_pkg_lock(&lock_paths, plan::PKG_LOCK_TIMEOUT_SECS)?;
+            if !free {
+                self.io.remove_file(&log);
+                return Err(Stop::Failed(message));
+            }
+            self.point_of_no_return()?;
+            let _ = self.io.write_file_mode(&log, "", 0o600);
+            let mut tail = self
+                .io
+                .tail_log(&log, LogTailKind::Pacman, self.out.pkg_callback());
+            let r = match self.io.run_priv(&op, &[], Some(&log)) {
+                Some(r) => r,
+                // No privilege session: the same steps through ONE `pkexec` (one
+                // password prompt; the mirror refresh and the update together run
+                // as one `sh -c`, stopping at the first failure).
+                None => {
+                    let full = pkexec_all(&pr::upgrade_steps(level, unit));
+                    self.io
+                        .run_to_file(&full, Some(crate::utils::BUILD_TIMEOUT_SECS), &log)
+                }
+            };
+            if let Some(t) = tail.as_mut() {
+                t.stop();
+            }
+            let mut r = r;
+            let text = self.io.read_text(&log).unwrap_or_default();
+            if r.stdout.trim().is_empty() {
+                r.stdout = text;
+            }
+            let locked = r.rc() != Some(0)
+                && pr::classify(&format!("{}\n{}", r.stdout, r.stderr))
+                    == Some(pr::PkgFailure::DatabaseLocked);
+            if !locked || attempt >= pr::LOCK_RETRIES {
+                break r;
+            }
+            crate::log_info!(
+                "pkg",
+                "system update: database locked by another program, waiting (attempt {attempt})"
+            );
+        };
+        self.io.remove_file(&log);
+        let output = format!("{}\n{}", r.stdout, r.stderr);
+        match r.rc() {
+            Some(0) => {
+                self.emit(pr::STAGE_UPGRADE, &pr::upgrade_done_message(), Some(1.0));
+                Ok(pr::upgrade_done_message())
+            }
+            Some(126) | Some(127) => Err(Stop::Failed(pr::upgrade_password_message())),
+            _ => {
+                if let Some(failure) = pr::classify(&output) {
+                    if let Some(stage) = pr::marker_stage(failure) {
+                        self.emit(stage, "", None);
+                    }
+                    return Err(Stop::Failed(pr::failure_message(failure)));
+                }
+                Err(Stop::Failed(plan::manager_error_lines(&output)))
+            }
+        }
+    }
+}
+
+/// Root commands run in order under one `pkexec`, so the person confirms once:
+/// a single command as is, several as one `sh -c` joined by `&&`.
+fn pkexec_all(steps: &[Vec<String>]) -> Vec<String> {
+    let mut full = vec!["pkexec".to_string()];
+    match steps {
+        [one] => full.extend(one.iter().cloned()),
+        _ => {
+            let body = steps
+                .iter()
+                .map(|argv| crate::compositor_autostart::shell_command(argv))
+                .collect::<Vec<_>>()
+                .join(" && ");
+            full.extend(["sh".to_string(), "-c".to_string(), body]);
+        }
+    }
+    full
 }
 
 /// Install a desktop on the live machine in one call: what the window uses.
@@ -5768,7 +6031,8 @@ pub(crate) mod tests {
                     packages,
                     deps_only,
                     replace,
-                    update_first: true,
+                    // No `-Sy` before the install on pacman (partial upgrade).
+                    update_first: false,
                 } if de == "deepin" && deps_only.is_empty() && replace.is_empty() => {
                     Some(packages.clone())
                 }
@@ -8636,5 +8900,142 @@ pub(crate) mod tests {
         );
         assert_eq!(result_footer_kind(true), FooterKind::Notice);
         assert_eq!(result_footer_kind(false), FooterKind::Error);
+    }
+
+    // ── Stale package database (`crate::pkg_recovery`) ───────────────────
+
+    /// pacman output of 29.11.2026: every mirror answered 404.
+    fn stale_output() -> String {
+        let f = "deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst";
+        format!(
+            ":: Retrieving packages...\n\
+             error: failed retrieving file '{f}' from mirror.cachyos.org : The requested URL returned error: 404\n\
+             error: failed retrieving file '{f}' from cdn77.cachyos.org : The requested URL returned error: 404\n\
+             warning: failed to retrieve some files\n\
+             error: failed to commit transaction (failed to retrieve some files)\n"
+        )
+    }
+
+    #[test]
+    fn stale_database_is_named_and_marked() {
+        let io = with_session(FakeIo::arch(Box::new(healthy)), out(1, &stale_output(), ""));
+        let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
+        assert!(!outcome.ok);
+        assert_eq!(outcome.message, crate::pkg_recovery::stale_db_message());
+        assert_eq!(rec.count(crate::pkg_recovery::STAGE_STALE_DB), 1);
+    }
+
+    #[test]
+    fn network_failure_is_not_marked() {
+        let io = with_session(
+            FakeIo::arch(Box::new(healthy)),
+            out(
+                1,
+                "error: failed retrieving file 'a-1-1-any.pkg.tar.zst' from m.example : Connection timed out after 10000 milliseconds\n\
+                 error: failed to commit transaction (failed to retrieve some files)\n",
+                "",
+            ),
+        );
+        let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
+        assert!(!outcome.ok);
+        assert_eq!(outcome.message, plan::download_failed_message());
+        assert_eq!(rec.count(crate::pkg_recovery::STAGE_STALE_DB), 0);
+    }
+
+    /// Someone else took the lock between our wait and pacman's start: wait and
+    /// repeat, without a word of error to the person.
+    #[test]
+    fn locked_database_is_waited_for_and_repeated() {
+        let tries = std::rc::Rc::new(Cell::new(0u32));
+        let seen = tries.clone();
+        let io = FakeIo::arch(Box::new(move |argv: &[String]| {
+            if argv.first().map(String::as_str) == Some("pkexec") {
+                seen.set(seen.get() + 1);
+                if seen.get() == 1 {
+                    return out(
+                        1,
+                        "error: failed to init transaction (unable to lock database)\n",
+                        "",
+                    );
+                }
+            }
+            healthy(argv)
+        }));
+        let (outcome, _rec) = run_install(&io, "xfce", CancelToken::new());
+        assert!(outcome.ok, "{outcome:?}");
+        assert!(tries.get() >= 2, "{:#?}", io.runs());
+    }
+
+    /// ⛔ No partial upgrade: on pacman the old wrapper does not sync the
+    /// database before installing, and the window does not promise it.
+    #[test]
+    fn pacman_install_never_syncs_alone() {
+        let io = FakeIo::arch(Box::new(healthy));
+        let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
+        assert!(outcome.ok, "{outcome:?}");
+        for r in io.runs() {
+            assert!(!r.contains("pacman -Sy "), "{r}");
+            assert!(!r.contains("pacman -Sy\n"), "{r}");
+        }
+        assert_eq!(rec.count("update"), 0);
+    }
+
+    fn run_upgrade(io: &FakeIo, level: crate::pkg_recovery::Level, steamos: bool) -> DeOpOutcome {
+        DeOpsExec::new(io, Arc::new(Recorder::default()), CancelToken::new())
+            .system_upgrade(level, steamos, 1000)
+    }
+
+    #[test]
+    fn system_upgrade_goes_through_the_session() {
+        let io = with_session(FakeIo::arch(Box::new(healthy)), out(0, "", ""));
+        let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Upgrade, false);
+        assert!(outcome.ok, "{outcome:?}");
+        assert_eq!(
+            io.priv_ops.borrow().as_slice(),
+            &[PrivOp::SystemUpgrade { mirrors: false }]
+        );
+        assert!(pkexec_runs(&io).is_empty(), "{:#?}", io.runs());
+    }
+
+    #[test]
+    fn system_upgrade_without_session_is_full_pkexec_pacman() {
+        let io = FakeIo::arch(Box::new(healthy));
+        let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Upgrade, false);
+        assert!(outcome.ok, "{outcome:?}");
+        assert_eq!(
+            pkexec_runs(&io),
+            vec!["pkexec pacman -Syu --noconfirm --noprogressbar --color never".to_string()]
+        );
+    }
+
+    #[test]
+    fn system_upgrade_refuses_steamos_and_missing_mirror_tool() {
+        let io = with_session(FakeIo::arch(Box::new(healthy)), out(0, "", ""));
+        let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Upgrade, true);
+        assert!(!outcome.ok);
+        let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Mirrors, false);
+        assert!(!outcome.ok);
+        assert!(io.priv_ops.borrow().is_empty());
+        assert!(io.runs().iter().all(|r| !r.contains("pacman -Sy")));
+    }
+
+    #[test]
+    fn system_upgrade_with_mirrors_runs_the_unit_then_pacman() {
+        let io = FakeIo::arch(Box::new(healthy));
+        io.files.borrow_mut().insert(
+            "/usr/lib/systemd/system/cachyos-rate-mirrors.service".into(),
+            String::new(),
+        );
+        let outcome = run_upgrade(&io, crate::pkg_recovery::Level::Mirrors, false);
+        assert!(outcome.ok, "{outcome:?}");
+        // One password prompt: the unit and the update under one `pkexec`.
+        assert_eq!(
+            pkexec_runs(&io),
+            vec![
+                "pkexec sh -c systemctl start cachyos-rate-mirrors.service && \
+                 pacman -Syyu --noconfirm --noprogressbar --color never"
+                    .to_string(),
+            ]
+        );
     }
 }

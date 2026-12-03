@@ -2753,7 +2753,7 @@ pub fn shell_warning_text(warning: Warning) -> String {
         ),
         Warning::DmsMovesHyprlandConf => {
             tr("You have both hyprland.lua and hyprland.conf. Each time \
-            DankMaterialShell starts, it moves hyprland.conf (and the files in hypr/dms) into the \
+            Dux Shell starts, it moves hyprland.conf (and the files in hypr/dms) into the \
             .dms-backups folder.")
         }
     }

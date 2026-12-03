@@ -1968,15 +1968,15 @@ msgstr "📥 正在安装主题所需的组件：%1（可能需要输入管理�
 msgid "Rexon doesn't know the package manager of this system"
 msgstr "Rexon 无法识别此系统的软件包管理器"
 
-#: rust/rexon-core/src/appearance_installer.rs
-#: rust/rexon-core/src/system_exec.rs
-msgid "the package manager reported an error"
-msgstr "软件包管理器报告了错误"
-
 #. TRANSLATORS: %1 is a list of packages.
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "not in the official repositories: %1"
 msgstr "不在官方软件仓库中：%1"
+
+#: rust/rexon-core/src/appearance_installer.rs
+#: rust/rexon-core/src/system_exec.rs
+msgid "the package manager reported an error"
+msgstr "软件包管理器报告了错误"
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "the administrator password wasn't confirmed"
@@ -3341,9 +3341,15 @@ msgstr "依赖 %1 尚未安装"
 msgid "some dependencies weren't installed yet"
 msgstr "部分依赖尚未安装"
 
-#: rust/rexon-core/src/aur_install.rs
+#: rust/rexon-core/src/aur_install.rs rust/rexon-core/src/pkg_recovery.rs
 msgid "the package database is busy with another installation"
 msgstr "软件包数据库正被另一个安装任务占用"
+
+#: rust/rexon-core/src/aur_install.rs
+msgid ""
+"the list of packages on this computer is out of date (the servers already "
+"have newer versions)"
+msgstr ""
 
 #: rust/rexon-core/src/aur_install.rs
 msgid "there isn't enough free disk space"
@@ -3427,6 +3433,11 @@ msgstr "请点击“重试”——下载的内容可能已损坏。"
 #: rust/rexon-core/src/aur_install.rs
 msgid "Wait until the other installation finishes and press “Retry”."
 msgstr "请等待另一个安装任务完成，然后点击“重试”。"
+
+#: rust/rexon-core/src/aur_install.rs
+msgid ""
+"Update the system with your distribution's update tool, then press “Retry”."
+msgstr ""
 
 #: rust/rexon-core/src/aur_install.rs
 msgid "Free up some disk space and press “Retry”."
@@ -8017,6 +8028,78 @@ msgid "✅ Done"
 msgstr "✅ 完成"
 
 #: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "%1 %2 instead of %3"
+msgctxt "progress counter"
+msgid "%1: %2 of %3"
+msgstr "%1 %2，替代 %3"
+
+#. TRANSLATORS: %1 is what is being done, %2 how many are done.
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "%1: %2"
+msgctxt "progress counter"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgctxt "AUR install stage"
+#| msgid "Building…"
+msgid "Building"
+msgstr "正在构建…"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "%1: %2"
+msgctxt "progress counter"
+msgid "%1: %2%"
+msgstr "%1：%2"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "⬇️  Downloading packages…"
+msgid "Downloading packages"
+msgstr "⬇️  正在下载软件包…"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "Installing packages…"
+msgid "Installing packages"
+msgstr "正在安装软件包…"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "unpacking packages"
+msgid "Updating packages"
+msgstr "正在解包软件包"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "Removing packages…"
+msgid "Removing packages"
+msgstr "正在移除软件包…"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "🔧 (%1/%2) Finishing the installation…"
+msgid "Finishing the installation"
+msgstr "🔧 (%1/%2) 正在完成安装…"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "unpacking packages"
+msgid "Checking packages"
+msgstr "正在解包软件包"
+
+#: rust/rexon-core/src/de_progress.rs
+#, fuzzy
+#| msgid "Details"
+msgctxt "operation window"
+msgid "Details"
+msgstr "详细信息"
+
+#: rust/rexon-core/src/de_progress.rs
 msgid "Can't Install"
 msgstr "无法安装"
 
@@ -8811,11 +8894,10 @@ msgstr ""
 
 #: rust/rexon-core/src/distro_looks.rs
 msgid ""
-"%1 has no shell theme of its own. If you use Noctalia or DankMaterialShell, "
-"press “%2” in Color Schemes after applying: they take the colours of this "
-"look"
+"%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press "
+"“%2” in Color Schemes after applying: they take the colours of this look"
 msgstr ""
-"%1 没有自己的外壳主题。如果你使用 Noctalia 或 DankMaterialShell，请在应用后于"
+"%1 没有自己的外壳主题。如果你使用 Noctalia 或 Dux Shell，请在应用后于"
 "“配色方案”中点击“%2”：它们会采用此外观的颜色"
 
 #: rust/rexon-core/src/distro_looks.rs rust/rexon-core/src/themes.rs
@@ -11608,6 +11690,131 @@ msgstr "打开“%1”"
 msgid "Some font files couldn't be removed."
 msgstr "部分字体文件无法移除。"
 
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgid "Application"
+msgctxt "MATE panel menu"
+msgid "Applications"
+msgstr "应用"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgid "Replaces"
+msgctxt "MATE panel menu"
+msgid "Places"
+msgstr "替代"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgctxt "appearance section"
+#| msgid "System"
+msgctxt "MATE panel menu"
+msgid "System"
+msgstr "系统"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgid "Application"
+msgctxt "XFCE panel menu"
+msgid "Applications"
+msgstr "应用"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgctxt "appearance section"
+#| msgid "Active"
+msgctxt "GNOME top bar"
+msgid "Activities"
+msgstr "使用中"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgctxt "Hyprland component"
+#| msgid "Compositor"
+msgid "Computer"
+msgstr "合成器"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Home"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "trash"
+msgctxt "home folder"
+msgid "Trash"
+msgstr "回收站"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgctxt "appearance group"
+#| msgid "Desktop"
+msgctxt "home folder"
+msgid "Desktop"
+msgstr "桌面"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "Document Font"
+msgctxt "home folder"
+msgid "Documents"
+msgstr "文档字体"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "Download"
+msgctxt "home folder"
+msgid "Downloads"
+msgstr "下载"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "Pictures"
+msgctxt "home folder"
+msgid "Pictures"
+msgstr "图片"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "Music"
+msgctxt "home folder"
+msgid "Music"
+msgstr "音乐"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+#, fuzzy
+#| msgid "Video"
+msgctxt "home folder"
+msgid "Videos"
+msgstr "视频"
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Templates"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Public"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#, fuzzy
+#| msgid "NumLock preference"
+msgid "Preferences"
+msgstr "NumLock 偏好"
+
 #: rust/rexon-core/src/local_preview/scheme.rs
 msgid "All Plasma styles"
 msgstr "所有 Plasma 样式"
@@ -13223,6 +13430,144 @@ msgstr "套件“%1”未安装"
 #| msgid "Everything that was missing is installed."
 msgid "✅ What the widget “%1” was missing is installed."
 msgstr "所有缺失组件均已安装。"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"The packages couldn't be downloaded: the list of packages on this computer "
+"is out of date, and the servers already have newer versions of them.\n"
+"Nothing was changed. To continue, the system has to be updated first."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"A package wasn't found in the list of packages on this computer. The list "
+"may be out of date.\n"
+"Nothing was changed. Updating the system may bring the package."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"Rexon can update the whole system now (all installed programs get their "
+"latest versions — this can take a while) and then continue the installation "
+"by itself. You'll only need to enter your password."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"The servers still don't have the files after the update. Rexon can refresh "
+"the list of servers with your distribution's own tool, update the system "
+"once more and continue the installation."
+msgstr ""
+
+#. TRANSLATORS: button; updates the system, then retries the installation.
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid "Update the System Once More"
+msgid "Update the system and continue"
+msgstr "请再次更新系统"
+
+#. TRANSLATORS: button; refreshes the mirror list, updates, retries.
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid "Refresh the servers and continue"
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid "unpacking the theme"
+msgid "Updating the system"
+msgstr "解压主题"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid "attaching the images to the system"
+msgid "Refreshing the servers and updating the system"
+msgstr "正在将镜像挂载到系统"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid "🔄 Updating the system before continuing…"
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid "🌐 Refreshing the list of servers…"
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid "✅ The system is updated. Continuing the installation…"
+msgstr ""
+
+#. TRANSLATORS: %1 lists package set names (Qt, Plasma…).
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"Rexon didn't update the system: the update available right now would install "
+"parts of %1 that don't fit together, and the computer might not start "
+"properly. Wait a day or two until your distribution publishes the rest, then "
+"try again."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid ""
+#| "The administrator password wasn't confirmed.\n"
+#| "You can do this by hand in a terminal:\n"
+#| "%1"
+msgid ""
+"The system wasn't updated: the administrator password wasn't confirmed. Try "
+"again and enter the password in the window that opens."
+msgstr ""
+"管理员密码未确认。\n"
+"可以在终端中手动执行：\n"
+"%1"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"Rexon can't update this system by itself. Update it with your distribution's "
+"update tool, then try again."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid ""
+#| "Don't update right now. This usually passes within a few hours, when the "
+#| "repository catches up — then the update arrives complete."
+msgid ""
+"The servers still don't have the files Rexon needs. This usually fixes "
+"itself within a few hours, when the servers catch up. Try again later."
+msgstr ""
+"现在不要更新。通常几小时后软件仓库同步完成，问题就会消失——届时更新会完整到"
+"达。"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid "Rexon is in the application menu for everyone on this computer."
+msgid "There is no tool for refreshing the list of servers on this computer."
+msgstr "Rexon 已出现在此电脑所有用户的应用菜单中。"
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"The package database is busy with another installation (perhaps a background "
+"update). Wait until it finishes and try again."
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"the list of packages on this computer is out of date — update the system, "
+"then try again"
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+msgid ""
+"the package isn't in the list of packages on this computer — the list may be "
+"out of date, update the system and try again"
+msgstr ""
+
+#: rust/rexon-core/src/pkg_recovery.rs
+#, fuzzy
+#| msgid ""
+#| "the source code couldn't be downloaded — check the internet connection"
+msgid ""
+"the package servers didn't respond — check the internet connection and try "
+"again"
+msgstr "无法下载源代码——请检查网络连接"
 
 #: rust/rexon-core/src/plasma_login.rs
 msgid "Plasma Login Manager's helper couldn't make the change."
@@ -15131,11 +15476,10 @@ msgstr "外壳会接管通知和托盘图标：其他面板（例如 waybar）�
 
 #: rust/rexon-core/src/qt_desktops.rs
 msgid ""
-"You have both hyprland.lua and hyprland.conf. Each time DankMaterialShell "
-"starts, it moves hyprland.conf (and the files in hypr/dms) into the .dms-"
-"backups folder."
+"You have both hyprland.lua and hyprland.conf. Each time Dux Shell starts, it "
+"moves hyprland.conf (and the files in hypr/dms) into the .dms-backups folder."
 msgstr ""
-"你同时有 hyprland.lua 和 hyprland.conf。DankMaterialShell 每次启动时都会将 "
+"你同时有 hyprland.lua 和 hyprland.conf。Dux Shell 每次启动时都会将 "
 "hyprland.conf（以及 hypr/dms 中的文件）移到 .dms-backups 文件夹。"
 
 #. TRANSLATORS: %1 is a desktop shell, %2 a compositor.
@@ -22033,10 +22377,10 @@ msgstr "无法读取颜色文件 %1。"
 
 #: rust/rexon-core/src/shell_palette.rs
 msgid ""
-"DankMaterialShell has not saved its colors to a file: it needs the matugen "
-"package for that. Install matugen and change the theme in the shell once."
+"Dux Shell has not saved its colors to a file: it needs the matugen package "
+"for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"DankMaterialShell 尚未将其颜色保存到文件：这需要 matugen 软件包。请安装 "
+"Dux Shell 尚未将其颜色保存到文件：这需要 matugen 软件包。请安装 "
 "matugen，并在外壳中更换一次主题。"
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
@@ -22152,9 +22496,8 @@ msgstr ""
 
 #: rust/rexon-core/src/shell_palette.rs
 msgid ""
-"No running desktop shell (Noctalia, DankMaterialShell) was found in this "
-"session."
-msgstr "在此会话中未找到正在运行的桌面外壳（Noctalia、DankMaterialShell）。"
+"No running desktop shell (Noctalia, Dux Shell) was found in this session."
+msgstr "在此会话中未找到正在运行的桌面外壳（Noctalia、Dux Shell）。"
 
 #. TRANSLATORS: %1 is the name of a color scheme.
 #: rust/rexon-core/src/shell_palette.rs
@@ -23362,6 +23705,12 @@ msgid "The panel copy of %1 wasn't saved: %2"
 msgstr "%1 的面板副本未能保存：%2"
 
 #: rust/rexon-core/src/system_de_exec.rs
+#, fuzzy
+#| msgid "The panel copy of %1 wasn't saved: %2"
+msgid "The panel copy of %1 wasn't saved — the reason is under “Details”"
+msgstr "%1 的面板副本未能保存：%2"
+
+#: rust/rexon-core/src/system_de_exec.rs
 msgid "📦 Installing: %n package"
 msgid_plural "📦 Installing: %n packages"
 msgstr[0] "📦 正在安装：%n 个软件包"
@@ -23379,6 +23728,12 @@ msgstr[0] "🔍 检查：%n 个软件包"
 #: rust/rexon-core/src/system_de_exec.rs
 msgid "✅ The main packages are all in place — nothing to install"
 msgstr "✅ 主要软件包都已就位——无需安装"
+
+#: rust/rexon-core/src/system_de_exec.rs
+msgid ""
+"✅ Main packages installed — requested: %1, installed together with groups "
+"and dependencies: %2"
+msgstr ""
 
 #. TRANSLATORS: %1 is a desktop environment name.
 #: rust/rexon-core/src/system_de_exec.rs
@@ -25616,43 +25971,6 @@ msgstr ""
 "未做任何更改——请检查网络连接后重试。"
 
 #: rust/rexon-core/src/system_plan.rs
-msgctxt "pacman action"
-msgid "Installing"
-msgstr "正在安装"
-
-#: rust/rexon-core/src/system_plan.rs
-msgctxt "pacman action"
-msgid "Upgrading"
-msgstr "正在升级"
-
-#: rust/rexon-core/src/system_plan.rs
-msgctxt "pacman action"
-msgid "Removing"
-msgstr "正在卸载"
-
-#: rust/rexon-core/src/system_plan.rs
-msgctxt "pacman action"
-msgid "Reinstalling"
-msgstr "正在重新安装"
-
-#: rust/rexon-core/src/system_plan.rs
-msgctxt "pacman action"
-msgid "Downgrading"
-msgstr "正在降级"
-
-#: rust/rexon-core/src/system_plan.rs
-msgid "🔍 (%1/%2) Checking the packages…"
-msgstr "🔍 (%1/%2) 正在检查软件包…"
-
-#: rust/rexon-core/src/system_plan.rs
-msgid "⬇️  Downloading: %1"
-msgstr "⬇️  正在下载：%1"
-
-#: rust/rexon-core/src/system_plan.rs
-msgid "📋 Total packages: %1"
-msgstr "📋 软件包总数：%1"
-
-#: rust/rexon-core/src/system_plan.rs
 msgid "⬇️  Download size: %1"
 msgstr "⬇️  下载大小：%1"
 
@@ -25684,8 +26002,45 @@ msgid "🌐 no longer asking mirror %1 for the rest of this installation"
 msgstr "🌐 本次安装剩余过程中不再使用镜像 %1"
 
 #: rust/rexon-core/src/system_plan.rs
+msgid "🔍 (%1/%2) Checking the packages…"
+msgstr "🔍 (%1/%2) 正在检查软件包…"
+
+#: rust/rexon-core/src/system_plan.rs
 msgid "🔧 (%1/%2) Finishing the installation…"
 msgstr "🔧 (%1/%2) 正在完成安装…"
+
+#: rust/rexon-core/src/system_plan.rs
+msgid "⬇️  Downloading: %1"
+msgstr "⬇️  正在下载：%1"
+
+#: rust/rexon-core/src/system_plan.rs
+msgid "📋 Total packages: %1"
+msgstr "📋 软件包总数：%1"
+
+#: rust/rexon-core/src/system_plan.rs
+msgctxt "pacman action"
+msgid "Installing"
+msgstr "正在安装"
+
+#: rust/rexon-core/src/system_plan.rs
+msgctxt "pacman action"
+msgid "Upgrading"
+msgstr "正在升级"
+
+#: rust/rexon-core/src/system_plan.rs
+msgctxt "pacman action"
+msgid "Removing"
+msgstr "正在卸载"
+
+#: rust/rexon-core/src/system_plan.rs
+msgctxt "pacman action"
+msgid "Reinstalling"
+msgstr "正在重新安装"
+
+#: rust/rexon-core/src/system_plan.rs
+msgctxt "pacman action"
+msgid "Downgrading"
+msgstr "正在降级"
 
 #: rust/rexon-core/src/system_plan.rs
 msgid "⚙️ Login screen already set up — skipping"

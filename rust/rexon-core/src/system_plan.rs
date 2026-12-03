@@ -12243,11 +12243,17 @@ fn strip_ellipsis(s: &str) -> Option<&str> {
     }
 }
 
-/// `^\((\d+)/(\d+)\)\s+`: the step counter and the rest of the line after it.
+/// `^\(\s*(\d+)/(\d+)\)\s+`: the step counter and the rest of the line after it.
+///
+/// pacman pads the current number to the width of the total: "( 1/13)" up to
+/// "( 9/13)", then "(10/13)". Without the padding allowance the first nine hooks
+/// of a 13-hook transaction went to the window raw and in English, the last four
+/// as our "Finishing the installation" line (live Pantheon install, 29.11.2026).
 fn counter_prefix(line: &str) -> Option<(u64, u64, &str)> {
     let rest = line.strip_prefix('(')?;
     let close = rest.find(')')?;
     let (cur, total) = rest[..close].split_once('/')?;
+    let cur = cur.trim_start();
     if cur.is_empty()
         || total.is_empty()
         || !cur.bytes().all(|b| b.is_ascii_digit())
@@ -12318,9 +12324,14 @@ fn operation_action(payload: &str) -> Option<(String, String)> {
     None
 }
 
-/// `^Packages\s+\((\d+)\)`: how many packages there are in the transaction.
+/// `^Packages?\s+\((\d+)\)`: how many packages there are in the transaction.
+///
+/// "Packages (86) a-1 b-2 …" is the plain list; with `VerbosePkgLists` in
+/// pacman.conf (CachyOS ships it on) the same count heads a table:
+/// "Package (86)   New Version   Net Change   Download Size".
 fn packages_count(line: &str) -> Option<u64> {
-    let rest = strip_ws1(ci_strip_prefix(line, "Packages")?)?;
+    let rest =
+        strip_ws1(ci_strip_prefix(line, "Packages").or_else(|| ci_strip_prefix(line, "Package"))?)?;
     let inner = rest.strip_prefix('(')?;
     let close = inner.find(')')?;
     let digits = &inner[..close];
@@ -12647,20 +12658,13 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
         if let Some(payload) = strip_ellipsis(rest) {
             if let Some((action, pkg)) = operation_action(payload) {
                 let check = action.starts_with("checking") || action.starts_with("loading");
-                let label = match action.as_str() {
-                    "installing" => trc("pacman action", "Installing"),
-                    "upgrading" => trc("pacman action", "Upgrading"),
-                    "removing" => trc("pacman action", "Removing"),
-                    "reinstalling" => trc("pacman action", "Reinstalling"),
-                    "downgrading" => trc("pacman action", "Downgrading"),
-                    other => other.to_string(),
-                };
+                let label = pacman_action_label(&action);
                 return Some(PacmanLine {
                     stage: (if check { "check" } else { "pkg_install" }).to_string(),
                     message: if check {
                         // What exactly pacman checks (keys, conflicts, space) is in English and not
                         // needed by the person; the counter is.
-                        trf("🔍 (%1/%2) Checking the packages…", &[&cur, &total])
+                        pkg_check_message(cur, total)
                     } else {
                         format!("📦 ({}/{}) {}: {}", cur, total, label, pkg)
                     },
@@ -12679,7 +12683,20 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
     if let Some(rest) = ci_strip_prefix(line, "downloading") {
         if let Some(rest) = strip_ws1(rest) {
             if let Some(name) = strip_ellipsis(rest) {
-                let mut ev = PacmanLine::plain("download", trf("⬇️  Downloading: %1", &[&name]));
+                let mut ev = PacmanLine::plain("download", pkg_download_message(name));
+                ev.filename = Some(name.to_string());
+                return Some(ev);
+            }
+        }
+    }
+    // "<file> downloading...": pacman 7 with parallel downloads and no progress
+    // bar (`--noprogressbar`, output to a file) names the file FIRST. 86 such
+    // lines went to the window raw (live Pantheon install, 29.11.2026).
+    if let Some(body) = strip_ellipsis(line) {
+        if let Some(name) = body.strip_suffix(" downloading") {
+            let name = name.trim();
+            if !name.is_empty() && !name.contains(char::is_whitespace) {
+                let mut ev = PacmanLine::plain("download", pkg_download_message(name));
                 ev.filename = Some(name.to_string());
                 return Some(ev);
             }
@@ -12688,7 +12705,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
 
     // Packages (N)
     if let Some(count) = packages_count(line) {
-        let mut ev = PacmanLine::plain("summary", trf("📋 Total packages: %1", &[&count]));
+        let mut ev = PacmanLine::plain("summary", pkg_total_message(count));
         ev.count = Some(count);
         return Some(ev);
     }
@@ -12763,10 +12780,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
             // progress follows in its own lines). Live on 08.11.2026, «Check / Repair»
             // for MATE.
             if body.to_lowercase().starts_with("retrieving packages") {
-                return Some(PacmanLine::plain(
-                    "download",
-                    tr("⬇️  Downloading packages…"),
-                ));
+                return Some(PacmanLine::plain("download", pkg_download_start_message()));
             }
             if is_transaction_header(body) {
                 return Some(PacmanLine::plain("prompt", String::new()));
@@ -12867,7 +12881,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
                 // ConditionNeedsUpdate"): the window gets the counter, the name goes to the log.
                 message: {
                     crate::log_info!("pkg", "хук pacman ({cur}/{total}): {hook}");
-                    trf("🔧 (%1/%2) Finishing the installation…", &[&cur, &total])
+                    pkg_hook_message(cur, total)
                 },
                 current: Some(cur),
                 total: Some(total),
@@ -12886,14 +12900,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
     if let Some(payload) = strip_ellipsis(line) {
         if let Some((action, pkg)) = operation_action(payload) {
             if !(action.starts_with("checking") || action.starts_with("loading")) {
-                let label = match action.as_str() {
-                    "installing" => trc("pacman action", "Installing"),
-                    "upgrading" => trc("pacman action", "Upgrading"),
-                    "removing" => trc("pacman action", "Removing"),
-                    "reinstalling" => trc("pacman action", "Reinstalling"),
-                    "downgrading" => trc("pacman action", "Downgrading"),
-                    other => other.to_string(),
-                };
+                let label = pacman_action_label(&action);
                 let mut ev = PacmanLine::plain("pkg_install", format!("📦 {label}: {pkg}"));
                 ev.action = Some(action);
                 ev.package = Some(pkg);
@@ -12925,12 +12932,261 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
         return Some(PacmanLine::plain("nothing", String::new()));
     }
     if line.to_lowercase().contains("retrieving packages") {
-        return Some(PacmanLine::plain(
-            "download",
-            tr("⬇️  Downloading packages…"),
-        ));
+        return Some(PacmanLine::plain("download", pkg_download_start_message()));
     }
     None
+}
+
+// ----------------------------------------------------------------------------
+// The messages of the parsed lines, and reading them back
+// ----------------------------------------------------------------------------
+//
+// The progress window counts packages ("Installing packages: 5 of 86") from the
+// stream of `(stage, message)` pairs, where the message is already in the
+// interface language. So the templates live here as functions, and the window
+// recognises a message by the SAME template ([`pkg_counter_of_message`]), not
+// by a second copy of the text.
+
+/// "🔍 (N/M) Checking the packages…".
+pub fn pkg_check_message(cur: u64, total: u64) -> String {
+    check_template(&cur, &total)
+}
+fn check_template(cur: &dyn std::fmt::Display, total: &dyn std::fmt::Display) -> String {
+    trf("🔍 (%1/%2) Checking the packages…", &[cur, total])
+}
+
+/// "🔧 (N/M) Finishing the installation…": one pacman post-transaction hook.
+pub fn pkg_hook_message(cur: u64, total: u64) -> String {
+    hook_template(&cur, &total)
+}
+fn hook_template(cur: &dyn std::fmt::Display, total: &dyn std::fmt::Display) -> String {
+    trf("🔧 (%1/%2) Finishing the installation…", &[cur, total])
+}
+
+/// "⬇️  Downloading: <file>".
+pub fn pkg_download_message(name: &str) -> String {
+    trf("⬇️  Downloading: %1", &[&name])
+}
+
+/// "⬇️  Downloading packages…": the header of the download, not one file.
+pub fn pkg_download_start_message() -> String {
+    tr("⬇️  Downloading packages…")
+}
+
+/// "📋 Total packages: N": the size of the transaction.
+pub fn pkg_total_message(count: u64) -> String {
+    total_template(&count)
+}
+fn total_template(count: &dyn std::fmt::Display) -> String {
+    trf("📋 Total packages: %1", &[count])
+}
+
+/// What pacman does to one package.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PkgAction {
+    /// installing, reinstalling
+    Install,
+    /// upgrading, downgrading
+    Upgrade,
+    /// removing
+    Remove,
+}
+
+impl PkgAction {
+    fn of(action: &str) -> Option<PkgAction> {
+        match action {
+            "installing" | "reinstalling" => Some(PkgAction::Install),
+            "upgrading" | "downgrading" => Some(PkgAction::Upgrade),
+            "removing" => Some(PkgAction::Remove),
+            _ => None,
+        }
+    }
+}
+
+/// One counted unit of a package manager run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PkgCounterKind {
+    /// A package file downloaded.
+    Download,
+    /// A package installed, upgraded or removed.
+    Package(PkgAction),
+    /// A post-transaction hook.
+    Hook,
+    /// A check before the transaction (keys, conflicts, space).
+    Check,
+}
+
+/// A counted line: what it counts and, when the line says so, "N of M".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PkgCounter {
+    pub kind: PkgCounterKind,
+    pub current: Option<u64>,
+    pub total: Option<u64>,
+}
+
+/// The counter of a parsed pacman line, if it counts something.
+pub fn pkg_counter_of_line(p: &PacmanLine) -> Option<PkgCounter> {
+    let kind = match p.stage.as_str() {
+        "pkg_install" => PkgCounterKind::Package(PkgAction::of(p.action.as_deref()?)?),
+        "download" if p.filename.is_some() => PkgCounterKind::Download,
+        "hook" => PkgCounterKind::Hook,
+        "check" if p.current.is_some() => PkgCounterKind::Check,
+        _ => return None,
+    };
+    Some(PkgCounter {
+        kind,
+        current: p.current,
+        total: p.total,
+    })
+}
+
+/// A marker that stands for a value while a template is filled for matching.
+const TEMPLATE_HOLE: &str = "\u{E000}";
+/// The marker of the second value of a two-value template: a translation may
+/// put `%2` before `%1`, so the holes must be told apart.
+const TEMPLATE_HOLE_2: &str = "\u{E001}";
+
+/// Match `message` against `template` filled with [`TEMPLATE_HOLE`]: the
+/// texts between the holes, or `None`.
+fn template_captures(template: &str, message: &str) -> Option<Vec<String>> {
+    template_captures_of(template, &[TEMPLATE_HOLE], message)
+}
+
+/// Match `message` against `template` filled with the distinct markers
+/// `holes` (each once): what stands in place of each marker, in the order of
+/// `holes` whatever the order in the template, or `None`.
+fn template_captures_of(template: &str, holes: &[&str], message: &str) -> Option<Vec<String>> {
+    // The template as literal texts and, between them, the holes in the order
+    // they appear in it.
+    let mut parts: Vec<&str> = Vec::new();
+    let mut order: Vec<usize> = Vec::new();
+    let mut rest = template;
+    loop {
+        let next = holes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, h)| rest.find(h).map(|at| (at, i)))
+            .min();
+        match next {
+            Some((at, i)) => {
+                parts.push(&rest[..at]);
+                order.push(i);
+                rest = &rest[at + holes[i].len()..];
+            }
+            None => {
+                parts.push(rest);
+                break;
+            }
+        }
+    }
+    let mut out: Vec<Option<String>> = vec![None; holes.len()];
+    let mut rest = message.strip_prefix(parts[0])?;
+    for (n, part) in parts.iter().enumerate().skip(1) {
+        let at = if n + 1 == parts.len() {
+            if !rest.ends_with(part) {
+                return None;
+            }
+            rest.len() - part.len()
+        } else {
+            rest.find(part)?
+        };
+        if at == 0 {
+            return None;
+        }
+        out[order[n - 1]] = Some(rest[..at].to_string());
+        rest = &rest[at + part.len()..];
+    }
+    out.into_iter().collect()
+}
+
+fn numbers(captures: &[String]) -> Option<(u64, u64)> {
+    match captures {
+        [a, b] => Some((a.trim().parse().ok()?, b.trim().parse().ok()?)),
+        _ => None,
+    }
+}
+
+/// The counter of a message made by the parser above ([`parse_pacman_line`])
+/// and already sent on as `(stage, message)`: hooks, checks, single downloads
+/// and package lines. The download header, the total and anything else are
+/// `None`. Leading spaces are ignored (the AUR tail indents its lines).
+pub fn pkg_counter_of_message(message: &str) -> Option<PkgCounter> {
+    let m = message.trim();
+    let (h, h2) = (TEMPLATE_HOLE, TEMPLATE_HOLE_2);
+    let counted = |kind, (cur, total): (u64, u64)| PkgCounter {
+        kind,
+        current: Some(cur),
+        total: Some(total),
+    };
+    let pair =
+        |template: String| template_captures_of(&template, &[h, h2], m).and_then(|c| numbers(&c));
+    if let Some(c) = pair(hook_template(&h, &h2)) {
+        return Some(counted(PkgCounterKind::Hook, c));
+    }
+    if let Some(c) = pair(check_template(&h, &h2)) {
+        return Some(counted(PkgCounterKind::Check, c));
+    }
+    if m != pkg_download_start_message() && template_captures(&pkg_download_message(h), m).is_some()
+    {
+        return Some(PkgCounter {
+            kind: PkgCounterKind::Download,
+            current: None,
+            total: None,
+        });
+    }
+    // "📦 (N/M) <action>: <package>" or "📦 <action>: <package>".
+    let body = m.strip_prefix("📦 ")?;
+    let (counter, body) = match counter_prefix(body) {
+        Some((cur, total, rest)) => (Some((cur, total)), rest),
+        None => (None, body),
+    };
+    for action in [
+        "installing",
+        "upgrading",
+        "removing",
+        "reinstalling",
+        "downgrading",
+    ] {
+        let label = pacman_action_label(action);
+        if body
+            .strip_prefix(label.as_str())
+            .and_then(|r| r.strip_prefix(": "))
+            .is_some_and(|pkg| !pkg.trim().is_empty())
+        {
+            return Some(PkgCounter {
+                kind: PkgCounterKind::Package(PkgAction::of(action)?),
+                current: counter.map(|c| c.0),
+                total: counter.map(|c| c.1),
+            });
+        }
+    }
+    None
+}
+
+/// The transaction size of a [`pkg_total_message`], if `message` is one.
+pub fn pkg_total_of_message(message: &str) -> Option<u64> {
+    let c = template_captures(&total_template(&TEMPLATE_HOLE), message.trim())?;
+    c.first()?.trim().parse().ok()
+}
+
+/// How many packages the transaction of a pacman log touched: the last
+/// "Packages (N)" / "Package (N)" header in it. The number the person cares
+/// about after "Main packages installed": a group counts as one name in the
+/// request, but as 71 packages here.
+pub fn pkg_transaction_size(log: &str) -> Option<u64> {
+    log.lines().rev().find_map(|l| packages_count(l.trim()))
+}
+
+/// The label of a pacman action in the interface language ("Installing").
+pub fn pacman_action_label(action: &str) -> String {
+    match action {
+        "installing" => trc("pacman action", "Installing"),
+        "upgrading" => trc("pacman action", "Upgrading"),
+        "removing" => trc("pacman action", "Removing"),
+        "reinstalling" => trc("pacman action", "Reinstalling"),
+        "downgrading" => trc("pacman action", "Downgrading"),
+        other => other.to_string(),
+    }
 }
 
 // ============================================================================
@@ -13350,11 +13606,24 @@ pub fn batch_main_result(
         if !conflicts.is_empty() {
             return fail(conflict_explanation(&conflicts));
         }
-        // No mirror served the file (network or DNS gone): pacman installed nothing.
-        // To the person: what happened and what to do, not an English wall of text
-        // (live case of 08.11.2026, «Check / Repair» for Budgie with the network down).
-        if download_failed(&both) {
-            return fail(download_failed_message());
+        // No mirror served the file: pacman installed nothing. To the person: what
+        // happened and what to do, not an English wall of text (live case of
+        // 08.11.2026, «Check / Repair» for Budgie with the network down). Every
+        // mirror answering 404 is not the network but a stale local database
+        // (29.11.2026, Deepin): the marker lets the window offer the system update
+        // ([`crate::pkg_recovery`]).
+        if let Some(failure) = crate::pkg_recovery::classify(&both) {
+            use crate::pkg_recovery::PkgFailure;
+            let mut message = crate::pkg_recovery::failure_message(failure);
+            if failure == PkgFailure::TargetMissing && !err.is_empty() {
+                message.push_str("\n\n");
+                message.push_str(&manager_error_lines(err));
+            }
+            let mut out = fail(message);
+            if let Some(stage) = crate::pkg_recovery::marker_stage(failure) {
+                out.logs.push((stage.to_string(), String::new()));
+            }
+            return out;
         }
         return fail(if err.is_empty() {
             tr("Installation failed")
@@ -14160,6 +14429,34 @@ pub fn river_init_kept(path: &str) -> String {
 pub fn river_init_failed(path: &str, why: &str) -> String {
     // TRANSLATORS: %1 is a file path, %2 the reason.
     trf("⚠️ River: couldn't write the starter settings (%1): %2. Without them River starts with no keyboard shortcuts.", &[&path, &why])
+}
+
+#[cfg(test)]
+mod counter_template_tests {
+    use super::*;
+
+    /// A translation that puts the total first ("%2 … %1") gives the numbers
+    /// back in their own roles, not in the order they stand in the text.
+    #[test]
+    fn swapped_holes_keep_their_roles() {
+        let (h, h2) = (TEMPLATE_HOLE, TEMPLATE_HOLE_2);
+        let swapped = format!("🔧 Hooks: {h2} in all, now {h}…");
+        let c = template_captures_of(&swapped, &[h, h2], "🔧 Hooks: 13 in all, now 2…").unwrap();
+        assert_eq!(numbers(&c), Some((2, 13)));
+        let plain = format!("🔧 ({h}/{h2}) Finishing…");
+        let c = template_captures_of(&plain, &[h, h2], "🔧 (2/13) Finishing…").unwrap();
+        assert_eq!(numbers(&c), Some((2, 13)));
+        assert!(template_captures_of(&plain, &[h, h2], "🔧 Finishing…").is_none());
+        // The interface's own template still reads both ways round.
+        assert_eq!(
+            pkg_counter_of_message(&pkg_hook_message(2, 13)),
+            Some(PkgCounter {
+                kind: PkgCounterKind::Hook,
+                current: Some(2),
+                total: Some(13),
+            })
+        );
+    }
 }
 
 #[cfg(test)]

@@ -771,8 +771,31 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
         }
         // The "Show in folder" slot is part of the same defaults (rule #12: one
         // place decides, not "fixed at login, but not on switching").
-        for line in self.ensure_filemanager1(target_de) {
-            logs.push(format!("  {line}"));
+        //
+        // ⚠️ The bus name belongs to the RUNNING session. Installing a desktop
+        // switches the defaults to it while the person is still in another one
+        // (MATE with caja drawing the desktop): taking the name for the new
+        // desktop's manager there is wrong, and it printed "close caja's windows
+        // and run this again, or log out" on every install (Pantheon, Deepin,
+        // GNOME, 29.11.2026) — with nothing for the person to do. The new session
+        // takes the name itself at login (`apply_for_current_de`); here only the
+        // activation file is set.
+        let running = ad::detect_current_de(
+            &self.env.xdg_current_desktop,
+            &self.env.desktop_session,
+            self.env.has_wayland,
+        );
+        if running.as_deref() == Some(target_de) {
+            for line in self.ensure_filemanager1(target_de) {
+                logs.push(format!("  {line}"));
+            }
+        } else {
+            let mut notes = Vec::new();
+            let desired = self.desired_file_manager(target_de);
+            self.override_filemanager1(&desired, &mut notes);
+            for line in notes {
+                logs.push(format!("  {line}"));
+            }
         }
 
         let (_, notes) = self.install_autostart();

@@ -8,6 +8,12 @@
 // executor is `rexon_core::system_de_exec`); there are no texts of our own
 // here.
 //
+// Progress: the title, the bar and the counter line ("Installing packages:
+// 5 of 86"), the list of steps in the interface language, and the programs'
+// own output (pacman, makepkg, compilers — English) under the "Details" fold:
+// closed while the operation runs, open by itself when it fails. Which line is
+// a step is decided by the core (`de_progress::line_is_step`).
+//
 // The Python tab host has no such property — then the window is simply
 // not shown, and the host draws the questions itself
 // (`qt_main.de_progress`).
@@ -46,55 +52,84 @@ Item {
     Connections {
         target: root.actions
         ignoreUnknownSignals: true
-        function onOperationLog(line) { root.queueLogLine(line); }
+        // `step` (absent from an older host) — the line is one of the operation's
+        // steps in the interface language; otherwise it is program output, and it
+        // goes to "Details" only (`de_progress::line_is_step` in the core).
+        function onOperationLog(line, step) { root.queueLogLine(line, step !== false); }
         function onDesktopsChanged() { root.desktopsChanged(); }
     }
 
-    // Operation log: pacman sends dozens of lines per second. Appending one
-    // line at a time re-laid out the whole text of the field on every line
-    // and pulled the view down — scrolling was wrenched out of the user's
-    // hands, the main thread could not keep up, and the shell offered to close
-    // the "frozen" window (16.11.2026, Cinnamon). So lines accumulate and go
-    // into the field as a batch once per logFlush.interval, the field keeps
-    // only the tail (the full log is in rexon.log), and the view moves down
-    // only if the user was already at the bottom.
+    // The window shows the steps and the counter line on top; the output of the
+    // programs (pacman, makepkg, compilers — English, they run under LC_ALL=C for
+    // the parsing) stays complete under the "Details" fold. Every line goes to
+    // "Details", the steps also to the list of steps.
+    //
+    // Both fields get their lines in batches: pacman sends dozens of lines per
+    // second. Appending one line at a time re-laid out the whole text of the field
+    // on every line and pulled the view down — scrolling was wrenched out of the
+    // user's hands, the main thread could not keep up, and the shell offered to
+    // close the "frozen" window (16.11.2026, Cinnamon). So lines accumulate and go
+    // into the fields once per logFlush.interval, a field keeps only the tail (the
+    // full log is in rexon.log), and the view moves down only if the user was
+    // already at the bottom.
     readonly property int logKeepLines: 2000
     property var logPending: []
+    property var stepsPending: []
     property int logLines: 0
+    property int stepLines: 0
 
-    function queueLogLine(line) {
+    /// "Details" is open. Closed at the start of an operation; opened by itself
+    /// when the operation fails: the cause is in the programs' own words, and
+    /// a failure is exactly when the person (or whoever helps them) needs it.
+    property bool detailsOpen: false
+
+    function queueLogLine(line, step) {
         root.logPending.push(line);
+        if (step)
+            root.stepsPending.push(line);
         if (!logFlush.running)
             logFlush.start();
     }
 
-    function flushLog() {
-        if (root.logPending.length === 0)
-            return;
-        const chunk = root.logPending.join("\n");
-        const added = root.logPending.length;
-        root.logPending = [];
-        const flick = logScroll.contentItem as Flickable;
+    /// Append `lines` to `field` (inside `scroll`); returns the new line count.
+    function appendLines(field, scroll, lines, count) {
+        if (lines.length === 0)
+            return count;
+        const flick = scroll.contentItem as Flickable;
         const follow = !flick || flick.contentHeight <= flick.height
             || flick.contentY + flick.height >= flick.contentHeight - 24;
-        opLog.append(chunk);
-        root.logLines += added;
-        if (root.logLines > root.logKeepLines + 500) {
+        field.append(lines.join("\n"));
+        count += lines.length;
+        if (count > root.logKeepLines + 500) {
             // Trimming is rare (once per 500 lines) — re-laying out the whole text is
             // acceptable here.
-            const all = opLog.text.split("\n");
-            opLog.text = all.slice(all.length - root.logKeepLines).join("\n");
-            root.logLines = root.logKeepLines;
+            const all = field.text.split("\n");
+            field.text = all.slice(all.length - root.logKeepLines).join("\n");
+            count = root.logKeepLines;
         }
         if (follow)
-            opLog.cursorPosition = opLog.length;
+            field.cursorPosition = field.length;
+        return count;
+    }
+
+    function flushLog() {
+        const details = root.logPending;
+        const steps = root.stepsPending;
+        root.logPending = [];
+        root.stepsPending = [];
+        root.logLines = root.appendLines(opLog, logScroll, details, root.logLines);
+        root.stepLines = root.appendLines(opSteps, stepsScroll, steps, root.stepLines);
     }
 
     function resetLog() {
         logFlush.stop();
         root.logPending = [];
+        root.stepsPending = [];
         root.logLines = 0;
+        root.stepLines = 0;
+        root.detailsOpen = false;
         opLog.clear();
+        opSteps.clear();
     }
 
     Timer {
@@ -106,10 +141,18 @@ Item {
     readonly property bool passwordBusy: (root.op && root.op.passwordBusy === true)
 
     onOpPhaseChanged: {
-        if (root.opPhase === "running")
+        // The system update after a stale package database and the repeated
+        // installation continue the same log (`keepLog`).
+        if (root.opPhase === "running" && !(root.op && root.op.keepLog === true))
             root.resetLog();
-        else if (root.opPhase === "done")
+        else if (root.opPhase === "done") {
             root.flushLog();
+            if (root.op && root.op.failed === true) {
+                root.detailsOpen = true;
+                // The cause is at the end of the output.
+                Qt.callLater(function () { opLog.cursorPosition = opLog.length; });
+            }
+        }
         // The password does not live in the fields longer than the step.
         if (root.opPhase !== "password") {
             pwNew.clear();
@@ -430,12 +473,64 @@ Item {
                 elide: Text.ElideRight
             }
 
+            // The steps of the operation in the interface language.
+            ScrollView {
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
+                id: stepsScroll
+                Layout.fillWidth: true
+                // With "Details" open, the steps keep a strip on top and the output
+                // takes the rest.
+                Layout.fillHeight: !root.detailsOpen
+                Layout.preferredHeight: root.detailsOpen ? 110 : -1
+                visible: root.opPhase === "running" || root.opPhase === "done"
+                clip: true
+
+                TextArea {
+                    id: opSteps
+                    objectName: "desktopsOperationSteps"
+                    readOnly: true
+                    wrapMode: TextEdit.Wrap
+                    // Our lines in the interface language: the start of the line, as
+                    // ordinary text.
+                    horizontalAlignment: TextEdit.AlignLeft
+                    color: root.pal.text_primary
+                    font.pointSize: 10
+                    background: Rectangle {
+                        color: root.pal.bg_primary
+                        border.color: root.pal.border
+                    }
+                }
+            }
+
+            // The fold with the programs' output. A check button: its state is
+            // readable to a screen reader (and to the window robot) as "checked".
+            RexonButton {
+                id: detailsToggle
+                objectName: "desktopsOperationDetails"
+                visible: root.opPhase === "running" || root.opPhase === "done"
+                pal: root.pal
+                checkable: true
+                checked: root.detailsOpen
+                readonly property RexonArrows arrows: RexonArrows {
+                    mirrored: detailsToggle.mirrored
+                }
+                text: (root.detailsOpen ? "▾" : detailsToggle.arrows.collapsed) + "  "
+                      + ((root.op && root.op.detailsText !== undefined) ? root.op.detailsText : "")
+                Accessible.name: (root.op && root.op.detailsText !== undefined) ? root.op.detailsText : ""
+                onClicked: {
+                    root.detailsOpen = !root.detailsOpen;
+                    detailsToggle.checked = Qt.binding(function () { return root.detailsOpen; });
+                    if (root.detailsOpen)
+                        Qt.callLater(function () { opLog.cursorPosition = opLog.length; });
+                }
+            }
+
             ScrollView {
                 id: logScroll
                 ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: root.opPhase === "running" || root.opPhase === "done"
+                visible: (root.opPhase === "running" || root.opPhase === "done") && root.detailsOpen
                 clip: true
 
                 TextArea {
@@ -512,6 +607,20 @@ Item {
                     pal: root.pal
                     text: root.op ? root.op.okText : ""
                     onClicked: root.dismissOperation()
+                    Keys.onReturnPressed: clicked()
+                }
+                // «Update the system and continue»: the package database was stale; the
+                // host runs the update and repeats the operation in this window.
+                RexonButton {
+                    id: opRecover
+                    objectName: "desktopsOperationRecover"
+                    visible: root.opPhase === "done" && root.op && root.op.recoverText !== undefined
+                             && root.op.recoverText !== "" && root.actions
+                             && root.actions.recoverOperation !== undefined
+                    pal: root.pal
+                    tone: root.primaryTone
+                    text: (root.op && root.op.recoverText !== undefined) ? root.op.recoverText : ""
+                    onClicked: root.actions.recoverOperation()
                     Keys.onReturnPressed: clicked()
                 }
                 RexonButton {

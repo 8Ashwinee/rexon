@@ -3532,6 +3532,34 @@ fn download_failure_is_explained_not_dumped() {
     assert!(!out.message.contains("up to date"));
 }
 
+/// A live case of 29.11.2026 (Deepin on CachyOS): every mirror answered 404 —
+/// not the network but a stale local database. The person hears that, and
+/// the window gets the marker stage for the «Update the system and continue»
+/// offer (`pkg_recovery`).
+#[test]
+fn all_404_is_a_stale_database_not_the_network() {
+    let _lang = i18n_pin::en();
+    let stdout = "error: failed retrieving file 'deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst' from mirror.cachyos.org : The requested URL returned error: 404\n\
+        error: failed retrieving file 'deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst' from cdn77.cachyos.org : The requested URL returned error: 404\n\
+        warning: failed to retrieve some files\n\
+        error: failed to commit transaction (failed to retrieve some files)\n";
+    let out = rexon_core::system_plan::batch_main_result(
+        Some((1, "", stdout)),
+        true,
+        &["deepin-control-center".to_string()],
+        false,
+        PkgFamily::Arch,
+        &|| true,
+        &|| None,
+    );
+    assert!(!out.ok);
+    assert_eq!(out.message, rexon_core::pkg_recovery::stale_db_message());
+    assert!(out
+        .logs
+        .iter()
+        .any(|(stage, _)| stage == rexon_core::pkg_recovery::STAGE_STALE_DB));
+}
+
 /// A refusal without a parsed reason: only the `error:` lines remain, and
 /// a single mirror's refusal among them does not count.
 #[test]

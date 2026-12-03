@@ -3551,15 +3551,18 @@ fn live_install_packages(
         // are needed at all.
         let op = repo_install_op(family, &repo, source);
         let session = if argv.first().map(String::as_str) == Some("pkexec") {
-            crate::privilege::run::run_live(&op, &[], None, &mut |_| {})
+            retry_on_pkg_lock(family, || {
+                crate::privilege::run::run_live(&op, &[], None, &mut |_| {})
+                    .map(|out| (out.returncode, format!("{}\n{}", out.stdout, out.stderr)))
+            })
         } else {
             None
         };
         match session {
-            Some(out) => match out.returncode {
+            Some((code, output)) => match code {
                 Some(0) => {}
                 Some(126) | Some(127) => return Err(password_not_confirmed()),
-                _ => return Err(tr("the package manager reported an error")),
+                _ => return Err(pkg_failure_reason(&output)),
             },
             None => commands.push(argv),
         }
@@ -3580,22 +3583,29 @@ fn live_install_packages(
         commands.push(crate::aur_install::install_argv(helper, &aur, false));
     }
     for argv in commands {
-        let report = crate::utils::run(
-            &RunSpec {
-                argv,
-                output: RunOutput::Capture,
-                timeout_secs: Some(3600),
-                lang_c: true,
-                stderr_to_stdout: true,
-                ..RunSpec::default()
-            },
-            path_env().as_deref(),
-        );
-        match report.returncode {
+        let (code, output) = retry_on_pkg_lock(family, || {
+            let report = crate::utils::run(
+                &RunSpec {
+                    argv: argv.clone(),
+                    output: RunOutput::Capture,
+                    timeout_secs: Some(3600),
+                    lang_c: true,
+                    stderr_to_stdout: true,
+                    ..RunSpec::default()
+                },
+                path_env().as_deref(),
+            );
+            Some((
+                report.returncode,
+                String::from_utf8_lossy(&report.stdout).into_owned(),
+            ))
+        })
+        .unwrap_or((None, String::new()));
+        match code {
             Some(0) => {}
             // pkexec: the window was closed (126) or the password was not accepted (127).
             Some(126) | Some(127) => return Err(password_not_confirmed()),
-            _ => return Err(tr("the package manager reported an error")),
+            _ => return Err(pkg_failure_reason(&output)),
         }
     }
     if !aur.is_empty() && !allow_aur {
@@ -3606,6 +3616,72 @@ fn live_install_packages(
         ));
     }
     Ok(())
+}
+
+/// Run an install, and if pacman found the database locked by someone else (a
+/// background PackageKit, a terminal), wait for the lock and run it again
+/// ([`crate::pkg_recovery::LOCK_RETRIES`] runs at most). `run` gives the exit
+/// code and the output; `None` — there was nothing to run with.
+///
+/// The lock is waited for BEFORE the first run too: each run of a `pkexec`
+/// command asks for the password again, so a run that is sure to meet a busy
+/// database is a needless second prompt (review of 0.1.3).
+fn retry_on_pkg_lock(
+    family: crate::system::PkgFamily,
+    run: impl FnMut() -> Option<(Option<i32>, String)>,
+) -> Option<(Option<i32>, String)> {
+    use crate::system_plan as sp;
+    retry_on_pkg_lock_with(
+        || {
+            let mut waiter = sp::LiveLockWait::new(|_: &str, _: &str| {});
+            sp::wait_for_pkg_lock(
+                &mut waiter,
+                &sp::lock_paths_live(family),
+                sp::PKG_LOCK_TIMEOUT_SECS,
+            )
+            .0
+        },
+        run,
+    )
+}
+
+/// [`retry_on_pkg_lock`] with the wait given: `wait_free` waits for the lock
+/// and says whether it is free.
+fn retry_on_pkg_lock_with(
+    mut wait_free: impl FnMut() -> bool,
+    mut run: impl FnMut() -> Option<(Option<i32>, String)>,
+) -> Option<(Option<i32>, String)> {
+    use crate::pkg_recovery as pr;
+    // Still busy after the wait: run anyway, pacman's own answer is the reason.
+    let _ = wait_free();
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let got = run()?;
+        let locked = got.0 != Some(0)
+            && attempt < pr::LOCK_RETRIES
+            && pr::classify(&got.1) == Some(pr::PkgFailure::DatabaseLocked);
+        if !locked {
+            return Some(got);
+        }
+        crate::log_info!(
+            "install",
+            "package database locked by another program, waiting (attempt {attempt})"
+        );
+        if !wait_free() {
+            return Some(got);
+        }
+    }
+}
+
+/// The reason for the person when the package manager failed: a stale
+/// database, no connection or a busy database in words
+/// ([`crate::pkg_recovery::failure_reason`]), otherwise the general phrase.
+fn pkg_failure_reason(output: &str) -> String {
+    match crate::pkg_recovery::classify(output) {
+        Some(failure) => crate::pkg_recovery::failure_reason(failure),
+        None => tr("the package manager reported an error"),
+    }
 }
 
 /// Whether package `package` is in the official repositories of family
@@ -8267,6 +8343,28 @@ fn screen_size() -> (u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A busy package database is waited for before the first `pkexec` run, not
+    /// discovered by it: a run that meets the lock costs a second password
+    /// prompt. A lock taken in between is still waited for and repeated.
+    #[test]
+    fn pkg_lock_is_waited_for_before_the_first_run() {
+        let events = std::cell::RefCell::new(Vec::new());
+        let locked = "error: failed to init transaction (unable to lock database)";
+        let mut answers = vec![(Some(1), locked.to_string()), (Some(0), String::new())];
+        let got = retry_on_pkg_lock_with(
+            || {
+                events.borrow_mut().push("wait");
+                true
+            },
+            || {
+                events.borrow_mut().push("run");
+                Some(answers.remove(0))
+            },
+        );
+        assert_eq!(got, Some((Some(0), String::new())));
+        assert_eq!(*events.borrow(), ["wait", "run", "wait", "run"]);
+    }
 
     /// "Apply" for an SDDM theme with another login screen says the theme will
     /// take effect only with SDDM; with SDDM or an unknown one, the previous

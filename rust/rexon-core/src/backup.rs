@@ -1680,7 +1680,15 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                 parts.push(PanelPart::Home(".config/waybar".to_string()));
                 reload.push(PanelReload::ReloadSignal("waybar"));
             }
-            for dir in [".config/noctalia", ".config/DankMaterialShell"] {
+            for dir in [
+                ".config/noctalia",
+                ".config/dms",
+                ".config/DankMaterialShell",
+            ] {
+                // DMS 2.x leaves a link at the old name to the new folder.
+                if dir == ".config/DankMaterialShell" && (probe.home_exists)(".config/dms") {
+                    continue;
+                }
                 if (probe.home_exists)(dir) {
                     parts.push(PanelPart::Home(dir.to_string()));
                 }
@@ -1914,6 +1922,10 @@ pub fn dconf_root_keys(dump: &str, prefixes: &[&str]) -> String {
     }
 }
 
+/// What `dde-dconfig get` says when the configuration service has no data for
+/// the application yet (a desktop installed a moment ago and never started).
+const DDE_DCONFIG_NO_DATA: &str = "can't not get dbus handler for appid";
+
 /// Take a panel copy by `spec` into `copy_dir` -> the copy path or the reason.
 pub fn panel_copy_save(
     io: &dyn PanelIo,
@@ -2038,7 +2050,24 @@ pub fn panel_copy_save(
                     let (ok, raw) =
                         io.run(&crate::dde::dconfig_get_key_argv(appid, resource, &key));
                     if !ok {
-                        return Err(raw);
+                        let said = raw.trim().lines().last().unwrap_or_default();
+                        // The configuration service has no data for a desktop that
+                        // was installed a moment ago and never started ("can't not
+                        // get dbus handler for appid=…", live Deepin install,
+                        // 29.11.2026): there is nothing to keep — like an xfconf
+                        // channel without a file. Not a failure of the copy. Any
+                        // other failure (no service, no program) is: a copy without
+                        // the dock's values would "restore" nothing.
+                        if !raw.contains(DDE_DCONFIG_NO_DATA) {
+                            return Err(format!(
+                                "dde-dconfig get {appid} {resource} {key}: {said}"
+                            ));
+                        }
+                        crate::log_info!(
+                            "backup",
+                            "dde-dconfig {appid}/{resource} {key}: nothing to keep ({said})"
+                        );
+                        continue;
                     }
                     let (_, default) =
                         io.run(&crate::dde::dconfig_is_default_argv(appid, resource, &key));
@@ -2049,6 +2078,9 @@ pub fn panel_copy_save(
                             "default": default.trim() == "true",
                         }),
                     );
+                }
+                if values.is_empty() {
+                    continue;
                 }
                 let file = format!("dde-{i}.json");
                 let body =
@@ -4869,6 +4901,8 @@ mod panel_copy_tests {
         pub dde: RefCell<BTreeMap<String, String>>,
         /// DConfig keys with the default value.
         pub dde_default: RefCell<std::collections::BTreeSet<String>>,
+        /// `Some(text)`: every `dde-dconfig get` of a value fails saying `text`.
+        pub dde_fail: RefCell<Option<String>>,
         /// `gsettings get org.gnome.shell <key>` -> the answer.
         pub gsettings: RefCell<BTreeMap<String, String>>,
         /// File change times (`mtime_stamp`).
@@ -4878,6 +4912,14 @@ mod panel_copy_tests {
     impl PanelIo for Mem {
         fn run(&self, argv: &[String]) -> (bool, String) {
             self.runs.borrow_mut().push(argv.to_vec());
+            if let Some(text) = self.dde_fail.borrow().as_ref() {
+                if argv.first().map(String::as_str) == Some("dde-dconfig")
+                    && argv.get(1).map(String::as_str) == Some("get")
+                    && !argv.iter().any(|a| a == "isDefaultValue")
+                {
+                    return (false, text.clone());
+                }
+            }
             match argv
                 .iter()
                 .map(String::as_str)
@@ -5604,6 +5646,38 @@ mod panel_copy_tests {
             ])
         );
         assert!(m.dde_default.borrow().contains(&id(dock, "Locked")));
+    }
+
+    /// `dde-dconfig get` fails: the service's "no data for this application
+    /// yet" answer of a just installed desktop leaves nothing to keep, any
+    /// other failure fails the copy instead of saving an empty one.
+    #[test]
+    fn deepin_dock_copy_fails_on_an_unknown_dconfig_error() {
+        let schema = |r: &str| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r);
+        let schemas: Vec<String> = DDE_DOCK_RESOURCES.iter().map(|r| schema(r)).collect();
+        let refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
+        let spec = spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).unwrap();
+        let m = Mem::default();
+        m.write(
+            &schema("org.deepin.ds.dock"),
+            "{\"contents\": {\"Dock_Size\": {\"value\": 48, \"permissions\": \"readwrite\"}}}",
+        );
+        m.write(
+            &schema("org.deepin.ds.dock.taskmanager"),
+            "{\"contents\": {}}",
+        );
+        m.write(&schema("org.deepin.ds.dock.tray"), "{\"contents\": {}}");
+        *m.dde_fail.borrow_mut() = Some(
+            "can't not get dbus handler for appid=org.deepin.dde.shell, resource=org.deepin.ds.dock\n"
+                .to_string(),
+        );
+        panel_copy_save(&m, &spec, HOME, COPY).expect("nothing to keep is not a failure");
+        let manifest = m.read(&format!("{COPY}/manifest.json")).unwrap();
+        assert!(!manifest.contains("dde_dconfig"), "{manifest}");
+        *m.dde_fail.borrow_mut() =
+            Some("Failed to connect to the session bus: no such file\n".to_string());
+        let err = panel_copy_save(&m, &spec, HOME, COPY).unwrap_err();
+        assert!(err.contains("Dock_Size"), "{err}");
     }
 
     /// A dock of another release (no `org.deepin.dde.shell` schemas: dde-shell

@@ -5136,12 +5136,17 @@ pub fn card_local_button(local_kind: &str) -> CardButton {
     }
 }
 
-/// The tile button of an item installed partially (`partial_install`):
-/// «Complete installation» (`fix`, an action) when a missing part can be
-/// installed now; otherwise the yellow `badge` in place of a status badge
-/// («✅ Active», «✅ Applied»). An action button («🎨 Apply», «▶️ Start»,
-/// «⏹️ Stop») stays as it is: `None`.
+/// The tile button of an item installed partially (`partial_install`): an
+/// action button («🎨 Apply», «▶️ Start», «⏹️ Stop») stays as it is (`None`):
+/// the item works without the missing part, and «Complete installation» is
+/// in its details too. Only a status badge («✅ Active», «✅ Applied») is
+/// replaced: by «Complete installation» (`fix`) when a missing part can be
+/// installed now, otherwise by the yellow `badge`.
 pub fn partial_card_button(base: &CardButton, badge: &str, fix: &str) -> Option<CardButton> {
+    let action = base.enabled && base.state != "applied";
+    if action {
+        return None;
+    }
     if !fix.is_empty() {
         return Some(CardButton {
             text: fix.to_string(),
@@ -5989,30 +5994,41 @@ pub fn source_chips_for(category_key: &str) -> Vec<Chip> {
 /// ([`source_keys_in`]).
 pub fn source_chips_in(category_key: &str, axon: bool) -> Vec<Chip> {
     let keys = source_keys_in(category_key, axon);
-    let mut chips: Vec<Chip> = source_chips()
+    let common: Vec<Chip> = source_chips()
         .into_iter()
         .filter(|c| keys.contains(&c.key))
         .collect();
+    // The section's own stores come right after KDE Store, before AUR and
+    // "All" (Wehrwolfmann, 30.11.2026: KDE Store, Wallhaven, AUR, All).
+    let mut own: Vec<Chip> = Vec::new();
     if keys.contains(&SOURCE_SPICES) && keys.len() > 1 {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_SPICES,
             label: "Cinnamon Spices".to_string(),
             tooltip: crate::cinnamon_spices::parts_chip_tooltip(category_key),
         });
     }
     if keys.contains(&SOURCE_WALLHAVEN) {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_WALLHAVEN,
             label: crate::wallhaven::chip_label(),
             tooltip: crate::wallhaven::chip_tooltip(),
         });
     }
     if keys.contains(&SOURCE_AXON) {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_AXON,
             label: crate::axon_window::chip_label(),
             tooltip: crate::axon_window::chip_tooltip(),
         });
+    }
+    let at = common
+        .iter()
+        .position(|c| c.key == SOURCE_OCS)
+        .map_or(0, |i| i + 1);
+    let mut chips = common;
+    for (i, c) in own.into_iter().enumerate() {
+        chips.insert(at + i, c);
     }
     chips
 }
@@ -6870,8 +6886,9 @@ mod grid_width_tests {
 mod partial_button_tests {
     use super::*;
 
-    /// The active badge becomes the yellow «Installed partially»; an action
-    /// button stays; an available part turns it into «Complete installation».
+    /// The active badge becomes the yellow «Installed partially», or
+    /// «Complete installation» when the part is available; an action button
+    /// always stays.
     #[test]
     fn partial_button_replaces_only_a_status_badge() {
         let active = card_local_button("active");
@@ -6883,7 +6900,10 @@ mod partial_button_tests {
         assert_ne!(card_button_colors("partial"), card_button_colors("true"));
         let apply = card_local_button("downloaded");
         assert_eq!(partial_card_button(&apply, "⚠️ partial", ""), None);
-        let fix = partial_card_button(&apply, "⚠️ partial", "Complete").unwrap();
+        // A theme not applied keeps «Apply» even when the part can be installed
+        // (29.11.2026: the robot found Yaru-MATE-dark without «Apply»).
+        assert_eq!(partial_card_button(&apply, "⚠️ partial", "Complete"), None);
+        let fix = partial_card_button(&active, "⚠️ partial", "Complete").unwrap();
         assert_eq!(
             (fix.text.as_str(), fix.state, fix.enabled),
             ("Complete", "false", true)
