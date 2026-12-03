@@ -56,7 +56,47 @@ Item {
     signal zoomed()
     signal starToggled()
     signal deleteRequested()
+    /// Under the cursor or with the focus.
     signal hoverMoved(bool hovered)
+
+    // The card is a stop of the focus chain: Tab, the arrows Steam Input
+    // maps the D-pad to, Enter/Space choose it. Focus counts as hover (the
+    // Steam Deck rule): a gamepad has no cursor, and the focused card is the
+    // one being looked at.
+    activeFocusOnTab: true
+    Keys.onReturnPressed: card.chosen()
+    Keys.onEnterPressed: card.chosen()
+    Keys.onSpacePressed: card.chosen()
+    // ← → follow the reading direction: for right to left → goes back.
+    readonly property RexonArrows arrows: RexonArrows {
+        mirrored: card.LayoutMirroring.enabled
+    }
+    Keys.onRightPressed: card.focusNeighbour(card.arrows.rightStep > 0)
+    Keys.onLeftPressed: card.focusNeighbour(card.arrows.leftStep > 0)
+
+    /// The focus is on the card or on its own magnifier (the next Tab stop):
+    /// the card is still the one being looked at.
+    readonly property bool focusInside: card.activeFocus || zoom.activeFocus
+    onFocusInsideChanged: card.hoverMoved(hover.hovered || card.focusInside)
+
+    /// Whether `item` lies inside this card.
+    function owns(item: Item): bool {
+        for (let node = item; node; node = node.parent) {
+            if (node === card)
+                return true;
+        }
+        return false;
+    }
+
+    /// D-pad left/right go to the neighbouring card: the focus chain like
+    /// Tab / Shift+Tab, past the card's own magnifier.
+    function focusNeighbour(forward: bool) {
+        let next = card.nextItemInFocusChain(forward);
+        for (let guard = 0; next && next !== card && card.owns(next) && guard < 8; guard++)
+            next = next.nextItemInFocusChain(forward);
+        if (next && next !== card)
+            next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -64,8 +104,12 @@ Item {
         radius: card.sty.card.radius
         color: card.selected ? card.sty.card.selectedBackground
                              : card.sty.card.background
-        border.width: 1
-        border.color: card.selected
+        // The focus frame is the focus chain, not a decoration: always visible
+        // while the card has the focus.
+        border.width: card.focusInside ? 2 : 1
+        border.color: card.focusInside
+                      ? card.pal.accent
+                      : card.selected
                       ? (hover.hovered ? card.sty.card.selectedHover
                                        : card.sty.card.selectedBorder)
                       : (hover.hovered ? card.sty.card.hover
@@ -83,7 +127,7 @@ Item {
 
         HoverHandler {
             id: hover
-            onHoveredChanged: card.hoverMoved(hover.hovered)
+            onHoveredChanged: card.hoverMoved(hover.hovered || card.focusInside)
         }
         TapHandler {
             onTapped: card.chosen()
@@ -123,6 +167,7 @@ Item {
                 // A click on the card is taken by the choice, so the large view is
                 // opened with the magnifier.
                 RexonZoomArea {
+                    id: zoom
                     anchors.fill: parent
                     pal: card.pal
                     badgeOnly: true

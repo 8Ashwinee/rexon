@@ -1,0 +1,129 @@
+# Remove of a Conky widget installed from the store, from its card: the card
+# and the store tile are restated (the regression fixed by "Appearance:
+# removing a store item restates its card and tile": the tile kept Start, and
+# the card, with the widget folder gone, listed every other widget as its
+# parts). Format and safety: docs/testing.md, "Accessibility robot" →
+# "Scenarios".
+name = "conky-store-remove"
+description = """
+Appearance → Conky Widgets: a widget installed from the store (seeded
+install log and catalog cache, no network) and a local one next to it. The
+card's Remove takes the widget away: the card offers Install, it does not
+list the local widget as a part, and the store tile offers Install."""
+branch = "master (regression of 29.11.2026 in the store item's Remove)"
+language = "en"
+allow = ["Remove"]
+settle = 1.5
+
+[stand]
+offline = true
+
+# A local widget: only text, no commands (no permission question).
+[[stand.file]]
+path = "~/.config/conky/RobotLocal/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_left', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot local widget]]
+"""
+
+# The same kind of widget, installed from the store: its folder, the install
+# log entry that ties it to store item 9000001, the store card in the cache.
+[[stand.file]]
+path = "~/.config/conky/RobotStore/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_right', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot store widget]]
+"""
+
+[[stand.file]]
+path = "$XDG_CONFIG_HOME/rexon/ocs_installed.json"
+text = """
+{"9000001": {"name": "Robot Store Clock", "rexon_type": "theme-conky",
+ "paths": ["{home}/.config/conky/RobotStore"],
+ "installed_at": "2026-11-29T00:00:00", "author": "rexon-robot",
+ "description": "A test widget of the accessibility robot."}}
+"""
+
+[[stand.store_item]]
+section = "conky"
+id = "9000001"
+name = "Robot Store Clock"
+author = "rexon-robot"
+description = "A test widget of the accessibility robot."
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the store tile Robot Store Clock offers Start (installed)"
+name = "Start"
+role = "push button"
+in = "Robot Store Clock"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "open the card of Robot Store Clock"
+name = "Robot Store Clock"
+role = "list item"
+
+[[step]]
+do = "press"
+label = "card: Remove"
+name = "Remove"
+role = "push button"
+window = "main"
+timeout = 30
+
+# No question here: the widget folder holds no separately installed parts
+# (`theme_removal::live_uninstall_question`).
+[[step]]
+do = "wait"
+label = "card: the button says Install"
+name = "Install"
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "card: no parts of other widgets"
+name = "Parts of the widget"
+gone = true
+
+[[step]]
+do = "assert"
+label = "card: the local widget is not listed as its part"
+contains = "RobotLocal"
+gone = true
+
+[[step]]
+do = "press"
+label = "back to the catalog"
+name = "Back to Catalog"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "wait"
+label = "the store tile offers Install"
+name = "Install"
+role = "push button"
+in = "Robot Store Clock"
+timeout = 30

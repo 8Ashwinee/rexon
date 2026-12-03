@@ -6265,9 +6265,13 @@ msgstr ""
 
 #. TRANSLATORS: %1 is the widget name.
 #: rust/rexon-core/src/conky_layout.rs
+msgid "⚠️ “%1” stands past the edge of this screen, where you won't see it."
+msgstr ""
+
+#. TRANSLATORS: %1 is the widget name.
+#: rust/rexon-core/src/conky_layout.rs
 msgid ""
-"⚠️ “%1” doesn't fit on this screen: its author made it for a bigger one, and "
-"it stands past the edge, where you won't see it."
+"⚠️ “%1” stands partly past the edge of this screen: that part can't be seen."
 msgstr ""
 
 #: rust/rexon-core/src/conky_layout.rs
@@ -6797,6 +6801,13 @@ msgid ""
 msgstr ""
 "conky закрився одразу після запуску — можливо, файл налаштувань віджета "
 "пошкоджено"
+
+#. TRANSLATORS: %1 is the number of a widget part, %2 its file name.
+#: rust/rexon-core/src/conky_procs.rs
+#, fuzzy
+#| msgid "Partly: %1 — %2"
+msgid "Part %1 (%2)"
+msgstr "Частково: %1 — %2"
 
 #: rust/rexon-core/src/conky_procs.rs
 msgid "▶️ Running"

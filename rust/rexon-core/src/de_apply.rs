@@ -1326,8 +1326,10 @@ pub fn conky_launch_of_cmdline(cmdline: &str) -> Option<String> {
     None
 }
 
-/// conky processes: `(pid, settings file)`.
-fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
+/// conky processes of this session ([`crate::conky_procs::same_session`]):
+/// `(pid, settings file)`.
+pub(crate) fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
+    let own = crate::conky_procs::own_session(io);
     let mut out = Vec::new();
     for pid in io.list_dir("/proc") {
         if !pid.chars().all(|c| c.is_ascii_digit()) {
@@ -1342,7 +1344,11 @@ fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
         {
             continue;
         }
-        if let Some(conf) = conky_conf_of_cmdline(&cmd) {
+        let Some(conf) = conky_conf_of_cmdline(&cmd) else {
+            continue;
+        };
+        // Another session's conky (the live desktop seen from a test stand).
+        if crate::conky_procs::in_session(io, own.as_ref(), &pid) {
             out.push((pid, conf));
         }
     }
@@ -2068,7 +2074,7 @@ pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
         || old_session
         || wrong_path
     {
-        if let Some(conf) = conky_conf(io, ctx, id) {
+        if let Some(conf) = conky_autostart_conf(io, ctx, id, Some(&text)) {
             let opts = crate::conky_autostart::options_of(&text);
             io.write(
                 &path,
@@ -2077,6 +2083,29 @@ pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
         }
     }
     true
+}
+
+/// The file the autostart of widget `id` starts: the one the existing entry
+/// `entry` already names (changing the delay or rewriting an old entry keeps
+/// the person's choice), otherwise the file the card works with — the running
+/// one if any ([`crate::conky_procs::card_conf`]). A theme folder with several
+/// files would otherwise get the first file by name at login, not the one on
+/// the desktop.
+pub(crate) fn conky_autostart_conf(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    id: &str,
+    entry: Option<&str>,
+) -> Option<String> {
+    let named = entry.and_then(|text| {
+        let exec = text.lines().find_map(|l| l.strip_prefix("Exec="))?;
+        let argv = crate::compositor_autostart::exec_argv(exec)?;
+        let confs = crate::conky_scan::widget_confs(io, ctx, id, conky_conf(io, ctx, id));
+        argv.into_iter()
+            .map(|a| crate::conky_overlay::original_of_launch(&a).unwrap_or(a))
+            .find(|a| confs.contains(a))
+    });
+    named.or_else(|| crate::conky_procs::card_conf(io, ctx, id))
 }
 
 /// The "Start at login" toggle. `(success, message)`. A new entry gets the
@@ -2118,7 +2147,8 @@ pub fn set_conky_autostart_options(
     opts: &crate::conky_autostart::Options,
 ) -> (bool, String) {
     let path = conky_autostart_path(ctx, id);
-    let Some(conf) = conky_conf(io, ctx, id) else {
+    let entry = io.read(&path);
+    let Some(conf) = conky_autostart_conf(io, ctx, id, entry.as_deref()) else {
         return (
             false,
             tr("This Conky widget has no settings file (conky.conf) — there's nothing to start."),
@@ -2697,8 +2727,14 @@ mod tests {
                     "/proc/43/cmdline" => {
                         Some("conky\0-c\0/h/.config/conky/other/conky.conf\0".into())
                     }
+                    "/proc/42/environ" | "/proc/43/environ" => {
+                        Some(crate::conky_procs::TEST_ENVIRON.into())
+                    }
                     _ => None,
                 }
+            }
+            fn own_environ(&self) -> Option<Vec<u8>> {
+                Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
             }
             fn write(&self, _p: &str, _t: &str) -> bool {
                 true

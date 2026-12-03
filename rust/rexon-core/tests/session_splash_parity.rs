@@ -1429,6 +1429,239 @@ fn preview_cache_key_is_stable() {
     assert_ne!(a, ss::preview_cache_path(dir, "/HOME/other.webm", 100));
 }
 
+// ── Showcase frame choice: synthetic miniatures ─────────────────────────
+
+const PW: usize = ss::PREVIEW_PROBE_WIDTH;
+const PH: usize = ss::PREVIEW_PROBE_HEIGHT;
+
+/// A miniature filled by `px(x, y) -> [r, g, b]`.
+fn synth(px: impl Fn(usize, usize) -> [u8; 3]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(PW * PH * 3);
+    for y in 0..PH {
+        for x in 0..PW {
+            out.extend_from_slice(&px(x, y));
+        }
+    }
+    out
+}
+
+fn black() -> Vec<u8> {
+    synth(|_, _| [0, 0, 0])
+}
+
+/// A plain white disc on black — how Valve's clips end (the Steam logo).
+fn white_logo() -> Vec<u8> {
+    synth(|x, y| {
+        let (dx, dy) = (x as f64 - 48.0, y as f64 - 30.0);
+        if dx * dx + dy * dy < 15.0 * 15.0 {
+            [255, 255, 255]
+        } else {
+            [0, 0, 0]
+        }
+    })
+}
+
+/// The same disc in a blue ring with a soft glow — the busy middle of a clip.
+fn coloured_ring() -> Vec<u8> {
+    synth(|x, y| {
+        let d = ((x as f64 - 48.0).powi(2) + (y as f64 - 30.0).powi(2)).sqrt();
+        if d < 12.0 {
+            [255, 255, 255]
+        } else if d < 20.0 {
+            [30, 140, 255]
+        } else if d < 28.0 {
+            let k = (28.0 - d) / 8.0;
+            [(20.0 * k) as u8, (80.0 * k) as u8, (160.0 * k) as u8]
+        } else {
+            [0, 0, 0]
+        }
+    })
+}
+
+/// A game scene: smooth gradients over the whole frame.
+fn scene() -> Vec<u8> {
+    synth(|x, y| {
+        [
+            (x * 255 / PW) as u8,
+            (y * 255 / PH) as u8,
+            ((x + y) * 255 / (PW + PH)) as u8,
+        ]
+    })
+}
+
+fn clip(frames: &[Vec<u8>]) -> Vec<u8> {
+    frames.concat()
+}
+
+#[test]
+fn detail_score_ranks_what_there_is_to_see() {
+    let b = ss::frame_detail_score(&black());
+    let logo = ss::frame_detail_score(&white_logo());
+    let ring = ss::frame_detail_score(&coloured_ring());
+    let sc = ss::frame_detail_score(&scene());
+    assert!(b < ss::PREVIEW_MIN_SCORE, "black: {b}");
+    assert!(logo > b, "logo {logo} vs black {b}");
+    assert!(ring > logo, "ring {ring} vs logo {logo}");
+    assert!(sc > ring, "scene {sc} vs ring {ring}");
+    // A flat mid-grey has nothing to show either.
+    assert!(ss::frame_detail_score(&synth(|_, _| [128, 128, 128])) < ss::PREVIEW_MIN_SCORE);
+    assert_eq!(ss::frame_detail_score(&[]), 0.0);
+}
+
+/// The brightness spread would pick the white logo: it is two spikes in the
+/// histogram, and its spread is higher than the scene's. The score must not.
+#[test]
+fn detail_score_is_not_fooled_by_a_high_contrast_logo() {
+    fn luma_sd(rgb: &[u8]) -> f64 {
+        let l: Vec<f64> = rgb
+            .chunks_exact(3)
+            .map(|p| 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64)
+            .collect();
+        let m = l.iter().sum::<f64>() / l.len() as f64;
+        (l.iter().map(|v| (v - m).powi(2)).sum::<f64>() / l.len() as f64).sqrt()
+    }
+    let logo = white_logo();
+    let ring = coloured_ring();
+    // The spread favours the plain logo over the coloured ring…
+    assert!(luma_sd(&logo) > luma_sd(&ring));
+    // …the detail score does not.
+    assert!(ss::frame_detail_score(&ring) > ss::frame_detail_score(&logo));
+}
+
+/// SteamOS on a live machine: the logo tinted faint blue as it fades out
+/// must not beat the bigger plain picture a second earlier — the colour
+/// scales the detail, it does not stand in for it.
+#[test]
+fn a_faint_tint_does_not_outweigh_more_detail() {
+    let tinted_dot = synth(|x, y| {
+        let (dx, dy) = (x as f64 - 48.0, y as f64 - 30.0);
+        if dx * dx + dy * dy < 8.0 * 8.0 {
+            [10, 30, 70]
+        } else {
+            [0, 0, 0]
+        }
+    });
+    assert!(ss::frame_detail_score(&white_logo()) > ss::frame_detail_score(&tinted_dot));
+}
+
+#[test]
+fn pick_preview_moment_takes_the_busiest_sample() {
+    let d = 6.0;
+    let mut frames = vec![black(); ss::PREVIEW_SAMPLES];
+    frames[2] = white_logo();
+    frames[5] = coloured_ring();
+    frames[9] = white_logo();
+    let t = ss::pick_preview_moment(&clip(&frames), d);
+    assert!(
+        (t - 5.0 * d / ss::PREVIEW_SAMPLES as f64).abs() < 1e-9,
+        "{t}"
+    );
+}
+
+/// The SteamOS case: the picture is only at the start, the end is black —
+/// the fixed 75 % moment gave a black card.
+#[test]
+fn pick_preview_moment_finds_an_early_picture() {
+    let d = 5.0;
+    let mut frames = vec![black(); ss::PREVIEW_SAMPLES];
+    frames[1] = white_logo();
+    let t = ss::pick_preview_moment(&clip(&frames), d);
+    assert!((t - d / ss::PREVIEW_SAMPLES as f64).abs() < 1e-9, "{t}");
+    assert!(t < d * ss::PREVIEW_AT);
+}
+
+/// Days Gone on a live machine: the 75 % frame was already a good picture
+/// and stays, although another sample scores a bit higher; a logo there
+/// next to a far busier sample is replaced.
+#[test]
+fn pick_preview_moment_keeps_a_good_enough_fixed_frame() {
+    let d = 10.0;
+    let fixed = (ss::PREVIEW_AT * ss::PREVIEW_SAMPLES as f64).round() as usize;
+    let mut frames = vec![coloured_ring(); ss::PREVIEW_SAMPLES];
+    frames[3] = scene();
+    frames[fixed] = scene();
+    // The same score (a tie) and better than everything else: the familiar one.
+    assert_eq!(
+        ss::pick_preview_moment(&clip(&frames), d),
+        d * ss::PREVIEW_AT
+    );
+    // A plain logo at the fixed moment loses to a scene elsewhere.
+    frames[fixed] = white_logo();
+    let t = ss::pick_preview_moment(&clip(&frames), d);
+    assert!(
+        (t - 3.0 * d / ss::PREVIEW_SAMPLES as f64).abs() < 1e-9,
+        "{t}"
+    );
+}
+
+#[test]
+fn pick_preview_moment_tie_keeps_the_earlier_frame() {
+    let d = 4.0;
+    let mut frames = vec![black(); ss::PREVIEW_SAMPLES];
+    frames[3] = scene();
+    frames[7] = scene();
+    let t = ss::pick_preview_moment(&clip(&frames), d);
+    assert!(
+        (t - 3.0 * d / ss::PREVIEW_SAMPLES as f64).abs() < 1e-9,
+        "{t}"
+    );
+}
+
+#[test]
+fn pick_preview_moment_falls_back_to_the_fixed_moment() {
+    let d = 8.0;
+    let fixed = d * ss::PREVIEW_AT;
+    // All black.
+    let frames = vec![black(); ss::PREVIEW_SAMPLES];
+    assert_eq!(ss::pick_preview_moment(&clip(&frames), d), fixed);
+    // Nothing decoded, or less than one whole frame.
+    assert_eq!(ss::pick_preview_moment(&[], d), fixed);
+    assert_eq!(ss::pick_preview_moment(&scene()[..100], d), fixed);
+    // Unknown duration.
+    assert_eq!(ss::pick_preview_moment(&scene(), 0.0), 0.0);
+    assert_eq!(ss::pick_preview_moment(&scene(), f64::NAN), 0.0);
+}
+
+#[test]
+fn pick_preview_moment_ignores_a_cut_last_frame_and_extra_frames() {
+    let d = 3.0;
+    // Two whole frames and half of a third (a killed decode): the half is
+    // not a frame.
+    let mut raw = clip(&[black(), white_logo()]);
+    raw.extend_from_slice(&scene()[..PW * PH * 3 / 2]);
+    let t = ss::pick_preview_moment(&raw, d);
+    assert!((t - d / ss::PREVIEW_SAMPLES as f64).abs() < 1e-9, "{t}");
+    // ffmpeg may round one frame more out of the rate: it is not looked at.
+    let mut frames = vec![black(); ss::PREVIEW_SAMPLES];
+    frames.push(scene());
+    assert_eq!(
+        ss::pick_preview_moment(&clip(&frames), d),
+        d * ss::PREVIEW_AT
+    );
+}
+
+#[test]
+fn preview_probe_argv_spaces_the_samples_over_the_clip() {
+    let argv = ss::preview_probe_argv("/usr/bin/ffmpeg", VIDEO, 6.0).expect("argv");
+    assert_eq!(argv[0], "/usr/bin/ffmpeg");
+    let vf = argv.iter().position(|a| a == "-vf").expect("-vf");
+    let filter = &argv[vf + 1];
+    assert!(filter.starts_with("fps=2.000000,"), "{filter}");
+    assert!(filter.contains(&format!("scale={PW}:{PH}")), "{filter}");
+    assert!(filter.ends_with("format=rgb24"), "{filter}");
+    let fr = argv
+        .iter()
+        .position(|a| a == "-frames:v")
+        .expect("-frames:v");
+    assert_eq!(argv[fr + 1], ss::PREVIEW_SAMPLES.to_string());
+    assert!(argv.windows(2).any(|w| w == ["-f", "rawvideo"]));
+    assert_eq!(argv.last().map(String::as_str), Some("pipe:1"));
+    assert!(argv.iter().any(|a| a == VIDEO));
+    // No duration — nothing to space.
+    assert!(ss::preview_probe_argv("/usr/bin/ffmpeg", VIDEO, 0.0).is_none());
+    assert!(ss::preview_probe_argv("/usr/bin/ffmpeg", VIDEO, f64::INFINITY).is_none());
+}
+
 // ============================================================================
 // Splash flows: replaying the executor log (the `SplashIo` seam)
 // ============================================================================

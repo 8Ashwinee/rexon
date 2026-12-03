@@ -452,6 +452,8 @@ QtObject {
                 wrapMode: Text.WordWrap
                 color: root.colText
                 font.pointSize: 11
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Column {
@@ -464,6 +466,8 @@ QtObject {
                         required property var modelData
                         width: parent.width
                         text: "•  " + modelData
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: modelData
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                         color: root.colText
@@ -548,6 +552,8 @@ QtObject {
                 Text {
                     width: parent.width
                     text: root.choice ? root.choice.label : ""
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     color: root.colText
@@ -568,6 +574,14 @@ QtObject {
                         activeFocusOnTab: true
                         Keys.onSpacePressed: root.chosen = opt.index
                         Keys.onEscapePressed: root.answer(root.cancelIndex)
+                        // Drawn controls: published as what they are, or
+                        // assistive technology sees an empty window.
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: opt.modelData
+                        Accessible.checkable: true
+                        Accessible.checked: root.chosen === opt.index
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.chosen = opt.index
                         Rectangle {
                             id: dot
                             x: 10
@@ -611,6 +625,13 @@ QtObject {
                 activeFocusOnTab: visible
                 Keys.onSpacePressed: root.checked = !root.checked
                 Keys.onEscapePressed: root.answer(root.cancelIndex)
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: root.checkText
+                Accessible.checkable: true
+                Accessible.checked: root.checked
+                Accessible.focusable: true
+                Accessible.onPressAction: root.checked = !root.checked
+                Accessible.onToggleAction: root.checked = !root.checked
                 Rectangle {
                     id: tick
                     x: 6
@@ -668,6 +689,10 @@ QtObject {
                         Keys.onEnterPressed: root.answer(btn.at)
                         Keys.onSpacePressed: root.answer(btn.at)
                         Keys.onEscapePressed: root.answer(root.cancelIndex)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: btn.info !== undefined ? btn.info.label : ""
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.answer(btn.at)
 
                         Text {
                             id: label

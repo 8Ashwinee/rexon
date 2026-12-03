@@ -17,6 +17,9 @@ struct Fake {
     version: Option<&'static str>,
 }
 
+/// The environment of the window and of its conky processes.
+const SESSION: &str = "HOME=/h\0DISPLAY=:0\0";
+
 impl LookIo for Fake {
     fn run(&self, argv: &[String]) -> (bool, String) {
         self.ran.borrow_mut().push(argv.to_vec());
@@ -36,6 +39,9 @@ impl LookIo for Fake {
     }
     fn read(&self, path: &str) -> Option<String> {
         self.files.borrow().get(path).cloned()
+    }
+    fn own_environ(&self) -> Option<Vec<u8>> {
+        Some(SESSION.as_bytes().to_vec())
     }
     fn write(&self, path: &str, text: &str) -> bool {
         self.files
@@ -260,6 +266,12 @@ fn processes_tell_overlay_from_author_file() {
         &format!("/usr/bin/conky\0-d\0-c\0{}\0", p.overlay),
     );
     io.write("/proc/12/cmdline", "conky\0-c\0/h/other.conf\0");
+    for pid in [10, 11, 12] {
+        io.write(&format!("/proc/{pid}/environ"), SESSION);
+    }
+    // The same file on another desktop (a test stand's own HOME and display).
+    io.write("/proc/13/cmdline", &format!("conky\0-c\0{conf}\0"));
+    io.write("/proc/13/environ", "HOME=/stand\0DISPLAY=:99\0");
     let got = ov::processes_of(&io, conf);
     assert_eq!(
         got,

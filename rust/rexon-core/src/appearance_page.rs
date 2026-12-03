@@ -1075,6 +1075,49 @@ pub fn mark_installed_from_log_file<F: FnMut() -> Map<String, Value>>(
     stamp_installed_from_log_file(home, log_path, items, active);
 }
 
+/// The state of an item's cards after page action `kind` has finished
+/// (only for kinds [`restate_item_after_action`] lets through). A removal
+/// ([`ACTION_UNINSTALL`]) leaves the item installed only if the log still
+/// holds it: «installed right away» of [`mark_installed_from_log_file`] is
+/// the outcome of an installation, and after a removal it kept «Start» and
+/// «Remove» on the card of a widget whose folder was already in the trash.
+/// Every other kind — as [`mark_installed_from_log_file`]. Failure: the
+/// previous state is left alone.
+pub fn restate_from_log_file<F: FnMut() -> Map<String, Value>>(
+    home: &Path,
+    log_path: &str,
+    items: &mut [ThemeItem],
+    kind: &str,
+    ok: bool,
+    active: &mut LazyActiveMap<F>,
+) {
+    if !ok {
+        return;
+    }
+    if kind != ACTION_UNINSTALL {
+        mark_installed_from_log_file(home, log_path, items, ok, active);
+        return;
+    }
+    for it in items.iter_mut() {
+        it.installed = false;
+        it.applied = false;
+    }
+    stamp_installed_from_log_file(home, log_path, items, active);
+}
+
+/// [`restate_from_log_file`] on the live log and active themes map.
+pub fn restate_live(home: &str, items: &mut [ThemeItem], kind: &str, ok: bool) {
+    let mut active = LazyActiveMap::new(live_active_map);
+    restate_from_log_file(
+        Path::new(home),
+        &live_install_log_path(home),
+        items,
+        kind,
+        ok,
+        &mut active,
+    );
+}
+
 /// The installed log path honouring `$XDG_CONFIG_HOME`: the same path the
 /// installer writes it to.
 fn live_install_log_path(home: &str) -> String {
@@ -1113,18 +1156,6 @@ pub fn stamp_installed_live(home: &str, items: &mut [ThemeItem]) {
         Path::new(home),
         &live_install_log_path(home),
         items,
-        &mut active,
-    );
-}
-
-/// The live variant of [`mark_installed_from_log_file`]: the installation result.
-pub fn mark_installed_live(home: &str, items: &mut [ThemeItem], ok: bool) {
-    let mut active = LazyActiveMap::new(live_active_map);
-    mark_installed_from_log_file(
-        Path::new(home),
-        &live_install_log_path(home),
-        items,
-        ok,
         &mut active,
     );
 }

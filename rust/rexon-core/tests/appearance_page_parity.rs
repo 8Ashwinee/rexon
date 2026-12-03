@@ -689,6 +689,72 @@ fn install_outcome_marks_installed_and_applied_only_by_fact() {
     let mut active = ap::LazyActiveMap::new(active_icons);
     ap::mark_installed_from_log_file(&home, &path, &mut items, true, &mut active);
     assert!(items[0].installed && !items[0].applied);
+
+    // A removal: the item left the log — no longer installed or applied (the
+    // card of a removed store widget kept «Start» and «Remove», 29.11.2026).
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        installed: true,
+        applied: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        true,
+        &mut active,
+    );
+    assert!(!items[0].installed && !items[0].applied);
+    // A removal that left the record (something stayed): still installed.
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        installed: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        true,
+        &mut active,
+    );
+    assert!(items[0].installed);
+    // A failed removal: the former state stays.
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        installed: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        false,
+        &mut active,
+    );
+    assert!(items[0].installed);
+    // Other kinds: as after an installation.
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_SWITCH,
+        true,
+        &mut active,
+    );
+    assert!(items[0].installed);
     let _ = std::fs::remove_dir_all(dir);
 }
 

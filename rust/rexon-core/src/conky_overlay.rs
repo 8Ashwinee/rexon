@@ -1792,8 +1792,10 @@ pub fn launch_conf(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str) -> String 
     }
 }
 
-/// conky processes of the file `conf`: `(pid, started with the overlay)`.
+/// conky processes of the file `conf` in this session
+/// ([`crate::conky_procs::same_session`]): `(pid, started with the overlay)`.
 pub fn processes_of(io: &dyn LookIo, conf: &str) -> Vec<(String, bool)> {
+    let own = crate::conky_procs::own_session(io);
     let mut out = Vec::new();
     for pid in io.list_dir("/proc") {
         if !pid.chars().all(|c| c.is_ascii_digit()) {
@@ -1805,6 +1807,9 @@ pub fn processes_of(io: &dyn LookIo, conf: &str) -> Vec<(String, bool)> {
         let Some(launch) = crate::de_apply::conky_launch_of_cmdline(&cmd) else {
             continue;
         };
+        if !crate::conky_procs::in_session(io, own.as_ref(), &pid) {
+            continue;
+        }
         match original_of_launch(&launch) {
             Some(orig) if orig == conf => out.push((pid, true)),
             None if launch == conf => out.push((pid, false)),

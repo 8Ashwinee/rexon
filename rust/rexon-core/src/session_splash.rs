@@ -1005,7 +1005,171 @@ pub fn describe_custom(path: &str, basename: &str, stem: &str) -> Value {
 
 /// The share of the duration at which we take a «representative» frame: by this
 /// moment the splash has drawn its logo but has not started fading yet.
+/// Since the frame is chosen by [`pick_preview_moment`], this is only the
+/// fallback: no ffprobe duration, a failed probe decode, or nothing but black.
 pub const PREVIEW_AT: f64 = 0.75;
+
+/// How many evenly spaced moments of the clip compete for the showcase frame.
+///
+/// A fixed moment ([`PREVIEW_AT`]) is right for game clips and wrong for
+/// Valve's built-in ones: those are a logo animation on black, and at 75 % the
+/// SteamOS clip is already fully black while the Deck/OLED ones show the
+/// same plain white logo. Twelve points catch the busy middle of a 3–9 s
+/// clip (a point every 0.25–0.75 s) and still cost one short decode.
+pub const PREVIEW_SAMPLES: usize = 12;
+
+/// Width of the miniature each sampled moment is scored on. The score is a
+/// statistic of the whole picture, a 96×60 miniature (16:10, like the
+/// showcase card) keeps it and makes the decode output ~200 KB for all
+/// twelve frames.
+pub const PREVIEW_PROBE_WIDTH: usize = 96;
+/// Height of the scored miniature.
+pub const PREVIEW_PROBE_HEIGHT: usize = 60;
+
+/// Below this score a frame has nothing to show (black, a single flat
+/// colour); when every sampled moment is like that, the old fixed moment
+/// [`PREVIEW_AT`] is kept.
+pub const PREVIEW_MIN_SCORE: f64 = 0.05;
+
+/// Luma histogram bins of the detail score.
+const DETAIL_BINS: usize = 32;
+
+/// Weight of colourfulness in the detail score. Colourfulness runs 0…~110, a
+/// vivid frame scores ~50: with 1/25 such a frame counts its entropy about
+/// three times — enough for a coloured ring to beat a plain white logo of the
+/// same size. The bonus MULTIPLIES the entropy instead of adding to it: a
+/// faint tint over an almost black frame (SteamOS's logo turning blue as it
+/// fades out) must not outweigh a frame with more to see (the logo with the
+/// "STEAMOS" word a second earlier) — measured on the 9 clips of a live
+/// machine, an added bonus picked the faded logo.
+const DETAIL_COLOR_WEIGHT: f64 = 1.0 / 25.0;
+
+/// Revision of the frame choice, part of the cache key: raising it makes
+/// every cached showcase frame be chosen again.
+const PREVIEW_PICK_REVISION: u32 = 2;
+
+/// ffmpeg argv that decodes the clip once and writes [`PREVIEW_SAMPLES`]
+/// evenly spaced miniatures as raw RGB24 to standard output. `None` when the
+/// duration is unknown: then there is nothing to space, and the fixed moment
+/// is used.
+pub fn preview_probe_argv(exe: &str, video: &str, duration: f64) -> Option<Vec<String>> {
+    if !(duration > 0.05) || !duration.is_finite() {
+        return None;
+    }
+    let rate = PREVIEW_SAMPLES as f64 / duration;
+    Some(vec![
+        exe.to_string(),
+        "-v".into(),
+        "error".into(),
+        "-i".into(),
+        video.to_string(),
+        "-an".into(),
+        "-vf".into(),
+        format!(
+            "fps={rate:.6},scale={PREVIEW_PROBE_WIDTH}:{PREVIEW_PROBE_HEIGHT}:flags=area,format=rgb24"
+        ),
+        "-frames:v".into(),
+        PREVIEW_SAMPLES.to_string(),
+        "-f".into(),
+        "rawvideo".into(),
+        "pipe:1".into(),
+    ])
+}
+
+/// How much there is to see in one RGB24 frame: the Shannon entropy of its
+/// luma histogram, scaled up by the frame's colourfulness.
+///
+/// Why entropy and not the brightness spread: a white logo on black is two
+/// spikes in the histogram, its standard deviation is HIGH (~75 of 255,
+/// higher than a real picture's ~50), so the spread would crown exactly the
+/// frame we are trying to avoid. Entropy counts how many brightness levels
+/// the frame really uses: black is 0 bits, a white logo ~0.6, a glowing
+/// ring with arcs ~1.5–2, a game scene 3–4.5. The "share of non-black pixels"
+/// does not tell a big plain logo from a busy one either. Colourfulness
+/// (the spread of the opponent colour channels, after Hasler and Süsstrunk,
+/// "Measuring colourfulness in natural images", 2003) separates the coloured
+/// moments of the Valve clips from the white ones.
+pub fn frame_detail_score(rgb: &[u8]) -> f64 {
+    let pixels = rgb.len() / 3;
+    if pixels == 0 {
+        return 0.0;
+    }
+    let mut hist = [0usize; DETAIL_BINS];
+    let (mut rg_sum, mut rg_sq, mut yb_sum, mut yb_sq) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for px in rgb.chunks_exact(3) {
+        let (r, g, b) = (f64::from(px[0]), f64::from(px[1]), f64::from(px[2]));
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        let bin = ((luma as usize) * DETAIL_BINS / 256).min(DETAIL_BINS - 1);
+        hist[bin] += 1;
+        let rg = r - g;
+        let yb = (r + g) / 2.0 - b;
+        rg_sum += rg;
+        rg_sq += rg * rg;
+        yb_sum += yb;
+        yb_sq += yb * yb;
+    }
+    let n = pixels as f64;
+    let entropy: f64 = hist
+        .iter()
+        .filter(|c| **c > 0)
+        .map(|c| {
+            let p = *c as f64 / n;
+            -p * p.log2()
+        })
+        .sum();
+    let (rg_mean, yb_mean) = (rg_sum / n, yb_sum / n);
+    let rg_sd = (rg_sq / n - rg_mean * rg_mean).max(0.0).sqrt();
+    let yb_sd = (yb_sq / n - yb_mean * yb_mean).max(0.0).sqrt();
+    let colourfulness = (rg_sd * rg_sd + yb_sd * yb_sd).sqrt()
+        + 0.3 * (rg_mean * rg_mean + yb_mean * yb_mean).sqrt();
+    entropy * (1.0 + colourfulness * DETAIL_COLOR_WEIGHT)
+}
+
+/// The fixed moment keeps the card when its sample scores at least this
+/// share of the best one. Game clips already had good frames there (on a
+/// live machine the Days Gone card showed a rider at 75 %, while the
+/// highest score fell on a washed-out title transition): a good enough
+/// familiar frame is not swapped for a marginally "busier" one. Valve's logo
+/// clips score 0.2–0.35 of their best at 75 %, so they still move.
+pub const PREVIEW_KEEP_SHARE: f64 = 0.6;
+
+/// The moment (seconds) of the showcase frame. `raw` is the output of
+/// [`preview_probe_argv`] — frames of `PREVIEW_PROBE_WIDTH × HEIGHT × 3`
+/// bytes, frame `i` taken at `i · duration / PREVIEW_SAMPLES`. The fixed
+/// moment `duration · PREVIEW_AT` stays when its sample scores at least
+/// [`PREVIEW_KEEP_SHARE`] of the best one; otherwise the sample with the
+/// highest [`frame_detail_score`] wins (a tie keeps the earlier frame).
+/// Nothing decoded, or nothing worth showing anywhere — the fixed moment.
+pub fn pick_preview_moment(raw: &[u8], duration: f64) -> f64 {
+    let fallback = duration.max(0.0) * PREVIEW_AT;
+    if !(duration > 0.0) || !duration.is_finite() {
+        return fallback;
+    }
+    let frame = PREVIEW_PROBE_WIDTH * PREVIEW_PROBE_HEIGHT * 3;
+    let scores: Vec<f64> = raw
+        .chunks_exact(frame)
+        .take(PREVIEW_SAMPLES)
+        .map(frame_detail_score)
+        .collect();
+    let mut best: Option<(usize, f64)> = None;
+    for (i, score) in scores.iter().copied().enumerate() {
+        if best.is_none_or(|(_, b)| score > b) {
+            best = Some((i, score));
+        }
+    }
+    let Some((i, top)) = best.filter(|(_, s)| *s >= PREVIEW_MIN_SCORE) else {
+        return fallback;
+    };
+    // The sample nearest to the fixed moment.
+    let fixed = (PREVIEW_AT * PREVIEW_SAMPLES as f64).round() as usize;
+    if scores
+        .get(fixed)
+        .is_some_and(|s| *s >= PREVIEW_MIN_SCORE && *s >= top * PREVIEW_KEEP_SHARE)
+    {
+        return fallback;
+    }
+    i as f64 * duration / PREVIEW_SAMPLES as f64
+}
 
 /// Cache directory of showcase frames. ⚠️ Do NOT confuse with the KSplash hybrid poster
 /// ([`poster_ffmpeg_argv`]) — that one needs strictly the FIRST frame, otherwise
@@ -1801,12 +1965,13 @@ fn preview_key(basename: &str) -> String {
     cleaned[start..].iter().collect()
 }
 
-/// Path of the frame cache file. The key is path + mtime, so a replaced clip
-/// is regenerated by itself.
+/// Path of the frame cache file. The key is path + mtime + the revision of the
+/// frame choice, so a replaced clip and a changed choice are regenerated by
+/// themselves.
 pub fn preview_cache_path(cache_dir: &str, video_abs: &str, mtime: i64) -> String {
     let basename = video_abs.rsplit('/').next().unwrap_or(video_abs);
     let key = preview_key(basename);
-    let digest = fnv1a64(format!("{video_abs}\0{mtime}").as_bytes());
+    let digest = fnv1a64(format!("{video_abs}\0{mtime}\0{PREVIEW_PICK_REVISION}").as_bytes());
     format!("{cache_dir}/{key}.{digest:x}.png")
 }
 

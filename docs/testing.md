@@ -331,7 +331,10 @@ keeps its language; give alternatives (`name = ["Special Delivery", "Специ�
 The first scenarios: `mate-theme-apply` (fix/mate-theme-apply), `steam-owned-movies`
 (fix/owned-startup-movies), `steam-screensaver-previews`
 (fix/steam-screensaver-previews), `conky-start-stop` (the Start/Stop button of a
-Conky widget on the installed tile, the store tile and the store item's details).
+Conky widget on the installed tile, the store tile and the store item's details;
+it also checks that a conky of the live desktop does not show on the stand),
+`conky-store-remove` (the card's Remove of a widget installed from the store
+restates the card and the store tile to Install).
 A scenario written for a branch runs against THAT
 branch's window binary (`--window …/wt-<branch>/target-wt/release/rexon-main-window`)
 — and the robot from the same or a newer tree.
@@ -342,10 +345,12 @@ stand profile before the window starts: `conky-start-stop` puts two widgets into
 and that item's card into the catalog cache (`ocs_cache.db`, the first page of every
 sort order with an empty search, plus fresh details), so Conky Widgets shows the
 store tile of a widget "installed from the store" with `offline = true`. conky itself
-runs on the stand's Xvfb (the screenshots show the widget's window). ⚠️ The window
-counts running widgets by `/proc`: a conky running on the live desktop shows on the
-stand too ("On the desktop now", "Stop all"). The scenarios never press those, and a
-new one must not either.
+runs on the stand's Xvfb (the screenshots show the widget's window). The window
+counts running widgets by `/proc`, but only those of its own session: the same HOME
+and the same `DISPLAY`/`WAYLAND_DISPLAY` (`conky_procs::same_session`), so a conky
+of the live desktop is neither shown nor stopped on the stand (`conky-start-stop`
+checks the empty strip). Still, "Stop all" is not pressed in scenarios: a stand
+widget is stopped by its own button.
 
 A scenario is written for a change, and it stays: one scenario per toggling action
 ("Start → Stop", "Enable → Disable", "Apply → Active"), so a regression in any of

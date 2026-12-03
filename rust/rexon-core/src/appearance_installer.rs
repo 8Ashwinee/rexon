@@ -1243,6 +1243,20 @@ pub struct ArchiveOrigin<'a> {
     pub fallback_name: &'a str,
 }
 
+/// The installation message `message` ("Installed: <folder>" and notes) with the
+/// store title `title` in its first line; an empty title leaves it as it is.
+fn installed_under_store_title(message: &str, title: &str) -> String {
+    let title = title.trim();
+    if title.is_empty() {
+        return message.to_string();
+    }
+    let head = trf("Installed: %1", &[&title]);
+    match message.split_once('\n') {
+        Some((_, rest)) => format!("{head}\n{rest}"),
+        None => head,
+    }
+}
+
 /// Theme name for an archive without its own folder: the file name from the store without
 /// the archive extension and without the old gnome-look number prefix
 /// (`99823-Miu.tar.gz` → `Miu`), otherwise the item title.
@@ -6047,14 +6061,20 @@ impl LiveInstaller {
             }
         }
         self.record(item, &record.apply_kind, &record.paths);
+        // A Conky widget is named in the store, its folder often is not
+        // ("Future Blue Conky (updated)" comes as the folder `Conky`).
+        let message = if record.apply_kind == "conky" && out.names.len() == 1 {
+            installed_under_store_title(&out.message, &item.name)
+        } else {
+            out.message
+        };
         if record.apply_kind == "colors" {
             let line = trf("Color scheme installed: %1", &[&out.names.join(", ")]);
             self.say(&line);
         } else {
-            let line = out.message.clone();
-            self.say(&line);
+            self.say(&message);
         }
-        (true, out.message, out.names)
+        (true, message, out.names)
     }
 
     /// An item as one bare file: the plan from [`plan_single_file`], the copy here.
@@ -9688,6 +9708,25 @@ mod tests {
         ] {
             assert_eq!(de_theme_marker(other), None, "{other}");
         }
+    }
+
+    /// "Future Blue Conky (updated)" (OCS) comes as the folder `Conky`: the
+    /// message said "Installed: Conky" (the owner's check of 29.11.2026).
+    #[test]
+    fn a_conky_widget_is_reported_under_its_store_title() {
+        crate::i18n::set_language(Some("en"));
+        let plain = trf("Installed: %1", &[&"Conky"]);
+        assert_eq!(
+            installed_under_store_title(&plain, " Future Blue Conky (updated) "),
+            "Installed: Future Blue Conky (updated)"
+        );
+        // The notes after the first line stay.
+        assert_eq!(
+            installed_under_store_title(&format!("{plain}\nnote"), "Future Blue"),
+            "Installed: Future Blue\nnote"
+        );
+        // No store title: the message stays as it was.
+        assert_eq!(installed_under_store_title(&plain, "  "), plain);
     }
 
     #[test]

@@ -585,11 +585,23 @@ pub fn fit_note(
              one. Rexon can put it into the corner, but part of it will stay past the edge.",
             &[&title, &r.w, &r.h, &area.w, &area.h],
         )
-    } else {
+    } else if r.x >= area.x + area.w
+        || r.y >= area.y + area.h
+        || r.x + r.w <= area.x
+        || r.y + r.h <= area.y
+    {
+        // Smaller than the screen: nothing says what screen the author had, only
+        // the offset is off. Ridge V2 at 2380 on a 1920-point screen.
         trf(
             // TRANSLATORS: %1 is the widget name.
-            "⚠️ “%1” doesn't fit on this screen: its author made it for a bigger one, and it stands past the edge, \
-             where you won't see it.",
+            "⚠️ “%1” stands past the edge of this screen, where you won't see it.",
+            &[&title],
+        )
+    } else {
+        // ShelyakDark_Modified: 390 × 435 with `gap_y = -50` sticks out at the top.
+        trf(
+            // TRANSLATORS: %1 is the widget name.
+            "⚠️ “%1” stands partly past the edge of this screen: that part can't be seen.",
             &[&title],
         )
     };
@@ -635,6 +647,7 @@ pub struct MapView {
     /// Why not.
     pub reason: String,
     pub areas: Vec<Area>,
+    /// The map's frame: every monitor and every widget on the map.
     pub bounds: Rect,
     pub widgets: Vec<MapWidget>,
     /// The monitor cannot be changed (Wayland).
@@ -822,8 +835,26 @@ pub fn map_view(
         }
         seen.push(conf);
     }
+    v.bounds = v.widgets.iter().fold(v.bounds, |b, w| union(&b, &w.rect));
     v.available = true;
     v
+}
+
+/// The frame holding both `a` and `b`. The map's frame holds the widgets too:
+/// a widget past the edge of the screen (Ridge V2, 1210 × 1827 at an offset of
+/// 2380 on a 1920 × 1080 screen, the owner's check of 29.11.2026) was drawn
+/// outside the map, over the warning and its button, and could not be dragged back.
+fn union(a: &Rect, b: &Rect) -> Rect {
+    let x0 = a.x.min(b.x);
+    let y0 = a.y.min(b.y);
+    let x1 = (a.x + a.w).max(b.x + b.w);
+    let y1 = (a.y + a.h).max(b.y + b.h);
+    Rect {
+        x: x0,
+        y: y0,
+        w: x1 - x0,
+        h: y1 - y0,
+    }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -871,20 +902,39 @@ pub fn live_size(ctx: &Ctx, conf: &str, running: bool) -> Option<((i32, i32), Si
     size_from_card(w, h).map(|s| (s, SizeFrom::Picture))
 }
 
-/// Running widgets for the map: `(tile id, title, file)`.
-fn live_running(io: &dyn LookIo, ctx: &Ctx) -> Vec<(String, String, String)> {
+/// A map entry: `(tile id, title, file)`.
+pub type MapEntry = (String, String, String);
+
+/// The widgets for the map: the running ones and the file `focus_conf` of the
+/// card of widget `focus_name` (empty means without a card). A widget of
+/// several files is named with the part ([`crate::conky_procs::conf_title`]):
+/// two windows of one theme are told apart.
+pub fn map_entries(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    focus_name: &str,
+    focus_conf: &str,
+) -> (Vec<MapEntry>, Option<MapEntry>) {
     let extra = crate::conky_scan::extra_dirs_for(ctx);
-    crate::conky_procs::running_confs(io, ctx)
+    let running = crate::conky_procs::running_confs(io, ctx)
         .into_iter()
         .map(|conf| {
             let name = crate::conky_sets::widget_name_of(ctx, &extra, &conf);
             (
                 format!("local:conky:{name}"),
-                crate::conky_scan::widget_display_title(io, ctx, &name),
+                crate::conky_procs::conf_title(io, ctx, &name, &conf),
                 conf,
             )
         })
-        .collect()
+        .collect();
+    let focus = (!focus_name.is_empty() && !focus_conf.is_empty()).then(|| {
+        (
+            format!("local:conky:{focus_name}"),
+            crate::conky_procs::conf_title(io, ctx, focus_name, focus_conf),
+            focus_conf.to_string(),
+        )
+    });
+    (running, focus)
 }
 
 /// The live map: running widgets and the file `focus_conf` of widget
@@ -896,14 +946,7 @@ pub fn live_map(focus_name: &str, focus_conf: &str, gui_screens: &str) -> MapVie
     let ctx = crate::conky_overlay::conky_ctx(&io, &Ctx::live());
     let areas = areas(&io, &ctx, &parse_gui_screens(gui_screens));
     let s = scale(&io, &ctx);
-    let running = live_running(&io, &ctx);
-    let focus = (!focus_name.is_empty() && !focus_conf.is_empty()).then(|| {
-        (
-            format!("local:conky:{focus_name}"),
-            crate::conky_scan::widget_display_title(&io, &ctx, focus_name),
-            focus_conf.to_string(),
-        )
-    });
+    let (running, focus) = map_entries(&io, &ctx, focus_name, focus_conf);
     let probe = |conf: &str, running: bool| live_size(&ctx, conf, running);
     map_view(&io, &ctx, areas, s, &running, focus, &probe)
 }
@@ -971,11 +1014,14 @@ mod tests {
         };
         let r = rect_of(&area, &p, (1200, 900), &m);
         let n = fit_note(&area, &p, &r, &m, &o, "Ridge V2").expect("past the edge");
+        // Smaller than the screen: only the offset is off, nothing about the author's screen.
         assert!(
-            n.text.contains("“Ridge V2” doesn't fit on this screen"),
+            n.text
+                .contains("“Ridge V2” stands past the edge of this screen, where you won't see it"),
             "{}",
             n.text
         );
+        assert!(!n.text.contains("bigger"), "{}", n.text);
         assert_eq!(n.button, "Put it on the screen");
         assert_eq!(n.value["alignment"], "top_left");
         assert_eq!(n.value["gap_x"], 720);
@@ -1016,6 +1062,30 @@ mod tests {
             (n.value["alignment"].as_str(), n.value["gap_x"].as_i64()),
             (Some("top_right"), Some(0))
         );
+        // ShelyakDark_Modified: 390 × 435 with `gap_y = -50` sticks out 50 points at the top.
+        let up = Placement {
+            alignment: "top_left".into(),
+            gap_x: 0,
+            gap_y: -50,
+        };
+        let n = fit_note(
+            &area,
+            &up,
+            &rect_of(&area, &up, (390, 435), &m),
+            &m,
+            &o,
+            "ShelyakDark Modified",
+        )
+        .expect("partly past the top edge");
+        assert!(
+            n.text.contains(
+                "“ShelyakDark Modified” stands partly past the edge of this screen: that part can't be seen"
+            ),
+            "{}",
+            n.text
+        );
+        assert!(!n.text.contains("bigger"), "{}", n.text);
+        assert_eq!(n.value["gap_y"], 0);
         // Bigger than the screen — said honestly.
         let big = Placement {
             alignment: "top_left".into(),
@@ -1499,5 +1569,87 @@ mod tests {
         assert!(unavailable_reason(&c(true, "gnome")).is_some());
         assert!(unavailable_reason(&c(true, "kde")).is_none());
         assert!(unavailable_reason(&c(false, "gnome")).is_none());
+    }
+
+    /// One settings file and nothing else.
+    struct OneFile(String, String);
+
+    impl LookIo for OneFile {
+        fn run(&self, _: &[String]) -> (bool, String) {
+            (false, String::new())
+        }
+        fn have(&self, _: &str) -> bool {
+            false
+        }
+        fn read(&self, path: &str) -> Option<String> {
+            (path == self.0).then(|| self.1.clone())
+        }
+        fn write(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn list_dir(&self, _: &str) -> Vec<String> {
+            Vec::new()
+        }
+    }
+
+    /// Ridge V2 (the owner's check of 29.11.2026): a 1210 × 1827 window at an
+    /// offset of 2380 on a 1920 × 1080 screen was drawn outside the map, over the
+    /// warning and its button. The map's frame now holds it, so the map scales
+    /// down; a widget on the screen leaves the frame as the screen.
+    #[test]
+    fn the_map_frame_holds_a_widget_past_the_edge() {
+        crate::i18n::set_language(Some("en"));
+        let conf = "/h/.config/conky/RidgeV2/Ridge_full.conf";
+        let text = |gap_x: i32| {
+            format!(
+                "conky.config = {{\n  alignment = 'top_left',\n  gap_x = {gap_x},\n  gap_y = 30,\n}}\n\
+                 conky.text = [[x]]\n"
+            )
+        };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: "mate".into(),
+        };
+        let screen = Rect {
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        };
+        let areas = vec![Area {
+            head: Some(0),
+            name: "eDP-1".into(),
+            rect: screen,
+            primary: true,
+        }];
+        let running = vec![(
+            "local:conky:RidgeV2".to_string(),
+            "Ridge V2".to_string(),
+            conf.to_string(),
+        )];
+        let probe = |_: &str, _: bool| Some(((1210, 1827), SizeFrom::Window));
+        let io = OneFile(conf.into(), text(2380));
+        let v = map_view(&io, &ctx, areas.clone(), 1.0, &running, None, &probe);
+        assert_eq!(v.widgets.len(), 1);
+        let w = &v.widgets[0];
+        assert!(w.fit.is_some());
+        assert!(
+            v.bounds.w > screen.w && v.bounds.h > screen.h,
+            "{:?}",
+            v.bounds
+        );
+        assert!(v.bounds.x <= w.rect.x && v.bounds.x + v.bounds.w >= w.rect.x + w.rect.w);
+        assert!(v.bounds.y <= w.rect.y && v.bounds.y + v.bounds.h >= w.rect.y + w.rect.h);
+        assert!(v.bounds.x <= screen.x && v.bounds.x + v.bounds.w >= screen.w);
+        // The map is drawn at a smaller scale than for the screen alone.
+        let k = |b: &Rect| (560.0 / b.w as f64).min(320.0 / b.h as f64);
+        assert!(k(&v.bounds) < k(&screen));
+        // On the screen: the frame is the screen.
+        let io = OneFile(conf.into(), text(100));
+        let probe = |_: &str, _: bool| Some(((400, 300), SizeFrom::Window));
+        let v = map_view(&io, &ctx, areas, 1.0, &running, None, &probe);
+        assert_eq!(v.bounds, screen);
     }
 }

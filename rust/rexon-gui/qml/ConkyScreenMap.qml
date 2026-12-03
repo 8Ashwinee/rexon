@@ -158,6 +158,9 @@ ColumnLayout {
         // of the screen.
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: true
+        // The core's frame holds every widget (`conky_layout::map_view`); a widget
+        // dragged past it still must not cover the text and buttons below the map.
+        clip: true
 
         visible: map.view.available === true && map.widgets.length > 0
         Layout.fillWidth: true

@@ -432,9 +432,11 @@ pub fn marker_of_pid(io: &dyn LookIo, pid: &str) -> Option<String> {
     marker_of_environ(&io.read_bytes(&format!("/proc/{pid}/environ"))?)
 }
 
-/// All processes tagged with theme `widget` (the folder path), in ascending PID order.
+/// All processes of this session ([`crate::conky_procs::same_session`]) tagged
+/// with theme `widget` (the folder path), in ascending PID order.
 pub fn marked_pids(io: &dyn LookIo, widget: &str) -> Vec<String> {
     let widget = widget.trim_end_matches('/');
+    let own = crate::conky_procs::own_session(io);
     let mut pids: Vec<u64> = io
         .list_dir("/proc")
         .iter()
@@ -444,6 +446,7 @@ pub fn marked_pids(io: &dyn LookIo, widget: &str) -> Vec<String> {
     pids.into_iter()
         .map(|p| p.to_string())
         .filter(|p| marker_of_pid(io, p).is_some_and(|m| m.trim_end_matches('/') == widget))
+        .filter(|p| crate::conky_procs::in_session(io, own.as_ref(), p))
         .collect()
 }
 
@@ -462,17 +465,20 @@ fn group_file(widget: &str) -> Option<String> {
     Some(format!("{}/{key}.pgid", run_dir()?))
 }
 
-/// The theme's group number from the start file, only if its leader is alive
-/// and carries this theme's tag (the number may have gone to another program).
+/// The theme's group number from the start file, only if its leader is alive,
+/// carries this theme's tag (the number may have gone to another program) and
+/// runs in this session ([`crate::conky_procs::same_session`]).
 pub fn recorded_group(io: &dyn LookIo, widget: &str) -> Option<String> {
     let text = io.read(&group_file(widget)?)?;
     let pgid = text.trim().to_string();
     if pgid.is_empty() || !pgid.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
-    marker_of_pid(io, &pgid)
+    let own = crate::conky_procs::own_session(io);
+    (marker_of_pid(io, &pgid)
         .is_some_and(|m| m.trim_end_matches('/') == widget.trim_end_matches('/'))
-        .then_some(pgid)
+        && crate::conky_procs::in_session(io, own.as_ref(), &pgid))
+    .then_some(pgid)
 }
 
 /// What to stop together with the processes `pids`: for a process tagged with
@@ -771,12 +777,43 @@ pub fn widget_of_dir(ctx: &Ctx, extra: &[String], dir: &str) -> String {
         .unwrap_or_else(|| dir.to_string())
 }
 
+/// Whether the script text `script` starts the settings file `conf`: a line
+/// that is not a comment, mentions conky and names the file (by its name, after
+/// a path separator, a space, a quote or `=`).
+fn script_starts(script: &str, conf: &str) -> bool {
+    let file = conf.rsplit('/').next().unwrap_or(conf);
+    if file.is_empty() {
+        return false;
+    }
+    script.lines().map(str::trim).any(|line| {
+        if line.starts_with('#') || !line.contains("conky") {
+            return false;
+        }
+        line.match_indices(file).any(|(at, _)| {
+            let before = line[..at].chars().next_back();
+            let after = line[at + file.len()..].chars().next();
+            before.is_none_or(|c| "/ \t'\"=".contains(c))
+                && after.is_none_or(|c| !(c.is_alphanumeric() || "._-".contains(c)))
+        })
+    })
+}
+
 /// The main settings file of widget `name`: a theme with a script is listed
-/// under it in sets and in the list of running widgets.
+/// under it in sets and in the list of running widgets. For a theme with a
+/// script it is the file the script starts: ShelyakDark_Modified holds
+/// `Shelyak-Dark-Original.conf` and `ShelyakDark_Modified.conf`, and its
+/// `start.sh` starts the second one (the owner's check of 29.11.2026); the first
+/// file by name would put the card on a window that never comes up.
 pub fn main_conf(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<String> {
-    crate::conky_scan::widget_confs(io, ctx, name, crate::de_apply::conky_conf(io, ctx, name))
-        .into_iter()
-        .next()
+    let confs =
+        crate::conky_scan::widget_confs(io, ctx, name, crate::de_apply::conky_conf(io, ctx, name));
+    let script = start_script(io, ctx, name).and_then(|s| io.read(&s));
+    if let Some(text) = script {
+        if let Some(c) = confs.iter().find(|c| script_starts(&text, c)) {
+            return Some(c.clone());
+        }
+    }
+    confs.into_iter().next()
 }
 
 /// Which file a running conky with file `conf` and tag `marker` is listed
@@ -1329,6 +1366,9 @@ mod tests {
         fn read(&self, path: &str) -> Option<String> {
             self.files.get(path).cloned()
         }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
+        }
         fn write(&self, _: &str, _: &str) -> bool {
             false
         }
@@ -1360,7 +1400,7 @@ mod tests {
     ) {
         f.insert(format!("/proc/{pid}/cmdline"), cmd.join("\0") + "\0");
         f.insert(format!("/proc/{pid}/comm"), format!("{comm}\n"));
-        let mut env = "HOME=/h\0LANG=C\0".to_string();
+        let mut env = crate::conky_procs::TEST_ENVIRON.to_string();
         if let Some(m) = marker {
             env.push_str(&format!("{MARKER_ENV}={m}\0"));
         }
@@ -1472,6 +1512,9 @@ mod tests {
             }
             fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
                 crate::animations::SystemIo.read_bytes(path)
+            }
+            fn own_environ(&self) -> Option<Vec<u8>> {
+                crate::animations::SystemIo.own_environ()
             }
             fn write(&self, path: &str, text: &str) -> bool {
                 crate::animations::SystemIo.write(path, text)
@@ -1684,6 +1727,9 @@ mod tests {
                     return self.procs.get(path).cloned();
                 }
                 crate::animations::SystemIo.read(path)
+            }
+            fn own_environ(&self) -> Option<Vec<u8>> {
+                Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
             }
             fn write(&self, _: &str, _: &str) -> bool {
                 false
