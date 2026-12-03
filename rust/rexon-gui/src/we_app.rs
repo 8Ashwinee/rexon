@@ -181,6 +181,15 @@ pub mod qobject {
                     READ = host_project_note, NOTIFY = ui_language_changed)]
         #[qproperty(QString, rexon_issues_url, cxx_name = "rexonIssuesUrl",
                     READ = rexon_issues_url, CONSTANT)]
+        /// The vendor «About» author button, replaced by the frame with one
+        /// that asks before the browser: the name it is found by, our label
+        /// (the name with ↗) and the address (`rexon_core::we_util`).
+        #[qproperty(QString, waywallen_author, cxx_name = "waywallenAuthor",
+                    READ = waywallen_author, CONSTANT)]
+        #[qproperty(QString, waywallen_author_label, cxx_name = "waywallenAuthorLabel",
+                    READ = waywallen_author_label, CONSTANT)]
+        #[qproperty(QString, waywallen_author_url, cxx_name = "waywallenAuthorUrl",
+                    READ = waywallen_author_url, CONSTANT)]
         type App = super::AppRust;
     }
 
@@ -249,6 +258,12 @@ pub mod qobject {
         fn host_project_note(self: &App) -> QString;
         #[cxx_name = "rexonIssuesUrl"]
         fn rexon_issues_url(self: &App) -> QString;
+        #[cxx_name = "waywallenAuthor"]
+        fn waywallen_author(self: &App) -> QString;
+        #[cxx_name = "waywallenAuthorLabel"]
+        fn waywallen_author_label(self: &App) -> QString;
+        #[cxx_name = "waywallenAuthorUrl"]
+        fn waywallen_author_url(self: &App) -> QString;
         #[cxx_name = "availableUiLanguages"]
         fn available_ui_languages(self: &App) -> QList_QVariant;
 
@@ -778,7 +793,8 @@ impl qobject::App {
 
     fn rexon_issues_label(&self) -> QString {
         let [_, _, label, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
-        QString::from(&label)
+        // The button leads to an external site: marked with ↗ like every such link.
+        QString::from(&rexon_core::we_util::with_external_mark(&label))
     }
 
     fn host_project_note(&self) -> QString {
@@ -788,6 +804,20 @@ impl qobject::App {
 
     fn rexon_issues_url(&self) -> QString {
         QString::from(&rexon_core::we_util::rexon_issues_url())
+    }
+
+    fn waywallen_author(&self) -> QString {
+        QString::from(rexon_core::we_util::WAYWALLEN_AUTHOR)
+    }
+
+    fn waywallen_author_label(&self) -> QString {
+        QString::from(&rexon_core::we_util::with_external_mark(
+            rexon_core::we_util::WAYWALLEN_AUTHOR,
+        ))
+    }
+
+    fn waywallen_author_url(&self) -> QString {
+        QString::from(rexon_core::we_util::WAYWALLEN_AUTHOR_URL)
     }
 
     fn ui_language(&self) -> QString {

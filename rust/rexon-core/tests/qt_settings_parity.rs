@@ -2567,7 +2567,7 @@ const AFTER_RU_SNAPSHOT_TEXTS: &[&str] = &[
 ];
 
 /// Sections that appeared after the Russian text snapshot.
-const AFTER_RU_SNAPSHOT_SECTIONS: &[&str] = &["langGroup", "linksGroup"];
+const AFTER_RU_SNAPSHOT_SECTIONS: &[&str] = &["langGroup", "linksGroup", "translateGroup"];
 
 /// Sections of the original REMOVED from the tab deliberately, and their
 /// labels. The golden files are frozen and remember them; here it is stated
@@ -2701,6 +2701,8 @@ const SECTION_ADDITIONS: &[&str] = &[
     "trayGroup",
     // Nor an interface language choice: Rexon was Russian only.
     "langGroup",
+    // Downloaded translation models (29.11.2026): only en→ru existed, shipped.
+    "translateGroup",
 ];
 
 /// Sections whose title or description was rewritten from developer jargon

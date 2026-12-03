@@ -11,6 +11,9 @@ use rexon_core::translator_models::{self as tm, DownloadError, ModelFile, ModelP
 use sha2::{Digest, Sha256};
 
 const FIRST_WAVE: [&str; 6] = ["pt", "es", "fr", "de", "it", "pl"];
+/// Added after the first wave: Ukrainian reviews are translated for Russian
+/// readers (Wehrwolfmann, 29.11.2026); the Mozilla model is `tiny`.
+const LATER: [&str; 1] = ["uk"];
 
 fn is_hex64(s: &str) -> bool {
     s.len() == 64
@@ -24,9 +27,9 @@ fn manifest_parses_and_covers_the_first_wave() {
     assert_eq!(m.license, "MPL-2.0");
     assert_eq!(m.registry, tm::REGISTRY_URL);
     assert!(!m.generated.is_empty());
-    for lang in FIRST_WAVE {
+    for lang in FIRST_WAVE.iter().chain(LATER.iter()) {
         assert!(
-            m.pairs.iter().any(|p| p.src == lang && p.tgt == "en"),
+            m.pairs.iter().any(|p| p.src == *lang && p.tgt == "en"),
             "{lang}→en missing"
         );
     }
@@ -34,6 +37,11 @@ fn manifest_parses_and_covers_the_first_wave() {
     names.sort();
     names.dedup();
     assert_eq!(names.len(), m.pairs.len(), "duplicate pairs");
+    assert_eq!(
+        m.pairs.len(),
+        FIRST_WAVE.len() + LATER.len(),
+        "unlisted pair"
+    );
 }
 
 #[test]
@@ -486,4 +494,231 @@ fn needs_download_and_available() {
     assert_eq!(here.len(), 1);
     assert!(!here[0].current);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// ============================================================================
+// Consent: ask, download by itself, stay quiet
+// ============================================================================
+
+fn transport() -> DownloadError {
+    DownloadError::Network(NetError::Transport {
+        detail: "no route".to_string(),
+    })
+}
+
+#[test]
+fn consent_follows_the_setting_and_the_memory() {
+    let fresh = tm::FailureMemory::default();
+    assert_eq!(tm::consent(false, &fresh, "pten"), tm::Consent::Ask);
+    assert_eq!(tm::consent(true, &fresh, "pten"), tm::Consent::Auto);
+
+    // A failed or cancelled pair is offered, never started by itself again.
+    let mut m = tm::FailureMemory::default();
+    m.note("pten", &Err(DownloadError::Cancelled));
+    assert!(!m.offline);
+    assert_eq!(tm::consent(true, &m, "pten"), tm::Consent::Ask);
+    assert_eq!(tm::consent(true, &m, "fren"), tm::Consent::Auto);
+
+    // No network: silence for every pair, with or without the setting.
+    m.note("fren", &Err(transport()));
+    assert!(m.offline);
+    for auto in [false, true] {
+        for pair in ["pten", "fren", "deen"] {
+            assert_eq!(tm::consent(auto, &m, pair), tm::Consent::Quiet);
+        }
+    }
+
+    // A press of the button forgets everything.
+    m.forget();
+    assert_eq!(m, tm::FailureMemory::default());
+    assert_eq!(tm::consent(true, &m, "fren"), tm::Consent::Auto);
+}
+
+#[test]
+fn a_success_clears_the_offline_mark_and_the_pair() {
+    let mut m = tm::FailureMemory::default();
+    m.note("pten", &Err(transport()));
+    m.note("pten", &Err(transport()));
+    assert_eq!(m.failed, vec!["pten"], "remembered once");
+    m.note("pten", &Ok(PathBuf::from("/x/pten")));
+    assert_eq!(m, tm::FailureMemory::default());
+    // An HTTP error is not «offline»: other languages are still offered.
+    m.note(
+        "deen",
+        &Err(DownloadError::Network(NetError::Status {
+            code: 404,
+            reason: String::new(),
+        })),
+    );
+    assert!(!m.offline);
+    assert_eq!(tm::consent(false, &m, "pten"), tm::Consent::Ask);
+}
+
+#[test]
+fn mirror_replaces_only_scheme_and_host() {
+    let url = "https://storage.googleapis.com/bucket/models/pt-en/x/model.pten.bin.gz";
+    assert_eq!(tm::mirrored_url(url, None), url);
+    assert_eq!(tm::mirrored_url(url, Some("  ")), url);
+    assert_eq!(
+        tm::mirrored_url(url, Some("http://127.0.0.1:8123/")),
+        "http://127.0.0.1:8123/bucket/models/pt-en/x/model.pten.bin.gz"
+    );
+    let pair = tm::find_pair("pten").unwrap();
+    let m = tm::mirrored_pair(pair, Some("http://127.0.0.1:1"));
+    for (a, b) in m.files.iter().zip(&pair.files) {
+        assert!(a.url.starts_with("http://127.0.0.1:1/"), "{}", a.url);
+        assert_eq!(a.sha256, b.sha256, "a mirror never changes the checksums");
+        assert_eq!(a.size, b.size);
+    }
+}
+
+#[test]
+fn every_manifest_language_has_its_own_words() {
+    // Rule #12: a language added to the manifest must get a name and a
+    // whole question, not the generic fallback.
+    let generic = tm::offer_question("xx");
+    for p in &tm::manifest().pairs {
+        assert_ne!(tm::language_name(&p.src), p.src, "no name for {}", p.src);
+        assert_ne!(
+            tm::offer_question(&p.src),
+            generic,
+            "no question for {}",
+            p.src
+        );
+        let text = tm::offer_text(p);
+        let mb = tm::megabytes(p.download_bytes()).to_string();
+        assert!(text.contains(&mb) && text.contains("MPL-2.0"), "{text}");
+    }
+    assert_eq!(tm::megabytes(1), 1);
+    assert_eq!(tm::megabytes(23_400_000), 23);
+    let keys: Vec<&str> = tm::UI_TEXTS.iter().map(|(k, _)| *k).collect();
+    for k in [
+        "download",
+        "cancel",
+        "retry",
+        "progress",
+        "auto",
+        "remove",
+        "removeConfirm",
+        "update",
+    ] {
+        assert!(keys.contains(&k), "{k}");
+    }
+}
+
+#[test]
+fn model_rows_keep_the_builtin_one_undeletable() {
+    let installed = vec![
+        tm::InstalledModel {
+            pair: "pten".into(),
+            src: "pt".into(),
+            tgt: "en".into(),
+            dir: PathBuf::from("/x/pten"),
+            bytes: 32_400_000,
+            current: false,
+        },
+        tm::InstalledModel {
+            pair: "xxen".into(),
+            src: "xx".into(),
+            tgt: "en".into(),
+            dir: PathBuf::from("/x/xxen"),
+            bytes: 10,
+            current: false,
+        },
+    ];
+    let rows = tm::model_rows(&installed, Some(("en", "ru", 44_000_000)));
+    assert_eq!(rows.len(), 3);
+    assert!(rows[0].builtin && rows[0].pair == "enru" && !rows[0].updatable);
+    assert_eq!(rows[1].size_mb, 32);
+    assert!(
+        !rows[1].builtin && rows[1].updatable,
+        "an outdated manifest pair"
+    );
+    assert!(!rows[2].updatable, "a pair the manifest no longer lists");
+    // A downloaded copy of the built-in pair is not listed twice.
+    let dup = vec![tm::InstalledModel {
+        pair: "enru".into(),
+        src: "en".into(),
+        tgt: "ru".into(),
+        dir: PathBuf::from("/x/enru"),
+        bytes: 1,
+        current: true,
+    }];
+    assert_eq!(tm::model_rows(&dup, Some(("en", "ru", 1))).len(), 1);
+}
+
+#[test]
+fn missing_model_language_names_only_what_a_download_fixes() {
+    use rexon_core::translator_engine as te;
+    assert_eq!(te::missing_model_language("", "ru_RU.UTF-8"), None);
+    assert_eq!(
+        te::missing_model_language(
+            "This theme looks great on my desktop, thank you!",
+            "ru_RU.UTF-8"
+        ),
+        None,
+        "English needs no download"
+    );
+    assert_eq!(
+        te::missing_model_language("Отличная тема, спасибо автору!", "ru_RU.UTF-8"),
+        None,
+        "already in the customer's language"
+    );
+    let pt = "Muito obrigado, o tema ficou muito bonito no meu computador e eu gostei bastante.";
+    let want = (te::route_possible_live("en", "ru") && !te::route_possible_live("pt", "ru"))
+        .then(|| "pt".to_string());
+    assert_eq!(te::missing_model_language(pt, "ru_RU.UTF-8"), want);
+    // For an English reader the X→en model is the whole route.
+    let want_en = (!te::route_possible_live("pt", "en")).then(|| "pt".to_string());
+    assert_eq!(te::missing_model_language(pt, "en_US.UTF-8"), want_en);
+}
+
+#[test]
+fn ukrainian_is_detected_and_offered_in_its_own_words() {
+    use rexon_core::translator_engine as te;
+    let uk = "Дуже гарна тема, дякую! Її легко встановити, і вона чудово виглядає.";
+    let pair = tm::find_pair("uken").expect("uk→en in the manifest");
+    assert_eq!(pair.architecture, "tiny");
+    assert_ne!(tm::offer_question("uk"), tm::offer_question("xx"));
+    // Detected by і/ї/є/ґ; offered when en→ru is here and uk→en is not.
+    let want = (te::route_possible_live("en", "ru") && !te::route_possible_live("uk", "ru"))
+        .then(|| "uk".to_string());
+    assert_eq!(te::missing_model_language(uk, "ru_RU.UTF-8"), want);
+    // With both legs the route goes through English.
+    let route = te::plan_route("uk", "ru", &mut |s, t| {
+        (s, t) == ("uk", "en") || (s, t) == ("en", "ru")
+    });
+    assert_eq!(route, Some(te::Route::Pivot));
+}
+
+/// A download of one pair does not leave the others waiting forever: after it
+/// ends (success or failure) the next pair that is still missing comes up —
+/// downloaded at once with the setting on, offered otherwise.
+#[test]
+fn the_next_waiting_pair_comes_up_after_a_download() {
+    let waiting: Vec<String> = ["de-en", "pt-en", "de-en", "fr-en", "es-en"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let installed = |p: &str| p == "pt-en";
+    let ask = |_: &str| tm::Consent::Ask;
+    assert_eq!(
+        tm::next_waiting(&waiting, "de-en", &installed, &ask),
+        Some(("fr-en".to_string(), false))
+    );
+    let auto = |p: &str| {
+        if p == "fr-en" {
+            tm::Consent::Quiet
+        } else {
+            tm::Consent::Auto
+        }
+    };
+    assert_eq!(
+        tm::next_waiting(&waiting, "de-en", &installed, &auto),
+        Some(("es-en".to_string(), true))
+    );
+    assert_eq!(
+        tm::next_waiting(&["de-en".to_string()], "de-en", &installed, &ask),
+        None
+    );
 }

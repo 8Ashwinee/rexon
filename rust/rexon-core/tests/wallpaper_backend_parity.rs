@@ -366,6 +366,28 @@ struct FakeDesk {
     pauses: Vec<u64>,
     /// gsettings set refuses.
     set_fails: bool,
+    /// `caja --version` output; `None` — the command fails.
+    caja_version: Option<&'static str>,
+    /// The X display can be asked about Caja's window.
+    x11: bool,
+    /// Caja has the merged #1916 code: a window made with draw-background off
+    /// under a compositor gets an RGBA visual.
+    caja_merged_1916: bool,
+    /// The current Caja desktop window and its depth.
+    window: u32,
+    depth: u8,
+    /// The compositor really runs (follows the Marco key unless `no_compositor`).
+    no_compositor: bool,
+    stamp: Option<&'static str>,
+    probe: Option<String>,
+    /// After «icons off» the old window is gone only on this look.
+    slow_drop: u32,
+    /// The old window still waits to be dropped.
+    dropping: u32,
+    /// Caja merges «off → on» and keeps its window as it is.
+    keeps_window: bool,
+    /// Desktop windows made so far: each new one gets a new id.
+    made: u32,
 }
 
 impl FakeDesk {
@@ -381,6 +403,12 @@ impl FakeDesk {
         );
         d.put("org.mate.Marco.general compositing-manager", "true");
         d.caja_keys = vec!["font", "home-icon-visible"];
+        d.put("org.mate.background draw-background", "true");
+        d.caja_version = Some("MATE caja 1.28.1\n");
+        d.x11 = true;
+        d.window = if icons { 0x1e00003 } else { 0 };
+        d.depth = 24;
+        d.stamp = Some("/usr/bin/caja:1000:1");
         if has_key {
             d.caja_keys.push("transparent-background");
             d.put("org.mate.caja.desktop transparent-background", "false");
@@ -392,6 +420,29 @@ impl FakeDesk {
     }
     fn get(&self, k: &str) -> &str {
         self.values.get(k).map(String::as_str).unwrap_or("")
+    }
+    /// What Caja does on a key change: icons on again — a new desktop window,
+    /// made with the visual of that moment.
+    fn caja_reacts(&mut self, key: &str, value: &str) {
+        if key != "org.mate.background show-desktop-icons" || self.keeps_window {
+            return;
+        }
+        if value == "false" {
+            self.dropping = self.slow_drop;
+            if self.dropping == 0 {
+                self.window = 0;
+            }
+            return;
+        }
+        self.made += 1;
+        self.window = 0x1e00100 + self.made;
+        let rgba = self.caja_merged_1916
+            && self.get("org.mate.background draw-background") == "false"
+            && self.compositing();
+        self.depth = if rgba { 32 } else { 24 };
+    }
+    fn compositing(&self) -> bool {
+        !self.no_compositor && self.get("org.mate.Marco.general compositing-manager") == "true"
     }
 }
 
@@ -412,6 +463,7 @@ impl wb::DesktopIconsIo for FakeDesk {
                     return None;
                 }
                 self.put(&format!("{schema} {key}"), value);
+                self.caja_reacts(&format!("{schema} {key}"), value);
                 Some(String::new())
             }
             ["gsettings", "reset", schema, key] => {
@@ -426,6 +478,7 @@ impl wb::DesktopIconsIo for FakeDesk {
             ["xfconf-query", "-c", "xfce4-desktop", "-p", "/desktop-icons/style"] => {
                 self.values.get("xfce style").cloned()
             }
+            ["caja", "--version"] => self.caja_version.map(str::to_string),
             other => panic!("неожиданная команда {other:?}"),
         }
     }
@@ -438,6 +491,30 @@ impl wb::DesktopIconsIo for FakeDesk {
     }
     fn pause_ms(&mut self, ms: u64) {
         self.pauses.push(ms);
+    }
+    fn caja_desktop_window(&mut self) -> Option<wb::IconsWindowFacts> {
+        if self.dropping > 0 {
+            self.dropping -= 1;
+            if self.dropping == 0 {
+                self.window = 0;
+            }
+        }
+        self.x11.then(|| wb::IconsWindowFacts {
+            window: self.window,
+            depth: if self.window == 0 { 0 } else { self.depth },
+            viewable: self.window != 0,
+            compositing: self.compositing(),
+        })
+    }
+    fn program_stamp(&mut self, _program: &str) -> Option<String> {
+        self.stamp.map(str::to_string)
+    }
+    fn read_probe(&mut self) -> Option<String> {
+        self.probe.clone()
+    }
+    fn write_probe(&mut self, content: &str) -> bool {
+        self.probe = Some(content.to_string());
+        true
     }
 }
 
@@ -464,11 +541,13 @@ fn desktop_icons_owner_only_on_x11_desktops_with_icon_windows() {
     );
 }
 
-/// Caja without the key (MATE 1.28 out of the box): an honest warning, the
-/// icons are NOT turned off, nothing is written.
+/// Caja without the key, and the display cannot be asked: there is nothing to
+/// probe with — an honest warning, the icons are NOT turned off, nothing is
+/// written.
 #[test]
 fn caja_without_key_warns_and_touches_nothing() {
     let mut d = FakeDesk::mate(true, false);
+    d.x11 = false;
     let notice = wb::prepare_desktop_icons(&mut d, Owner::Caja);
     assert_eq!(notice, Some(wb::desktop_icons_hidden_text(Owner::Caja)));
     assert!(
@@ -477,7 +556,317 @@ fn caja_without_key_warns_and_touches_nothing() {
         d.sets
     );
     assert_eq!(d.state, None);
+    assert_eq!(d.probe, None);
     assert!(!wb::restore_desktop_icons(&mut d), "откатывать нечего");
+}
+
+#[test]
+fn caja_version_is_parsed() {
+    assert_eq!(
+        wb::parse_caja_version("MATE caja 1.28.1\n"),
+        Some((1, 28, 1))
+    );
+    assert_eq!(
+        wb::parse_caja_version("Gtk-WARNING …\nMATE caja 1.29.2\n"),
+        Some((1, 29, 2))
+    );
+    assert_eq!(wb::parse_caja_version("MATE caja 1.30"), Some((1, 30, 0)));
+    assert_eq!(wb::parse_caja_version("caja 1.29.2-1.1"), Some((1, 29, 2)));
+    assert_eq!(wb::parse_caja_version("MATE caja"), None);
+    assert_eq!(wb::parse_caja_version(""), None);
+    assert!((1, 29, 2) >= wb::CAJA_SEE_THROUGH_VERSION);
+    assert!((1, 28, 9) < wb::CAJA_SEE_THROUGH_VERSION);
+}
+
+/// Merged #1916 by version (Caja 1.29.2): draw-background off, the window
+/// recreated, the new window is 32 bits deep — the icons stay; «Stop»
+/// brings draw-background back (the person's own picture) and recreates the
+/// window once.
+#[test]
+fn caja_merged_by_version_turns_off_draw_background_and_restores() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    d.caja_merged_1916 = true;
+    let notice = wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    assert_eq!(notice, Some(wb::desktop_icons_kept_text(false)));
+    assert_eq!(
+        d.sets,
+        [
+            "org.mate.background draw-background=false",
+            "org.mate.background show-desktop-icons=false",
+            "org.mate.background show-desktop-icons=true",
+        ]
+    );
+    assert_eq!(d.depth, 32);
+    let saved = wb::DesktopIconsSaved::parse(d.state.as_deref().unwrap()).unwrap();
+    assert!(saved.caja_recorded && saved.draw_background_was_on);
+    assert!(!saved.caja_transparent_was_off && !saved.marco_compositing_was_off);
+    assert_eq!(d.probe, None, "по версии пробу не помнят");
+
+    // The second apply: everything in place — silently.
+    d.sets.clear();
+    assert_eq!(wb::prepare_desktop_icons(&mut d, Owner::Caja), None);
+    assert!(d.sets.is_empty(), "{:?}", d.sets);
+
+    assert!(wb::restore_desktop_icons(&mut d));
+    assert_eq!(
+        d.sets,
+        [
+            "org.mate.background draw-background=true",
+            "org.mate.background show-desktop-icons=false",
+            "org.mate.background show-desktop-icons=true",
+        ]
+    );
+    assert_eq!(d.get("org.mate.background draw-background"), "true");
+    assert_eq!(d.depth, 24, "окно снова обычное");
+    assert_eq!(d.state, None);
+}
+
+/// By version, the Marco compositor off: it goes on first (Caja checks it
+/// when making the window), and «Stop» turns it off again.
+#[test]
+fn caja_merged_turns_compositor_on_first_and_back() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.30.0\n");
+    d.caja_merged_1916 = true;
+    d.put("org.mate.Marco.general compositing-manager", "false");
+    let notice = wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    assert_eq!(notice, Some(wb::desktop_icons_kept_text(true)));
+    assert_eq!(d.sets[0], "org.mate.Marco.general compositing-manager=true");
+    assert_eq!(d.sets[1], "org.mate.background draw-background=false");
+    d.sets.clear();
+    assert!(wb::restore_desktop_icons(&mut d));
+    assert_eq!(
+        d.sets,
+        [
+            "org.mate.background draw-background=true",
+            "org.mate.Marco.general compositing-manager=false",
+            "org.mate.background show-desktop-icons=false",
+            "org.mate.background show-desktop-icons=true",
+        ]
+    );
+}
+
+/// A distribution backport (version 1.28.1 with the merged code): the probe
+/// passes — the icons stay, the verdict «no» is not remembered.
+#[test]
+fn caja_backport_probe_passes() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_merged_1916 = true;
+    d.put("org.mate.Marco.general compositing-manager", "false");
+    let notice = wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    assert_eq!(notice, Some(wb::desktop_icons_kept_text(true)));
+    assert_eq!(d.depth, 32);
+    assert_eq!(d.probe, None);
+    let saved = wb::DesktopIconsSaved::parse(d.state.as_deref().unwrap()).unwrap();
+    assert!(saved.draw_background_was_on && saved.marco_compositing_was_off);
+    assert!(wb::restore_desktop_icons(&mut d));
+    assert_eq!(d.get("org.mate.background draw-background"), "true");
+    assert_eq!(d.get("org.mate.Marco.general compositing-manager"), "false");
+}
+
+/// Caja 1.28.1 without the patch: the probe fails — both values go back at
+/// once WITHOUT a second window recreation, nothing stays recorded, the
+/// verdict is remembered for this binary; the next apply does not blink. A
+/// different binary (an update or a backport) is probed again.
+#[test]
+fn caja_without_support_probe_fails_restores_and_remembers() {
+    let mut d = FakeDesk::mate(true, false);
+    d.put("org.mate.Marco.general compositing-manager", "false");
+    let notice = wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    assert_eq!(notice, Some(wb::desktop_icons_hidden_text(Owner::Caja)));
+    assert_eq!(
+        d.sets,
+        [
+            "org.mate.Marco.general compositing-manager=true",
+            "org.mate.background draw-background=false",
+            "org.mate.background show-desktop-icons=false",
+            "org.mate.background show-desktop-icons=true",
+            "org.mate.background draw-background=true",
+            "org.mate.Marco.general compositing-manager=false",
+        ]
+    );
+    assert_eq!(d.get("org.mate.background show-desktop-icons"), "true");
+    assert_eq!(d.state, None, "откатывать «Остановить» нечего");
+    assert!(d.probe.as_deref().unwrap().contains("see-through=no"));
+
+    // The next apply: remembered — not a single write.
+    d.sets.clear();
+    let pauses = d.pauses.len();
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_hidden_text(Owner::Caja))
+    );
+    assert!(d.sets.is_empty(), "{:?}", d.sets);
+    assert_eq!(d.pauses.len(), pauses);
+
+    // Another Caja build — probed again (and this one can).
+    d.stamp = Some("/usr/bin/caja:2000:2");
+    d.caja_merged_1916 = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_kept_text(true))
+    );
+}
+
+/// The probe fails while the Nemo part is recorded: only the Caja part is
+/// dropped, the Nemo one stays for «Stop».
+#[test]
+fn caja_failed_probe_keeps_nemo_part() {
+    let mut d = with_nemo(FakeDesk::mate(true, false), "['conky']");
+    wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    let saved = wb::DesktopIconsSaved::parse(d.state.as_deref().unwrap()).unwrap();
+    assert!(!saved.caja_recorded);
+    assert_eq!(saved.nemo_ignored_before.as_deref(), Some("['conky']"));
+}
+
+/// By version, but the window still comes without alpha (no compositor: a
+/// window manager other than Marco) — everything back, the warning; no probe
+/// verdict is remembered (the version is trusted next time again).
+#[test]
+fn caja_merged_without_compositor_restores_and_warns() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    d.caja_merged_1916 = true;
+    d.no_compositor = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_hidden_text(Owner::Caja))
+    );
+    assert_eq!(d.get("org.mate.background draw-background"), "true");
+    assert_eq!(d.state, None);
+    assert_eq!(d.probe, None);
+}
+
+/// By version, the display cannot be asked: the version is trusted, and the
+/// window is recreated with the fixed pause.
+#[test]
+fn caja_merged_by_version_trusted_without_display() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    d.x11 = false;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_kept_text(false))
+    );
+    assert_eq!(d.get("org.mate.background draw-background"), "false");
+    assert_eq!(d.pauses, [wb::CAJA_DESKTOP_RECREATE_PAUSE_MS]);
+}
+
+/// A slow Caja merged «off → on» and kept its old window: nothing is judged by
+/// it. By version — the version is trusted; a probe — everything back, and
+/// «cannot» is NOT remembered (the next apply probes again).
+#[test]
+fn caja_window_not_recreated_is_inconclusive() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    d.caja_merged_1916 = true;
+    d.keeps_window = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_kept_text(false))
+    );
+
+    let mut d = FakeDesk::mate(true, false);
+    d.keeps_window = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_hidden_text(Owner::Caja))
+    );
+    assert_eq!(d.get("org.mate.background draw-background"), "true");
+    assert_eq!(d.probe, None, "неясный итог не запоминается");
+    assert_eq!(d.state, None);
+}
+
+/// A slow Caja keeps its old window for a while after «icons off»: «icons on»
+/// waits until the window is gone, not a fixed pause.
+#[test]
+fn caja_recreate_waits_for_old_window_to_go() {
+    let mut d = FakeDesk::mate(true, false);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    d.caja_merged_1916 = true;
+    d.slow_drop = 3;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_kept_text(false))
+    );
+    assert_eq!(d.pauses, [wb::CAJA_PROBE_STEP_MS; 2]);
+    assert_eq!(d.depth, 32);
+}
+
+/// The person already turned draw-background off with the compositor on:
+/// a see-through window — nothing to do or say. An opaque one (made before
+/// the compositor, or no patch) — recreated once and judged; the person's
+/// own values are not touched and not «restored». No compositor at all (not
+/// Marco) — a warning without touching anything.
+#[test]
+fn caja_draw_background_already_off() {
+    let mut d = FakeDesk::mate(true, false);
+    d.put("org.mate.background draw-background", "false");
+    d.depth = 32;
+    assert_eq!(wb::prepare_desktop_icons(&mut d, Owner::Caja), None);
+    assert!(d.sets.is_empty());
+
+    // Opaque, Caja with the merged code: recreating gives the alpha.
+    d.depth = 24;
+    d.caja_merged_1916 = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_kept_text(false))
+    );
+    assert_eq!(
+        d.sets,
+        [
+            "org.mate.background show-desktop-icons=false",
+            "org.mate.background show-desktop-icons=true",
+        ]
+    );
+    assert_eq!(d.depth, 32);
+    d.sets.clear();
+    assert!(wb::restore_desktop_icons(&mut d));
+    assert!(
+        d.sets.is_empty(),
+        "чужие значения не «возвращаются»: {:?}",
+        d.sets
+    );
+
+    // Opaque, no patch: one recreation, the verdict is remembered.
+    let mut d = FakeDesk::mate(true, false);
+    d.put("org.mate.background draw-background", "false");
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_hidden_text(Owner::Caja))
+    );
+    assert_eq!(d.get("org.mate.background draw-background"), "false");
+    assert_eq!(d.state, None);
+    assert!(d.probe.is_some());
+
+    // No compositor — nothing touched.
+    let mut d = FakeDesk::mate(true, false);
+    d.put("org.mate.background draw-background", "false");
+    d.no_compositor = true;
+    assert_eq!(
+        wb::prepare_desktop_icons(&mut d, Owner::Caja),
+        Some(wb::desktop_icons_hidden_text(Owner::Caja))
+    );
+    assert!(d.sets.is_empty(), "{:?}", d.sets);
+}
+
+/// The old key wins over the merged form: a build with the key uses the key.
+#[test]
+fn caja_transparent_key_takes_precedence() {
+    let mut d = FakeDesk::mate(true, true);
+    d.caja_version = Some("MATE caja 1.29.2\n");
+    assert_eq!(
+        wb::caja_see_through(&mut d),
+        wb::CajaSeeThrough::TransparentKey
+    );
+    wb::prepare_desktop_icons(&mut d, Owner::Caja);
+    assert!(
+        !d.sets.iter().any(|s| s.contains("draw-background")),
+        "{:?}",
+        d.sets
+    );
 }
 
 /// Icons turned off by the person — stay silent and do nothing (key or no key).
@@ -506,7 +895,11 @@ fn caja_with_key_turns_on_see_through_and_restores() {
             "org.mate.background show-desktop-icons=true",
         ]
     );
-    assert_eq!(d.pauses, [wb::CAJA_DESKTOP_RECREATE_PAUSE_MS]);
+    assert!(
+        d.pauses.is_empty(),
+        "окно ушло сразу — ждать нечего: {:?}",
+        d.pauses
+    );
     assert_eq!(
         d.get("org.mate.background show-desktop-icons"),
         "true",
@@ -621,8 +1014,19 @@ fn saved_state_round_trips_and_rejects_foreign_text() {
         caja_transparent_was_off: true,
         marco_compositing_was_off: false,
         nemo_ignored_before: None,
+        draw_background_was_on: false,
     };
     assert_eq!(wb::DesktopIconsSaved::parse(&saved.to_text()), Some(saved));
+    let merged = wb::DesktopIconsSaved {
+        caja_recorded: true,
+        draw_background_was_on: true,
+        marco_compositing_was_off: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        wb::DesktopIconsSaved::parse(&merged.to_text()),
+        Some(merged)
+    );
     let nemo = wb::DesktopIconsSaved {
         nemo_ignored_before: Some("['conky', 'csd-background']".into()),
         ..Default::default()

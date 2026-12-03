@@ -1029,6 +1029,60 @@ pub fn translation_may_follow(text: &str, locale: &str) -> bool {
     )
 }
 
+/// The language of a text that stays untranslated ONLY because its X→en model
+/// is missing: detected, neither English nor the target, no route on disk,
+/// while the second leg (en→target) is in place — so downloading the first
+/// leg makes the text translatable. `None` for everything else (the text is
+/// already translatable, in the customer's language, or even a downloaded
+/// model would not help). For an English reader the X→en model is the
+/// whole route. Nothing is loaded; the window asks it after a
+/// translation came back untouched, to decide on the download offer.
+pub fn missing_model_language(text: &str, locale: &str) -> Option<String> {
+    let target = user_lang_from_locale(locale);
+    let detected = source_language(&probe_text(text))?;
+    if detected == PIVOT_LANG || detected == target || route_possible_live(&detected, &target) {
+        return None;
+    }
+    // The download is always X→en: for an English reader it IS the route,
+    // for anyone else the second leg en→target must already be here.
+    if target != PIVOT_LANG && !route_possible_live(PIVOT_LANG, &target) {
+        return None;
+    }
+    // The text itself must be something the decision would translate (not
+    // empty, not technical): otherwise the offer would promise a translation
+    // that never comes.
+    matches!(
+        plan_translate_text(text, &target, Some(&detected), true, true),
+        TranslatePlan::Translate { .. }
+    )
+    .then_some(detected)
+}
+
+/// Unload the `src`→`tgt` model if it is loaded and forget that its files
+/// once failed to load: called before a downloaded model is removed or
+/// replaced, so the next translation reads the files on disk anew. The files
+/// themselves are not touched. Waits for a running job (the engine lock).
+pub fn release_model(src: &str, tgt: &str) {
+    let pair = model_pair(src, tgt);
+    let Ok(mut loaded) = engine_slot().lock() else {
+        return;
+    };
+    let mut released = false;
+    if loaded.swap.as_ref().is_some_and(|s| s.pair == pair) {
+        loaded.swap = None;
+        released = true;
+    }
+    if loaded.pinned.as_ref().is_some_and(|s| s.pair == pair) {
+        loaded.pinned = None;
+        released = true;
+    }
+    let tag = format!("model.{pair}.");
+    loaded.broken.retain(|path| !path.contains(&tag));
+    if released {
+        crate::log_info!("translate", "translation model {pair} unloaded");
+    }
+}
+
 /// The source language of a text: the core's script heuristic, and for Latin
 /// script — the function-word judgement of the glossary
 /// ([`crate::translator_glossary::latin_language`]).

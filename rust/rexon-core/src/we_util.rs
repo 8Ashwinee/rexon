@@ -621,6 +621,21 @@ const HOST_PROJECT_NOTE: &str = crate::i18n::n_(
 /// hides together with the rest of the vendor link row.
 pub const WAYWALLEN_PROJECT_URL: &str = "https://github.com/waywallen";
 
+/// The author name the vendor «About» page shows as a button, and where that
+/// button leads (`waywallen/ui/qml/page/AboutPage.qml`, `m_author_button`).
+/// The vendor button opens the browser at once; our frame hides it and puts
+/// its own button in the same place, which goes through the shared ↗
+/// question (`link_policy`). The name is how the frame finds the button.
+pub const WAYWALLEN_AUTHOR: &str = "hypengw";
+pub const WAYWALLEN_AUTHOR_URL: &str = "https://github.com/hypengw";
+
+/// A button label that leads to an external site: the label and the ↗ mark
+/// (`link_policy::EXTERNAL_MARK`), joined by a no-break space like the mark in
+/// formatted text (`link_policy::mark_external`).
+pub fn with_external_mark(label: &str) -> String {
+    format!("{label}\u{a0}{}", crate::link_policy::EXTERNAL_MARK)
+}
+
 /// The project line as markup: the translated sentence (escaped) and the
 /// «GitHub» link. The ↗ mark and the question before the browser are added by
 /// the shared `RexonLinkText` (`link_policy`), not here.

@@ -675,6 +675,378 @@ pub fn download_live(
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<PathBuf, DownloadError> {
     let entry = find_pair(pair).ok_or_else(|| DownloadError::UnknownPair(pair.to_string()))?;
+    let mirror = std::env::var(MIRROR_ENV).ok();
+    let entry = mirrored_pair(entry, mirror.as_deref());
     let mut net = crate::net::UreqNet::new().with_cancel(cancel.clone());
-    download(&models_root_live(), entry, &mut net, cancel, progress)
+    let result = download(&models_root_live(), &entry, &mut net, cancel, progress);
+    if let Ok(mut memory) = live_memory().lock() {
+        memory.note(pair, &result);
+    }
+    // An update replaced the files of a model that may be loaded: the next
+    // translation must read the new ones.
+    if result.is_ok() {
+        crate::translator_engine::release_model(&entry.src, &entry.tgt);
+    }
+    result
+}
+
+// ============================================================================
+// Mirror (checks only)
+// ============================================================================
+
+/// Environment variable with a base address (`http://127.0.0.1:8123`) that
+/// replaces the scheme and host of every manifest address. For checks with a
+/// local server only: the files and their sha256 stay the manifest's, so a
+/// mirror cannot slip in a different model.
+pub const MIRROR_ENV: &str = "REXON_TRANSLATE_MODELS_MIRROR";
+
+/// `url` with its `scheme://host` replaced by `mirror`; unchanged without one.
+pub fn mirrored_url(url: &str, mirror: Option<&str>) -> String {
+    let Some(base) = mirror.map(str::trim).filter(|m| !m.is_empty()) else {
+        return url.to_string();
+    };
+    let rest = url
+        .split_once("://")
+        .and_then(|(_, tail)| tail.find('/').map(|at| &tail[at..]))
+        .unwrap_or("/");
+    format!("{}{rest}", base.trim_end_matches('/'))
+}
+
+/// The pair with every address passed through [`mirrored_url`].
+pub fn mirrored_pair(pair: &ModelPair, mirror: Option<&str>) -> ModelPair {
+    let mut out = pair.clone();
+    for f in &mut out.files {
+        f.url = mirrored_url(&f.url, mirror);
+        f.fallback = f.fallback.as_deref().map(|u| mirrored_url(u, mirror));
+    }
+    out
+}
+
+// ============================================================================
+// Consent: ask, download by itself, or stay quiet
+// ============================================================================
+
+/// Setting (`settings.json`): download models for new languages without
+/// asking. Off by default — a download is traffic and disk space.
+pub const AUTO_DOWNLOAD_KEY: &str = "translate_models_auto";
+
+/// What the process remembers about failed downloads until it ends or the
+/// person presses a download button again.
+///
+/// ⭐ Why: comments arrive twenty per page, and each untranslated one asks
+/// «download?». Without memory an offline machine would try (with the
+/// setting on) or offer (with it off) on every single comment — a retry loop
+/// in disguise.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FailureMemory {
+    /// The network was unreachable: no offers and no attempts at all.
+    pub offline: bool,
+    /// Pairs whose download failed or was cancelled: offered, never started
+    /// by themselves again.
+    pub failed: Vec<String>,
+}
+
+impl FailureMemory {
+    /// Remember the outcome of a download of `pair`.
+    pub fn note(&mut self, pair: &str, result: &Result<PathBuf, DownloadError>) {
+        match result {
+            Ok(_) => {
+                self.offline = false;
+                self.failed.retain(|p| p != pair);
+            }
+            Err(e) => {
+                if matches!(e, DownloadError::Network(NetError::Transport { .. })) {
+                    self.offline = true;
+                }
+                if !self.failed.iter().any(|p| p == pair) {
+                    self.failed.push(pair.to_string());
+                }
+            }
+        }
+    }
+
+    /// The person pressed a download button: start afresh.
+    pub fn forget(&mut self) {
+        *self = FailureMemory::default();
+    }
+}
+
+static MEMORY: OnceLock<std::sync::Mutex<FailureMemory>> = OnceLock::new();
+
+/// The memory of this process ([`FailureMemory`]).
+pub fn live_memory() -> &'static std::sync::Mutex<FailureMemory> {
+    MEMORY.get_or_init(|| std::sync::Mutex::new(FailureMemory::default()))
+}
+
+/// What to do about an untranslated text whose model is missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Consent {
+    /// Nothing: the network is down (until a press or a restart).
+    Quiet,
+    /// Show the offer and wait for a press.
+    Ask,
+    /// Download right away (the person turned the setting on).
+    Auto,
+}
+
+/// The decision for `pair`: `auto` — the [`AUTO_DOWNLOAD_KEY`] setting.
+pub fn consent(auto: bool, memory: &FailureMemory, pair: &str) -> Consent {
+    if memory.offline {
+        Consent::Quiet
+    } else if auto && !memory.failed.iter().any(|p| p == pair) {
+        Consent::Auto
+    } else {
+        Consent::Ask
+    }
+}
+
+/// The setting on this machine.
+pub fn auto_download_live() -> bool {
+    crate::settings::SettingsManager::new()
+        .ok()
+        .and_then(|m| m.get(AUTO_DOWNLOAD_KEY).and_then(|v| v.as_bool()))
+        .unwrap_or(false)
+}
+
+/// Write the setting. `Err` is a reason for the person.
+pub fn set_auto_download_live(on: bool) -> Result<(), String> {
+    let mut m = crate::settings::SettingsManager::new().map_err(|e| e.to_string())?;
+    m.set(AUTO_DOWNLOAD_KEY, serde_json::Value::from(on))
+        .map_err(|e| e.to_string())?;
+    crate::log_info!(
+        "translate",
+        "automatic model downloads turned {}",
+        if on { "on" } else { "off" }
+    );
+    Ok(())
+}
+
+/// [`consent`] on this machine.
+pub fn consent_live(pair: &str) -> Consent {
+    let auto = auto_download_live();
+    live_memory()
+        .lock()
+        .map(|m| consent(auto, &m, pair))
+        .unwrap_or(Consent::Ask)
+}
+
+/// One download at a time: what comes after `finished` (it succeeded or
+/// failed). `waiting` — the pairs translation passes wait for, oldest first;
+/// the first one that is not `finished`, is still missing (`installed`) and
+/// may be offered ([`Consent`] other than `Quiet`) is next: `(pair, true)` —
+/// download it right away, `false` — show its offer.
+pub fn next_waiting(
+    waiting: &[String],
+    finished: &str,
+    installed: &dyn Fn(&str) -> bool,
+    consent: &dyn Fn(&str) -> Consent,
+) -> Option<(String, bool)> {
+    waiting
+        .iter()
+        .filter(|p| p.as_str() != finished && !installed(p))
+        .find_map(|p| match consent(p) {
+            Consent::Quiet => None,
+            Consent::Ask => Some((p.clone(), false)),
+            Consent::Auto => Some((p.clone(), true)),
+        })
+}
+
+/// Whether `pair` is in place on this machine (downloaded or shipped).
+pub fn installed_live(pair: &str) -> bool {
+    find_pair(pair).is_some_and(|p| needs_download_live(&p.src).is_none())
+}
+
+// ============================================================================
+// Words for the person
+// ============================================================================
+
+/// Megabytes for a label, rounded, at least 1.
+pub fn megabytes(bytes: u64) -> u64 {
+    ((bytes + 500_000) / 1_000_000).max(1)
+}
+
+/// The language name (nominative) of a source language the manifest knows.
+/// An unknown code comes back as is.
+pub fn language_name(lang: &str) -> String {
+    match lang {
+        "en" => tr("English"),
+        "pt" => tr("Portuguese"),
+        "es" => tr("Spanish"),
+        "fr" => tr("French"),
+        "de" => tr("German"),
+        "it" => tr("Italian"),
+        "pl" => tr("Polish"),
+        "uk" => tr("Ukrainian"),
+        other => other.to_string(),
+    }
+}
+
+/// «Translate from Portuguese?» — a whole phrase per language: the language
+/// name changes its form after «from» in many languages, and a substituted
+/// name could not.
+pub fn offer_question(lang: &str) -> String {
+    match lang {
+        "pt" => tr("Translate from Portuguese?"),
+        "es" => tr("Translate from Spanish?"),
+        "fr" => tr("Translate from French?"),
+        "de" => tr("Translate from German?"),
+        "it" => tr("Translate from Italian?"),
+        "pl" => tr("Translate from Polish?"),
+        "uk" => tr("Translate from Ukrainian?"),
+        _ => tr("Translate this text?"),
+    }
+}
+
+/// The offer line: the question, the license and the download size.
+pub fn offer_text(pair: &ModelPair) -> String {
+    format!(
+        "{} {}",
+        offer_question(&pair.src),
+        trf(
+            // TRANSLATORS: %1 is a size in megabytes. MPL-2.0 is the license name.
+            "This needs a Mozilla translation model (MPL-2.0), %1 MB.",
+            &[&megabytes(pair.download_bytes())]
+        )
+    )
+}
+
+/// Labels of the offer line and the settings section (key → English msgid).
+pub const UI_TEXTS: &[(&str, &str)] = &[
+    ("download", crate::i18n::n_("Download")),
+    ("cancel", crate::i18n::n_("Cancel")),
+    ("retry", crate::i18n::n_("Try again")),
+    // TRANSLATORS: %1 is a percentage of the translation model download.
+    (
+        "progress",
+        crate::i18n::n_("Downloading the translation model… %1%"),
+    ),
+    (
+        "auto",
+        crate::i18n::n_("Download models for other languages without asking"),
+    ),
+    (
+        "listTitle",
+        crate::i18n::n_("Downloaded translation models"),
+    ),
+    ("listEmpty", crate::i18n::n_("No models downloaded yet")),
+    // TRANSLATORS: %1 is a size in megabytes.
+    ("size", crate::i18n::n_("%1 MB")),
+    ("builtin", crate::i18n::n_("built in")),
+    ("outdated", crate::i18n::n_("a newer version is available")),
+    ("update", crate::i18n::n_("Update")),
+    ("remove", crate::i18n::n_("Delete")),
+    // TRANSLATORS: %1 is a language name ("Portuguese").
+    (
+        "removeConfirm",
+        crate::i18n::n_(
+            "Delete the %1 translation model? Text in this language will stay untranslated \
+            until you download it again.",
+        ),
+    ),
+    ("removeYes", crate::i18n::n_("Yes, delete")),
+    // TRANSLATORS: %1 is a language name ("Portuguese").
+    (
+        "removed",
+        crate::i18n::n_("The %1 translation model was deleted"),
+    ),
+    // TRANSLATORS: %1 is a language name ("Portuguese").
+    (
+        "installed",
+        crate::i18n::n_("The %1 translation model is ready"),
+    ),
+    // TRANSLATORS: %1 is the system's error text.
+    (
+        "removeFailed",
+        crate::i18n::n_("Couldn't delete the translation model: %1"),
+    ),
+    ("busy", crate::i18n::n_("Wait until the download finishes")),
+];
+
+/// [`UI_TEXTS`] in the interface language (`%1` left for the caller).
+pub fn ui_texts() -> serde_json::Map<String, serde_json::Value> {
+    UI_TEXTS
+        .iter()
+        .map(|(k, v)| (k.to_string(), serde_json::Value::from(tr(v))))
+        .collect()
+}
+
+/// One row of the «Translation» settings section.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ModelRow {
+    pub pair: String,
+    pub src: String,
+    pub name: String,
+    #[serde(rename = "sizeMb")]
+    pub size_mb: u64,
+    /// Matches the current manifest; `false` offers «Update» (only for a pair
+    /// the manifest still lists).
+    pub current: bool,
+    pub updatable: bool,
+    /// Shipped with the package: no «Delete».
+    pub builtin: bool,
+}
+
+/// Rows of the settings section: the built-in model (`builtin`: its pair id
+/// and size, if found outside the download root) first, then the downloads.
+pub fn model_rows(
+    installed: &[InstalledModel],
+    builtin: Option<(&str, &str, u64)>,
+) -> Vec<ModelRow> {
+    let mut rows = Vec::new();
+    if let Some((src, tgt, bytes)) = builtin {
+        rows.push(ModelRow {
+            pair: model_pair(src, tgt),
+            src: src.to_string(),
+            name: language_name(src),
+            size_mb: megabytes(bytes),
+            current: true,
+            updatable: false,
+            builtin: true,
+        });
+    }
+    for m in installed {
+        if rows.iter().any(|r| r.pair == m.pair) {
+            continue;
+        }
+        rows.push(ModelRow {
+            pair: m.pair.clone(),
+            src: m.src.clone(),
+            name: language_name(&m.src),
+            size_mb: megabytes(m.bytes),
+            current: m.current,
+            updatable: !m.current && find_pair(&m.pair).is_some(),
+            builtin: false,
+        });
+    }
+    rows
+}
+
+/// [`model_rows`] on this machine for the interface language `target`.
+pub fn model_rows_live(target: &str) -> Vec<ModelRow> {
+    let root = models_root_live();
+    let builtin =
+        crate::translator_engine::pick_model_live(crate::translator_engine::PIVOT_LANG, target)
+            .filter(|f| !Path::new(&f.model).starts_with(&root))
+            .map(|f| {
+                let bytes = [&f.model, &f.src_vocab, &f.trg_vocab]
+                    .iter()
+                    .filter_map(|p| std::fs::metadata(p).ok())
+                    .map(|m| m.len())
+                    .sum::<u64>();
+                (target.to_string(), bytes)
+            });
+    let builtin = builtin
+        .as_ref()
+        .map(|(t, b)| (crate::translator_engine::PIVOT_LANG, t.as_str(), *b));
+    model_rows(&installed(&root), builtin)
+}
+
+/// Remove a downloaded pair safely: unload it from the engine first (a
+/// running translation is waited for), then [`remove`]. The bundled model
+/// is never under the download root, so it cannot be removed here.
+pub fn remove_live(pair: &str) -> std::io::Result<()> {
+    if let Some((src, tgt)) = split_pair(pair) {
+        crate::translator_engine::release_model(&src, &tgt);
+    }
+    remove(&models_root_live(), pair)
 }

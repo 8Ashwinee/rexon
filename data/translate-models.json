@@ -140,6 +140,29 @@
           "gz_size": 413194
         }
       ]
+    },
+    {
+      "src": "uk",
+      "tgt": "en",
+      "architecture": "tiny",
+      "files": [
+        {
+          "name": "model.uken.intgemm.alphas.bin",
+          "url": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/model.uken.intgemm.alphas.bin.gz",
+          "fallback": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31e03e41-af47-4de2-9420-f6fd206e0114.bin",
+          "sha256": "2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48",
+          "size": 17141051,
+          "gz_size": 12677432
+        },
+        {
+          "name": "vocab.uken.spm",
+          "url": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/vocab.uken.spm.gz",
+          "fallback": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3155c3f0-b486-40f3-bfdd-1b3b734cc171.spm",
+          "sha256": "8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0",
+          "size": 886410,
+          "gz_size": 415266
+        }
+      ]
     }
   ]
 }

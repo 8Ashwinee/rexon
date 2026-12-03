@@ -10,7 +10,10 @@
 // the built-in engine is part of the product (Wehrwolfmann, 29.11.2026): we fix
 // them or hand the fix to the author. The vendor page keeps its logo, name,
 // version, author and description; its link row (GitHub, Issues, Donate,
-// Changelog) is hidden by the frame — see `hideVendorLinkRow`. The labels come
+// Changelog) is hidden by the frame — see `hideVendorLinkRow`. Every external
+// link of the page (the project link, the Rexon bug button, the author name)
+// is marked ↗ and asks before the browser — see `openGuarded` and
+// `replaceAuthorButton`. The labels come
 // from the core (`rexon_core::we_util`, `W.App.host*` / `W.App.rexonIssues*`),
 // so they are translated by the Rexon catalogue, not by the vendored `.ts`.
 //
@@ -18,6 +21,7 @@
 // popup the vendor window uses, so the header, the «back» button and the size
 // transition are the vendor ones.
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Qcm.Material as MD
 import waywallen.ui as W
@@ -34,6 +38,61 @@ MD.Page {
     // `visible = false` is safe there: neither item binds `visible`. The
     // shape is guarded by `we_util_parity.rs`
     // (`vendor_link_row_is_hidden_by_the_frame`).
+    // Open an external address the way `RexonLinkText` does for a link in
+    // text: the core decides (`LinkGuard.decide`), a trusted site opens at
+    // once, any other one gets the shared question «open the site in the
+    // browser?» with «don't ask again for this site».
+    function openGuarded(url) {
+        const d = JSON.parse(LinkGuard.decide(url));
+        if (d.action === "open") {
+            LinkGuard.open(url, false);
+            return;
+        }
+        if (d.action !== "ask" && d.action !== "card")
+            return; // `page` / `refuse`: nothing to open in a browser
+        const dlg = m_link_dialog.createObject(root.Overlay.overlay, { destroyOnClose: true });
+        if (dlg)
+            dlg.ask(url, d);
+    }
+
+    Component {
+        id: m_link_dialog
+        RexonLinkDialog {}
+    }
+
+    // REXON: the vendor author button (`m_author_button`, text «hypengw»)
+    // opens the browser at once, and its handler cannot be taken away from
+    // outside. So the frame hides it and puts its own button into the same
+    // wrapper `Item`, centred where the vendor one was: the name with ↗,
+    // through `openGuarded`. Hiding (not covering) matters: a hidden button
+    // cannot be pressed by the keyboard or a screen reader either. Found by
+    // its label (the vendor writes the name literally, it is not translated);
+    // the shape is guarded by `we_util_parity.rs`
+    // (`vendor_author_button_is_replaced_by_the_frame`).
+    function replaceAuthorButton(item) {
+        const kids = item ? item.children : [];
+        for (let i = 0; i < kids.length; ++i) {
+            const kid = kids[i];
+            if (kid instanceof MD.Button && kid.text === W.App.waywallenAuthor && kid.parent) {
+                kid.visible = false;
+                return m_author_link.createObject(kid.parent) !== null;
+            }
+            if (root.replaceAuthorButton(kid))
+                return true;
+        }
+        return false;
+    }
+
+    Component {
+        id: m_author_link
+        MD.Button {
+            anchors.centerIn: parent
+            text: W.App.waywallenAuthorLabel
+            mdState.type: MD.Enum.BtText
+            onClicked: root.openGuarded(W.App.waywallenAuthorUrl)
+        }
+    }
+
     function hideVendorLinkRow(item) {
         const kids = item ? item.children : [];
         for (let i = 0; i < kids.length; ++i) {
@@ -105,7 +164,7 @@ MD.Page {
                 visible: W.App.rexonIssuesUrl.length > 0
                 text: W.App.rexonIssuesLabel
                 mdState.type: MD.Enum.BtFilledTonal
-                onClicked: W.App.openExternalLink(W.App.rexonIssuesUrl)
+                onClicked: root.openGuarded(W.App.rexonIssuesUrl)
             }
 
             MD.Divider {
@@ -126,6 +185,8 @@ MD.Page {
             Component.onCompleted: {
                 if (!root.hideVendorLinkRow(m_about))
                     console.warn("AboutWaywallenPage: vendor link row not found, left as is");
+                if (!root.replaceAuthorButton(m_about))
+                    console.warn("AboutWaywallenPage: vendor author button not found, left as is");
             }
         }
     }

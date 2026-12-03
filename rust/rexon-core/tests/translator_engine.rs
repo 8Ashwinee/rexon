@@ -1338,6 +1338,33 @@ fn live_pivot_through_english() {
     assert_eq!(again, done);
 }
 
+/// Live uk→en→ru: Ukrainian reviews are translated for Russian readers
+/// (Wehrwolfmann, 29.11.2026). Same setup as [`live_pivot_through_english`],
+/// with the uk→en model (`tiny`) downloaded into a throwaway XDG_DATA_HOME.
+#[test]
+#[ignore = "needs downloaded Firefox uk→en and en→ru models (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_ukrainian_through_english() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    assert!(te::pick_model_live("uk", "en").is_some(), "no uk→en model");
+    assert!(te::route_possible_live("uk", "ru"));
+    let home = TempHome::new("live-uk");
+    let mut cache = LiveCache::open(&home.0);
+    let comments = [
+        "Дуже гарна тема, дякую автору!",
+        "Не працює на моєму Ubuntu 24.04, годинник не з'являється.",
+        "Чудовий віджет, але шрифт занадто дрібний на моєму екрані.",
+    ];
+    let done =
+        te::translate_live_batch(&comments, "ru_RU.UTF-8", &te::LiveEngine::new(), &mut cache);
+    for (c, d) in comments.iter().zip(done.iter()) {
+        println!("{c}\n  → {} (translated: {})", d.text, d.was_translated);
+    }
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    assert!(done[1].text.contains("Ubuntu 24.04"), "{}", done[1].text);
+}
+
 /// The stand model directory is in the home directory of whoever runs the check.
 fn stand_model_dir() -> String {
     let home = std::env::var("HOME").unwrap_or_default();

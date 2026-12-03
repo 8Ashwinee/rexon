@@ -5031,6 +5031,18 @@ Item {
                             onStatus: (text) => page.setStatus(text)
                         }
 
+                        // A translation model is missing for the description's language
+                        // (`TranslateModelOffer.qml`): the offer to download it.
+                        TranslateModelOffer {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            itemId: page.detailItemId
+                            place: "description"
+                            pal: root.pal
+                            tone: root.toneSecondary
+                        }
+
                         // ── AUR package details ────────────────────────
                         //
                         // The RPC record: maintainers, votes, dates, licence, dependencies,
@@ -5202,6 +5214,17 @@ Item {
                                      && !page.commentsBlocked
                             text: page.commentsEmptyText
                             color: root.colTextSecondary
+                        }
+
+                        // The same offer when the comments are in a language without a model.
+                        TranslateModelOffer {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            itemId: page.detailItemId
+                            place: "comments"
+                            pal: root.pal
+                            tone: root.toneSecondary
                         }
 
                         // The AUR package page was not provided (the site's bot protection, no
