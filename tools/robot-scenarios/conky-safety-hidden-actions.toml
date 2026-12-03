@@ -1,0 +1,100 @@
+# The permission question of a Conky theme names what `find -delete`,
+# `xargs rm` and `eval` do: they used to pass as "text tools" (`find`,
+# `xargs`) or a shell builtin (`eval`), and the question could even say the
+# script "only reads and formats data".
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "conky-safety-hidden-actions"
+description = """
+Appearance → Conky Widgets: a theme whose start.sh deletes with `find … -delete`
+and whose script runs `eval "$1"` and `… | xargs rm`. Start asks first; the
+question says it deletes files in ~/robot-trash and runs code put together
+while working. «No» starts nothing: the button stays Start."""
+branch = "fix/codex-review-0.1.3"
+language = "en"
+allow = []
+settle = 1.5
+
+[stand]
+offline = true
+
+[[stand.file]]
+path = "~/.config/conky/RobotCleaner/conky.conf"
+text = """
+conky.config = {
+    out_to_x = true, out_to_console = false,
+    own_window = true, own_window_type = 'normal',
+    alignment = 'top_left', gap_x = 20, gap_y = 20,
+    minimum_width = 200, minimum_height = 40,
+    update_interval = 2, double_buffer = false,
+}
+conky.text = [[Robot cleaner widget]]
+"""
+
+[[stand.file]]
+path = "~/.config/conky/RobotCleaner/start.sh"
+text = """#!/bin/sh
+find ~/robot-trash -name '*.tmp' -delete
+conky -c conky.conf &
+"""
+
+[[stand.file]]
+path = "~/.config/conky/RobotCleaner/scripts/run.sh"
+text = """#!/bin/sh
+ls ~/robot-old | xargs rm -f
+eval "$1"
+"""
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the RobotCleaner tile"
+name = "RobotCleaner"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "Start RobotCleaner"
+name = "Start"
+role = "push button"
+in = "RobotCleaner"
+
+[[step]]
+do = "wait"
+label = "the question names the deletion by find -delete"
+contains = "deletes files in the folder ~/robot-trash"
+window = "dialog"
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "the question names the code put together by eval"
+contains = "runs code it puts together while working"
+window = "dialog"
+
+[[step]]
+do = "assert"
+label = "the script is not called read-only"
+contains = "only reads and formats data"
+window = "dialog"
+gone = true
+
+[[step]]
+do = "press"
+label = "answer No"
+name = "No"
+role = "push button"
+window = "dialog"
+
+[[step]]
+do = "wait"
+label = "nothing started: the button still says Start"
+name = "Start"
+role = "push button"
+in = "RobotCleaner"
+timeout = 20
