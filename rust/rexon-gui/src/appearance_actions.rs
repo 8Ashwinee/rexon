@@ -1039,6 +1039,7 @@ use rexon_core::installed_scan::{self as scan, LiveScan};
 use rexon_core::models::ThemeItem;
 use rexon_core::net::{CancelToken, UreqNet};
 use rexon_core::ocs::{LiveOcsIo, OcsClient};
+use rexon_core::repo_pictures as rp;
 use rexon_core::session_splash::{self as ss, Splash};
 use rexon_core::settings::SettingsManager;
 use rexon_core::shell_palette as palette;
@@ -2045,7 +2046,8 @@ impl qobject::AppearanceActions {
         // The core asks only about what it does not have, but the picture may have
         // arrived through a neighbouring request for the same address.
         let dest = ap::preview_cache_path(&home(), &url);
-        if std::path::Path::new(&dest).is_file() {
+        let cache_dir = rexon_core::appearance_cache::preview_dir(&home());
+        if std::path::Path::new(&dest).is_file() && usable_preview(&dest, &cache_dir) {
             self.as_mut()
                 .preview_done(QString::from(&job), QString::from(&dest));
             return;
@@ -4729,6 +4731,11 @@ const TRANSLATING_NOTE_DELAY: std::time::Duration = std::time::Duration::from_mi
 /// not flicker.
 fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &ThemeItem) {
     if item.description.trim().is_empty() || !still_open(state, &item.id) {
+        rexon_core::log_info!(
+            "translate",
+            "description of {}: not translated (empty or the card was closed)",
+            item.id
+        );
         return;
     }
     let locale = rexon_core::translator::interface_locale();
@@ -4773,6 +4780,18 @@ fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &Them
     let Ok(mut note) = note.lock() else { return };
     note.finished = true;
     let translated = done.was_translated && still_open(state, &item.id);
+    rexon_core::log_info!(
+        "translate",
+        "description of {}: {}",
+        item.id,
+        if translated {
+            "translated"
+        } else if done.was_translated {
+            "translated, but the card was closed"
+        } else {
+            "left as is (already in the reader's language, not prose, or no model)"
+        }
+    );
     if translated {
         post_description(
             handle,
@@ -4946,12 +4965,16 @@ fn translate_comment_page(
 fn emit_frame(handle: &Handle, client: &mut OcsClient<LiveOcsIo>, index: &str, url: &str) -> bool {
     let preview_dir = rexon_core::appearance_cache::preview_dir(&home());
     // The full-size original first, pling's scaled copy if there is none (the core's list).
+    // A cached file found cut short is removed by `usable_preview`; the second
+    // look downloads it again instead of giving the frame up.
     let found = rexon_core::ocs::gallery_frame_candidates(url)
         .into_iter()
         .find_map(|u| {
-            client
-                .get_preview_image(&u)
-                .filter(|p| usable_preview(p, &preview_dir))
+            (0..2).find_map(|_| {
+                client
+                    .get_preview_image(&u)
+                    .filter(|p| usable_preview(p, &preview_dir))
+            })
         });
     match found {
         Some(local) => {
@@ -6149,12 +6172,35 @@ pub(crate) fn usable_preview(path: &str, cache_dir: &str) -> bool {
     if !ours {
         return true;
     }
+    use std::io::{Seek, SeekFrom};
     let mut head = [0u8; 64];
-    let n = std::fs::File::open(path)
-        .and_then(|mut f| f.read(&mut head))
-        .unwrap_or(0);
+    let mut tail = vec![0u8; ap::IMAGE_TAIL_BYTES];
+    let (n, t, len) = match std::fs::File::open(path) {
+        Ok(mut f) => {
+            let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+            let n = f.read(&mut head).unwrap_or(0);
+            let from = len.saturating_sub(tail.len() as u64);
+            let t = f
+                .seek(SeekFrom::Start(from))
+                .and_then(|_| f.read(&mut tail))
+                .unwrap_or(0);
+            (n, t, len)
+        }
+        Err(_) => (0, 0, 0),
+    };
     // A font file is a fit "picture" too: the font tile draws a sample with it.
-    if ap::looks_like_image(&head[..n])
+    // A picture cut short (cached before the download checked its length) is
+    // removed: the next request downloads it again.
+    // A JPEG whose tail shows no end mark may carry a trailer after it (a
+    // motion photo's video): then the file's structure decides.
+    let whole = |head: &[u8]| {
+        ap::image_looks_complete(head, &tail[..t], len)
+            || (ap::is_jpeg_header(head)
+                && std::fs::File::open(path)
+                    .map(ap::jpeg_reaches_end_mark)
+                    .unwrap_or(false))
+    };
+    if (ap::looks_like_image(&head[..n]) && whole(&head[..n]))
         || (ap::is_font_file(path) && ap::looks_like_font(&head[..n]))
     {
         return true;
@@ -6306,27 +6352,40 @@ impl qobject::AppearanceActions {
             }
 
             // Pictures: the project address from the passport, without it — from the
-            // tile.
+            // tile. The tile record knows the section (a wallpaper set shows its
+            // wallpapers), the passport knows the package base (`.SRCINFO`).
             let upstream = info
                 .as_ref()
                 .map(|i| i.url.clone())
                 .or_else(|| tile.as_ref().map(|p| p.upstream_url.clone()))
                 .unwrap_or_default();
-            let sources = aur::detail_image_sources(&upstream);
+            let mut card = tile
+                .clone()
+                .or_else(|| info.as_ref().map(|i| i.as_package()))
+                .unwrap_or_else(|| AurPackage {
+                    name: name.clone(),
+                    ..AurPackage::default()
+                });
+            if let Some(i) = info.as_ref().filter(|i| !i.package_base.is_empty()) {
+                card.package_base = i.package_base.clone();
+            }
+            let sources = aur::detail_picture_sources(&card, &upstream);
             if !sources.is_empty() {
                 let io = LiveOcsIo::new(&home());
                 let preview_dir = io.preview_dir();
                 let mut client = OcsClient::new(io, &preview_dir);
                 let mut got = 0usize;
-                for src in &sources {
-                    if !still_open(&state, &name) {
-                        return;
-                    }
-                    let Some(url) = aur_image_url(&state, src) else {
-                        continue;
-                    };
-                    if emit_frame(&handle, &mut client, &got.to_string(), &url) {
-                        got += 1;
+                'sources: for src in &sources {
+                    for url in aur_image_urls(&state, src, rp::Purpose::Details) {
+                        if !still_open(&state, &name) {
+                            return;
+                        }
+                        if got >= rp::MAX_GALLERY {
+                            break 'sources;
+                        }
+                        if emit_frame(&handle, &mut client, &got.to_string(), &url) {
+                            got += 1;
+                        }
                     }
                 }
                 let count = got.to_string();
@@ -6556,6 +6615,13 @@ fn aur_page_cached(state: &Arc<State>, name: &str, page: i64) -> Option<aur::Aur
 /// A direct address of a card picture: the README and `og:image` markers are
 /// resolved (once per session), an ordinary address is taken as is.
 fn aur_image_url(state: &Arc<State>, src: &str) -> Option<String> {
+    // A wallpaper set's repository, the `.SRCINFO` sources, a store product: the
+    // tile takes the first of the pictures (the core puts a light one first).
+    if rp::is_marker(src) {
+        return aur_image_urls(state, src, rp::Purpose::Tile)
+            .into_iter()
+            .next();
+    }
     let is_marker = src.starts_with(aur::README_PREVIEW_SCHEME)
         || src.starts_with(aur::OG_IMAGE_SCHEME)
         || src.starts_with(aur::GOOGLE_FONT_SCHEME);
@@ -6584,9 +6650,82 @@ fn aur_image_url(state: &Arc<State>, src: &str) -> Option<String> {
     found
 }
 
+/// All pictures of a card picture source, in display order.
+///
+/// * `repo-pictures:` / `aur-source:` — the core (`repo_pictures::resolve`):
+///   the hosting's file tree, the `.SRCINFO` through the AUR site's page
+///   queue, the day-long cache on disk and the GitHub budget;
+/// * `ocs-item:` — the screenshots of the KDE Store product, through the store
+///   client and its cache (the details of the item are kept for a day);
+/// * anything else — one address ([`aur_image_url`]).
+fn aur_image_urls(state: &Arc<State>, src: &str, purpose: rp::Purpose) -> Vec<String> {
+    if let Some(id) = src.strip_prefix(rp::OCS_ITEM_SCHEME) {
+        let io = LiveOcsIo::new(&home());
+        let preview_dir = io.preview_dir();
+        let mut client = OcsClient::new(io, &preview_dir);
+        let Some(found) = client.get_item_cached(id, rexon_core::ocs::DETAIL_TTL_SECS) else {
+            return Vec::new();
+        };
+        let mut urls = found.item.preview_urls.clone();
+        if urls.is_empty() {
+            urls.push(found.item.preview_url.clone());
+        }
+        // The tile shows the store's own scaled copy; the gallery frame asks for the
+        // original first (`emit_frame`).
+        return urls.into_iter().filter(|u| !u.is_empty()).collect();
+    }
+    if rp::is_marker(src) {
+        let mut aur_net = UreqNet::new();
+        let mut github = UreqNet::new().with_headers(rexon_core::aur_trust::github_api_headers());
+        let mut forge = UreqNet::new();
+        let mut pause = aur_site_turn;
+        let mut f = rp::Fetchers {
+            aur: &mut aur_net,
+            github: &mut github,
+            forge: &mut forge,
+            pause: &mut pause,
+        };
+        return rp::resolve(
+            &mut f,
+            &rp::cache_path(&home()),
+            src,
+            rp::now_secs(),
+            purpose,
+        );
+    }
+    aur_image_url(state, src).into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cached JPEG with a long trailer after its end mark (a motion photo)
+    /// is kept and shown; a JPEG cut before its end mark is removed.
+    #[test]
+    fn preview_with_a_trailer_is_kept_and_a_cut_one_removed() {
+        let dir = std::env::temp_dir().join(format!("rexon-preview-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.to_string_lossy().into_owned();
+        // SOI, a JFIF segment, a scan header, scan data with a stuffed FF, EOI.
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        jpeg.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 1, 1, 0, 0, 0x3F, 0]);
+        jpeg.extend_from_slice(&[0x12, 0xFF, 0x00, 0x34, 0x56]);
+        let body_end = jpeg.len();
+        jpeg.extend_from_slice(&[0xFF, 0xD9]);
+        let mut motion = jpeg.clone();
+        motion.extend(std::iter::repeat_n(0x5Au8, 100 * 1024));
+        let kept = dir.join("motion.jpg").to_string_lossy().into_owned();
+        std::fs::write(&kept, &motion).unwrap();
+        assert!(usable_preview(&kept, &cache));
+        assert!(std::path::Path::new(&kept).exists());
+        let cut = dir.join("cut.jpg").to_string_lossy().into_owned();
+        std::fs::write(&cut, &jpeg[..body_end]).unwrap();
+        assert!(!usable_preview(&cut, &cache));
+        assert!(!std::path::Path::new(&cut).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The contract with the page: the catalogue answer MUST have a request key.
     /// The core compares it with the current one (`requests.answer`) and

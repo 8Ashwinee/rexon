@@ -127,7 +127,13 @@ fn font_and_wallpaper_tiles_show_the_goods_or_say_so() {
         category: "wallpapers".into(),
         ..Default::default()
     };
-    assert_eq!(walls.preview_url(), "", "картинки взять неоткуда");
+    // The project address is a site: the pictures are looked for in the repository
+    // the `.SRCINFO` sources name (`repo_pictures`, 29.11.2026); the label stays
+    // until a picture arrives, and for good when there is none.
+    assert_eq!(
+        walls.preview_url(),
+        "aur-source:pictures:archlinux-wallpaper"
+    );
     assert!(
         !no_preview_note(&walls).is_empty(),
         "набор обоев без снимка — честная подпись"

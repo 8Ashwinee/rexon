@@ -913,6 +913,21 @@ pub fn is_snake_case(tok: &str) -> bool {
             .any(|w| w[0].is_ascii_alphanumeric() && w[1] == '_' && w[2].is_ascii_alphanumeric())
 }
 
+/// A package identifier: one token of lower-case Latin words joined by
+/// hyphens (`dynamic-wallpaper-catalina-gnome-timed-git`,
+/// `whitesur-gtk-theme`), digits, dots and pluses allowed — the AUR and
+/// distribution naming. A name with a capital letter or a space is a title,
+/// not an identifier.
+pub fn is_package_identifier(tok: &str) -> bool {
+    tok.contains('-')
+        && !tok.starts_with('-')
+        && !tok.ends_with('-')
+        && tok.chars().any(|c| c.is_ascii_lowercase())
+        && tok
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_.+".contains(c))
+}
+
 /// A program or package name in lower case made of a product name and more
 /// parts through hyphens: `gnome-session-quit`, `conky-all`, `xfce4-panel`.
 /// The engine broke such a name around the product part («гном-сессию-выкв»,
@@ -1639,7 +1654,11 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
     // parts are ordinary words of the description («displays calendar and
     // quotes» kept «calendar» in Latin, OCS 1115067, 29.11.2026), and the
     // identifier itself is technical text, guarded whole anyway.
-    if is_snake_case(name.trim()) {
+    // A package name (`dynamic-wallpaper-catalina-gnome-timed-git`) is the
+    // same kind of identifier: guarding its parts one by one kept «wallpaper»
+    // in Latin all through the package's description and broke the sentence
+    // around it (AUR, 29.11.2026).
+    if is_snake_case(name.trim()) || is_package_identifier(name.trim()) {
         return vec![words];
     }
     let mut out: Vec<Vec<String>> = vec![words.clone()];

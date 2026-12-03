@@ -1,0 +1,48 @@
+# An AUR package card translates its description like its comments. Needs
+# the network (AUR) and the built-in en→ru model. Format and safety:
+# docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "aur-description-translated"
+description = """
+Appearance → HD Wallpapers → AUR, dynamic-wallpaper-catalina-gnome-timed-git:
+the English description «Time based GNOME macOS Catalina wallpaper with real
+schedules» comes back in Russian with «показать оригинал», the same switch the
+comments have (29.11.2026 it stayed English while the comments were
+translated)."""
+branch = "fix/wallhaven-details"
+language = "ru"
+allow = []
+settle = 1.5
+
+[[step]]
+do = "open"
+section = "Оформление"
+sub = "Обои HD"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "the AUR store"
+name = "AUR"
+role = ["push button", "toggle button", "check box"]
+timeout = 30
+
+[[step]]
+do = "type"
+label = "find the package"
+contains = "Поиск"
+role = ["text", "entry"]
+text = "dynamic-wallpaper-catalina-gnome-timed-git"
+
+[[step]]
+do = "press"
+label = "open the package card"
+name = "dynamic-wallpaper-catalina-gnome-timed-git"
+role = "list item"
+timeout = 90
+
+[[step]]
+do = "wait"
+label = "the description is translated and can be switched back"
+contains = "показать оригинал"
+window = "main"
+timeout = 90

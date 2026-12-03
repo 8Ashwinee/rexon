@@ -330,6 +330,15 @@ inside_fetch_sources() {
     name=${entry%%::*} url=${entry#*::}
     [[ $entry == *::* ]] || { name=${entry##*/}; url=$entry; }
     [[ $name == rexon ]] && continue
+    # A local file of the recipe (no scheme): it lies next to
+    # PKGBUILD.bundled-engine in the tree, as makepkg finds it there.
+    if [[ $url != *://* && $url != git+* ]]; then
+      f="$tree/packaging/$name"
+      [[ -f $f ]] || die "local source $name is not in packaging/"
+      [[ $sum == SKIP ]] || echo "$sum  $f" | sha256sum -c --status - || die "sha256 mismatch: $name"
+      ln -sfn "$f" "$srcdir/$name"
+      continue
+    fi
     if [[ $url == git+* ]]; then
       url=${url#git+}
       frag=${url#*#}

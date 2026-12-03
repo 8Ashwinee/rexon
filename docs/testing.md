@@ -187,6 +187,8 @@ $R --scenario tools/robot-scenarios/mate-theme-apply.toml \
 #   --language <lang>  the interface language of the window (LANGUAGE), e.g. en
 #   --keep-size        stand: keep the window at its own size (not spread over the
 #                      screen) — checks scrolling, as on a desktop with a small window
+#   --update-golden    scenario: `compare` steps write what they see as the golden
+#                      picture (also REXON_UPDATE_GOLDEN=1), see "Visual comparison"
 #   --query <word>     audit: the search word (default: girl)
 #   --settle <s>       audit: wait after every action (default: 2.5)
 #   --tabs <n>         audit: Tab presses for the keyboard walk (default: 30, 0 = off)
@@ -202,7 +204,8 @@ showing, v visible, s sensitive, F focusable, * focused, c checked, x selected>`
 runs, with times — written line by line, so a killed run leaves it too),
 `report.txt` (steps OK/FAIL/skip/STOP, the scenario's notes, the blocked commands,
 every action performed), `NN-<step>.png` — a screenshot after every step,
-`tree-NN-failure.txt` — what was on screen when a step failed. Both:
+`tree-NN-failure.txt` — what was on screen when a step failed, `NN-<step>-actual.png`
+and `NN-<step>-diff.png` — a failed `compare`. Both:
 `window.log`, `dbus.log`, `xvfb.log`.
 
 Exit codes: 0 — the audit finished (findings do not fail it) / every scenario step
@@ -278,7 +281,8 @@ button, list item, check box; the robot reports whether it shows as selected),
 (on screen now, `state = ["checked", "!selected", …]`; `min_width`/`max_width`/
 `min_height`/`max_height` — limits of its rectangle in pixels, measured over
 AT-SPI: a combo box that must not run across a wide window), `order` (`first`, optional
-`names`), `shot`, `sleep` (`seconds`), `note` (`message` — a line into the report
+`names`), `shot`, `compare` (the picture of an element against a golden one —
+see "Visual comparison" below), `sleep` (`seconds`), `note` (`message` — a line into the report
 for what the robot cannot check). Every step may have `label`, `timeout`,
 `settle` (the pause after its action; `0` when the next step must catch a
 short-lived message), `shot = false`, `optional = true` (a failure is reported but does not stop the run)
@@ -357,7 +361,14 @@ The first scenarios: `mate-theme-apply` (fix/mate-theme-apply), `steam-owned-mov
 Conky widget on the installed tile, the store tile and the store item's details;
 it also checks that a conky of the live desktop does not show on the stand),
 `conky-store-remove` (the card's Remove of a widget installed from the store
-restates the card and the store tile to Install).
+restates the card and the store tile to Install), `aur-wallpaper-previews`
+(HD Wallpapers → AUR: system76-wallpapers shows a real wallpaper from its
+repository on the tile and in the card; needs the network — the AUR RPC, one
+GitHub tree request, raw files), `wallhaven-details` (network;
+a Wallhaven card in Russian: our «Метки»/«Страница на Wallhaven» rows, no
+translation offer, the picture at least 560 px wide in the card and half the
+screen in the large view), `aur-description-translated` (network; an AUR
+package description is translated like its comments, with «показать оригинал»).
 A scenario written for a branch runs against THAT
 branch's window binary (`--window …/wt-<branch>/target-wt/release/rexon-main-window`)
 — and the robot from the same or a newer tree.
@@ -378,6 +389,102 @@ widget is stopped by its own button.
 A scenario is written for a change, and it stays: one scenario per toggling action
 ("Start → Stop", "Enable → Disable", "Apply → Active"), so a regression in any of
 them shows up in the next run of all of them.
+
+#### Visual comparison: `compare`
+
+`assert` measures a rectangle; `compare` looks at the pixels: the picture of an
+element (or of the whole main window) against a golden PNG kept in the tree,
+within a tolerance. It catches what names and states do not show — a grid that
+lost a column, a preview drawn black, a card that shifted by 30 px.
+
+```toml
+[[step]]
+do = "compare"
+label = "Global Themes grid looks as before"
+golden = "tools/robot-scenarios/golden/release-0.1.3-mate/global-themes.png"
+region = { name = "Menta", role = "list item" }  # or name/role/in on the step itself;
+                                                  # neither — the whole main window
+tolerance = 0.02         # share of differing pixels allowed (default 0.002 = 0.2 %)
+pixel_threshold = 24     # a pixel differs when a channel moves by more (default 24)
+mask = [ { x = 0, y = 0, w = 200, h = 40 } ]      # ignored, in the region's pixels
+```
+
+The rule lives in `rexon-core/src/visual_compare.rs` (tests there) and knows
+nothing about AT-SPI — two RGBA buffers in, a verdict and a diff out:
+
+* a pixel differs when one of R, G, B, A moves by more than `pixel_threshold`
+  (antialiasing noise stays under 24, a changed colour or a moved edge does not);
+* masked rectangles leave both the count and the total;
+* the step fails when differing / compared > `tolerance`;
+* a different SIZE fails whatever the tolerance, without scaling: the stand's
+  screen and fonts are fixed, so a card that is 12 px wider IS the regression,
+  and scaling would blur it into "a few pixels differ".
+
+How the picture is taken (stand only — `compare` defaults to `only = "stand"` and
+refuses `"live"`: a live desktop has its own theme, fonts and wallpaper): the
+element is found as for `press`, its rectangle is read over AT-SPI, the stand's
+screen is captured and the rectangle cut out of it; this repeats every 0.5 s
+until two looks in a row are identical (at most 10 s; the report says "steady
+after N looks" or "NOT steady"). The report line of the step has the share of
+differing pixels, the tolerance, the pixel threshold, the largest difference and
+the box around the differences. On a failure the output folder gets
+`NN-<step>-actual.png` (what the robot saw) and `NN-<step>-diff.png` (the golden
+picture greyed out; red — differs, blue — masked, magenta — only one of the two
+pictures has this area).
+
+Golden pictures: `golden` is a relative `.png` path from the root of the tree
+that holds the scenario (the folder above `tools/robot-scenarios`), by custom
+`tools/robot-scenarios/golden/<scenario>/<what>.png`. They are rewritten only on
+purpose:
+
+```bash
+$R --scenario tools/robot-scenarios/release-0.1.3-mate.toml --window … --update-golden
+REXON_UPDATE_GOLDEN=1 $R --all --window …      # every scenario (the flag works with --all too)
+```
+
+With the flag a `compare` step writes what it sees and passes with "golden
+created" / "golden updated"; look at the new PNG before committing it. Without
+the flag a missing golden file is a FAIL with `NN-<step>-actual.png` and the hint
+— a new step never passes against itself. Take golden pictures with the window
+binary of the branch they are for, and run the same scenario again without the
+flag: it must pass.
+
+What to mask or avoid. The stand draws the same picture twice in a row when
+nothing moves (measured: see the numbers below), so the masks are for what
+moves by itself:
+* a clock or a "N minutes ago" label — mask its rectangle;
+* animations: a busy indicator, a pulsing highlight, a GIF or video preview,
+  a spinner while a catalog loads — wait until it is gone (`wait … gone = true`,
+  `sleep`) or mask it; the steady-look loop waits for a picture that holds
+  still, but a looping animation never does;
+* the mouse pointer: `import` on Xvfb does not capture it, nothing to mask;
+* text antialiasing: by default Qt Quick drew some labels with subpixel
+  (coloured) edges and others grey, a different mix on every run — the same
+  Settings window differed by 0.03…1.35 % (largest channel difference 90) with
+  nothing changed. The stand therefore runs the window with
+  `QSG_DISTANCEFIELD_ANTIALIASING=gray` (a scenario's `[stand] env` may override
+  it; golden pictures taken with another value will not match);
+* hover and focus: the robot's own clicks leave a hovered or focused control —
+  compare before pressing, or compare an element away from the last click;
+* content from the network (store cards, their order and pictures) changes
+  without us — compare local things (installed themes, the Settings page), or
+  stage the store with `[[stand.store_item]]` and `offline = true`;
+* text in the interface language: golden pictures are taken with the scenario's
+  `language`; a changed translation changes the picture (that is a real change).
+
+Measured on the stand (`release-0.1.3-mate`, two runs in a row, 30.11.2026):
+with grey text antialiasing, the Menta card (324x285) had 0 differing pixels in
+every run against the golden picture of the first, the largest channel
+difference 0–3 of 255 (the default `pixel_threshold` of 24 leaves a wide
+margin). The whole Settings window (1920x1200) too, except that one run in two
+showed a keyboard focus ring on the Desktops tab (0.061 %, difference 174) — the
+scenario masks the tab strip. Before the antialiasing fix the same window
+failed one run in three.
+
+Games and other windows without buttons. The comparison takes buffers, not
+AT-SPI elements, so a frame of a game port is compared the same way:
+`visual_compare::compare(&frame, &golden, &params)` with frames captured from
+the window (by name or PID) after a sequence of key presses.
 
 #### All scenarios: `--all`
 
@@ -505,6 +612,12 @@ Closed in the shared components, so every section gets them:
   tooltip often hangs on the wrapper);
 * `RexonZoomArea` (the magnifier) — a button named by its tooltip ("Open large
   view") with the Press action, also while the badge is hidden;
+* pictures — the Appearance card's picture and the large view (`RexonImageViewer`)
+  publish an element of role `graphic` (older AT-SPI: `image`) whose rectangle is
+  the picture AS DRAWN, not its frame: the card's is named by the card
+  ("5120 × 2880"), the large view's "Large view: <card>". An `assert` with
+  `min_width`/`min_height` on it checks that a picture fills its place — a
+  300 px thumbnail in the middle of a 600 px frame or of the screen fails it;
 * the cards — an Appearance tile and `SteamMediaCard` are list items named by the
   theme / clip, selected when current, Press opens/chooses; the card's buttons and
   badges are inside it (`in = "<card>"` finds them); the star and delete marks of a

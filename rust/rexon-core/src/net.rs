@@ -149,6 +149,20 @@ pub trait NetIo {
     /// `f.close()` / leaving `with open(...)`.
     fn close_file(&mut self);
 
+    /// The file being written is complete: the whole body arrived. Called right
+    /// before [`close_file`](NetIo::close_file) on success only.
+    ///
+    /// ⭐ WHY. The live transport writes into a side file (`<path>.part`) and
+    /// puts it in place under the real name only after this call; a file closed
+    /// WITHOUT it is discarded. Until 29.11.2026 the body was written straight
+    /// into the destination: a second thread asking for the same picture saw
+    /// the half-written file as "already downloaded" (the tile path checks only
+    /// that the file exists), and two threads downloading one frame at once
+    /// truncated each other's file — the card showed a picture with shifted
+    /// stripes and a grey bottom (Wallhaven `zp2p9g`, `3qge6d`). The default
+    /// does nothing: the test transports keep files in memory.
+    fn commit_file(&mut self) {}
+
     /// `os.path.exists(path)`.
     fn exists(&mut self, path: &str) -> bool;
 
@@ -757,6 +771,8 @@ pub struct UreqNet {
     /// header is still at hand.
     ctype: String,
     file: Option<std::fs::File>,
+    /// The file being written: its side name and its real one ([`NetIo::commit_file`]).
+    writing: Option<WritingFile>,
     progress: Option<ProgressCb>,
     sink: Option<LogCb>,
     cancel: CancelToken,
@@ -767,6 +783,28 @@ pub struct UreqNet {
     /// asks for `Accept: application/vnd.github+json` (the set of pairs is given by
     /// `engine_update::api_headers`).
     extra_headers: Vec<(String, String)>,
+}
+
+/// A download being written by [`UreqNet`]: into `part`, renamed to `dest`
+/// once complete.
+struct WritingFile {
+    part: String,
+    dest: String,
+    complete: bool,
+}
+
+/// The side name a download is written under until it is complete:
+/// `<path>.<pid>-<n>.part`, in the same folder, so the rename is atomic.
+///
+/// Unique per download: two threads or two processes fetching the same
+/// destination used to share `<path>.part` — the second `create` truncated the
+/// first one's file, both wrote into one inode, and the first rename put a
+/// mixture in place (review of 0.1.3). Each writer now has its own side file and
+/// the last complete one wins whole.
+pub fn part_path(path: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{path}.{}-{n}.part", std::process::id())
 }
 
 /// Download progress callback — the original's `on_progress(done, total)`.
@@ -787,6 +825,7 @@ impl UreqNet {
             reader: None,
             ctype: String::new(),
             file: None,
+            writing: None,
             progress: None,
             sink: None,
             cancel: CancelToken::new(),
@@ -1035,8 +1074,17 @@ impl NetIo for UreqNet {
     }
 
     fn create(&mut self, path: &str) -> Result<(), NetError> {
-        let f = std::fs::File::create(path).map_err(|e| io_err(&e))?;
+        // The side file, unique to this download ([`part_path`]): the real name
+        // appears only with the whole body (`commit_file`).
+        self.close_file();
+        let part = part_path(path);
+        let f = std::fs::File::create(&part).map_err(|e| io_err(&e))?;
         self.file = Some(f);
+        self.writing = Some(WritingFile {
+            part,
+            dest: path.to_string(),
+            complete: false,
+        });
         Ok(())
     }
 
@@ -1047,8 +1095,25 @@ impl NetIo for UreqNet {
         f.write_all(chunk).map_err(|e| io_err(&e))
     }
 
+    fn commit_file(&mut self) {
+        if let Some(w) = self.writing.as_mut() {
+            w.complete = true;
+        }
+    }
+
     fn close_file(&mut self) {
-        self.file = None;
+        let synced = self.file.take().map(|f| f.sync_data().is_ok());
+        let Some(w) = self.writing.take() else {
+            return;
+        };
+        if w.complete && synced != Some(false) {
+            if let Err(e) = std::fs::rename(&w.part, &w.dest) {
+                crate::log_warn!("net", "could not put {} in place: {e}", w.dest);
+                let _ = std::fs::remove_file(&w.part);
+            }
+        } else {
+            let _ = std::fs::remove_file(&w.part);
+        }
     }
 
     fn exists(&mut self, path: &str) -> bool {
@@ -1471,6 +1536,67 @@ mod tests {
         assert_eq!(net.content_type(), "image/png");
         drain(&mut net);
         assert_eq!(net.content_type(), "", "закрытый ответ типа не помнит");
+    }
+
+    /// Two downloaders of one destination at once (two threads of a tile
+    /// grid, two windows): each writes its own side file, so neither truncates
+    /// nor mixes into the other's, and the file put in place is one whole body.
+    #[test]
+    fn concurrent_downloads_of_one_file_do_not_mix() {
+        let dir = std::env::temp_dir().join(format!(
+            "rexon-net-part-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("pic.jpg").to_string_lossy().into_owned();
+        let a_body = b"A".repeat(4096);
+        let b_body = b"B".repeat(1024);
+        // The interleaving that broke the shared `<dest>.part`: both open, then
+        // both write, then both put in place.
+        let mut a = UreqNet::new();
+        let mut b = UreqNet::new();
+        a.create(&dest).unwrap();
+        b.create(&dest).unwrap();
+        a.write(&a_body).unwrap();
+        b.write(&b_body).unwrap();
+        a.commit_file();
+        a.close_file();
+        assert_eq!(std::fs::read(&dest).unwrap(), a_body);
+        b.commit_file();
+        b.close_file();
+        assert_eq!(std::fs::read(&dest).unwrap(), b_body);
+        // The same with real threads: whatever the order, a whole body.
+        let workers: Vec<_> = [b'C', b'D']
+            .into_iter()
+            .map(|byte| {
+                let dest = dest.clone();
+                std::thread::spawn(move || {
+                    let mut net = UreqNet::new();
+                    net.create(&dest).unwrap();
+                    for _ in 0..64 {
+                        net.write(&[byte; 512]).unwrap();
+                    }
+                    net.commit_file();
+                    net.close_file();
+                })
+            })
+            .collect();
+        for w in workers {
+            w.join().unwrap();
+        }
+        let got = std::fs::read(&dest).unwrap();
+        assert_eq!(got.len(), 64 * 512);
+        assert!(got.iter().all(|c| *c == got[0]), "a mixture of two bodies");
+        // No side files are left behind.
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "pic.jpg")
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

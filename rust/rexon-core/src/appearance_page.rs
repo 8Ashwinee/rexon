@@ -3609,6 +3609,107 @@ pub fn looks_like_image(head: &[u8]) -> bool {
     t.starts_with("<svg") || t.starts_with("<?xml") || (t.starts_with("<!--") && t.contains("<svg"))
 }
 
+/// How many bytes from the end of a picture file [`image_looks_complete`]
+/// wants to see.
+pub const IMAGE_TAIL_BYTES: usize = 1024;
+
+/// Whether a picture file is whole, judged by its first bytes `head`, its last
+/// bytes `tail` (up to [`IMAGE_TAIL_BYTES`]) and its length `len`: a JPEG ends
+/// with the end-of-image mark `FF D9`, a PNG with its `IEND` chunk, a GIF with
+/// `;`, a WebP is as long as its RIFF header says. Other kinds — `true`
+/// (nothing to check them by).
+///
+/// A file cut short by a broken connection is a valid picture to the decoder:
+/// Qt shows the top and fills the rest with grey (Wallhaven `3qge6d`,
+/// 29.11.2026). The download checks the announced length now
+/// (`ocs::short_body`), and this check catches what was cached before that
+/// and a server that announced no length. Some encoders leave padding after
+/// the end mark, hence a look at the whole tail rather than the last bytes.
+pub fn image_looks_complete(head: &[u8], tail: &[u8], len: u64) -> bool {
+    let contains = |needle: &[u8]| tail.windows(needle.len()).any(|w| w == needle);
+    if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return contains(&[0xFF, 0xD9]);
+    }
+    if head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return contains(b"IEND");
+    }
+    if head.starts_with(b"GIF87a") || head.starts_with(b"GIF89a") {
+        return tail.iter().rev().take(16).any(|&b| b == 0x3B);
+    }
+    if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
+        let Some(size) = head.get(4..8) else {
+            return false;
+        };
+        let riff = u32::from_le_bytes([size[0], size[1], size[2], size[3]]) as u64;
+        return len >= riff + 8;
+    }
+    true
+}
+
+/// Whether a JPEG reaches its end-of-image mark `FF D9`, walking the file's
+/// structure rather than looking at its last bytes: the segments before the
+/// picture data are skipped by their lengths (an EXIF thumbnail has an end mark
+/// of its own), the picture data is read up to the next marker. What follows
+/// the end mark does not matter.
+///
+/// For the files [`image_looks_complete`] cannot judge by the tail: a Pixel or
+/// Samsung motion photo carries a whole video after `FF D9`, other cameras and
+/// editors append their own blocks, and such a file was taken for one cut
+/// short, deleted and downloaded again in a circle, never shown (review of
+/// 0.1.3). `false` — the file ends before the mark, or is not a JPEG.
+pub fn jpeg_reaches_end_mark<R: std::io::Read>(reader: R) -> bool {
+    use std::io::Read as _;
+    let mut bytes = std::io::BufReader::with_capacity(64 * 1024, reader)
+        .bytes()
+        .map_while(Result::ok);
+    if bytes.next() != Some(0xFF) || bytes.next() != Some(0xD8) {
+        return false;
+    }
+    // Bytes other than a marker are the entropy-coded data of a scan (where a
+    // data `FF` is stuffed as `FF 00`) or stray bytes, skipped as decoders do.
+    loop {
+        let Some(byte) = bytes.next() else {
+            return false;
+        };
+        if byte != 0xFF {
+            continue;
+        }
+        let mut marker = match bytes.next() {
+            Some(m) => m,
+            None => return false,
+        };
+        // Fill bytes before a marker.
+        while marker == 0xFF {
+            marker = match bytes.next() {
+                Some(m) => m,
+                None => return false,
+            };
+        }
+        match marker {
+            0xD9 => return true,
+            // A stuffed zero, restart markers, TEM: no length follows.
+            0x00 | 0x01 | 0xD0..=0xD7 => {}
+            _ => {
+                let (Some(hi), Some(lo)) = (bytes.next(), bytes.next()) else {
+                    return false;
+                };
+                let len = (usize::from(hi) << 8) | usize::from(lo);
+                if len < 2 {
+                    return false;
+                }
+                if len > 2 && bytes.nth(len - 3).is_none() {
+                    return false;
+                }
+            }
+        }
+    }
+}
+
+/// Whether a picture starts like a JPEG ([`jpeg_reaches_end_mark`] applies).
+pub fn is_jpeg_header(head: &[u8]) -> bool {
+    head.starts_with(&[0xFF, 0xD8, 0xFF])
+}
+
 /// A gallery step that skips broken frames: a frame that did not load is
 /// skipped when flipping. If all but the current one are broken, we stay
 /// in place.
@@ -4209,6 +4310,14 @@ pub fn description_translating_html() -> String {
 }
 
 /// The item description together with the translation toggle.
+/// Whether the card shows a description block at all: an item without an
+/// author's text but with facts of its own (a Wallhaven picture: category,
+/// tags, links — [`ThemeItem::facts`]) says everything in the facts, and a
+/// «No description» line above them would read as if something were missing.
+pub fn description_block_shown(item: &ThemeItem) -> bool {
+    !item.description.trim().is_empty() || item.facts.is_empty()
+}
+
 pub fn description_html(
     original: &str,
     translated: &str,
@@ -6246,6 +6355,17 @@ pub fn zoom_frames<F: Fn(&str) -> bool>(
     }
 }
 
+/// Whether the card's frame `frame` is only standing in: the tile's picture,
+/// shown while the card's own frames (`loaded`) are on their way and the
+/// gallery has not `finished`. Such a picture is fitted to the frame even when
+/// it is small — the real one replaces it in a moment, and a 300 px thumbnail
+/// in the middle of a large frame read as "this is all there is" (Wallhaven
+/// `21jelx`, 29.11.2026). A small picture that IS the card's frame keeps its
+/// own size (enlarging it would only blur it).
+pub fn frame_is_stand_in(frame: &str, loaded: &BTreeMap<i64, String>, finished: bool) -> bool {
+    !frame.is_empty() && !finished && !loaded.values().any(|p| p == frame)
+}
+
 /// The viewer frames with a theme's tile picture `small` swapped for its
 /// full-size picture `big` ([`crate::models::ThemeItem::preview_big`]): the
 /// card shows the small one, the full-screen view the large one. Nothing
@@ -6272,6 +6392,91 @@ pub fn local_applied_btn() -> String {
 
 #[cfg(test)]
 mod tests {
+
+    /// The tile picture stands in until the card's own frame arrives or the
+    /// gallery ends without it.
+    #[test]
+    fn tile_picture_stands_in_while_frames_load() {
+        use std::collections::BTreeMap;
+        let tile = "/c/tile.jpg";
+        let mut loaded = BTreeMap::new();
+        assert!(super::frame_is_stand_in(tile, &loaded, false));
+        assert!(
+            !super::frame_is_stand_in(tile, &loaded, true),
+            "gallery over"
+        );
+        assert!(!super::frame_is_stand_in("", &loaded, false));
+        loaded.insert(0, tile.to_string());
+        assert!(
+            !super::frame_is_stand_in(tile, &loaded, false),
+            "it is a frame"
+        );
+        loaded.insert(0, "/c/full.jpg".to_string());
+        assert!(!super::frame_is_stand_in("/c/full.jpg", &loaded, false));
+    }
+
+    /// A picture cut short by the network is not whole; a complete one, with
+    /// or without padding after the end mark, is.
+    #[test]
+    fn cut_pictures_are_told_from_whole_ones() {
+        use super::image_looks_complete as whole;
+        let jpeg_head = [0xFF, 0xD8, 0xFF, 0xE0];
+        assert!(whole(&jpeg_head, &[1, 2, 0xFF, 0xD9], 100));
+        assert!(whole(&jpeg_head, &[0xFF, 0xD9, 0, 0, 0], 100), "padding");
+        assert!(!whole(&jpeg_head, &[0x12, 0x34, 0xFF, 0x00], 100), "cut");
+        let png_head = b"\x89PNG\r\n\x1a\n";
+        assert!(whole(png_head, b"....IEND\xaeB`\x82", 100));
+        assert!(!whole(png_head, b"....IDATxxxx", 100));
+        assert!(whole(b"GIF89a", b"\x00\x3b", 10));
+        assert!(!whole(b"GIF89a", b"\x00\x01", 10));
+        let webp = b"RIFF\x10\x00\x00\x00WEBP".to_vec();
+        assert!(whole(&webp, b"", 24));
+        assert!(!whole(&webp, b"", 20));
+        assert!(whole(b"BM", b"", 2), "nothing to check a BMP by");
+    }
+
+    /// A real JPEG with 100 KiB appended after its end mark (a motion photo's
+    /// video) is whole; the same picture cut in the middle of its data is not,
+    /// and neither is one cut inside a header segment.
+    #[test]
+    fn jpeg_with_a_trailer_is_whole_and_a_cut_one_is_not() {
+        use super::{image_looks_complete, is_jpeg_header, jpeg_reaches_end_mark};
+        let mut jpeg = Vec::new();
+        let pixels: Vec<u8> = (0..64u32 * 48 * 3).map(|i| (i * 37 % 251) as u8).collect();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+            .encode(&pixels, 64, 48, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        assert!(is_jpeg_header(&jpeg));
+        assert!(jpeg_reaches_end_mark(jpeg.as_slice()));
+
+        let mut motion = jpeg.clone();
+        motion.extend_from_slice(b"\x00\x00\x00\x18ftypmp42");
+        motion.extend((0..100 * 1024u32).map(|i| (i % 200) as u8));
+        let tail = &motion[motion.len() - super::IMAGE_TAIL_BYTES..];
+        assert!(
+            !image_looks_complete(&motion, tail, motion.len() as u64),
+            "the tail alone cannot tell"
+        );
+        assert!(jpeg_reaches_end_mark(motion.as_slice()));
+
+        let cut = &jpeg[..jpeg.len() * 2 / 3];
+        assert!(!jpeg_reaches_end_mark(cut));
+        assert!(!jpeg_reaches_end_mark(&jpeg[..20]), "cut inside a segment");
+        assert!(!jpeg_reaches_end_mark(&b"<html>"[..]));
+    }
+
+    /// No «No description» over a card that says everything in its facts;
+    /// an item without either keeps the placeholder line.
+    #[test]
+    fn description_block_waits_for_text_or_absent_facts() {
+        use crate::models::{ItemFact, ThemeItem};
+        let mut it = ThemeItem::default();
+        assert!(super::description_block_shown(&it), "placeholder stays");
+        it.facts.push(ItemFact::new("Category", "Anime"));
+        assert!(!super::description_block_shown(&it));
+        it.description = "The author's words".into();
+        assert!(super::description_block_shown(&it));
+    }
 
     /// The full-screen view swaps the card's small tile picture for the
     /// theme's full-size one, and only when that file is on disk.

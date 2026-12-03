@@ -1,0 +1,93 @@
+# Live check of real wallpaper pictures in the AUR store (branch
+# feat/aur-wallpaper-previews). Needs the network: the AUR RPC, the GitHub
+# tree API (one request) and raw.githubusercontent.com.
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "aur-wallpaper-previews"
+description = """
+Appearance → HD Wallpapers → AUR: system76-wallpapers (github.com/pop-os/system76-wallpapers,
+a README without pictures) shows one of its wallpapers on the tile and a
+gallery of them in its card, not "No preview available". Nothing is
+installed."""
+branch = "feat/aur-wallpaper-previews"
+language = "en"
+allow = []
+settle = 1.5
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "HD Wallpapers"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "the AUR store"
+name = "AUR"
+timeout = 30
+
+[[step]]
+do = "type"
+label = "search system76"
+contains = "Search"
+role = ["text", "entry"]
+text = "system76"
+
+[[step]]
+do = "wait"
+label = "the system76-wallpapers tile"
+name = "system76-wallpapers"
+role = "list item"
+timeout = 90
+
+# The tile's magnifier exists only over a real picture (not over the drawn
+# sign with "Wallpaper set — the pictures come inside the package"), and it
+# covers the whole picture: its width is the picture's width.
+[[step]]
+do = "wait"
+label = "the tile has a picture"
+name = "Open large view"
+in = "system76-wallpapers"
+timeout = 90
+
+[[step]]
+do = "assert"
+label = "the tile picture is full-width"
+name = "Open large view"
+in = "system76-wallpapers"
+min_width = 150
+min_height = 80
+
+[[step]]
+do = "press"
+label = "open the card"
+name = "system76-wallpapers"
+role = "list item"
+
+[[step]]
+do = "wait"
+label = "the card picture"
+name = "Click the picture to view it full screen"
+timeout = 90
+
+[[step]]
+do = "assert"
+label = "the card picture is large"
+name = "Click the picture to view it full screen"
+min_width = 300
+min_height = 200
+
+[[step]]
+do = "wait"
+label = "no \"No preview available\""
+name = "No preview available"
+gone = true
+timeout = 10
+
+# The set has several wallpapers: the gallery arrows show.
+[[step]]
+do = "wait"
+label = "the gallery has more than one frame"
+role = "push button"
+contains = "Next"
+timeout = 120
+optional = true

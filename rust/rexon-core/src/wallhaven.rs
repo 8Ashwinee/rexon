@@ -36,7 +36,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::i18n::{n_, tr, trc, trf};
-use crate::models::ThemeItem;
+use crate::models::{ItemFact, ThemeItem};
 use crate::net::NetError;
 use crate::wallpaper_screens::{orientation_warning, WallpaperOrientation};
 
@@ -71,9 +71,15 @@ pub const CACHE_MAX_ENTRIES: usize = 64;
 pub const TIMEOUT_SECS: u64 = 15;
 /// We do not read an API reply larger than this (a listing page is ~20 KB).
 pub const MAX_RESPONSE_BYTES: usize = 2 << 20;
-/// The full-size file goes into the card gallery only if it is no
-/// larger than this: the gallery downloads frames right when opened.
-pub const GALLERY_FULL_MAX_BYTES: i64 = 8 << 20;
+/// The full-size file goes into the card gallery up to the ceiling of the
+/// shared picture downloader ([`crate::ocs::PREVIEW_MAX_SIZE`]); a larger one
+/// would be refused there anyway, and the gallery then falls back to the
+/// uncropped thumbnail ([`crate::ocs::gallery_frame_candidates`]).
+///
+/// Wallhaven has no medium size: its thumbnails are 300 px wide, and the
+/// earlier 8 MiB ceiling left 5120 × 2880 pictures (16 MiB) with a 300 × 169
+/// frame in the card and in the large view (29.11.2026, `21jelx`).
+pub const GALLERY_FULL_MAX_BYTES: i64 = crate::ocs::PREVIEW_MAX_SIZE;
 
 /// Whether Wallhaven is present in section `section`.
 pub fn has_section(section: &str) -> bool {
@@ -195,6 +201,18 @@ pub fn api_ratios(orientation: WallpaperOrientation) -> &'static str {
         WallpaperOrientation::Landscape => "landscape",
         WallpaperOrientation::Portrait => "portrait",
     }
+}
+
+/// The uncropped thumbnail of a full-size file:
+/// `https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg` →
+/// `https://th.wallhaven.cc/orig/zp/zp2p9g.jpg` (thumbnails are always JPEG).
+/// `None` — not a Wallhaven file address.
+pub fn thumb_for_full(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://w.wallhaven.cc/full/")?;
+    let (dir, file) = rest.split_once('/')?;
+    let id = file.strip_prefix("wallhaven-")?.split('.').next()?;
+    (valid_id(id) && dir.len() == 2 && id.starts_with(dir))
+        .then(|| format!("https://th.wallhaven.cc/orig/{dir}/{id}.jpg"))
 }
 
 /// Whether it looks like a Wallhaven picture id (`94x38z`): Latin letters and digits.
@@ -432,7 +450,7 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     if !original.is_empty() {
         gallery.push(original);
     }
-    if !path.is_empty() && w.file_size > 0 && w.file_size <= GALLERY_FULL_MAX_BYTES {
+    if !path.is_empty() && w.file_size <= GALLERY_FULL_MAX_BYTES {
         gallery.push(path.clone());
     }
     let preview = if large.is_empty() {
@@ -447,7 +465,10 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     ThemeItem {
         id: item_id(&w.id),
         name: tile_name(w),
-        description: description(w),
+        // Wallhaven has no author's text: everything the card says is ours
+        // (facts), and nothing goes to the description translator.
+        description: String::new(),
+        facts: facts(w),
         author,
         license: tr("Belongs to its author — see the page on wallhaven.cc"),
         preview_url: preview,
@@ -463,10 +484,18 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     }
 }
 
-/// Card description: category, tags (they exist only in the details) and
-/// the original source, if the site knows it.
-fn description(w: &Wallpaper) -> String {
-    let mut lines = vec![trf("Category: %1", &[&category_label(&w.category)])];
+/// The card's facts: category, tags (they exist only in the details), the
+/// original source if the site knows it, the page on Wallhaven and the
+/// vertical-picture warning. Our labels in the interface language, the site's
+/// values as they are.
+///
+/// ⭐ Tags are NOT translated (decision of 29.11.2026). They are the site's
+/// search keywords, mostly names ("Son Goku", "Cyberpunk 2077", "Raja
+/// Ampat"); a comma list has no sentence for the engine to work with, the
+/// language detector took such lists for Polish and German, and a translated
+/// tag no longer finds anything in the site's search.
+pub fn facts(w: &Wallpaper) -> Vec<ItemFact> {
+    let mut out = vec![ItemFact::new(tr("Category"), category_label(&w.category))];
     let tags: Vec<&str> = w
         .tags
         .iter()
@@ -474,20 +503,20 @@ fn description(w: &Wallpaper) -> String {
         .filter(|t| !t.is_empty())
         .collect();
     if !tags.is_empty() {
-        lines.push(trf("Tags: %1", &[&tags.join(", ")]));
+        out.push(ItemFact::new(tr("Tags"), tags.join(", ")));
     }
     let source = w.source.trim();
     if source.starts_with("https://") || source.starts_with("http://") {
-        lines.push(trf("Original source: %1", &[&source]));
+        out.push(ItemFact::link(tr("Original source"), source));
     }
-    lines.push(trf("Page on Wallhaven: %1", &[&page_url(&w.id)]));
+    out.push(ItemFact::link(tr("Page on Wallhaven"), page_url(&w.id)));
     // A vertical picture (taller than wide): what happens on a regular
     // monitor — the warning shared by all wallpaper sources. Pictures are
     // set by the desktop, hence the "up to the desktop" variant.
     if let Some(warning) = orientation(w).and_then(|o| orientation_warning(o, false)) {
-        lines.push(warning);
+        out.push(ItemFact::warning(warning));
     }
-    lines.join("\n")
+    out
 }
 
 /// Rating line of the tile: «♥ 328 · 👁 39.4K».
@@ -830,11 +859,55 @@ mod tests {
         assert!(w.tags.iter().any(|t| t.name == "clouds"));
         let it = theme_item(&w);
         assert_eq!(it.author, "Artix");
-        assert!(it.description.contains("clouds"));
-        assert!(it.description.contains("https://wallhaven.cc/w/yqkl97"));
-        assert!(it
-            .description
-            .contains("https://www.pixiv.net/en/artworks/150504495"));
+        // Nothing of ours goes into the description (the translator's input).
+        assert_eq!(it.description, "");
+        let value = |label: &str| {
+            it.facts
+                .iter()
+                .find(|f| f.label == tr(label))
+                .map(|f| (f.value.clone(), f.link))
+        };
+        assert!(value("Tags").unwrap().0.contains("clouds"));
+        assert_eq!(
+            value("Page on Wallhaven"),
+            Some(("https://wallhaven.cc/w/yqkl97".to_string(), true))
+        );
+        assert_eq!(
+            value("Original source"),
+            Some((
+                "https://www.pixiv.net/en/artworks/150504495".to_string(),
+                true
+            ))
+        );
+    }
+
+    #[test]
+    fn full_file_falls_back_to_its_thumbnail() {
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg").as_deref(),
+            Some("https://th.wallhaven.cc/orig/zp/zp2p9g.jpg")
+        );
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/21/wallhaven-21jelx.png").as_deref(),
+            Some("https://th.wallhaven.cc/orig/21/21jelx.jpg")
+        );
+        assert_eq!(
+            thumb_for_full("https://th.wallhaven.cc/orig/zp/zp2p9g.jpg"),
+            None
+        );
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/ab/wallhaven-zp2p9g.jpg"),
+            None
+        );
+        assert_eq!(
+            crate::ocs::gallery_frame_candidates(
+                "https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg"
+            ),
+            vec![
+                "https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg".to_string(),
+                "https://th.wallhaven.cc/orig/zp/zp2p9g.jpg".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -848,19 +921,22 @@ mod tests {
     }
 
     #[test]
-    fn vertical_picture_is_warned_in_description() {
+    fn vertical_picture_is_warned_in_facts() {
         let mut w = Wallpaper {
             id: "abc123".into(),
             dimension_x: 1080,
             dimension_y: 1920,
             ..Wallpaper::default()
         };
-        let tall = description(&w);
+        let tall = facts(&w);
         w.dimension_x = 1920;
         w.dimension_y = 1080;
-        let wide = description(&w);
-        assert_eq!(tall.lines().count(), wide.lines().count() + 1, "{tall}");
-        assert!(tall.lines().last().unwrap().starts_with("⚠️"), "{tall}");
+        let wide = facts(&w);
+        assert_eq!(tall.len(), wide.len() + 1, "{tall:?}");
+        let last = tall.last().unwrap();
+        assert!(last.warn && last.label.is_empty(), "{last:?}");
+        assert!(last.value.starts_with("⚠️"), "{last:?}");
+        assert!(wide.iter().all(|f| !f.warn));
     }
 
     #[test]
@@ -898,7 +974,8 @@ mod tests {
         assert_eq!(it.download_size, 954);
         assert_eq!(it.created, "2026-10-10T04:08:04");
         assert_eq!(it.preview_url, "https://th.wallhaven.cc/lg/yq/yqkl97.jpg");
-        // Gallery: the uncropped thumbnail and the file itself (it is under 8 MiB).
+        // Gallery: the uncropped thumbnail and the file itself (the card shows
+        // the file: the shared gallery rule drops the first picture).
         assert_eq!(
             it.preview_urls,
             vec![
@@ -913,13 +990,18 @@ mod tests {
             crate::ocs::chosen_file_name(&it).as_deref(),
             Some("wallhaven-yqkl97.jpg")
         );
-        // A large file does not go into the gallery.
-        let big = p
-            .items
-            .iter()
-            .find(|w| w.file_size > GALLERY_FULL_MAX_BYTES)
-            .expect("в образце есть большой файл");
-        assert_eq!(theme_item(big).preview_urls.len(), 1);
+        // A 16 MiB 5120 × 2880 file is the card's picture too (it was left
+        // out at 8 MiB, and the card showed the 300 px thumbnail).
+        let mut big = w.clone();
+        big.file_size = 16 << 20;
+        assert_eq!(theme_item(&big).preview_urls.len(), 2);
+        assert_eq!(
+            crate::appearance_page::gallery_urls(&theme_item(&big).preview_urls, ""),
+            vec![w.path.clone()]
+        );
+        // Above the downloader's ceiling — the thumbnail only.
+        big.file_size = crate::ocs::PREVIEW_MAX_SIZE + 1;
+        assert_eq!(theme_item(&big).preview_urls.len(), 1);
         let row = catalog_row(&it, w);
         assert_eq!(row["sitePage"], "https://wallhaven.cc/w/yqkl97");
         assert_eq!(row["siteStats"], "♥ 328 · 👁 39.4K");

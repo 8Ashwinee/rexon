@@ -136,7 +136,7 @@ rust/rexon-core/src/update_guard.rs 9
 rust/rexon-core/src/upscaler.rs 3
 rust/rexon-core/src/user_props.rs 9
 rust/rexon-core/src/utils.rs 14
-rust/rexon-core/src/wallhaven.rs 7
+rust/rexon-core/src/wallhaven.rs 6
 rust/rexon-core/src/wallpaper.rs 4
 rust/rexon-core/src/wallpaper_audio.rs 39
 rust/rexon-core/src/wallpaper_backend.rs 34

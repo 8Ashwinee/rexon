@@ -6564,11 +6564,11 @@ msgid ""
 msgstr ""
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
+msgid "Source"
 msgstr ""
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
+msgid "Credits"
 msgstr ""
 
 #: rust/rexon-core/src/conky_sets.rs
@@ -18249,7 +18249,7 @@ msgstr ""
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr ""
 
@@ -26271,15 +26271,19 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr ""
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
+msgid "Category"
 msgstr ""
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
+msgid "Tags"
 msgstr ""
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
+msgid "Original source"
+msgstr ""
+
+#: rust/rexon-core/src/wallhaven.rs
+msgid "Page on Wallhaven"
 msgstr ""
 
 #: rust/rexon-core/src/wallhaven.rs
@@ -28689,6 +28693,10 @@ msgstr ""
 #: rust/rexon-gui/qml/MatePanelSection.qml
 #: rust/rexon-gui/qml/ScreenEffectsSection.qml
 msgid "(current)"
+msgstr ""
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
+msgid "Large view: %1"
 msgstr ""
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml

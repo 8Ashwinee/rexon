@@ -1343,6 +1343,12 @@ msgstr ""
 "LXQt, rien n'a donc été modifié : %1"
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
 #, fuzzy
 #| msgid "Couldn't change the login screen: %1"
 msgid "Couldn't change the application menu: %1"
@@ -1366,6 +1372,12 @@ msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
 msgstr ""
 "Rien à rétablir : Rexon n'a pas de copie enregistrée pour cette section."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "L'ensemble « %1 » n'existe pas"
 
 #: rust/rexon-core/src/app_menu.rs
 #, fuzzy
@@ -7185,6 +7197,12 @@ msgstr ""
 msgid "runs a command it puts together while working (see the details)"
 msgstr ""
 
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
+msgstr ""
+
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
 #: rust/rexon-core/src/conky_safety.rs
 #, fuzzy
@@ -7538,11 +7556,15 @@ msgstr ""
 "dossier ira à la corbeille — vous pourrez le restaurer."
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
+#, fuzzy
+#| msgid "Source: %1"
+msgid "Source"
 msgstr "Source : %1"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
+#, fuzzy
+#| msgid "Credits: %1"
+msgid "Credits"
 msgstr "Auteurs : %1"
 
 #: rust/rexon-core/src/conky_sets.rs
@@ -9683,9 +9705,9 @@ msgid ""
 "%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press "
 "“%2” in Color Schemes after applying: they take the colours of this look"
 msgstr ""
-"%1 n'a pas de thème de shell propre. Si vous utilisez Noctalia ou "
-"Dux Shell, cliquez sur « %2 » dans la section « Jeux de couleurs » "
-"après l'application — ils reprendront les couleurs de cette apparence"
+"%1 n'a pas de thème de shell propre. Si vous utilisez Noctalia ou Dux Shell, "
+"cliquez sur « %2 » dans la section « Jeux de couleurs » après l'application "
+"— ils reprendront les couleurs de cette apparence"
 
 #: rust/rexon-core/src/distro_looks.rs rust/rexon-core/src/themes.rs
 msgid ""
@@ -16806,9 +16828,9 @@ msgid ""
 "You have both hyprland.lua and hyprland.conf. Each time Dux Shell starts, it "
 "moves hyprland.conf (and the files in hypr/dms) into the .dms-backups folder."
 msgstr ""
-"Vous avez à la fois hyprland.lua et hyprland.conf. À chaque démarrage, "
-"Dux Shell déplace hyprland.conf (et les fichiers de hypr/dms) dans "
-"le dossier .dms-backups."
+"Vous avez à la fois hyprland.lua et hyprland.conf. À chaque démarrage, Dux "
+"Shell déplace hyprland.conf (et les fichiers de hypr/dms) dans le "
+"dossier .dms-backups."
 
 #. TRANSLATORS: %1 is a desktop shell, %2 a compositor.
 #: rust/rexon-core/src/qt_desktops.rs
@@ -21011,7 +21033,7 @@ msgstr "%1 affichés sur %2"
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr "Étiquettes : %1"
 
@@ -24198,9 +24220,9 @@ msgid ""
 "Dux Shell has not saved its colors to a file: it needs the matugen package "
 "for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"Dux Shell n'a pas enregistré ses couleurs dans un fichier : il a "
-"besoin pour cela du paquet matugen. Installez matugen et changez une fois de "
-"thème dans le shell."
+"Dux Shell n'a pas enregistré ses couleurs dans un fichier : il a besoin pour "
+"cela du paquet matugen. Installez matugen et changez une fois de thème dans "
+"le shell."
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
 #: rust/rexon-core/src/shell_palette.rs
@@ -24326,8 +24348,8 @@ msgstr ""
 msgid ""
 "No running desktop shell (Noctalia, Dux Shell) was found in this session."
 msgstr ""
-"Aucun shell en cours d'exécution (Noctalia, Dux Shell) n'a été "
-"trouvé dans cette session."
+"Aucun shell en cours d'exécution (Noctalia, Dux Shell) n'a été trouvé dans "
+"cette session."
 
 #. TRANSLATORS: %1 is the name of a color scheme.
 #: rust/rexon-core/src/shell_palette.rs
@@ -29086,6 +29108,13 @@ msgstr "le jeu d'icônes « %1 »"
 msgid "the cursor “%1”"
 msgstr "le curseur « %1 »"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr ""
+
 #. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
@@ -29130,6 +29159,17 @@ msgstr ""
 msgid ""
 "the AUR package builder — package %1 from your system's repositories (needed "
 "to build the parts below)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
 msgstr ""
 
 #. TRANSLATORS: %1 the theme name. The parts are listed below the text.
@@ -30216,15 +30256,28 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr "Appartient à son auteur — voir la page sur wallhaven.cc"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
+#, fuzzy
+#| msgid "Category: %1"
+msgid "Category"
 msgstr "Catégorie : %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
+#, fuzzy
+#| msgctxt "Razer Axon"
+#| msgid "Tags"
+msgid "Tags"
+msgstr "Étiquettes"
+
+#: rust/rexon-core/src/wallhaven.rs
+#, fuzzy
+#| msgid "Original source: %1"
+msgid "Original source"
 msgstr "Source originale : %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
+#, fuzzy
+#| msgid "Page on Wallhaven: %1"
+msgid "Page on Wallhaven"
 msgstr "Page sur Wallhaven : %1"
 
 #: rust/rexon-core/src/wallhaven.rs
@@ -33061,6 +33114,12 @@ msgid "(current)"
 msgstr "(actuelle)"
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml
+#, fuzzy
+#| msgid "Preview:"
+msgid "Large view: %1"
+msgstr "Écouter :"
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
 msgid "Exit full screen (F)"
 msgstr "Quitter le plein écran (F)"
 
@@ -33547,42 +33606,6 @@ msgstr ""
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "Taille de la bordure des fenêtres :"
-
-#: rust/rexon-core/src/app_menu.rs
-msgid ""
-"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
-"was changed: “Restore previous menu” would have nothing to go back to."
-msgstr ""
-
-#: rust/rexon-core/src/app_menu.rs
-#, fuzzy
-#| msgid "There's no set “%1”"
-msgid "✅ Every panel has its previous menu back."
-msgstr "L'ensemble « %1 » n'existe pas"
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"runs code it puts together while working: what exactly cannot be known in "
-"advance"
-msgstr ""
-
-#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"%1 — downloaded into your home folder; if the download fails, package %2 "
-"from the AUR (built from community sources)"
-msgstr ""
-
-#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"For the theme “%1” to work fully, Rexon also has to install what it is made "
-"for. It is downloaded into your home folder; if a download fails, Rexon "
-"builds the same set from the AUR instead — packages made by the community, "
-"not checked by your distribution, which may take a few minutes and asks for "
-"the administrator password. Install everything? If you cancel, the theme "
-"isn't installed."
-msgstr ""
 
 #, fuzzy
 #~| msgid ""

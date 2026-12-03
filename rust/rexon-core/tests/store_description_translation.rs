@@ -2081,3 +2081,39 @@ fn icons_are_not_church_icons() {
         "цвет иконы и иконы"
     );
 }
+
+/// An AUR package description is translated like its comments: one card, one
+/// behaviour. 29.11.2026 «Time based GNOME macOS Catalina wallpaper with real
+/// scheludes» stayed English, without «show original», while the comments
+/// under it were translated: the package name
+/// `dynamic-wallpaper-catalina-gnome-timed-git` was guarded word by word,
+/// «wallpaper» went to the engine as a placeholder, and the live model's
+/// answer around it was rejected. A package identifier is guarded whole, as
+/// a `snake_case` one is.
+#[test]
+fn package_name_parts_are_ordinary_words() {
+    use rexon_core::translator::{is_package_identifier, mask_names};
+    let name = "dynamic-wallpaper-catalina-gnome-timed-git";
+    assert!(is_package_identifier(name));
+    assert!(is_package_identifier("whitesur-gtk-theme"));
+    assert!(is_package_identifier("gtk-engine-murrine2.0+git"));
+    assert!(
+        !is_package_identifier("Sweet-Mars"),
+        "a title, not an identifier"
+    );
+    assert!(!is_package_identifier("conky"), "no hyphen");
+    assert!(!is_package_identifier("Nordic KDE"));
+    let masked = mask_names(
+        "Time based GNOME macOS Catalina wallpaper with real schedules",
+        &[name, "Stunkymonkey"],
+    );
+    for word in ["wallpaper", "timed", "dynamic"] {
+        assert!(
+            !masked.names.iter().any(|n| n == word),
+            "«{word}» guarded: {masked:?}"
+        );
+    }
+    // The name itself, written in the text, is still one guarded token.
+    let masked = mask_names(&format!("Install {name} from the AUR"), &[name]);
+    assert!(!masked.text.contains("wallpaper"), "{masked:?}");
+}

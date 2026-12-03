@@ -1,0 +1,142 @@
+{
+"truncated": false,
+"tree": [
+{
+"path": "LICENSE",
+"type": "blob",
+"size": 20138
+},
+{
+"path": "backgrounds",
+"type": "tree"
+},
+{
+"path": "backgrounds/System76-Chainlink-by_Kate_Hazen_of_System76.svg",
+"type": "blob",
+"size": 106169
+},
+{
+"path": "backgrounds/System76-Fractal_Mountains-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 215774
+},
+{
+"path": "backgrounds/System76-Fractal_Salad-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 1232872
+},
+{
+"path": "backgrounds/System76-Geometric-adapted_by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 542664
+},
+{
+"path": "backgrounds/System76-Honeycomb-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 1274326
+},
+{
+"path": "backgrounds/System76-Old_Man_Smoked_His_Pipe-by_Ian_Hex_of_LightSweep.jpg",
+"type": "blob",
+"size": 3768044
+},
+{
+"path": "backgrounds/System76-Robot-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 116805
+},
+{
+"path": "backgrounds/System76-System76_Brandmark_Blue-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 985882
+},
+{
+"path": "backgrounds/System76-System76_Brandmark_Gray-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 824133
+},
+{
+"path": "backgrounds/System76-System76_Brandmark_Yellow-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 952200
+},
+{
+"path": "backgrounds/System76-System76_Logo_Blue-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 974983
+},
+{
+"path": "backgrounds/System76-System76_Logo_Gray-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 731859
+},
+{
+"path": "backgrounds/System76-System76_Logo_Yellow-by_Kate_Hazen_of_System76.jpg",
+"type": "blob",
+"size": 943715
+},
+{
+"path": "backgrounds/System76-Unleash_Your_Robot-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 317166
+},
+{
+"path": "backgrounds/System76-Unleash_Your_Robot_Blue-by_Kate_Hazen_of_System76.png",
+"type": "blob",
+"size": 366297
+},
+{
+"path": "debian",
+"type": "tree"
+},
+{
+"path": "debian/changelog",
+"type": "blob",
+"size": 2294
+},
+{
+"path": "debian/compat",
+"type": "blob",
+"size": 2
+},
+{
+"path": "debian/control",
+"type": "blob",
+"size": 443
+},
+{
+"path": "debian/copyright",
+"type": "blob",
+"size": 246
+},
+{
+"path": "debian/install",
+"type": "blob",
+"size": 87
+},
+{
+"path": "debian/rules",
+"type": "blob",
+"size": 96
+},
+{
+"path": "debian/source",
+"type": "tree"
+},
+{
+"path": "debian/source/format",
+"type": "blob",
+"size": 13
+},
+{
+"path": "debian/system76-wallpapers.gsettings-override",
+"type": "blob",
+"size": 249
+},
+{
+"path": "system76-wallpapers.xml",
+"type": "blob",
+"size": 5316
+}
+]
+}

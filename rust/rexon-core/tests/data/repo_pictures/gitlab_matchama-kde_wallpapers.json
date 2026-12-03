@@ -1,0 +1,82 @@
+[
+{
+"path": "wallpapers/Matchama",
+"type": "tree",
+"name": "Matchama"
+},
+{
+"path": "wallpapers/Matchama-Dark",
+"type": "tree",
+"name": "Matchama-Dark"
+},
+{
+"path": "wallpapers/Matchama-Dark/contents",
+"type": "tree",
+"name": "contents"
+},
+{
+"path": "wallpapers/Matchama-Dark/contents/images",
+"type": "tree",
+"name": "images"
+},
+{
+"path": "wallpapers/Matchama/contents",
+"type": "tree",
+"name": "contents"
+},
+{
+"path": "wallpapers/Matchama/contents/images",
+"type": "tree",
+"name": "images"
+},
+{
+"path": "wallpapers/Matchama-Dark/AUTHORS",
+"type": "blob",
+"name": "AUTHORS"
+},
+{
+"path": "wallpapers/Matchama-Dark/LICENSE",
+"type": "blob",
+"name": "LICENSE"
+},
+{
+"path": "wallpapers/Matchama-Dark/contents/images/1920x1080.jpg",
+"type": "blob",
+"name": "1920x1080.jpg"
+},
+{
+"path": "wallpapers/Matchama-Dark/contents/screenshot.jpg",
+"type": "blob",
+"name": "screenshot.jpg"
+},
+{
+"path": "wallpapers/Matchama-Dark/metadata.desktop",
+"type": "blob",
+"name": "metadata.desktop"
+},
+{
+"path": "wallpapers/Matchama/AUTHORS",
+"type": "blob",
+"name": "AUTHORS"
+},
+{
+"path": "wallpapers/Matchama/LICENSE",
+"type": "blob",
+"name": "LICENSE"
+},
+{
+"path": "wallpapers/Matchama/contents/images/3840x2160.png",
+"type": "blob",
+"name": "3840x2160.png"
+},
+{
+"path": "wallpapers/Matchama/contents/screenshot.jpg",
+"type": "blob",
+"name": "screenshot.jpg"
+},
+{
+"path": "wallpapers/Matchama/metadata.desktop",
+"type": "blob",
+"name": "metadata.desktop"
+}
+]

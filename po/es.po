@@ -1338,6 +1338,12 @@ msgstr ""
 "escritorio de LXQt, así que no se ha cambiado nada: %1"
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
 #, fuzzy
 #| msgid "Couldn't change the login screen: %1"
 msgid "Couldn't change the application menu: %1"
@@ -1361,6 +1367,12 @@ msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
 msgstr ""
 "No hay nada que restaurar: Rexon no tiene una copia guardada de esta sección."
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "No existe el conjunto «%1»"
 
 #: rust/rexon-core/src/app_menu.rs
 #, fuzzy
@@ -2114,16 +2126,12 @@ msgstr ""
 "contraseña de administrador)…"
 
 #: rust/rexon-core/src/appearance_installer.rs
-#, fuzzy
-#| msgid ""
-#| "📥 Installing what the theme comes with: %1 (an administrator password "
-#| "may be requested)…"
 msgid ""
 "📥 Building from the AUR what the theme comes with: %1 (this can take a few "
 "minutes)…"
 msgstr ""
-"📥 Instalando lo que necesita el tema: %1 (puede que se necesite la "
-"contraseña de administrador)…"
+"📥 Compilando desde AUR lo que necesita el tema: %1 (puede tardar unos "
+"minutos)…"
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "Rexon doesn't know the package manager of this system"
@@ -7057,8 +7065,6 @@ msgstr ""
 "los cambios, reinicia el widget."
 
 #: rust/rexon-core/src/conky_procs.rs
-#, fuzzy
-#| msgid "✏️ Edit in Conky Studio"
 msgid "✏️ Edit in Conky Studio"
 msgstr "✏️ Editar en Conky Studio"
 
@@ -7140,6 +7146,12 @@ msgstr ""
 
 #: rust/rexon-core/src/conky_safety.rs
 msgid "runs a command it puts together while working (see the details)"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"runs code it puts together while working: what exactly cannot be known in "
+"advance"
 msgstr ""
 
 #. TRANSLATORS: %1 is a list of places: “in its own folder”, “in the temporary folder”, “in the folder ~/.conky”.
@@ -7480,11 +7492,15 @@ msgstr ""
 "papelera y podrás recuperarla."
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Source: %1"
+#, fuzzy
+#| msgid "Source: %1"
+msgid "Source"
 msgstr "Origen: %1"
 
 #: rust/rexon-core/src/conky_scan.rs
-msgid "Credits: %1"
+#, fuzzy
+#| msgid "Credits: %1"
+msgid "Credits"
 msgstr "Créditos: %1"
 
 #: rust/rexon-core/src/conky_sets.rs
@@ -9613,9 +9629,9 @@ msgid ""
 "%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press "
 "“%2” in Color Schemes after applying: they take the colours of this look"
 msgstr ""
-"%1 no tiene tema de shell propio. Si usas Noctalia o Dux Shell, "
-"después de aplicar pulsa «%2» en la sección «Esquemas de color»: tomarán los "
-"colores de este aspecto"
+"%1 no tiene tema de shell propio. Si usas Noctalia o Dux Shell, después de "
+"aplicar pulsa «%2» en la sección «Esquemas de color»: tomarán los colores de "
+"este aspecto"
 
 #: rust/rexon-core/src/distro_looks.rs rust/rexon-core/src/themes.rs
 msgid ""
@@ -16700,9 +16716,9 @@ msgid ""
 "You have both hyprland.lua and hyprland.conf. Each time Dux Shell starts, it "
 "moves hyprland.conf (and the files in hypr/dms) into the .dms-backups folder."
 msgstr ""
-"Tienes tanto hyprland.lua como hyprland.conf. Cada vez que se inicia, "
-"Dux Shell mueve hyprland.conf (y los archivos de hypr/dms) a la "
-"carpeta .dms-backups."
+"Tienes tanto hyprland.lua como hyprland.conf. Cada vez que se inicia, Dux "
+"Shell mueve hyprland.conf (y los archivos de hypr/dms) a la carpeta .dms-"
+"backups."
 
 #. TRANSLATORS: %1 is a desktop shell, %2 a compositor.
 #: rust/rexon-core/src/qt_desktops.rs
@@ -20605,10 +20621,6 @@ msgid ""
 "Turned off, Rexon builds them without asking (the administrator password is "
 "still requested). A theme is never installed without the parts it needs."
 msgstr ""
-"Cuando un tema trae un cursor o unos iconos que solo están en AUR, Rexon "
-"pregunta si quieres compilarlos: son paquetes de la comunidad que tu "
-"distribución no revisa. Si lo desactivas, Rexon no pregunta: usa la "
-"respuesta que recordó en esa ventana o deja fuera esas partes."
 
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ Rexon will ask before building theme parts from the AUR"
@@ -20904,7 +20916,7 @@ msgstr "Mostrando %1 de %2"
 
 #. TRANSLATORS: %1 is a comma-separated list of Steam item tags
 #. (rarity, game, item type…).
-#: rust/rexon-core/src/qt_steam.rs rust/rexon-core/src/wallhaven.rs
+#: rust/rexon-core/src/qt_steam.rs
 msgid "Tags: %1"
 msgstr "Etiquetas: %1"
 
@@ -24061,9 +24073,8 @@ msgid ""
 "Dux Shell has not saved its colors to a file: it needs the matugen package "
 "for that. Install matugen and change the theme in the shell once."
 msgstr ""
-"Dux Shell no ha guardado sus colores en un archivo: para ello "
-"necesita el paquete matugen. Instala matugen y cambia el tema una vez en la "
-"shell."
+"Dux Shell no ha guardado sus colores en un archivo: para ello necesita el "
+"paquete matugen. Instala matugen y cambia el tema una vez en la shell."
 
 #. TRANSLATORS: %1 is the shell name; “Take Shell Colors” is the button name.
 #: rust/rexon-core/src/shell_palette.rs
@@ -24189,8 +24200,8 @@ msgstr ""
 msgid ""
 "No running desktop shell (Noctalia, Dux Shell) was found in this session."
 msgstr ""
-"No se ha encontrado ninguna shell en ejecución en esta sesión (Noctalia, "
-"Dux Shell)."
+"No se ha encontrado ninguna shell en ejecución en esta sesión (Noctalia, Dux "
+"Shell)."
 
 #. TRANSLATORS: %1 is the name of a color scheme.
 #: rust/rexon-core/src/shell_palette.rs
@@ -28910,6 +28921,13 @@ msgstr "el conjunto de iconos «%1»"
 msgid "the cursor “%1”"
 msgstr "el cursor «%1»"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr ""
+
 #. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
@@ -28954,6 +28972,17 @@ msgstr ""
 msgid ""
 "the AUR package builder — package %1 from your system's repositories (needed "
 "to build the parts below)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
 msgstr ""
 
 #. TRANSLATORS: %1 the theme name. The parts are listed below the text.
@@ -30027,15 +30056,28 @@ msgid "Belongs to its author — see the page on wallhaven.cc"
 msgstr "Pertenece a su autor: consulta la página en wallhaven.cc"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Category: %1"
+#, fuzzy
+#| msgid "Category: %1"
+msgid "Category"
 msgstr "Categoría: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Original source: %1"
+#, fuzzy
+#| msgctxt "Razer Axon"
+#| msgid "Tags"
+msgid "Tags"
+msgstr "Etiquetas"
+
+#: rust/rexon-core/src/wallhaven.rs
+#, fuzzy
+#| msgid "Original source: %1"
+msgid "Original source"
 msgstr "Fuente original: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
-msgid "Page on Wallhaven: %1"
+#, fuzzy
+#| msgid "Page on Wallhaven: %1"
+msgid "Page on Wallhaven"
 msgstr "Página en Wallhaven: %1"
 
 #: rust/rexon-core/src/wallhaven.rs
@@ -32875,6 +32917,12 @@ msgid "(current)"
 msgstr "(actual)"
 
 #: rust/rexon-gui/qml/RexonImageViewer.qml
+#, fuzzy
+#| msgid "Preview:"
+msgid "Large view: %1"
+msgstr "Escuchar:"
+
+#: rust/rexon-gui/qml/RexonImageViewer.qml
 msgid "Exit full screen (F)"
 msgstr "Salir de pantalla completa (F)"
 
@@ -33350,283 +33398,3 @@ msgstr ""
 #: rust/rexon-gui/qml/WindowButtonsSection.qml
 msgid "Window border size:"
 msgstr "Tamaño del borde de la ventana:"
-
-#: rust/rexon-core/src/app_menu.rs
-msgid ""
-"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
-"was changed: “Restore previous menu” would have nothing to go back to."
-msgstr ""
-
-#: rust/rexon-core/src/app_menu.rs
-#, fuzzy
-#| msgid "There's no set “%1”"
-msgid "✅ Every panel has its previous menu back."
-msgstr "No existe el conjunto «%1»"
-
-#: rust/rexon-core/src/conky_safety.rs
-msgid ""
-"runs code it puts together while working: what exactly cannot be known in "
-"advance"
-msgstr ""
-
-#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"%1 — downloaded into your home folder; if the download fails, package %2 "
-"from the AUR (built from community sources)"
-msgstr ""
-
-#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
-#: rust/rexon-core/src/themes.rs
-msgid ""
-"For the theme “%1” to work fully, Rexon also has to install what it is made "
-"for. It is downloaded into your home folder; if a download fails, Rexon "
-"builds the same set from the AUR instead — packages made by the community, "
-"not checked by your distribution, which may take a few minutes and asks for "
-"the administrator password. Install everything? If you cancel, the theme "
-"isn't installed."
-msgstr ""
-
-#, fuzzy
-#~| msgid ""
-#~| "This theme was made in Conky Studio, a visual editor for Conky widgets. "
-#~| "Open it there; restart the widget to see your changes."
-#~ msgid ""
-#~ "This theme was made in Conky Studio, a visual editor for Conky widgets. "
-#~ "Open its project there (Project → Open Project…); restart the widget to "
-#~ "see your changes."
-#~ msgstr ""
-#~ "Este tema se hizo en Conky Studio, un editor visual de widgets de Conky. "
-#~ "Ábralo allí; para ver los cambios, reinicie el widget."
-
-#, fuzzy
-#~| msgid "built into Rexon"
-#~ msgid "built in"
-#~ msgstr "integrado en Rexon"
-
-#~ msgid "⚠️ the theme's icons and cursor are missing"
-#~ msgstr "⚠️ faltan los iconos y el cursor del tema"
-
-#~ msgid "⚠️ the theme's icons are missing"
-#~ msgstr "⚠️ faltan los iconos del tema"
-
-#~ msgid "⚠️ the theme's cursor is missing"
-#~ msgstr "⚠️ falta el cursor del tema"
-
-#, fuzzy
-#~| msgid "Install the “%1” package"
-#~ msgid "Icons “%1” — AUR package %2"
-#~ msgstr "Instala el paquete «%1»"
-
-#, fuzzy
-#~| msgid "Cursors “%1” updated"
-#~ msgid "Cursor “%1” — AUR package %2"
-#~ msgstr "Cursores «%1» actualizados"
-
-#, fuzzy
-#~| msgid "preparing the icons"
-#~ msgid "Apply without the icons"
-#~ msgstr "preparando los iconos"
-
-#~ msgid "Runs commands:"
-#~ msgstr "Ejecuta órdenes:"
-
-#~ msgid "Loads Lua scripts:"
-#~ msgstr "Carga scripts de Lua:"
-
-#~ msgid "Downloads from the internet:"
-#~ msgstr "Descarga de internet:"
-
-#~ msgid ""
-#~ "The widget “%1” wasn't started: without the program %2 it doesn't fully "
-#~ "work."
-#~ msgid_plural ""
-#~ "The widget “%1” wasn't started: without the programs %2 it doesn't fully "
-#~ "work."
-#~ msgstr[0] ""
-#~ "El widget «%1» no se ha iniciado: sin el programa %2 no funciona del todo."
-#~ msgstr[1] ""
-#~ "El widget «%1» no se ha iniciado: sin los programas %2 no funciona del "
-#~ "todo."
-
-#~ msgid "Press “%1” again and enter the password to install it."
-#~ msgid_plural "Press “%1” again and enter the password to install them."
-#~ msgstr[0] "Pulsa «%1» otra vez y escribe la contraseña para instalarlo."
-#~ msgstr[1] "Pulsa «%1» otra vez y escribe la contraseña para instalarlos."
-
-#~ msgid "About"
-#~ msgstr "Acerca de"
-
-#~ msgid "✅ Installed. No pictures were found, so the bouncing logo is shown."
-#~ msgstr ""
-#~ "✅ Instalado. No se han encontrado imágenes, así que se muestra el "
-#~ "logotipo rebotando."
-
-#~ msgid "✅ Installed — %n picture."
-#~ msgid_plural "✅ Installed — %n pictures."
-#~ msgstr[0] "✅ Instalado: %n imagen."
-#~ msgstr[1] "✅ Instalado: %n imágenes."
-
-#~ msgid "⚪ Not installed yet."
-#~ msgstr "⚪ Todavía no está instalado."
-
-#~ msgid "Global Theme applied, except: %1."
-#~ msgstr "Tema global aplicado, excepto: %1."
-
-#~ msgid "Theme applied, except: %1."
-#~ msgstr "Tema aplicado, excepto: %1."
-
-#~ msgid ""
-#~ "The theme “%1” wasn't applied: it comes with %2, which isn't installed. "
-#~ "Press “Apply” on the theme again and enter the password to install it."
-#~ msgid_plural ""
-#~ "The theme “%1” wasn't applied: it comes with %2, which aren't installed. "
-#~ "Press “Apply” on the theme again and enter the password to install them."
-#~ msgstr[0] ""
-#~ "No se ha aplicado el tema «%1»: está pensado para %2, que no está en el "
-#~ "equipo. Vuelve a pulsar «Aplicar» en el tema e introduce la contraseña "
-#~ "para instalarlo."
-#~ msgstr[1] ""
-#~ "No se ha aplicado el tema «%1»: está pensado para %2, que no están en el "
-#~ "equipo. Vuelve a pulsar «Aplicar» en el tema e introduce la contraseña "
-#~ "para instalarlos."
-
-#~ msgid "To decide it yourself, run in a terminal: %1"
-#~ msgstr "Para resolverlo por tu cuenta, ejecuta en un terminal: %1"
-
-#~ msgid ""
-#~ "The administrator password wasn't confirmed.\n"
-#~ "You can install from a terminal: sudo %1"
-#~ msgstr ""
-#~ "No se ha confirmado la contraseña de administrador.\n"
-#~ "Puedes instalarlo desde una terminal: sudo %1"
-
-#~ msgid ""
-#~ "The administrator password wasn't confirmed.\n"
-#~ "You can remove from a terminal: sudo %1"
-#~ msgstr ""
-#~ "No se ha confirmado la contraseña de administrador.\n"
-#~ "Puedes desinstalarlo desde una terminal: sudo %1"
-
-#~ msgid ""
-#~ "Still to run (you can do it by hand in a terminal):\n"
-#~ "%1"
-#~ msgstr ""
-#~ "Falta por ejecutar (puedes hacerlo manualmente en una terminal):\n"
-#~ "%1"
-
-#~ msgid ""
-#~ "Here the login screen is switched by %1, and Rexon can't do it yet. In a "
-#~ "terminal:\n"
-#~ "%2"
-#~ msgstr ""
-#~ "Aquí la pantalla de inicio de sesión la cambia %1, y Rexon todavía no "
-#~ "sabe hacerlo. En una terminal:\n"
-#~ "%2"
-
-#~ msgid ""
-#~ "The administrator password wasn't confirmed.\n"
-#~ "You can install from a terminal:\n"
-#~ "  sudo steamos-readonly disable\n"
-#~ "  sudo %1\n"
-#~ "  sudo steamos-readonly enable"
-#~ msgstr ""
-#~ "No se ha confirmado la contraseña de administrador.\n"
-#~ "Puedes instalarlo desde una terminal:\n"
-#~ "  sudo steamos-readonly disable\n"
-#~ "  sudo %1\n"
-#~ "  sudo steamos-readonly enable"
-
-#~ msgid "The administrator password wasn't confirmed."
-#~ msgstr "No se ha confirmado la contraseña de administrador."
-
-#~ msgid "Or install from a terminal:"
-#~ msgstr "O instálalo desde una terminal:"
-
-#~ msgid "Try installing from a terminal:"
-#~ msgstr "Prueba a instalarlo desde una terminal:"
-
-#~ msgid ""
-#~ "A saved copy of the panel already exists — the same one “Restore previous "
-#~ "panel” brings back. The new copy will replace it."
-#~ msgstr ""
-#~ "Ya hay una copia guardada del panel: la misma que restaura «Restaurar el "
-#~ "panel anterior». La nueva copia la sustituirá."
-
-#~ msgid ""
-#~ "A saved copy of the panel already exists — the new copy will replace it."
-#~ msgstr "Ya hay una copia guardada del panel; la nueva la sustituirá."
-
-#~ msgid "Replace the saved panel copy?"
-#~ msgstr "¿Sustituir la copia guardada del panel?"
-
-#~ msgid ""
-#~ "Restore the panel from the last saved copy?\n"
-#~ "\n"
-#~ "Your current panel settings will be replaced with the saved ones."
-#~ msgstr ""
-#~ "¿Restaurar el panel desde la última copia guardada?\n"
-#~ "\n"
-#~ "Los ajustes actuales del panel se sustituirán por los guardados."
-
-#~ msgid ""
-#~ "Settings files that get copied: plasma-org.kde.plasma.desktop-appletsrc, "
-#~ "plasmashellrc, kglobalshortcutsrc"
-#~ msgstr ""
-#~ "Se copian los archivos de configuración: plasma-org.kde.plasma.desktop-"
-#~ "appletsrc, plasmashellrc, kglobalshortcutsrc"
-
-#~ msgid "Saving a copy of the KDE Plasma panel…"
-#~ msgstr "Guardando una copia del panel de KDE Plasma..."
-
-#~ msgid "The KDE panel copy wasn't saved: %1"
-#~ msgstr "No se ha guardado la copia del panel de KDE: %1"
-
-#~ msgid "📁 Choose File…"
-#~ msgstr "📁 Archivo propio…"
-
-#~ msgid "Choose your own video (webm/mp4) from disk"
-#~ msgstr "Elegir un vídeo propio (webm/mp4) del disco"
-
-#~ msgid "Install the screensaver first."
-#~ msgstr "Primero instala el salvapantallas."
-
-#~ msgid "Could not open the browser."
-#~ msgstr "No se ha podido abrir el navegador."
-
-#~ msgid "Show:"
-#~ msgstr "Mostrar:"
-
-#~ msgid "👁️ Preview"
-#~ msgstr "👁️ Ver"
-
-#~ msgid "Opens the screensaver in your web browser."
-#~ msgstr "Abre el salvapantallas en el navegador."
-
-#~ msgid ""
-#~ "To try Deepin, log out and choose “Treeland User” on the login screen."
-#~ msgstr ""
-#~ "Para probar Deepin, cierra la sesión y elige «Treeland User» en la "
-#~ "pantalla de inicio de sesión."
-
-#~ msgid ""
-#~ "Desklets are Cinnamon's own widgets and stay on the desktop in any "
-#~ "session. Conky widgets come from a separate program; in the Wayland "
-#~ "session they are regular windows."
-#~ msgstr ""
-#~ "Los desklets son los widgets propios de Cinnamon y se mantienen en el "
-#~ "escritorio en cualquier sesión. Los widgets de Conky son de una "
-#~ "aplicación aparte; en una sesión Wayland son ventanas normales."
-
-#~ msgid ""
-#~ "Clocks, weather and system sensors on the desktop, drawn by the Conky "
-#~ "program. In the Wayland session of this desktop they are regular windows; "
-#~ "they stay on the desktop itself in the X11 session."
-#~ msgstr ""
-#~ "Reloj, tiempo y sensores del sistema en el escritorio: los dibuja la "
-#~ "aplicación Conky. En la sesión Wayland de este escritorio son ventanas "
-#~ "normales; en el propio escritorio, los widgets se mantienen en la sesión "
-#~ "X11."
-
-#~ msgid "Razer Axon wallpapers (test)"
-#~ msgstr "Fondos de pantalla de Razer Axon (prueba)"
