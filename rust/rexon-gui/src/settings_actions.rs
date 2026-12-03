@@ -2980,7 +2980,10 @@ impl qobject::SettingsActions {
     }
 
     fn set_theme_deps_aur(&self, ask: bool) -> QString {
-        let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Skip);
+        // Off — build the theme parts from the AUR without the window (the
+        // password is still asked); there is no "leave them out" any more:
+        // a theme is installed whole or not at all (decision 29.11.2026).
+        let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Install);
         match rexon_core::appearance_installer::remember_aur_answer(keep) {
             Ok(()) => QString::from(&t(if ask {
                 "tray.theme_aur_on"

@@ -4,14 +4,15 @@ name = "mate-theme-apply"
 description = """
 Global Themes on MATE: Blue-Submarine with the icons question answered
 "Keep mine" becomes Active and moves first; Yaru-MATE-dark brings the one
-AUR window (cursor from the AUR) and is applied without the cursor; then the
-window borders go back to YaruOk."""
+theme parts window (cursor from the AUR), «Cancel» leaves the theme not
+applied (all or nothing, 29.11.2026); then the window borders go back to
+YaruOk."""
 branch = "fix/mate-theme-apply (the one AUR window: rexon_ext_choose)"
 language = "en"
 # Dangerous controls this scenario presses (everything else with
-# install/apply/remove in its name is refused). "Install from AUR" is NOT
+# install/apply/remove in its name is refused). "Install all" is NOT
 # listed: the scenario never builds from the AUR.
-allow = ["Apply", "Keep mine", "Apply without the cursor"]
+allow = ["Apply", "Keep mine"]
 settle = 1.5
 
 [stand]
@@ -57,8 +58,9 @@ do = "order"
 label = "Blue-Submarine is the first card"
 first = "Blue-Submarine"
 
-# Rollback: the owner's theme. Its cursor is only in the AUR — ONE window
-# with the AUR parts; the scenario applies the theme without the cursor.
+# The owner's theme: its cursor is only in the AUR — ONE window with what
+# the theme needs. The scenario doesn't build from the AUR: «Cancel», and the
+# theme is not applied at all (no theme "without the cursor").
 [[step]]
 do = "press"
 label = "Apply Yaru-MATE-dark"
@@ -68,40 +70,26 @@ in = "Yaru-MATE-dark"
 
 [[step]]
 do = "wait"
-label = "the AUR parts window is up"
-contains = "AUR package"
+label = "the theme parts window is up"
+contains = "from the AUR"
 window = "dialog"
 timeout = 30
 
 [[step]]
 do = "press"
-label = "AUR window: Apply without the cursor"
-name = "Apply without the cursor"
+label = "theme parts window: Cancel"
+name = "Cancel"
 window = "dialog"
 settle = 0
 shot = false
 
-# The result line stands in the section's status line only until the grid
-# is rebuilt for the new style (about a second): caught right away.
 [[step]]
 do = "wait"
-label = "result line: applied without the AUR cursor"
-contains = "you chose to apply the theme without it"
-timeout = 15
-settle = 0
-
-[[step]]
-do = "wait"
-label = "Yaru-MATE-dark is Active"
-name = "Active"
+label = "Yaru-MATE-dark is not applied"
+name = "Apply"
 role = "push button"
 in = "Yaru-MATE-dark"
-timeout = 90
-
-[[step]]
-do = "order"
-label = "Yaru-MATE-dark is the first card"
-first = "Yaru-MATE-dark"
+timeout = 30
 
 # The global theme sets the window borders too: back to the owner's YaruOk.
 [[step]]
@@ -137,4 +125,4 @@ timeout = 60
 
 [[step]]
 do = "note"
-message = "the cursor of Yaru-MATE-dark (AUR) was not built: the previous cursor stays; window borders were returned to YaruOk by the last steps"
+message = "Yaru-MATE-dark was not applied (its AUR cursor was not built — «Cancel»): Blue-Submarine stays; to bring Yaru-MATE-dark back press «Apply» → «Install all» by hand; window borders were returned to YaruOk by the last steps"

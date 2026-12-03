@@ -1967,41 +1967,6 @@ impl StoreRecords {
     }
 }
 
-/// A short note on a GTK theme tile when the icons or cursor the theme is
-/// designed for (`index.theme`: `IconTheme=`, `CursorTheme=`) are not on the
-/// system. `items` — the `themes::plan_theme_deps` plan («Apply» asks it too).
-/// `None` — everything is in place or the theme asks for nothing.
-pub fn missing_deps_note(items: &[crate::themes::DepItem]) -> Option<String> {
-    use crate::themes::{DepRole, DepState};
-    let missing = |role: DepRole| {
-        items
-            .iter()
-            .any(|i| i.role == role && !matches!(i.state, DepState::Installed(_)))
-    };
-    match (missing(DepRole::Icons), missing(DepRole::Cursor)) {
-        (true, true) => Some(tr("⚠️ the theme's icons and cursor are missing")),
-        (true, false) => Some(tr("⚠️ the theme's icons are missing")),
-        (false, true) => Some(tr("⚠️ the theme's cursor is missing")),
-        (false, false) => None,
-    }
-}
-
-/// Append [`missing_deps_note`] to the GTK theme tile labels. `plan` — the
-/// theme's requests by its directory name (live — `LiveInstaller::theme_deps_plan`).
-pub fn stamp_missing_deps(
-    items: &mut [ThemeItem],
-    plan: &dyn Fn(&str) -> Vec<crate::themes::DepItem>,
-) {
-    for it in items.iter_mut() {
-        let Some(name) = it.id.strip_prefix("local:gtk:") else {
-            continue;
-        };
-        if let Some(note) = missing_deps_note(&plan(name)) {
-            it.author = format!("{} · {note}", it.author);
-        }
-    }
-}
-
 /// Label of a theme installed by Rexon or the store.
 const DOWNLOADED_LABEL: &str = n_("⬇️ Downloaded");
 /// Label of a theme in the home directory installed by neither Rexon nor the store.
@@ -6658,45 +6623,5 @@ mod tests {
             StoreRecords::default().origin_label("/h/x"),
             DOWNLOADED_LABEL
         );
-    }
-
-    /// The "theme's icons/cursor missing" note — by the theme's request plan.
-    #[test]
-    fn missing_deps_note_names_what_is_missing() {
-        use crate::themes::{DepItem, DepRole, DepState};
-        let item = |role, state| DepItem {
-            role,
-            wanted: "X".into(),
-            state,
-        };
-        let both = [
-            item(DepRole::Icons, DepState::Missing),
-            item(DepRole::Cursor, DepState::Installable("p".into())),
-        ];
-        assert!(missing_deps_note(&both).is_some_and(|n| n.contains("icons and cursor")));
-        let icons = [
-            item(DepRole::Icons, DepState::Missing),
-            item(DepRole::Cursor, DepState::Installed("C".into())),
-        ];
-        assert!(missing_deps_note(&icons).is_some_and(|n| n.contains("icons are")));
-        assert_eq!(
-            missing_deps_note(&[item(DepRole::Icons, DepState::Installed("I".into()))]),
-            None
-        );
-        let mut items = vec![
-            ThemeItem {
-                id: "local:gtk:WhiteSur-Dark-nord".into(),
-                author: "a".into(),
-                ..Default::default()
-            },
-            ThemeItem {
-                id: "local:marco:WhiteSur-Dark-nord".into(),
-                author: "b".into(),
-                ..Default::default()
-            },
-        ];
-        stamp_missing_deps(&mut items, &|_| both.to_vec());
-        assert!(items[0].author.starts_with("a · ⚠️"));
-        assert_eq!(items[1].author, "b");
     }
 }

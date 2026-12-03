@@ -542,7 +542,7 @@ pub fn take_shot(helper: &str, work_root: &str, req: &ShotRequest, out: &str) ->
 }
 
 /// [`take_shot`] into a frame of `size` (width, height): the window contents of
-/// a whole-theme picture ([`crate::local_preview::WHOLE_SHOT_SIZE`]).
+/// a whole-theme picture ([`crate::local_preview::dialog_shot_size`]).
 pub fn take_shot_sized(
     helper: &str,
     work_root: &str,
@@ -550,6 +550,84 @@ pub fn take_shot_sized(
     out: &str,
     size: (i32, i32),
 ) -> bool {
+    let _ = std::fs::remove_file(out);
+    let argv = helper_argv_sized(helper, req, &sample_texts(), out, size);
+    let ok = run_helper(work_root, req, &argv);
+    finish_output(ok, out, size)
+}
+
+/// The pieces of a desktop picture of GTK theme `req` in one helper run: the
+/// file manager contents into `files_out`, the dialog in the backdrop state into
+/// `dialog_out`, with icon files `icons` ([`desk_icons`]). Whether each piece was
+/// taken (an unfinished file is erased).
+pub fn take_desk_shots(
+    helper: &str,
+    work_root: &str,
+    req: &ShotRequest,
+    files_out: &str,
+    dialog_out: &str,
+    icons: &[(String, String)],
+) -> (bool, bool) {
+    use crate::local_preview::{dialog_shot_size, files_shot_size, DESK_FILES_CLIENT};
+    let pieces = [
+        Piece {
+            form: PIECE_FILES.into(),
+            form_size: (DESK_FILES_CLIENT.0 as i32, DESK_FILES_CLIENT.1 as i32),
+            size: files_shot_size(),
+            out: files_out.into(),
+        },
+        Piece {
+            form: PIECE_DIALOG_BACKDROP.into(),
+            form_size: (FORM_WIDTH as i32, FORM_HEIGHT as i32),
+            size: dialog_shot_size(),
+            out: dialog_out.into(),
+        },
+    ];
+    for p in &pieces {
+        let _ = std::fs::remove_file(&p.out);
+    }
+    let argv = desk_argv(helper, &pieces, icons);
+    let ok = run_helper(work_root, req, &argv);
+    (
+        finish_output(ok, files_out, pieces[0].size),
+        finish_output(ok, dialog_out, pieces[1].size),
+    )
+}
+
+/// Helper argv of a desktop pieces run: GTK mode, the pieces, the icons, the
+/// form texts and the file manager labels.
+pub fn desk_argv(helper: &str, pieces: &[Piece], icons: &[(String, String)]) -> Vec<String> {
+    let mut argv = vec![helper.to_string(), MODE_GTK.to_string()];
+    for p in pieces {
+        argv.extend(["--piece".into(), piece_arg(p)]);
+    }
+    for (role, path) in icons {
+        argv.extend(["--icon".into(), format!("{role}={path}")]);
+    }
+    for t in sample_texts() {
+        argv.extend(["--text".into(), t]);
+    }
+    for t in desk_labels() {
+        argv.extend(["--label".into(), t]);
+    }
+    argv
+}
+
+/// A finished frame is kept only when the run succeeded and the file has
+/// exactly the size asked for.
+fn finish_output(ok: bool, out: &str, size: (i32, i32)) -> bool {
+    let want = (size.0 as f64, size.1 as f64);
+    let good = ok && crate::local_preview::image_size(Path::new(out)) == Some(want);
+    if !good {
+        let _ = std::fs::remove_file(out);
+    }
+    good
+}
+
+/// Run the helper with `argv` in its own environment for `req` (a temporary
+/// directory under `work_root`), killing it after [`SHOT_TIMEOUT_SECS`];
+/// whether it exited with success.
+fn run_helper(work_root: &str, req: &ShotRequest, argv: &[String]) -> bool {
     use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{Duration, Instant};
@@ -573,9 +651,7 @@ pub fn take_shot_sized(
             .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
             && std::os::unix::fs::symlink(target, link).is_ok()
     });
-    let _ = std::fs::remove_file(out);
     let ok = prepared && {
-        let argv = helper_argv_sized(helper, req, &sample_texts(), out, size);
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(Stdio::null())
@@ -609,12 +685,7 @@ pub fn take_shot_sized(
     };
     // Links are only links: remove_dir_all does not dereference them.
     let _ = std::fs::remove_dir_all(&work);
-    let want = (size.0 as f64, size.1 as f64);
-    let good = ok && crate::local_preview::image_size(Path::new(out)) == Some(want);
-    if !good {
-        let _ = std::fs::remove_file(out);
-    }
-    good
+    ok
 }
 
 // ── parsing helper arguments ─────────────────────────────────────────────
@@ -635,6 +706,117 @@ pub struct HelperArgs {
     pub palette: Vec<(String, String)>,
     /// Labels in [`sample_texts`] order; missing ones are English.
     pub texts: Vec<String>,
+    /// Pieces of a desktop picture to shoot in one run ([`Piece`]); with them
+    /// `--out` is not needed.
+    pub pieces: Vec<Piece>,
+    /// Icon files by role ([`DESK_ICON_ROLES`]).
+    pub icons: Vec<(String, String)>,
+    /// Labels of the file manager in [`desk_labels`] order; missing ones are
+    /// English.
+    pub labels: Vec<String>,
+}
+
+/// One piece of a desktop picture the helper shoots: a form of real widgets
+/// of logical size `form`, drawn larger and saved at `size` into `out`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Piece {
+    /// [`PIECE_FILES`] or [`PIECE_DIALOG_BACKDROP`].
+    pub form: String,
+    pub form_size: (i32, i32),
+    pub size: (i32, i32),
+    pub out: String,
+}
+
+/// Piece: the contents of a file manager window — a tool bar, the places on
+/// the left, the folders of the home directory with their icons.
+pub const PIECE_FILES: &str = "files";
+/// Piece: the widget form of the dialog window, in the unfocused (backdrop)
+/// state — the dialog stands behind the active window.
+pub const PIECE_DIALOG_BACKDROP: &str = "dialog-backdrop";
+
+/// Icons of the file manager piece: role, icon names from the current one to
+/// older ones, size in logical points. The core finds the files in the theme's
+/// icon set, the helper puts them where the role says.
+pub const DESK_ICON_ROLES: &[(&str, &[&str], i32)] = &[
+    ("side-home", &["user-home", "folder-home"], 16),
+    ("side-desktop", &["user-desktop", "desktop"], 16),
+    ("side-documents", &["folder-documents", "folder"], 16),
+    ("side-downloads", &["folder-download", "folder"], 16),
+    ("side-pictures", &["folder-pictures", "folder"], 16),
+    ("side-trash", &["user-trash", "user-trash-full"], 16),
+    ("desktop", &["user-desktop", "folder"], 48),
+    ("documents", &["folder-documents", "folder"], 48),
+    ("downloads", &["folder-download", "folder"], 48),
+    ("music", &["folder-music", "folder"], 48),
+    ("pictures", &["folder-pictures", "folder"], 48),
+    ("videos", &["folder-videos", "folder"], 48),
+    ("templates", &["folder-templates", "folder"], 48),
+    ("public", &["folder-publicshare", "folder"], 48),
+];
+
+/// English labels of the file manager piece, [`desk_labels`] order.
+const DESK_LABELS_EN: [&str; 10] = [
+    "Home",
+    "Desktop",
+    "Documents",
+    "Downloads",
+    "Music",
+    "Pictures",
+    "Videos",
+    "Templates",
+    "Public",
+    "Trash",
+];
+
+/// Labels of the file manager piece: the places and folders of the home
+/// directory, translated. The helper takes them by index.
+pub fn desk_labels() -> Vec<String> {
+    use crate::i18n::trc;
+    vec![
+        trc("home folder", "Home"),
+        trc("home folder", "Desktop"),
+        trc("home folder", "Documents"),
+        trc("home folder", "Downloads"),
+        trc("home folder", "Music"),
+        trc("home folder", "Pictures"),
+        trc("home folder", "Videos"),
+        trc("home folder", "Templates"),
+        trc("home folder", "Public"),
+        trc("home folder", "Trash"),
+    ]
+}
+
+/// The icon files of [`DESK_ICON_ROLES`] found by `find` (names, size → file).
+pub fn desk_icons(find: impl Fn(&[&str], i32) -> Option<String>) -> Vec<(String, String)> {
+    DESK_ICON_ROLES
+        .iter()
+        .filter_map(|(role, names, size)| Some((role.to_string(), find(names, *size)?)))
+        .collect()
+}
+
+fn parse_piece(v: &str) -> Option<Piece> {
+    let mut parts = v.splitn(4, ':');
+    let form = parts.next()?.to_string();
+    if form != PIECE_FILES && form != PIECE_DIALOG_BACKDROP {
+        return None;
+    }
+    let form_size = parse_size(parts.next()?)?;
+    let size = parse_size(parts.next()?)?;
+    let out = parts.next().filter(|o| !o.is_empty())?.to_string();
+    Some(Piece {
+        form,
+        form_size,
+        size,
+        out,
+    })
+}
+
+/// The `--piece` value of `piece`.
+pub fn piece_arg(piece: &Piece) -> String {
+    format!(
+        "{}:{}x{}:{}x{}:{}",
+        piece.form, piece.form_size.0, piece.form_size.1, piece.size.0, piece.size.1, piece.out
+    )
 }
 
 fn parse_size(v: &str) -> Option<(i32, i32)> {
@@ -661,6 +843,9 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
         form: (FORM_WIDTH as i32, FORM_HEIGHT as i32),
         palette: Vec::new(),
         texts: Vec::new(),
+        pieces: Vec::new(),
+        icons: Vec::new(),
+        labels: Vec::new(),
     };
     while let Some(key) = it.next() {
         let value = it.next().ok_or_else(|| format!("у «{key}» нет значения"))?;
@@ -678,10 +863,20 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
                 out.palette.push((role.to_string(), color.to_string()));
             }
             "--text" => out.texts.push(value.clone()),
+            "--label" => out.labels.push(value.clone()),
+            "--piece" => out
+                .pieces
+                .push(parse_piece(value).ok_or_else(|| format!("piece \"{value}\""))?),
+            "--icon" => {
+                let (role, path) = value
+                    .split_once('=')
+                    .ok_or_else(|| format!("icon \"{value}\""))?;
+                out.icons.push((role.to_string(), path.to_string()));
+            }
             _ => return Err(format!("ключ «{key}» неизвестен")),
         }
     }
-    if out.out.is_empty() {
+    if out.out.is_empty() && out.pieces.is_empty() {
         return Err("не сказано, куда сохранить (--out)".into());
     }
     if out.mode == MODE_QT && out.style.is_empty() {
@@ -699,6 +894,9 @@ pub fn parse_helper_args(args: &[String]) -> Result<HelperArgs, String> {
     ];
     for t in ENGLISH.iter().skip(out.texts.len()) {
         out.texts.push(t.to_string());
+    }
+    for t in DESK_LABELS_EN.iter().skip(out.labels.len()) {
+        out.labels.push(t.to_string());
     }
     Ok(out)
 }
@@ -911,6 +1109,54 @@ mod tests {
             "9x9".into()
         ])
         .is_err());
+    }
+
+    /// A desktop pieces run: both pieces, the icons and the labels travel to the
+    /// helper and come back parsed the same; a piece of an unknown form or
+    /// without a file is refused.
+    #[test]
+    fn desk_pieces_round_trip() {
+        let pieces = vec![
+            Piece {
+                form: PIECE_FILES.into(),
+                form_size: (680, 400),
+                size: (1360, 800),
+                out: "/c/a:b.png".into(),
+            },
+            Piece {
+                form: PIECE_DIALOG_BACKDROP.into(),
+                form_size: (450, 255),
+                size: (900, 510),
+                out: "/c/d.png".into(),
+            },
+        ];
+        let icons = vec![("side-home".to_string(), "/i/home.svg".to_string())];
+        let argv = desk_argv("h", &pieces, &icons);
+        let got = parse_helper_args(&argv[1..]).unwrap();
+        assert_eq!(got.mode, MODE_GTK);
+        assert_eq!(got.pieces, pieces);
+        assert_eq!(got.icons, icons);
+        assert_eq!(got.labels.len(), DESK_LABELS_EN.len());
+        assert_eq!(got.texts.len(), 8);
+        for bad in [
+            "svg:10x10:20x20:/o",
+            "files:10x10:20x20:",
+            "files:1x1:20x20:/o",
+        ] {
+            assert!(
+                parse_helper_args(&["gtk".into(), "--piece".into(), bad.into()]).is_err(),
+                "{bad}"
+            );
+        }
+        // Icons are found by the core in the theme's set; a role it can't fill
+        // is left out.
+        let found = desk_icons(|names, size| {
+            (names[0] == "user-home").then(|| format!("/i/{}-{size}.svg", names[0]))
+        });
+        assert_eq!(
+            found,
+            vec![("side-home".into(), "/i/user-home-16.svg".into())]
+        );
     }
 
     /// The form is drawn larger exactly enough for the frame to be only

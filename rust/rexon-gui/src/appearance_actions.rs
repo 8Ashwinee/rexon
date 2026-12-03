@@ -448,6 +448,13 @@ pub mod qobject {
         #[cxx_name = "applyLocalById"]
         fn apply_local_by_id(self: Pin<&mut AppearanceActions>, item_id: &QString);
 
+        /// «Complete installation» of a tile installed partially
+        /// (`partial_install`): install the parts that became available. The
+        /// outcome is `actionDone`, as for `applyLocalById`.
+        #[qinvokable]
+        #[cxx_name = "completeInstallById"]
+        fn complete_install_by_id(self: Pin<&mut AppearanceActions>, item_id: &QString);
+
         /// The "Apply "X"?" window of a Plasma global theme (a JSON string —
         /// `themes::GlobalQuestion` plus `itemId`). Empty means this tile has no
         /// window: not a global theme, not installed yet or of the old format — the
@@ -640,13 +647,13 @@ pub mod qobject {
         fn open_conky_folder(self: &AppearanceActions, item_id: &QString) -> bool;
 
         /// The tile's theme was made in Conky Studio and it is on the machine — the
-        /// card has an "Open Conky Studio" button.
+        /// card has an "Edit in Conky Studio" button.
         #[qinvokable]
         #[cxx_name = "conkyStudioEditable"]
         fn conky_studio_editable(self: &AppearanceActions, item_id: &QString) -> bool;
 
-        /// "Open Conky Studio": start it (with the theme's project once Conky Studio
-        /// opens projects passed to it). The outcome comes with the `actionDone` signal.
+        /// "Edit in Conky Studio": start it, with the theme's project when this
+        /// Conky Studio opens projects passed to it (1.1.3 or newer). The outcome comes with the `actionDone` signal.
         #[qinvokable]
         #[cxx_name = "editConkyInStudio"]
         fn edit_conky_in_studio(self: Pin<&mut AppearanceActions>, item_id: &QString);
@@ -2307,7 +2314,23 @@ impl qobject::AppearanceActions {
                     conky_note = Some(de_apply::conky_install_failed(&why));
                 }
             }
-            let (mut msg, ok) = install_theme(&handle, item, apply_after, &file_name);
+            let (mut msg, ok) = match install_theme(&handle, item, apply_after, &file_name) {
+                Installed::Done(msg, ok) => (msg, ok),
+                // The theme needs parts that are missing: the questions live in
+                // the interface thread, the rest goes on from there. (Such a
+                // theme is a GTK or whole desktop theme: no splash slot, no Conky.)
+                Installed::NeedsParts {
+                    item,
+                    name,
+                    msg,
+                    apply_after,
+                } => {
+                    post(&handle, move |object| {
+                        object.settle_theme_parts(item, name, msg, apply_after);
+                    });
+                    return;
+                }
+            };
             finish_splash_slot(keep_video, &note, ok, &mut msg);
             if let Some(line) = conky_note {
                 msg = format!("{msg}. ⚠️ {line}");
@@ -2612,6 +2635,37 @@ impl qobject::AppearanceActions {
         self.apply_item(item, name);
     }
 
+    fn complete_install_by_id(mut self: Pin<&mut Self>, item_id: &QString) {
+        let id = item_id.to_string();
+        // A Conky widget: its missing programs by the same path as «Start»
+        // (`conky_safety::live_prepare_start`), without starting or stopping it.
+        if let Some(name) = id.strip_prefix("local:conky:").map(str::to_string) {
+            let state = self.as_ref().get_ref().rust().state.clone();
+            let handle = self.as_mut().qt_thread();
+            std::thread::spawn(move || {
+                use rexon_core::conky_safety as cs;
+                let (msg, ok) = match cs::live_prepare_start(
+                    std::slice::from_ref(&name),
+                    cs::Retry::Tile,
+                )
+                .pop()
+                {
+                    Some(Err(text)) => (text, false),
+                    Some(Ok(Some(note))) => (note, true),
+                    _ => (
+                        rexon_core::partial_install::widget_completed_text(&name),
+                        true,
+                    ),
+                };
+                finish_action(&state, &handle, msg, ok);
+            });
+            return;
+        }
+        // A theme: «Apply» installs everything it needs that is available now,
+        // all or nothing ([`LiveInstaller::prepare_theme_deps`]).
+        self.apply_local_by_id(item_id);
+    }
+
     fn global_apply_question(&self, item_id: &QString) -> QString {
         let id = item_id.to_string();
         let item = self
@@ -2748,40 +2802,19 @@ impl qobject::AppearanceActions {
             }
             ss::SplashSlotPlan::Apply { keep_video, note } => (keep_video, note),
         };
-        // The theme is designed for its own icons: ask once whether to enable them
-        // (decision 3a; the answer is remembered for the theme). "Keep mine" — the
-        // theme is applied entirely except for the icons. A part only the AUR has
-        // (decision 27.11.2026): ONE window — what comes from the AUR, «Install
-        // from AUR» / «Apply without …» / «Cancel», with the icons question inside.
-        let probe = LiveInstaller::new("", Box::new(|_: &str| {}));
-        let (icons_choice, aur_choice) = match probe.theme_deps_ask(&item, &name) {
-            rexon_core::themes::DepsAsk::Nothing => (None, None),
-            rexon_core::themes::DepsAsk::Icons(q) => {
-                let yes = crate::extensions_actions::ask_confirm_labeled(
-                    &q.title, &q.text, &q.yes, &q.no,
-                );
-                rexon_core::theme_watch::remember_icons_choice(&name, yes);
-                (Some(yes), None)
+        // What the theme needs (its cursor, its icons): the questions before
+        // the background work, all or nothing (decision 29.11.2026,
+        // [`ask_theme_parts`]). «Cancel» or a refusal — the theme is not applied.
+        let (icons_choice, aur_choice) = match ask_theme_parts(&item, &name) {
+            Ok(choices) => choices,
+            Err(None) => {
+                self.as_mut().action_done(QString::default(), false);
+                return;
             }
-            rexon_core::themes::DepsAsk::Aur(q) => {
-                let answer = crate::extensions_actions::ask_theme_deps(&q);
-                let Some(aur) = answer.aur() else {
-                    rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — cancelled");
-                    self.as_mut().action_done(QString::default(), false);
-                    return;
-                };
-                if let Some(yes) = answer.icons {
-                    rexon_core::theme_watch::remember_icons_choice(&name, yes);
-                }
-                if let Some(keep) = answer.to_remember() {
-                    if let Err(e) =
-                        rexon_core::appearance_installer::remember_aur_answer(Some(keep))
-                    {
-                        rexon_core::log_warn!("theme", "the AUR answer wasn't saved: {e}");
-                    }
-                }
-                rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — {:?}", answer);
-                (answer.icons, Some(aur))
+            Err(Some(why)) => {
+                let text = rexon_core::themes::theme_not_applied(&name, &why);
+                self.as_mut().action_done(QString::from(&text), false);
+                return;
             }
         };
         // A Conky widget without the program itself: it is installed without a
@@ -2840,10 +2873,13 @@ impl qobject::AppearanceActions {
             // A theme comes with its own cursor (and icons, if it was chosen to
             // enable them), but they are missing: from the official repositories
             // they are installed without a question (the protection is the password
-            // window), from the AUR — by the answer of the window above. What did
-            // not install is left out: the theme is applied without it, and the
-            // outcome says what is missing.
-            installer.prepare_theme_deps(&item, &name);
+            // window), from the AUR — by the answer of the window above. All or
+            // nothing: what did not install stops the theme, nothing is applied.
+            if let Err(why) = installer.prepare_theme_deps(&item, &name) {
+                let text = rexon_core::themes::theme_not_applied(&name, &why);
+                finish_action(&state, &handle, text, false);
+                return;
+            }
             rexon_core::log_info!(
                 "theme",
                 "applying \"{name}\" (id {}, kind {:?})",
@@ -2859,6 +2895,51 @@ impl qobject::AppearanceActions {
                 }
             }
             finish_action(&state, &handle, msg, ok);
+        });
+    }
+
+    /// A store theme is unpacked, and what it needs is missing (interface
+    /// thread): ask ([`ask_theme_parts`]), install it all, and only then report
+    /// the theme as installed (and apply it if asked). «Cancel», a refusal or a
+    /// failed installation — the theme's files are removed again
+    /// ([`roll_back_install`]): either everything works or nothing changes.
+    fn settle_theme_parts(
+        mut self: Pin<&mut Self>,
+        item: ThemeItem,
+        name: String,
+        msg: String,
+        apply_after: bool,
+    ) {
+        let state = self.as_ref().get_ref().rust().state.clone();
+        let handle = self.as_mut().qt_thread();
+        let (icons_choice, aur_choice) = match ask_theme_parts(&item, &name) {
+            Ok(choices) => choices,
+            Err(why) => {
+                let text = match why {
+                    None => rexon_core::themes::theme_install_cancelled(&name),
+                    Some(why) => rexon_core::themes::theme_not_installed(&name, &why),
+                };
+                roll_back_install(state, handle, item, text);
+                return;
+            }
+        };
+        std::thread::spawn(move || {
+            let mut installer = LiveInstaller::new("", log_sink(&handle));
+            if icons_choice.is_some() {
+                installer.set_icons_choice(icons_choice);
+            }
+            installer.set_aur_choice(aur_choice);
+            if let Err(why) = installer.prepare_theme_deps(&item, &name) {
+                let text = rexon_core::themes::theme_not_installed(&name, &why);
+                roll_back_install(state, handle, item, text);
+                return;
+            }
+            let msg = if apply_after {
+                apply_installed(&mut installer, &item, &name, msg)
+            } else {
+                msg
+            };
+            finish_action(&state, &handle, msg, true);
         });
     }
 
@@ -4206,9 +4287,6 @@ fn scan_local(state: &Arc<State>, req: &Value) -> String {
                     // window takes a real picture of such a theme and shows the own one at
                     // its own size meanwhile.
                     rexon_core::local_preview::mark_flawed_previews(&mut list);
-                    // A GTK theme without its own icons and cursor — say it on the tile.
-                    let deps = LiveInstaller::new("", Box::new(|_: &str| {}));
-                    scan::stamp_missing_deps(&mut list, &|name| deps.theme_deps_plan(name));
                     if let Ok(mut cache) = state.scan_cache.lock() {
                         cache.insert(cache_key.clone(), list.clone());
                     }
@@ -4312,12 +4390,23 @@ fn local_rows(items: &[ThemeItem], which: &str, de: &str) -> Vec<Value> {
     } else {
         (Vec::new(), Default::default())
     };
-    items
+    // Installed partially (a part exists nowhere, a widget program is
+    // missing): recomputed on every opening of a section and kept next to
+    // the installed journal (`partial_install`, one mechanism for all kinds).
+    let mut partial_updates: Vec<(String, Vec<rexon_core::partial_install::MissingPart>)> =
+        Vec::new();
+    let rows = items
         .iter()
         .map(|it| {
             let mut row = local_row(it, which);
             if it.id.starts_with("local:") {
                 stamp_removal(&mut row, &removal.verdict(it));
+            }
+            if let Some((parts, view)) = rexon_core::partial_install::live_tile_view(&it.id) {
+                if let Some(v) = &view {
+                    stamp_partial(&mut row, v);
+                }
+                partial_updates.push((it.id.clone(), parts));
             }
             // «Global Themes» outside Plasma: what a native theme sets, and what of a
             // Plasma package carries over here (`native_global`).
@@ -4330,7 +4419,19 @@ fn local_rows(items: &[ThemeItem], which: &str, de: &str) -> Vec<Value> {
             }
             row
         })
-        .collect()
+        .collect();
+    rexon_core::partial_install::live_save(&partial_updates);
+    rows
+}
+
+/// The «Installed partially» fields of a tile row: `partialBadge`,
+/// `partialText`, `partialFix` (the page reads them, `PartialUi`).
+fn stamp_partial(row: &mut Value, v: &rexon_core::partial_install::PartialView) {
+    if let Some(map) = row.as_object_mut() {
+        map.insert("partialBadge".to_string(), Value::from(v.badge.clone()));
+        map.insert("partialText".to_string(), Value::from(v.text.clone()));
+        map.insert("partialFix".to_string(), Value::from(v.fix.clone()));
+    }
 }
 
 /// The note fields of a tile row: `noteLine`, `noteTooltip`, `noteWarn` (the
@@ -5009,7 +5110,7 @@ fn install_theme(
     item: ThemeItem,
     apply_after: bool,
     file_name: &str,
-) -> (String, bool) {
+) -> Installed {
     let mut item = item;
     // Grid tiles and cache entries arrive WITHOUT the file list, and an old
     // cache may have kept an external link instead of an archive: we refresh
@@ -5035,7 +5136,7 @@ fn install_theme(
         }
     });
     let Some(work) = mkdtemp("rexon-dl-") else {
-        return (ap::install_download_failed(), false);
+        return Installed::Done(ap::install_download_failed(), false);
     };
     let dest = format!("{work}/{name}");
 
@@ -5062,7 +5163,7 @@ fn install_theme(
     let downloaded = client.download(&item, &dest, file_index, true);
     if !downloaded {
         let _ = std::fs::remove_dir_all(&work);
-        return (ap::install_download_failed(), false);
+        return Installed::Done(ap::install_download_failed(), false);
     }
     post(handle, |mut object| {
         object.as_mut().install_progress(100);
@@ -5070,22 +5171,125 @@ fn install_theme(
 
     let logger = log_sink(handle);
     let mut installer = LiveInstaller::new("", logger);
-    let outcome = if apply_after {
-        let (ok, mut msg) = installer.install_and_apply(&item, &dest);
-        if ok {
-            add_shell_palette_note(&item, &mut msg);
-        }
-        (ok, msg)
-    } else {
-        let (ok, msg, _names) = installer.install(&item, &dest);
-        (ok, msg)
-    };
+    let (ok, msg, names) = installer.install(&item, &dest);
     // Warning: a fix during the port: the temporary directory of the download
     // is ALWAYS removed. In Python it stayed in `/tmp` after every installation
     // (`mkdtemp` without cleanup), and over a session the directory filled up
     // with theme archives of a dozen megabytes each.
     let _ = std::fs::remove_dir_all(&work);
-    (outcome.1, outcome.0)
+    if !ok {
+        return Installed::Done(msg, false);
+    }
+    let Some(first) = names.first().cloned() else {
+        return Installed::Done(msg, true);
+    };
+    // The theme needs its cursor or icons, and they are missing: they are
+    // installed together with the theme, all or nothing (decision 29.11.2026)
+    // — not later, on «Apply» or by the session guard.
+    if installer.theme_parts_pending(&item, &first) {
+        return Installed::NeedsParts {
+            item,
+            name: first,
+            msg,
+            apply_after,
+        };
+    }
+    if !apply_after {
+        return Installed::Done(msg, true);
+    }
+    Installed::Done(apply_installed(&mut installer, &item, &first, msg), true)
+}
+
+/// «Apply» right after installing: the message of the installation with the
+/// outcome of applying (the former `install_and_apply`).
+fn apply_installed(
+    installer: &mut LiveInstaller,
+    item: &ThemeItem,
+    name: &str,
+    install_msg: String,
+) -> String {
+    let (applied, apply_msg) = installer.apply(item, name);
+    if applied {
+        let mut msg = format!(
+            "{}. {apply_msg}",
+            rexon_core::utils::with_status_icon("✅ ", &install_msg)
+        );
+        add_shell_palette_note(item, &mut msg);
+        msg
+    } else {
+        format!("{install_msg}. ⚠️ {apply_msg}")
+    }
+}
+
+/// The outcome of [`install_theme`].
+enum Installed {
+    /// `(message, success)`.
+    Done(String, bool),
+    /// The theme is unpacked, but what it needs is missing: the interface
+    /// thread asks and installs it, or removes the theme again
+    /// ([`qobject::AppearanceActions::settle_theme_parts`]).
+    NeedsParts {
+        item: ThemeItem,
+        name: String,
+        msg: String,
+        apply_after: bool,
+    },
+}
+
+/// The questions before installing or applying theme `name` (interface
+/// thread; decision 29.11.2026 — all or nothing): the theme parts window when
+/// something only the AUR has is needed («Install all» / «Cancel», the icons
+/// question inside), only the icons question, or nothing. `Ok((icons choice,
+/// AUR consent))`; `Err(None)` — «Cancel»; `Err(Some(reason))` — the theme
+/// can't be installed whole (an AUR part and no builder).
+fn ask_theme_parts(
+    item: &ThemeItem,
+    name: &str,
+) -> Result<(Option<bool>, Option<bool>), Option<String>> {
+    let probe = LiveInstaller::new("", Box::new(|_: &str| {}));
+    match probe.theme_deps_ask(item, name) {
+        rexon_core::themes::DepsAsk::Nothing => Ok((None, None)),
+        rexon_core::themes::DepsAsk::Icons(q) => {
+            let yes =
+                crate::extensions_actions::ask_confirm_labeled(&q.title, &q.text, &q.yes, &q.no);
+            rexon_core::theme_watch::remember_icons_choice(name, yes);
+            Ok((Some(yes), None))
+        }
+        rexon_core::themes::DepsAsk::Refuse(why) => {
+            rexon_core::log_info!("theme", "\"{name}\": can't be installed whole: {why}");
+            Err(Some(why))
+        }
+        rexon_core::themes::DepsAsk::Confirm(q) => {
+            let answer = crate::extensions_actions::ask_theme_deps(&q);
+            let Some(aur) = answer.aur() else {
+                rexon_core::log_info!("theme", "\"{name}\": the theme parts window — cancelled");
+                return Err(None);
+            };
+            if let Some(yes) = answer.icons {
+                rexon_core::theme_watch::remember_icons_choice(name, yes);
+            }
+            if let Some(keep) = answer.to_remember() {
+                if let Err(e) = rexon_core::appearance_installer::remember_aur_answer(Some(keep)) {
+                    rexon_core::log_warn!("theme", "the AUR answer wasn't saved: {e}");
+                }
+            }
+            rexon_core::log_info!("theme", "\"{name}\": the theme parts window — {:?}", answer);
+            Ok((answer.icons, Some(aur)))
+        }
+    }
+}
+
+/// Remove a just installed store theme again (its parts were declined or
+/// failed) and say why: the theme doesn't stay half installed.
+fn roll_back_install(state: Arc<State>, handle: Handle, item: ThemeItem, text: String) {
+    std::thread::spawn(move || {
+        let mut installer = LiveInstaller::new("", log_sink(&handle));
+        let (removed, why) = installer.uninstall(&item.id);
+        if !removed {
+            rexon_core::log_warn!("theme", "\"{}\" not rolled back: {why}", item.name);
+        }
+        finish_action(&state, &handle, text, false);
+    });
 }
 
 // ============================================================================

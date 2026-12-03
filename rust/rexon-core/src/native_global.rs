@@ -130,6 +130,9 @@ pub struct NativeTheme {
     pub notifications: Option<String>,
     /// The `org.x.apps.portal color-scheme` value of a Cinnamon style mode.
     pub color_scheme: Option<String>,
+    /// The wallpaper the metatheme names (`BackgroundImage`, an absolute path):
+    /// shown on its picture, not applied.
+    pub background: Option<String>,
 }
 
 impl NativeTheme {
@@ -216,6 +219,9 @@ pub fn parse_metatheme(
         cursor,
         cursor_size,
         notifications: get("NotificationTheme"),
+        background: crate::themes::ini_key_value(text, META, "BackgroundImage")
+            .map(|v| v.trim().to_string())
+            .filter(|v| v.starts_with('/') && !v.contains("/../")),
         ..Default::default()
     })
 }
@@ -308,7 +314,7 @@ pub trait Installed {
 /// Whether a theme can be offered: its controls theme must be installed (without
 /// it nothing would change), and a Cinnamon variant needs all its parts (as
 /// Cinnamon itself demands). Missing MATE icons and pointer are installed
-/// before applying, as for a GTK theme (`prepare_theme_deps`).
+/// before applying, as for a GTK theme (`prepare_theme_deps`, all or nothing).
 pub fn offerable(theme: &NativeTheme, format: Format, disk: &dyn Installed) -> bool {
     if !disk.has(Part::Controls, &theme.gtk) {
         return false;
@@ -900,11 +906,31 @@ impl LiveDisk {
 /// What the tile picture of `theme` is drawn from on this machine: the
 /// directories of its controls, window borders, icons and pointer (the
 /// Cinnamon style borrows the window borders of its controls theme, as Mint
-/// themes ship them together).
-pub fn whole_theme_live(theme: &NativeTheme, home: &str) -> crate::local_preview::WholeTheme {
+/// themes ship them together), the desktop of `de_id` with its panels and a
+/// wallpaper ([`crate::local_preview::desktop_picture`]).
+pub fn whole_theme_live(
+    theme: &NativeTheme,
+    home: &str,
+    de_id: &str,
+) -> crate::local_preview::WholeTheme {
+    use crate::local_preview::{wallpaper_live, DeskLayout};
     let disk = LiveDisk::new(home);
     let gtk_dir = disk.theme_dir_with(&theme.gtk, &["gtk-3.0", "gtk-2.0"]);
     let borders = theme.borders.clone().unwrap_or_else(|| theme.gtk.clone());
+    let layout = DeskLayout::for_desktop(de_id);
+    // The panel of a Cinnamon style is its shell theme ("cinnamon" — the
+    // stylesheet Cinnamon ships).
+    let shell_css = theme.shell.as_deref().and_then(|s| {
+        let own = disk
+            .theme_dir_with(s, &["cinnamon"])
+            .map(|d| format!("{d}/cinnamon/cinnamon.css"));
+        own.or_else(|| {
+            (s == "cinnamon").then(|| "/usr/share/cinnamon/theme/cinnamon.css".to_string())
+        })
+        .filter(|p| std::path::Path::new(p).is_file())
+    });
+    let dark = crate::appearance_installer::gtk_theme_dark_live(&theme.gtk, home);
+    let key = format!("{}{}", theme.key, if dark { ":dark" } else { "" });
     crate::local_preview::WholeTheme {
         name: theme.name.clone(),
         gtk_dir,
@@ -919,8 +945,183 @@ pub fn whole_theme_live(theme: &NativeTheme, home: &str) -> crate::local_preview
                 std::path::Path::new(&format!("{d}/cursors")).is_dir()
             })
         }),
-        widgets_shot: None,
+        xfwm4_dir: disk.theme_dir_with(&borders, &["xfwm4"]),
+        shell_css,
+        wallpaper: wallpaper_live(theme.background.as_deref(), layout, &key),
+        layout,
+        ..Default::default()
     }
+}
+
+/// The person's own parts of the desktop around a theme that has none of its
+/// own (a Cinnamon or GNOME Shell theme, a GTK theme, window borders): the
+/// controls, the icon set and the pointer of the GTK settings (Adwaita when none
+/// is named), and a wallpaper of the desktop.
+pub fn person_desktop_live(whole: &mut crate::local_preview::WholeTheme, home: &str) {
+    let xdg = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let config = crate::utils::config_home(xdg.as_deref(), home);
+    let settings =
+        std::fs::read_to_string(format!("{config}/gtk-3.0/settings.ini")).unwrap_or_default();
+    let named = |key: &str| {
+        crate::themes::ini_key_value(&settings, "Settings", key)
+            .map(|v| v.trim().trim_matches('"').to_string())
+            .and_then(safe)
+    };
+    let disk = LiveDisk::new(home);
+    // Window borders without controls of their own stand around the person's
+    // controls.
+    if whole.gtk_dir.is_none() {
+        whole.gtk_dir = named("gtk-theme-name")
+            .and_then(|g| disk.theme_dir_with(&g, &["gtk-3.0"]))
+            .or_else(|| disk.theme_dir_with("Adwaita", &["gtk-3.0"]));
+    }
+    if whole.icon_dirs.is_empty() {
+        let icons = named("gtk-icon-theme-name").unwrap_or_else(|| "Adwaita".into());
+        whole.icon_dirs = disk.icon_chain(&icons);
+        if whole.icon_dirs.is_empty() {
+            whole.icon_dirs = disk.icon_chain("Adwaita");
+        }
+    }
+    if whole.cursor_dir.is_none() {
+        whole.cursor_dir = named("gtk-cursor-theme-name").and_then(|c| {
+            disk.icon_dir(&c, |d| {
+                std::path::Path::new(&format!("{d}/cursors")).is_dir()
+            })
+        });
+    }
+    if whole.wallpaper.is_none() {
+        whole.wallpaper = crate::local_preview::wallpaper_live(None, whole.layout, &whole.name);
+    }
+}
+
+// ── the authors' screenshots ────────────────────────────────────────────
+//
+// Many themes MATE and Cinnamon list come from authors who publish them on
+// gnome-look.org (the OpenDesktop store, the same API as the Plasma store):
+// there the theme has a real desktop screenshot made by its author. The tile
+// shows it first and our desktop picture second — but ONLY on a sure match: a
+// stranger's picture under the theme's name is worse than our own picture.
+// A match is the theme family (the first word of its controls theme name),
+// an author we know publishes that family, the store section of GTK themes,
+// the family as a word of the product name and that very author on the
+// product. Families whose page we have not checked by hand (Yaru — on the
+// store there are only forks by other people) get none.
+
+/// The store section of GTK 3/4 themes on gnome-look.org.
+pub const GTK_THEMES_CATEGORY: &str = "135";
+
+/// Theme families and the store login of the author who publishes them
+/// (checked by hand against the store on 29.11.2026).
+pub const AUTHOR_FAMILIES: &[(&str, &str)] = &[
+    ("WhiteSur", "vinceliuice"),
+    ("Mojave", "vinceliuice"),
+    ("Qogir", "vinceliuice"),
+    ("Orchis", "vinceliuice"),
+    ("Layan", "vinceliuice"),
+    ("Matcha", "vinceliuice"),
+    ("Vimix", "vinceliuice"),
+    ("Graphite", "vinceliuice"),
+    ("Colloid", "vinceliuice"),
+    ("Fluent", "vinceliuice"),
+    ("Nordic", "eliverlara"),
+    ("Sweet", "eliverlara"),
+];
+
+/// Words of a name in lower case: split on anything but letters and digits.
+fn name_words(name: &str) -> Vec<String> {
+    name.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// The family of controls theme `gtk` and its author: `None` — the family is
+/// not one we know a page for.
+pub fn author_family(gtk: &str) -> Option<(&'static str, &'static str)> {
+    let first = name_words(gtk).into_iter().next()?;
+    AUTHOR_FAMILIES
+        .iter()
+        .find(|(family, _)| family.to_lowercase() == first)
+        .copied()
+}
+
+/// [`author_family`] of a tile key: a MATE theme directory (named as its
+/// controls theme) or the style of a Cinnamon `<file>|<style>|<mode>|<variant>`.
+pub fn author_family_of_key(key: &str) -> Option<(&'static str, &'static str)> {
+    author_family(key.split('|').nth(1).unwrap_or(key))
+}
+
+/// The store product that is the page of `family` by `author` among `items` (a
+/// search of the GTK themes section): the family is a word of its name and the
+/// author is the same; of several — the one named exactly after the family
+/// (without "gtk", "theme"), then the most downloaded.
+pub fn author_page<'a>(
+    family: &str,
+    author: &str,
+    items: &'a [crate::models::ThemeItem],
+) -> Option<&'a crate::models::ThemeItem> {
+    const FILLER: &[&str] = &["gtk", "gtk3", "gtk4", "theme", "themes"];
+    let family = family.to_lowercase();
+    let mut found: Vec<(&crate::models::ThemeItem, bool)> = items
+        .iter()
+        .filter(|it| it.author.eq_ignore_ascii_case(author))
+        .filter(|it| it.category_id == 0 || it.category_id.to_string() == GTK_THEMES_CATEGORY)
+        .filter(|it| !(it.preview_url.is_empty() && it.preview_urls.is_empty()))
+        .filter_map(|it| {
+            let words = name_words(&it.name);
+            words.contains(&family).then(|| {
+                let core: Vec<&String> = words
+                    .iter()
+                    .filter(|w| !FILLER.contains(&w.as_str()))
+                    .collect();
+                (it, core.len() == 1)
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.downloads.cmp(&a.0.downloads)));
+    found.first().map(|(it, _)| *it)
+}
+
+/// Whether a picture of size `size` looks like a desktop screenshot: wide (at
+/// least 4:3) and not tiny — not a square logo or an icon.
+pub fn is_screenshot_shape(size: Option<(f64, f64)>) -> bool {
+    size.is_some_and(|(w, h)| w >= 400.0 && h > 0.0 && w / h >= 1.3)
+}
+
+/// The author's first desktop screenshot of `theme` on this machine: the tile copy and
+/// the full-size copy (both in the store preview cache), when the theme belongs
+/// to a known family and its page is found. Goes to the network only when the
+/// store cache has no fresh answer.
+pub fn author_shot_live(theme: &NativeTheme, home: &str) -> Option<(String, String)> {
+    let (family, author) = author_family(&theme.gtk)?;
+    let io = crate::ocs::LiveOcsIo::new(home);
+    let preview_dir = io.preview_dir();
+    let mut client = crate::ocs::OcsClient::new(io, &preview_dir);
+    let (found, _) = client.search(GTK_THEMES_CATEGORY, 0, 30, "down", family, true);
+    let items: Vec<crate::models::ThemeItem> = found.into_iter().map(|c| c.item).collect();
+    let page = author_page(family, author, &items)?;
+    let mut urls: Vec<String> = page.preview_urls.clone();
+    if urls.is_empty() {
+        urls.push(page.preview_url.clone());
+    }
+    // The first picture of a page is often the project logo: the first one shaped
+    // like a screenshot is taken.
+    let (url, tile) = urls
+        .iter()
+        .filter(|u| !u.is_empty())
+        .take(5)
+        .find_map(|u| {
+            let local = client.get_preview_image(u)?;
+            let size = crate::local_preview::image_size(std::path::Path::new(&local));
+            is_screenshot_shape(size).then(|| (u.clone(), local))
+        })?;
+    let full = client
+        .get_preview_image(&crate::ocs::full_preview_url(&url))
+        .filter(|p| is_screenshot_shape(crate::local_preview::image_size(std::path::Path::new(p))))
+        .unwrap_or_else(|| tile.clone());
+    Some((tile, full))
 }
 
 /// The GTK `settings.ini` files that carry [`PREFER_DARK_KEY`] with whether they
@@ -1094,6 +1295,63 @@ pub fn card_note_live(
 
 #[cfg(test)]
 mod tests {
+
+    fn store_item(
+        id: &str,
+        name: &str,
+        author: &str,
+        cat: i64,
+        downloads: i64,
+    ) -> crate::models::ThemeItem {
+        crate::models::ThemeItem {
+            id: id.into(),
+            name: name.into(),
+            author: author.into(),
+            category_id: cat,
+            downloads,
+            preview_url: format!("https://images.pling.com/{id}.png"),
+            ..Default::default()
+        }
+    }
+
+    /// The author's page is taken only on a sure match: a known family, the same
+    /// author, the GTK section; a fork by someone else or a product of the same
+    /// author in another section is never taken.
+    #[test]
+    fn author_page_needs_family_and_author() {
+        assert_eq!(
+            author_family("WhiteSur-Dark-nord"),
+            Some(("WhiteSur", "vinceliuice"))
+        );
+        assert_eq!(author_family("Yaru-MATE-light"), None);
+        assert_eq!(author_family("Menta"), None);
+        let items = vec![
+            store_item("1", "WhiteSur icon theme", "vinceliuice", 132, 9_000_000),
+            store_item("2", "WhiteSur-Nord-Theme", "vinceliuice", 135, 39_538),
+            store_item("3", "WhiteSur Gtk Theme", "vinceliuice", 135, 1_619_209),
+            store_item("4", "WhiteSur Gtk Theme", "somebody", 135, 5_000_000),
+        ];
+        assert_eq!(
+            author_page("WhiteSur", "vinceliuice", &items).map(|i| i.id.as_str()),
+            Some("3")
+        );
+        // Only a fork by another person and the icons: nothing.
+        let forks = vec![items[0].clone(), items[3].clone()];
+        assert!(author_page("WhiteSur", "vinceliuice", &forks).is_none());
+        // The family must be a whole word of the name.
+        let near = vec![store_item("5", "WhiteSurreal", "vinceliuice", 135, 10)];
+        assert!(author_page("WhiteSur", "vinceliuice", &near).is_none());
+        // The author's login is compared without case.
+        assert!(is_screenshot_shape(Some((770.0, 433.0))));
+        assert!(!is_screenshot_shape(Some((540.0, 540.0))), "a square logo");
+        assert!(!is_screenshot_shape(Some((200.0, 100.0))), "an icon");
+        assert!(!is_screenshot_shape(None));
+        let lower = vec![store_item("6", "Nordic", "EliverLara", 135, 10)];
+        assert_eq!(
+            author_page("Nordic", "eliverlara", &lower).map(|i| i.id.as_str()),
+            Some("6")
+        );
+    }
     use super::*;
 
     const YARU: &str = "[Desktop Entry]\nName=Yaru-MATE-dark\nType=X-GNOME-Metatheme\nComment=Ubuntu Yaru-MATE-dark theme\n\n\
@@ -1541,38 +1799,30 @@ mod tests {
         assert_eq!(in_use_flags(&themes, &map), vec![false, false]);
     }
 
-    /// A part «Apply» couldn't bring (only in the AUR, the build failed) does
-    /// not stop the theme: it is applied, and the outcome names the part and
-    /// the reason.
+    /// «Keep mine» for the theme icons is a choice, not a failure: the theme is
+    /// applied, and the outcome names the kept part. (A part that couldn't be
+    /// installed never gets here: since 29.11.2026 «Apply» stops before the
+    /// press, `themes::run_theme_deps`.)
     #[test]
-    fn left_out_pointer_does_not_stop_the_theme() {
-        use crate::themes::DepSkip;
+    fn kept_icons_do_not_stop_the_theme() {
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
         let gtk = vec![Step::from(ApplyStep::Primary(Cmd {
             argv: vec!["gsettings".into()],
             timeout: None,
         }))];
-        for skip in [
-            DepSkip::AurDeclined("yaru-cursor-theme".into()),
-            DepSkip::NoAurBuilder("yaru-cursor-theme".into()),
-            DepSkip::Failed("the package manager reported an error".into()),
-        ] {
-            let parts = vec![
-                (Part::Controls, Ok(gtk.clone())),
-                (Part::Pointer, Err(skip.reason())),
-            ];
-            let (steps, skipped) = press_steps(&NativePress {
-                theme: t.clone(),
-                parts,
-                dark: None,
-            })
-            .unwrap();
-            assert_eq!(steps.len(), 1, "the theme is applied");
-            assert_eq!(skipped, vec![format!("pointer — {}", skip.reason())]);
-        }
-        assert!(DepSkip::AurDeclined("yaru-cursor-theme".into())
-            .reason()
-            .contains("yaru-cursor-theme"));
+        let parts = vec![
+            (Part::Controls, Ok(gtk)),
+            (Part::Icons, Err(kept_icons_reason())),
+        ];
+        let (steps, skipped) = press_steps(&NativePress {
+            theme: t,
+            parts,
+            dark: None,
+        })
+        .unwrap();
+        assert_eq!(steps.len(), 1, "the theme is applied");
+        assert_eq!(skipped.len(), 1);
+        assert!(skipped[0].contains(&kept_icons_reason()), "{skipped:?}");
     }
 
     #[test]

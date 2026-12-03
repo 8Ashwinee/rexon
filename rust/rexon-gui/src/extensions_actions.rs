@@ -267,30 +267,15 @@ pub fn ask_confirm_details(title: &str, text: &str, details_label: &str, details
     answer.get("button").and_then(serde_json::Value::as_i64) == Some(0)
 }
 
-/// The theme parts AUR window ([`rexon_core::themes::DepsQuestion`]): the parts
-/// from the AUR as lines, the icons choice (if asked; «Keep mine» is selected —
-/// nothing changes without a click), «Don't ask about the AUR again», and
-/// «Install from AUR» / «Apply without …» / «Cancel». The focus is on «Apply
-/// without …»: an accidental Enter builds nothing. A closed window or one that
-/// did not come up is «Cancel».
+/// The theme parts window ([`rexon_core::themes::DepsAsk::Confirm`]): what
+/// the theme needs as lines (where each part comes from), the icons choice
+/// (if asked; «Keep mine» is selected — nothing changes without a click),
+/// «Don't ask about the AUR again», and «Install all» / «Cancel». The focus
+/// is on «Cancel»: an accidental Enter builds nothing. A closed window or one
+/// that did not come up is «Cancel» — the theme is not installed or applied.
 pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::themes::DepsAnswer {
     use rexon_core::themes::{DepsAnswer, DepsButton};
-    let spec = serde_json::json!({
-        "lines": q.aur,
-        "choice": q.icons.as_ref().map(|i| serde_json::json!({
-            "label": i.text,
-            "options": [i.yes, i.no],
-            "selected": 1,
-        })),
-        "check": q.remember,
-        "buttons": [
-            { "label": q.install, "accent": true },
-            { "label": q.skip, "accent": false },
-            { "label": q.cancel, "accent": false },
-        ],
-        "cancel": 2,
-        "focus": 1,
-    });
+    let spec = theme_deps_spec(q);
     let raw = qobject::ask_choice_skinned(
         &QString::from(&q.title),
         &QString::from(&q.text),
@@ -300,8 +285,7 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
     .to_string();
     let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
     let button = match answer.get("button").and_then(serde_json::Value::as_i64) {
-        Some(0) => DepsButton::InstallAur,
-        Some(1) => DepsButton::Skip,
+        Some(0) => DepsButton::InstallAll,
         _ => DepsButton::Cancel,
     };
     let icons = q
@@ -318,6 +302,26 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
         icons,
         remember,
     }
+}
+
+/// The `spec` of the theme parts window for `rexon_ext_choose`: button 0 is
+/// «Install all», button 1 «Cancel» (the cancel answer and the focus).
+pub fn theme_deps_spec(q: &rexon_core::themes::DepsQuestion) -> serde_json::Value {
+    serde_json::json!({
+        "lines": q.parts,
+        "choice": q.icons.as_ref().map(|i| serde_json::json!({
+            "label": i.text,
+            "options": [i.yes, i.no],
+            "selected": 1,
+        })),
+        "check": q.remember,
+        "buttons": [
+            { "label": q.install, "accent": true },
+            { "label": q.cancel, "accent": false },
+        ],
+        "cancel": 1,
+        "focus": 1,
+    })
 }
 
 /// A question with several buttons in a Rexon-skinned window: the index of

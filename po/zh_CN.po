@@ -1949,10 +1949,27 @@ msgid "Removed (%1 paths): %2"
 msgstr "已移除（%1 个路径）：%2"
 
 #: rust/rexon-core/src/appearance_installer.rs
+msgid ""
+"📥 Installing what the theme comes with: %1 (an administrator password may "
+"be requested)…"
+msgstr "📥 正在安装主题所需的组件：%1（可能需要输入管理员密码）…"
+
+#: rust/rexon-core/src/appearance_installer.rs
+#, fuzzy
+#| msgid ""
+#| "📥 Installing what the theme comes with: %1 (an administrator password "
+#| "may be requested)…"
+msgid ""
+"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
+"minutes)…"
+msgstr "📥 正在安装主题所需的组件：%1（可能需要输入管理员密码）…"
+
+#: rust/rexon-core/src/appearance_installer.rs
 msgid "Rexon doesn't know the package manager of this system"
 msgstr "Rexon 无法识别此系统的软件包管理器"
 
 #: rust/rexon-core/src/appearance_installer.rs
+#: rust/rexon-core/src/system_exec.rs
 msgid "the package manager reported an error"
 msgstr "软件包管理器报告了错误"
 
@@ -2132,22 +2149,6 @@ msgstr ""
 msgid ""
 "Couldn't find out which cursor theme is in use — pick a cursor theme first."
 msgstr "无法确定当前使用的光标主题——请先选择一个光标主题。"
-
-#: rust/rexon-core/src/appearance_installer.rs
-msgid ""
-"📥 Installing what the theme comes with: %1 (an administrator password may "
-"be requested)…"
-msgstr "📥 正在安装主题所需的组件：%1（可能需要输入管理员密码）…"
-
-#: rust/rexon-core/src/appearance_installer.rs
-#, fuzzy
-#| msgid ""
-#| "📥 Installing what the theme comes with: %1 (an administrator password "
-#| "may be requested)…"
-msgid ""
-"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
-"minutes)…"
-msgstr "📥 正在安装主题所需的组件：%1（可能需要输入管理员密码）…"
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "⚠️ Couldn't download %1: %2"
@@ -2485,7 +2486,6 @@ msgid "✅ Installed"
 msgstr "✅ 已安装"
 
 #: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/installer.rs
-#: rust/rexon-core/src/theme_watch.rs
 msgid "Install"
 msgstr "安装"
 
@@ -4302,6 +4302,34 @@ msgstr ""
 msgid "⚠️ There is no saved panel to restore."
 msgstr "⚠️ 没有可恢复的已保存面板。"
 
+#: rust/rexon-core/src/caja_actions.rs
+#, fuzzy
+#| msgid "The “%1” effect is off: it doesn't load with the installed KWin."
+msgid "“%1” is damaged: it doesn't say what to run."
+msgstr "“%1”特效已关闭：无法在已安装的 KWin 中加载。"
+
+#: rust/rexon-core/src/caja_actions.rs
+#, fuzzy
+#| msgid ""
+#| "The “%1” widget is on the panel or desktop, but it isn't installed "
+#| "anymore."
+msgid "“%1” only works in the Cinnamon desktop, so it isn't added to Caja."
+msgstr "“%1”小部件位于面板或桌面上，但已不再安装。"
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” controls the Nemo file manager window, so it can't work in Caja."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid "“%1” uses a Nemo feature Caja doesn't have, so it isn't added to Caja."
+msgstr ""
+
+#: rust/rexon-core/src/caja_actions.rs
+msgid ""
+"“%1” is shown in Nemo only in a situation Caja can't recognize, so it isn't "
+"added to Caja."
+msgstr ""
+
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Global Themes"
@@ -4466,6 +4494,14 @@ msgstr "Cinnamon 扩展"
 #: rust/rexon-core/src/categories.rs
 msgctxt "appearance section"
 msgid "Nemo Actions"
+msgstr "Nemo 动作"
+
+#: rust/rexon-core/src/categories.rs
+#, fuzzy
+#| msgctxt "appearance section"
+#| msgid "Nemo Actions"
+msgctxt "appearance section"
+msgid "Caja Actions"
 msgstr "Nemo 动作"
 
 #: rust/rexon-core/src/categories.rs
@@ -4672,6 +4708,12 @@ msgstr ""
 
 #: rust/rexon-core/src/categories.rs
 msgid ""
+"Extra items in the right-click menu for files and folders in the Caja file "
+"manager (MATE)."
+msgstr ""
+
+#: rust/rexon-core/src/categories.rs
+msgid ""
 "Small programs on the MATE panel: clock, weather, volume, system load and "
 "more."
 msgstr ""
@@ -4769,6 +4811,12 @@ msgid "%1 is damaged: the Nemo action file is missing."
 msgstr "%1 已损坏：缺少 Nemo 动作文件。"
 
 #: rust/rexon-core/src/cinnamon_spices.rs
+msgid ""
+"Caja shows such items only with the caja-actions extension, and it couldn't "
+"be installed."
+msgstr ""
+
+#: rust/rexon-core/src/cinnamon_spices.rs
 msgid "couldn't run %1"
 msgstr "无法运行 %1"
 
@@ -4812,11 +4860,11 @@ msgstr "以下语言的翻译未能安装：%1。"
 msgid "Couldn't unpack the archive of %1: %2"
 msgstr "无法解压 %1 的压缩包：%2"
 
-#: rust/rexon-core/src/cinnamon_spices.rs
+#: rust/rexon-core/src/cinnamon_spices.rs rust/rexon-core/src/system_exec.rs
 msgid "Installing %1…"
 msgstr "正在安装 %1…"
 
-#: rust/rexon-core/src/cinnamon_spices.rs
+#: rust/rexon-core/src/cinnamon_spices.rs rust/rexon-core/src/system_exec.rs
 msgid "Couldn't install %1: %2"
 msgstr "无法安装 %1：%2"
 
@@ -6492,22 +6540,16 @@ msgstr "在文本编辑器中打开小部件的设置文件。要看到修改，
 #: rust/rexon-core/src/conky_procs.rs
 #, fuzzy
 #| msgid "✏️ Edit in Conky Studio"
-msgid "✏️ Open Conky Studio"
+msgid "✏️ Edit in Conky Studio"
 msgstr "✏️ 在 Conky Studio 中编辑"
 
 #. TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
 #: rust/rexon-core/src/conky_procs.rs
-#, fuzzy
-#| msgid ""
-#| "This theme was made in Conky Studio, a visual editor for Conky widgets. "
-#| "Open it there; restart the widget to see your changes."
 msgid ""
-"This theme was made in Conky Studio, a visual editor for Conky widgets. Open "
-"its project there (Project → Open Project…); restart the widget to see your "
-"changes."
+"Open this theme's project in Conky Studio, a visual editor for Conky "
+"widgets; restart the widget to see your changes. Conky Studio older than "
+"1.1.3 opens empty: open the project there with Project → Open Project…"
 msgstr ""
-"此主题由 Conky 小部件的可视化编辑器 Conky Studio 制作。请在其中打开；要查看更"
-"改，请重新启动小部件。"
 
 #: rust/rexon-core/src/conky_safety.rs
 #, fuzzy
@@ -6681,6 +6723,80 @@ msgstr "⚠️ 自你允许以来，该小部件的文件已发生变化。"
 #. TRANSLATORS: %1 is the widget name.
 #: rust/rexon-core/src/conky_safety.rs
 msgid "The widget “%1” wasn't started: you didn't allow it to run commands."
+msgstr "小部件“%1”未启动：你未允许它运行命令。"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "restored %n item"
+#| msgid_plural "restored %n items"
+msgid "the menu item"
+msgstr "已恢复 %n 项"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Play the chosen audio file on a loop in the background"
+msgid "the menu item on the folder background"
+msgstr "在后台循环播放所选音频文件"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "a program in another language: Rexon can't tell what it does"
+msgstr ""
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "⚠️ The widget's files have changed since you allowed it."
+msgid "⚠️ The action's files have changed since you allowed it."
+msgstr "⚠️ 自你允许以来，该小部件的文件已发生变化。"
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid ""
+#| "The Conky widget “%1” doesn't just draw: it runs programs on your "
+#| "computer with your rights. Check what it does before starting it."
+msgid ""
+"The menu item “%1” runs programs on your computer with your rights each time "
+"you choose it. Check what it does before turning it on."
+msgstr ""
+"Conky 小部件“%1”不只是绘制内容：它会以你的权限在电脑上运行程序。启动前请检查"
+"它会做什么。"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid ""
+"⚠️ The action contains a ready-made program: its code can't be read or "
+"checked:"
+msgid_plural ""
+"⚠️ The action contains ready-made programs: their code can't be read or "
+"checked:"
+msgstr[0] ""
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid ""
+#| "Allow it only if you trust where the widget came from. Rexon will "
+#| "remember the answer until the widget's files change."
+msgid ""
+"Turn it on only if you trust where the action came from. Rexon will remember "
+"the answer until the action's files change."
+msgstr ""
+"仅在信任该小部件来源时才允许。在小部件的文件发生变化之前，Rexon 会记住你的选"
+"择。"
+
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "Allow the widget to run commands?"
+msgid "Allow the menu item to run commands?"
+msgstr "允许该小部件运行命令？"
+
+#: rust/rexon-core/src/conky_safety.rs
+msgid "The commands as they are written in the action's files:"
+msgstr ""
+
+#. TRANSLATORS: %1 is the name of a file manager menu item.
+#: rust/rexon-core/src/conky_safety.rs
+#, fuzzy
+#| msgid "The widget “%1” wasn't started: you didn't allow it to run commands."
+msgid "“%1” stays off: you didn't allow it to run commands."
 msgstr "小部件“%1”未启动：你未允许它运行命令。"
 
 #: rust/rexon-core/src/conky_safety.rs
@@ -7184,6 +7300,12 @@ msgstr "XFCE 窗口（xfwm4）"
 #: rust/rexon-core/src/constants.rs
 msgid "MATE Windows (Marco)"
 msgstr "MATE 窗口（Marco）"
+
+#: rust/rexon-core/src/constants.rs
+#, fuzzy
+#| msgid "Nemo Action"
+msgid "Caja Action"
+msgstr "Nemo 动作"
 
 #: rust/rexon-core/src/constants.rs
 msgid "LXQt Theme"
@@ -10407,18 +10529,6 @@ msgstr "无法解压 %1：%2"
 msgid "Built into Cinnamon"
 msgstr "Steam 内置"
 
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's icons and cursor are missing"
-msgstr "⚠️ 缺少主题的图标和光标"
-
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's icons are missing"
-msgstr "⚠️ 缺少主题的图标"
-
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's cursor is missing"
-msgstr "⚠️ 缺少主题的光标"
-
 #: rust/rexon-core/src/installed_scan.rs rust/rexon-core/src/kdecoration.rs
 msgid "⬇️ Downloaded"
 msgstr "⬇️ 已下载"
@@ -11340,6 +11450,99 @@ msgstr "🔗 Rexon 将在打开任何外部网站前再次询问"
 #: rust/rexon-core/src/link_policy.rs
 msgid "⚠️ Could not save the settings: %1"
 msgstr "⚠️ 无法保存设置：%1"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgctxt "appearance section"
+#| msgid "Boot Splash (Plymouth)"
+msgctxt "content kind"
+msgid "a boot splash (Plymouth)"
+msgstr "开机动画（Plymouth）"
+
+#: rust/rexon-core/src/local_install.rs
+msgctxt "content kind"
+msgid "a login screen theme (SDDM)"
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "the Plasma splash screen after login"
+msgctxt "content kind"
+msgid "a Plasma splash screen shown after you log in"
+msgstr "登录后的 Plasma 启动画面"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "global theme"
+msgctxt "content kind"
+msgid "a Plasma global theme"
+msgstr "全局主题"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgctxt "plasma package component"
+#| msgid "lock screen"
+msgctxt "content kind"
+msgid "a lock screen theme"
+msgstr "锁屏"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "cannot copy the theme"
+msgctxt "content kind"
+msgid "an icon theme"
+msgstr "无法复制主题"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "Cursor theme and size"
+msgctxt "content kind"
+msgid "a cursor theme"
+msgstr "光标主题和大小"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "On the login screen, choose the “%1” session."
+msgid "a theme for the “%1” section"
+msgstr "在登录界面中选择“%1”会话。"
+
+#. TRANSLATORS: %1 is what the store says the item is, %2 what its files
+#. really are («a boot splash (Plymouth)», «a Plasma splash screen shown
+#. after you log in»).
+#: rust/rexon-core/src/local_install.rs
+msgid "This isn't %1, it's %2."
+msgstr ""
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "Rexon doesn't know the “%1” desktop."
+msgid "Rexon installed it into the “%1” section."
+msgstr "Rexon 不认识“%1”桌面。"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid ""
+#| "Rexon refused: it doesn't know this package, so nothing was installed."
+msgid "It works only in Plasma, so nothing was installed."
+msgstr "Rexon 已拒绝：无法识别此软件包，因此未安装任何内容。"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid "The “%1” section is not available in this window yet."
+msgid ""
+"The “%1” section isn't available on this desktop, so nothing was installed."
+msgstr "此窗口中暂不提供“%1”分区。"
+
+#: rust/rexon-core/src/local_install.rs
+#, fuzzy
+#| msgid ""
+#| "“%1” is a theme for the “%2” section. It changes a system screen and "
+#| "needs the administrator password, so install it from that section."
+msgid ""
+"Install it from the “%1” section: it changes a system screen and needs the "
+"administrator password there."
+msgstr ""
+"“%1”是“%2”分区的主题。它会更改系统界面并需要管理员密码，请从该分区安装。"
 
 #. TRANSLATORS: file dialog filter; %1 is the list of file masks.
 #: rust/rexon-core/src/local_install.rs
@@ -12953,6 +13156,74 @@ msgstr "首次启动时显示导览"
 msgid "Take the tour again"
 msgstr "重新查看导览"
 
+#. TRANSLATORS: part of a sentence, %1 is a program name.
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "the cursor “%1”"
+msgid "the program “%1”"
+msgstr "光标“%1”"
+
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "🗂️ Installed manually"
+msgid "⚠️ Installed partially"
+msgstr "🗂️ 手动安装"
+
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "Font sample — after installation"
+msgid "Complete installation"
+msgstr "字体样例：安装后可见"
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””.
+#: rust/rexon-core/src/partial_install.rs
+msgid ""
+"%1 is missing: it isn't in your system's repositories or in the AUR. Whether "
+"it appears there depends on the author of the theme or of the package, not "
+"on Rexon."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””.
+#: rust/rexon-core/src/partial_install.rs
+msgid "%1 is missing, and it can be downloaded now."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/partial_install.rs
+msgid ""
+"%1 is missing, and it is available now: package %2 from your system's "
+"repositories."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/partial_install.rs
+msgid "%1 is missing, and it is available now: package %2 from the AUR."
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "Your current icons and cursor stay."
+msgid ""
+"The theme works without it: your current icons and cursor are used instead."
+msgstr "当前的图标和光标保持不变。"
+
+#: rust/rexon-core/src/partial_install.rs
+msgid "The widget runs without it, but part of what it shows may stay empty."
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "“%1” isn't installed"
+msgid "Press “%1” to install it."
+msgstr "套件“%1”未安装"
+
+#. TRANSLATORS: %1 a Conky widget name.
+#: rust/rexon-core/src/partial_install.rs
+#, fuzzy
+#| msgid "Everything that was missing is installed."
+msgid "✅ What the widget “%1” was missing is installed."
+msgstr "所有缺失组件均已安装。"
+
 #: rust/rexon-core/src/plasma_login.rs
 msgid "Plasma Login Manager's helper couldn't make the change."
 msgstr "Plasma Login Manager 的辅助程序无法完成更改。"
@@ -13084,6 +13355,108 @@ msgstr "完成。登录界面将在下次显示时使用这些设置。"
 #: rust/rexon-core/src/plasma_login.rs rust/rexon-core/src/system_plan.rs
 msgid "Done. The login screen settings are back to default."
 msgstr "完成。登录界面设置已恢复为默认。"
+
+#. TRANSLATORS: %1 is a Plasma style name.
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgctxt "theme kind"
+#| msgid "Plasma Style"
+msgid "Plasma style “%1”"
+msgstr "Plasma 样式"
+
+#. TRANSLATORS: %1 is a color scheme name.
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "Color scheme “%1” saved."
+msgid "Color scheme “%1”"
+msgstr "配色方案“%1”已保存。"
+
+#. TRANSLATORS: %1 is an icon theme name.
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "icons “%1”"
+msgid "Icons “%1”"
+msgstr "图标“%1”"
+
+#. TRANSLATORS: %1 is a cursor theme name.
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "cursor “%1”"
+msgid "Cursors “%1”"
+msgstr "光标“%1”"
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "its name has characters Rexon can't use in a system folder"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "Rexon couldn't remove %1."
+msgid "Rexon couldn't read it"
+msgstr "Rexon 无法卸载 %1。"
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "it contains links, so Rexon can't copy it safely"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid "it's too large to copy"
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+msgid ""
+"The login screen sees only themes installed for all users. These are "
+"installed only in your home folder, so the login screen would skip them or "
+"look broken:"
+msgstr ""
+
+#. TRANSLATORS: %1 is a folder path.
+#: rust/rexon-core/src/plasma_login.rs
+msgid ""
+"“Install for All Users” copies them to %1 (asks for the administrator "
+"password). “Continue Without Them” leaves the login screen its standard ones."
+msgstr ""
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid ""
+#| "On this system the login screen is part of the read-only base, so Rexon "
+#| "doesn't change it yet."
+msgid ""
+"On this system the system folders are read-only, so Rexon can't install "
+"themes for all users."
+msgstr "在此系统上，登录界面属于只读基础系统的一部分，因此 Rexon 暂不更改它。"
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "Rexon is installed just for you."
+msgid "Some of your look is installed only for you"
+msgstr "已仅为你安装 Rexon。"
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "Theme installed from AUR"
+msgid "Install for All Users"
+msgstr "已从 AUR 安装主题"
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "Continue without installing"
+msgid "Continue Without Them"
+msgstr "不安装，直接继续"
+
+#. TRANSLATORS: %1 is a theme («Icons “Candy”»), %2 the reason.
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "✅ Font installed for all users: %1"
+msgid "Couldn't install %1 for all users: %2"
+msgstr "✅ 已为所有用户安装字体：%1"
+
+#: rust/rexon-core/src/plasma_login.rs
+#, fuzzy
+#| msgid "the package manager reported an error"
+msgid "the helper reported an error"
+msgstr "软件包管理器报告了错误"
 
 #: rust/rexon-core/src/plasma_login.rs
 msgid "Background: not a picture — set in the login screen's own settings"
@@ -18450,8 +18823,8 @@ msgstr "Linux Mint 主题（来自 AUR）"
 msgid ""
 "When a theme comes with a cursor or icons that only the AUR has, Rexon asks "
 "whether to build them — community packages your distribution doesn't check. "
-"Turned off, Rexon doesn't ask: it keeps the answer remembered in that "
-"window, or leaves such parts out."
+"Turned off, Rexon builds them without asking (the administrator password is "
+"still requested). A theme is never installed without the parts it needs."
 msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
@@ -18461,8 +18834,10 @@ msgid "✅ Rexon will ask before building theme parts from the AUR"
 msgstr "下载主题所需的图标和光标前，Rexon 将先询问"
 
 #: rust/rexon-core/src/qt_settings.rs
-msgid "Theme parts from the AUR will be left out without asking"
-msgstr ""
+#, fuzzy
+#| msgid "Theme installed from AUR"
+msgid "Theme parts from the AUR will be built without asking"
+msgstr "已从 AUR 安装主题"
 
 #. TRANSLATORS: button: restore the default apps of a desktop
 #. environment Rexon couldn't recognize.
@@ -23427,6 +23802,20 @@ msgstr "无法记住要启动哪个外壳：%1"
 msgid "%1 keeps running until you log out."
 msgstr "%1 将继续运行，直到您注销。"
 
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "Rexon doesn't know the package manager of this system"
+msgid "Rexon doesn't know how %1 is packaged on this system."
+msgstr "Rexon 无法识别此系统的软件包管理器"
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "✅ %1 is installed"
+msgid "%1 is installed."
+msgstr "✅ 已安装 %1"
+
 #: rust/rexon-core/src/system_exec.rs
 msgid ""
 "On this system the login screen is part of the read-only base, so Rexon "
@@ -23454,6 +23843,38 @@ msgstr "请先选择 LightDM 要显示的登录界面（greeter）。"
 #: rust/rexon-core/src/system_exec.rs
 msgid "%1 becomes the login screen after a restart. %2 is still running now."
 msgstr "重启后 %1 将成为登录界面。当前仍在运行 %2。"
+
+#. TRANSLATORS: %1 is a package name, %2 a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+msgid "Rexon installs the %1 package first, then makes %2 the login screen."
+msgstr ""
+
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "❌ Not installed"
+msgctxt "login manager"
+msgid "Not installed"
+msgstr "❌ 未安装"
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "Install %1"
+msgid "Install %1 and Make It Default…"
+msgstr "安装 %1"
+
+#. TRANSLATORS: %1 is a login screen name (SDDM).
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "Install both versions and choose on the login screen."
+msgid "Install %1 and make it the login screen?"
+msgstr "安装两个版本，在登录界面中选择。"
+
+#: rust/rexon-core/src/system_exec.rs
+#, fuzzy
+#| msgid "Install %1"
+msgid "Install and Make Default"
+msgstr "安装 %1"
 
 #. TRANSLATORS: Printed by Rexon's root helper into the operation log (all helper messages are). "pkexec" is a program name.
 #: rust/rexon-core/src/system_l10n.rs
@@ -23919,6 +24340,27 @@ msgstr "staged 中没有 .layout/.dock 文件"
 #: rust/rexon-core/src/system_l10n.rs
 msgid "mate-layouts installed"
 msgstr "已安装 mate-layouts"
+
+#. TRANSLATORS: Root helper message. %1 is a theme name (Plasma style, icons, cursors or color scheme).
+#: rust/rexon-core/src/system_l10n.rs
+#, fuzzy
+#| msgid "theme: %1"
+msgid "not a theme: %1"
+msgstr "主题：%1"
+
+#. TRANSLATORS: Root helper message. %1 is a theme name.
+#: rust/rexon-core/src/system_l10n.rs
+#, fuzzy
+#| msgid "✅ Font installed for all users: %1"
+msgid "already installed for all users: %1"
+msgstr "✅ 已为所有用户安装字体：%1"
+
+#. TRANSLATORS: Root helper message. %1 is a theme name.
+#: rust/rexon-core/src/system_l10n.rs
+#, fuzzy
+#| msgid "✅ Font installed for all users: %1"
+msgid "installed for all users: %1"
+msgstr "✅ 已为所有用户安装字体：%1"
 
 #. TRANSLATORS: Root helper message. category, theme_id, staged, family are argument names.
 #: rust/rexon-core/src/system_l10n.rs
@@ -25127,7 +25569,7 @@ msgstr "如果 %1 无法启动，Rexon 会在本次启动时自动恢复 %2。"
 msgid "Done: %1 will be the login screen after a restart."
 msgstr "完成：重启后 %1 将成为登录界面。"
 
-#: rust/rexon-core/src/system_plan.rs
+#: rust/rexon-core/src/system_plan.rs rust/rexon-gui/src/appearance_actions.rs
 msgid "Couldn't change the login screen."
 msgstr "无法更改登录界面。"
 
@@ -25755,6 +26197,29 @@ msgstr "桌面设置使用了%1，但此计算机上没有——要安装吗？"
 msgid "It is downloaded into your home folder, no password needed."
 msgstr "将下载到主文件夹，无需密码。"
 
+#. TRANSLATORS: %1 a package (paru).
+#: rust/rexon-core/src/theme_watch.rs rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid ""
+#| "To see widget previews, install the %1 package with your system's tools."
+msgid ""
+"To build them, Rexon first installs the AUR package builder %1 from your "
+"system's repositories."
+msgstr "要查看小部件预览，请使用系统自带的工具安装 %1 软件包。"
+
+#. TRANSLATORS: %1 is a list of packages.
+#: rust/rexon-core/src/theme_watch.rs
+msgid ""
+"From the AUR: %1 — packages made by the community, not checked by your "
+"distribution; they are built from source, which may take a few minutes."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
+#: rust/rexon-core/src/theme_watch.rs
+msgid ""
+"%1 is only in the AUR, and no AUR package builder (paru or yay) is installed."
+msgstr ""
+
 #. TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
 #: rust/rexon-core/src/theme_watch.rs
 msgid "Not found in the repositories Rexon knows: %1."
@@ -25768,6 +26233,12 @@ msgstr "可以切换到标准的（%1），也可以保留当前的。"
 #: rust/rexon-core/src/theme_watch.rs
 msgid "Your current icons and cursor stay."
 msgstr "当前的图标和光标保持不变。"
+
+#: rust/rexon-core/src/theme_watch.rs rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Install"
+msgid "Install all"
+msgstr "安装"
 
 #: rust/rexon-core/src/theme_watch.rs
 msgid "Use standard"
@@ -26055,58 +26526,65 @@ msgstr "图标集“%1”"
 msgid "the cursor “%1”"
 msgstr "光标“%1”"
 
-#. TRANSLATORS: a line of the AUR window: %1 the icon set, %2 its AUR package.
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
-#| msgid "Install the “%1” package"
-msgid "Icons “%1” — AUR package %2"
-msgstr "请安装“%1”软件包"
+#| msgid "📥 Downloading %1 into your home folder…"
+msgid "%1 — downloaded into your home folder"
+msgstr "📥 正在将 %1 下载到主文件夹…"
 
-#. TRANSLATORS: a line of the AUR window: %1 the cursor, %2 its AUR package.
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””, %2 a package.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
-#| msgid "Cursors “%1” updated"
-msgid "Cursor “%1” — AUR package %2"
-msgstr "光标“%1”已更新"
+#| msgid "%1 — not in the repositories: %2"
+msgid "%1 — package %2 from your system's repositories"
+msgstr "%1——软件仓库中没有：%2"
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid "%1 — package %2 from the AUR (built from community sources)"
+msgstr ""
+
+#. TRANSLATORS: appended to a line of the theme parts window about the theme icons.
+#: rust/rexon-core/src/themes.rs
+msgid "(if you turn them on below)"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "%1 (for %2)"
+msgid "%1 (%2)"
+msgstr "%1（用于 %2）"
+
+#. TRANSLATORS: why a theme can't be installed; %1 is e.g. “the cursor “Yaru” (yaru-cursor-theme)”.
 #: rust/rexon-core/src/themes.rs
 msgid ""
-"The theme “%1” comes with a part that isn't in the official repositories of "
-"your system. Rexon can build it from the AUR — packages made by the "
-"community, not checked by your distribution. The build may take a few "
-"minutes and asks for the administrator password."
-msgid_plural ""
-"The theme “%1” comes with parts that aren't in the official repositories of "
-"your system. Rexon can build them from the AUR — packages made by the "
-"community, not checked by your distribution. The build may take a few "
-"minutes and asks for the administrator password."
-msgstr[0] ""
+"it needs %1, which is only in the AUR, and no AUR package builder (paru or "
+"yay) is installed — and your system's repositories don't have one either. "
+"Install paru from the AUR yourself (its page there explains how) and try "
+"again"
+msgstr ""
 
+#. TRANSLATORS: a line of the theme parts window; %1 a package (paru).
 #: rust/rexon-core/src/themes.rs
-#, fuzzy
-#| msgid "preparing the icons"
-msgid "Apply without the icons"
-msgstr "准备图标"
+msgid ""
+"the AUR package builder — package %1 from your system's repositories (needed "
+"to build the parts below)"
+msgstr ""
 
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
 #: rust/rexon-core/src/themes.rs
-msgid "Apply without the cursor"
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. Some of it is only in the AUR — packages made by the community, not "
+"checked by your distribution; they are built from source, which may take a "
+"few minutes. The administrator password will be requested. Install "
+"everything? If you cancel, the theme isn't installed."
 msgstr ""
 
 #: rust/rexon-core/src/themes.rs
-msgid "Apply without them"
+msgid "What the theme needs"
 msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-#, fuzzy
-#| msgid "Theme installed from AUR"
-msgid "Theme parts from the AUR"
-msgstr "已从 AUR 安装主题"
-
-#: rust/rexon-core/src/themes.rs
-#, fuzzy
-#| msgid "Theme installed from AUR"
-msgid "Install from AUR"
-msgstr "已从 AUR 安装主题"
 
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
@@ -26114,19 +26592,20 @@ msgstr "已从 AUR 安装主题"
 msgid "Don't ask about the AUR again"
 msgstr "不再询问"
 
-#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#. TRANSLATORS: why a theme part wasn't installed; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
-msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
+msgid ""
+"it's only in the AUR (%1), and building it from the AUR wasn't confirmed"
 msgstr ""
 
-#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#. TRANSLATORS: why a theme part wasn't installed; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
 "it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
 "installed"
 msgstr ""
 
-#. TRANSLATORS: why a theme part was left out; %1 the failure reason.
+#. TRANSLATORS: why a theme part wasn't installed; %1 the failure reason.
 #: rust/rexon-core/src/themes.rs
 #, fuzzy
 #| msgid "Couldn't install %1: %2"
@@ -26134,17 +26613,37 @@ msgid "couldn't install it: %1"
 msgstr "无法安装 %1：%2"
 
 #: rust/rexon-core/src/themes.rs
-msgid "Your current icons stay."
-msgstr "当前的图标保持不变。"
+#, fuzzy
+#| msgid "%1 — %2, %3"
+msgid "%1 — %2"
+msgstr "%1 — %2，%3"
 
+#. TRANSLATORS: %1 the theme name, %2 the reason (e.g. “the cursor “Yaru” — couldn't install it: …”).
 #: rust/rexon-core/src/themes.rs
-msgid "Your current cursor stays."
-msgstr "当前的光标保持不变。"
+#, fuzzy
+#| msgid ""
+#| "⚠️ The theme comes with %1, which isn't installed. %2 To install it, press "
+#| "“Apply” on the theme again."
+msgid ""
+"⚠️ The theme “%1” wasn't applied: %2. Nothing was changed — press “Apply” "
+"again to retry."
+msgstr "⚠️ 该主题需要%1，但它未安装。%2 要安装它，请再次点击该主题的“应用”。"
 
-#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 the reason, %3 “Your current cursor stays.”
+#. TRANSLATORS: %1 the theme name, %2 the reason (e.g. “the cursor “Yaru” — couldn't install it: …”).
 #: rust/rexon-core/src/themes.rs
-msgid "⚠️ The theme was applied without %1: %2. %3"
+msgid ""
+"⚠️ The theme “%1” wasn't installed: %2. Its files were removed, nothing was "
+"changed."
 msgstr ""
+
+#. TRANSLATORS: %1 the theme name.
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid ""
+#| "The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3."
+msgid ""
+"The theme “%1” wasn't installed: installing what it needs was cancelled."
+msgstr "主题“%1”未应用：无法安装它附带的%2：%3。"
 
 #. TRANSLATORS: %1 is the theme name, %2 is an icon set name.
 #: rust/rexon-core/src/themes.rs
@@ -26181,6 +26680,14 @@ msgstr "同时应用了主题附带的%1。"
 #: rust/rexon-core/src/themes.rs
 msgid "Also applied %1 that the theme comes with (the theme calls it “%2”)."
 msgstr "同时应用了主题附带的%1（主题中称为“%2”）。"
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current icons stay."
+msgstr "当前的图标保持不变。"
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current cursor stays."
+msgstr "当前的光标保持不变。"
 
 #. TRANSLATORS: %1 is e.g. “the icon set “X””, %2 is “Your current icons stay.”,
 #. %3 is a section of Rexon's Appearance tab.
@@ -26440,6 +26947,12 @@ msgstr ""
 #: rust/rexon-core/src/translator_models.rs
 #, fuzzy
 #| msgid "Download and turn on"
+msgid "Built-in translation model"
+msgstr "下载并启用"
+
+#: rust/rexon-core/src/translator_models.rs
+#, fuzzy
+#| msgid "Download and turn on"
 msgid "Downloaded translation models"
 msgstr "下载并启用"
 
@@ -26448,12 +26961,6 @@ msgstr "下载并启用"
 #| msgid "not downloaded"
 msgid "No models downloaded yet"
 msgstr "未下载"
-
-#: rust/rexon-core/src/translator_models.rs
-#, fuzzy
-#| msgid "built into Rexon"
-msgid "built in"
-msgstr "内置于 Rexon"
 
 #: rust/rexon-core/src/translator_models.rs
 #, fuzzy
@@ -30175,6 +30682,47 @@ msgid ""
 "advance"
 msgstr ""
 
+#, fuzzy
+#~| msgid ""
+#~| "This theme was made in Conky Studio, a visual editor for Conky widgets. "
+#~| "Open it there; restart the widget to see your changes."
+#~ msgid ""
+#~ "This theme was made in Conky Studio, a visual editor for Conky widgets. "
+#~ "Open its project there (Project → Open Project…); restart the widget to "
+#~ "see your changes."
+#~ msgstr ""
+#~ "此主题由 Conky 小部件的可视化编辑器 Conky Studio 制作。请在其中打开；要查"
+#~ "看更改，请重新启动小部件。"
+
+#, fuzzy
+#~| msgid "built into Rexon"
+#~ msgid "built in"
+#~ msgstr "内置于 Rexon"
+
+#~ msgid "⚠️ the theme's icons and cursor are missing"
+#~ msgstr "⚠️ 缺少主题的图标和光标"
+
+#~ msgid "⚠️ the theme's icons are missing"
+#~ msgstr "⚠️ 缺少主题的图标"
+
+#~ msgid "⚠️ the theme's cursor is missing"
+#~ msgstr "⚠️ 缺少主题的光标"
+
+#, fuzzy
+#~| msgid "Install the “%1” package"
+#~ msgid "Icons “%1” — AUR package %2"
+#~ msgstr "请安装“%1”软件包"
+
+#, fuzzy
+#~| msgid "Cursors “%1” updated"
+#~ msgid "Cursor “%1” — AUR package %2"
+#~ msgstr "光标“%1”已更新"
+
+#, fuzzy
+#~| msgid "preparing the icons"
+#~ msgid "Apply without the icons"
+#~ msgstr "准备图标"
+
 #~ msgid "Runs commands:"
 #~ msgstr "运行命令："
 
@@ -30224,10 +30772,6 @@ msgstr ""
 #~ msgstr[0] ""
 #~ "主题“%1”未应用：它附带的%2未安装。请再次点击该主题的“应用”并输入密码进行安"
 #~ "装。"
-
-#~ msgid ""
-#~ "The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3."
-#~ msgstr "主题“%1”未应用：无法安装它附带的%2：%3。"
 
 #~ msgid "To decide it yourself, run in a terminal: %1"
 #~ msgstr "如需自行处理，请在终端中运行：%1"

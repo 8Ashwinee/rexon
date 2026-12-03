@@ -1814,6 +1814,18 @@ msgid "Removed (%1 paths): %2"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
+msgid ""
+"📥 Installing what the theme comes with: %1 (an administrator password may "
+"be requested)…"
+msgstr ""
+
+#: rust/rexon-core/src/appearance_installer.rs
+msgid ""
+"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
+"minutes)…"
+msgstr ""
+
+#: rust/rexon-core/src/appearance_installer.rs
 msgid "Rexon doesn't know the package manager of this system"
 msgstr ""
 
@@ -1991,18 +2003,6 @@ msgstr ""
 #: rust/rexon-core/src/appearance_installer.rs
 msgid ""
 "Couldn't find out which cursor theme is in use — pick a cursor theme first."
-msgstr ""
-
-#: rust/rexon-core/src/appearance_installer.rs
-msgid ""
-"📥 Installing what the theme comes with: %1 (an administrator password may "
-"be requested)…"
-msgstr ""
-
-#: rust/rexon-core/src/appearance_installer.rs
-msgid ""
-"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
-"minutes)…"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_installer.rs
@@ -2336,7 +2336,6 @@ msgid "✅ Installed"
 msgstr ""
 
 #: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/installer.rs
-#: rust/rexon-core/src/theme_watch.rs
 msgid "Install"
 msgstr ""
 
@@ -6228,15 +6227,15 @@ msgid ""
 msgstr ""
 
 #: rust/rexon-core/src/conky_procs.rs
-msgid "✏️ Open Conky Studio"
+msgid "✏️ Edit in Conky Studio"
 msgstr ""
 
 #. TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
 #: rust/rexon-core/src/conky_procs.rs
 msgid ""
-"This theme was made in Conky Studio, a visual editor for Conky widgets. Open "
-"its project there (Project → Open Project…); restart the widget to see your "
-"changes."
+"Open this theme's project in Conky Studio, a visual editor for Conky "
+"widgets; restart the widget to see your changes. Conky Studio older than "
+"1.1.3 opens empty: open the project there with Project → Open Project…"
 msgstr ""
 
 #: rust/rexon-core/src/conky_safety.rs
@@ -9929,18 +9928,6 @@ msgstr ""
 msgid "Built into Cinnamon"
 msgstr ""
 
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's icons and cursor are missing"
-msgstr ""
-
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's icons are missing"
-msgstr ""
-
-#: rust/rexon-core/src/installed_scan.rs
-msgid "⚠️ the theme's cursor is missing"
-msgstr ""
-
 #: rust/rexon-core/src/installed_scan.rs rust/rexon-core/src/kdecoration.rs
 msgid "⬇️ Downloaded"
 msgstr ""
@@ -10931,6 +10918,99 @@ msgstr ""
 
 #: rust/rexon-core/src/local_install.rs
 msgid "Some font files couldn't be removed."
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgctxt "MATE panel menu"
+msgid "Applications"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgctxt "MATE panel menu"
+msgid "Places"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgctxt "MATE panel menu"
+msgid "System"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgctxt "XFCE panel menu"
+msgid "Applications"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgctxt "GNOME top bar"
+msgid "Activities"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgid "Computer"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Home"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Trash"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Desktop"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Documents"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Downloads"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Pictures"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Music"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Videos"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Templates"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+#: rust/rexon-core/src/widget_shot.rs
+msgctxt "home folder"
+msgid "Public"
+msgstr ""
+
+#: rust/rexon-core/src/local_preview/desktop.rs
+msgid "Preferences"
 msgstr ""
 
 #: rust/rexon-core/src/local_preview/scheme.rs
@@ -12343,6 +12423,62 @@ msgstr ""
 
 #: rust/rexon-core/src/onboarding.rs
 msgid "Take the tour again"
+msgstr ""
+
+#. TRANSLATORS: part of a sentence, %1 is a program name.
+#: rust/rexon-core/src/partial_install.rs
+msgid "the program “%1”"
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+msgid "⚠️ Installed partially"
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+msgid "Complete installation"
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””.
+#: rust/rexon-core/src/partial_install.rs
+msgid ""
+"%1 is missing: it isn't in your system's repositories or in the AUR. Whether "
+"it appears there depends on the author of the theme or of the package, not "
+"on Rexon."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””.
+#: rust/rexon-core/src/partial_install.rs
+msgid "%1 is missing, and it can be downloaded now."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/partial_install.rs
+msgid ""
+"%1 is missing, and it is available now: package %2 from your system's "
+"repositories."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/partial_install.rs
+msgid "%1 is missing, and it is available now: package %2 from the AUR."
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+msgid ""
+"The theme works without it: your current icons and cursor are used instead."
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+msgid "The widget runs without it, but part of what it shows may stay empty."
+msgstr ""
+
+#: rust/rexon-core/src/partial_install.rs
+msgid "Press “%1” to install it."
+msgstr ""
+
+#. TRANSLATORS: %1 a Conky widget name.
+#: rust/rexon-core/src/partial_install.rs
+msgid "✅ What the widget “%1” was missing is installed."
 msgstr ""
 
 #: rust/rexon-core/src/plasma_login.rs
@@ -17672,8 +17808,8 @@ msgstr ""
 msgid ""
 "When a theme comes with a cursor or icons that only the AUR has, Rexon asks "
 "whether to build them — community packages your distribution doesn't check. "
-"Turned off, Rexon doesn't ask: it keeps the answer remembered in that "
-"window, or leaves such parts out."
+"Turned off, Rexon builds them without asking (the administrator password is "
+"still requested). A theme is never installed without the parts it needs."
 msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
@@ -17681,7 +17817,7 @@ msgid "✅ Rexon will ask before building theme parts from the AUR"
 msgstr ""
 
 #: rust/rexon-core/src/qt_settings.rs
-msgid "Theme parts from the AUR will be left out without asking"
+msgid "Theme parts from the AUR will be built without asking"
 msgstr ""
 
 #. TRANSLATORS: button: restore the default apps of a desktop
@@ -24654,6 +24790,26 @@ msgstr ""
 msgid "It is downloaded into your home folder, no password needed."
 msgstr ""
 
+#. TRANSLATORS: %1 a package (paru).
+#: rust/rexon-core/src/theme_watch.rs rust/rexon-core/src/themes.rs
+msgid ""
+"To build them, Rexon first installs the AUR package builder %1 from your "
+"system's repositories."
+msgstr ""
+
+#. TRANSLATORS: %1 is a list of packages.
+#: rust/rexon-core/src/theme_watch.rs
+msgid ""
+"From the AUR: %1 — packages made by the community, not checked by your "
+"distribution; they are built from source, which may take a few minutes."
+msgstr ""
+
+#. TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
+#: rust/rexon-core/src/theme_watch.rs
+msgid ""
+"%1 is only in the AUR, and no AUR package builder (paru or yay) is installed."
+msgstr ""
+
 #. TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
 #: rust/rexon-core/src/theme_watch.rs
 msgid "Not found in the repositories Rexon knows: %1."
@@ -24666,6 +24822,10 @@ msgstr ""
 
 #: rust/rexon-core/src/theme_watch.rs
 msgid "Your current icons and cursor stay."
+msgstr ""
+
+#: rust/rexon-core/src/theme_watch.rs rust/rexon-core/src/themes.rs
+msgid "Install all"
 msgstr ""
 
 #: rust/rexon-core/src/theme_watch.rs
@@ -24943,82 +25103,104 @@ msgstr ""
 msgid "the cursor “%1”"
 msgstr ""
 
-#. TRANSLATORS: a line of the AUR window: %1 the icon set, %2 its AUR package.
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
 #: rust/rexon-core/src/themes.rs
-msgid "Icons “%1” — AUR package %2"
+msgid "%1 — downloaded into your home folder"
 msgstr ""
 
-#. TRANSLATORS: a line of the AUR window: %1 the cursor, %2 its AUR package.
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””, %2 a package.
 #: rust/rexon-core/src/themes.rs
-msgid "Cursor “%1” — AUR package %2"
+msgid "%1 — package %2 from your system's repositories"
 msgstr ""
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid "%1 — package %2 from the AUR (built from community sources)"
+msgstr ""
+
+#. TRANSLATORS: appended to a line of the theme parts window about the theme icons.
+#: rust/rexon-core/src/themes.rs
+msgid "(if you turn them on below)"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "%1 (%2)"
+msgstr ""
+
+#. TRANSLATORS: why a theme can't be installed; %1 is e.g. “the cursor “Yaru” (yaru-cursor-theme)”.
 #: rust/rexon-core/src/themes.rs
 msgid ""
-"The theme “%1” comes with a part that isn't in the official repositories of "
-"your system. Rexon can build it from the AUR — packages made by the "
-"community, not checked by your distribution. The build may take a few "
-"minutes and asks for the administrator password."
-msgid_plural ""
-"The theme “%1” comes with parts that aren't in the official repositories of "
-"your system. Rexon can build them from the AUR — packages made by the "
-"community, not checked by your distribution. The build may take a few "
-"minutes and asks for the administrator password."
-msgstr[0] ""
-msgstr[1] ""
+"it needs %1, which is only in the AUR, and no AUR package builder (paru or "
+"yay) is installed — and your system's repositories don't have one either. "
+"Install paru from the AUR yourself (its page there explains how) and try "
+"again"
+msgstr ""
 
+#. TRANSLATORS: a line of the theme parts window; %1 a package (paru).
 #: rust/rexon-core/src/themes.rs
-msgid "Apply without the icons"
+msgid ""
+"the AUR package builder — package %1 from your system's repositories (needed "
+"to build the parts below)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. Some of it is only in the AUR — packages made by the community, not "
+"checked by your distribution; they are built from source, which may take a "
+"few minutes. The administrator password will be requested. Install "
+"everything? If you cancel, the theme isn't installed."
 msgstr ""
 
 #: rust/rexon-core/src/themes.rs
-msgid "Apply without the cursor"
-msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-msgid "Apply without them"
-msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-msgid "Theme parts from the AUR"
-msgstr ""
-
-#: rust/rexon-core/src/themes.rs
-msgid "Install from AUR"
+msgid "What the theme needs"
 msgstr ""
 
 #: rust/rexon-core/src/themes.rs
 msgid "Don't ask about the AUR again"
 msgstr ""
 
-#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#. TRANSLATORS: why a theme part wasn't installed; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
-msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
+msgid ""
+"it's only in the AUR (%1), and building it from the AUR wasn't confirmed"
 msgstr ""
 
-#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#. TRANSLATORS: why a theme part wasn't installed; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
 "it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
 "installed"
 msgstr ""
 
-#. TRANSLATORS: why a theme part was left out; %1 the failure reason.
+#. TRANSLATORS: why a theme part wasn't installed; %1 the failure reason.
 #: rust/rexon-core/src/themes.rs
 msgid "couldn't install it: %1"
 msgstr ""
 
 #: rust/rexon-core/src/themes.rs
-msgid "Your current icons stay."
+msgid "%1 — %2"
 msgstr ""
 
+#. TRANSLATORS: %1 the theme name, %2 the reason (e.g. “the cursor “Yaru” — couldn't install it: …”).
 #: rust/rexon-core/src/themes.rs
-msgid "Your current cursor stays."
+msgid ""
+"⚠️ The theme “%1” wasn't applied: %2. Nothing was changed — press “Apply” "
+"again to retry."
 msgstr ""
 
-#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 the reason, %3 “Your current cursor stays.”
+#. TRANSLATORS: %1 the theme name, %2 the reason (e.g. “the cursor “Yaru” — couldn't install it: …”).
 #: rust/rexon-core/src/themes.rs
-msgid "⚠️ The theme was applied without %1: %2. %3"
+msgid ""
+"⚠️ The theme “%1” wasn't installed: %2. Its files were removed, nothing was "
+"changed."
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"The theme “%1” wasn't installed: installing what it needs was cancelled."
 msgstr ""
 
 #. TRANSLATORS: %1 is the theme name, %2 is an icon set name.
@@ -25055,6 +25237,14 @@ msgstr ""
 #. TRANSLATORS: %1 is e.g. “the cursor “Vanilla-DMZ””, %2 is the name the theme asked for.
 #: rust/rexon-core/src/themes.rs
 msgid "Also applied %1 that the theme comes with (the theme calls it “%2”)."
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current icons stay."
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current cursor stays."
 msgstr ""
 
 #. TRANSLATORS: %1 is e.g. “the icon set “X””, %2 is “Your current icons stay.”,

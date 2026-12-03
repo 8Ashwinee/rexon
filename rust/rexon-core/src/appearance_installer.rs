@@ -3452,6 +3452,47 @@ pub(crate) fn live_install_dep_packages(packages: &[String]) -> Result<(), Strin
     live_install_packages(packages, true, PkgSource::ThemeSets)
 }
 
+/// The live side of [`crate::themes::run_theme_deps`] for theme `theme`:
+/// the home folder by the store installer, packages by the privilege session
+/// (repository packages) and the AUR builder in one call, the disk by the
+/// same lookup as the plan.
+struct LiveDepsIo<'a> {
+    installer: &'a mut LiveInstaller,
+    theme: &'a str,
+}
+
+impl crate::themes::DepsIo for LiveDepsIo<'_> {
+    fn install_home(&mut self, role: crate::themes::DepRole, wanted: &str) -> Result<(), String> {
+        self.installer.install_home_set(role, wanted).map(|_| ())
+    }
+
+    fn install_packages(&mut self, repo: &[String], aur: &[String]) -> Result<(), String> {
+        if !repo.is_empty() {
+            let line = trf(
+                "📥 Installing what the theme comes with: %1 (an administrator password may be requested)…",
+                &[&repo.join(", ")],
+            );
+            self.installer.say(&line);
+        }
+        if aur.is_empty() {
+            return live_install_repo_packages(repo, PkgSource::ThemeSets);
+        }
+        let line = trf(
+            "📥 Building from the AUR what the theme comes with: %1 (this can take a few minutes)…",
+            &[&aur.join(", ")],
+        );
+        self.installer.say(&line);
+        let all: Vec<String> = repo.iter().chain(aur).cloned().collect();
+        live_install_dep_packages(&all)
+    }
+
+    fn installed(&mut self, item: &crate::themes::DepItem) -> bool {
+        self.installer.theme_deps_plan(self.theme).iter().any(|n| {
+            n.role == item.role && matches!(n.state, crate::themes::DepState::Installed(_))
+        })
+    }
+}
+
 /// The same as [`live_install_dep_packages`], but only from the official
 /// repositories: a package that is not there is NOT built from the AUR
 /// (Rexon does not start an AUR build without a question) but named in
@@ -3523,6 +3564,15 @@ fn live_install_packages(
             None => commands.push(argv),
         }
     }
+    if !aur.is_empty() && allow_aur && !live_aur_builder() {
+        // No AUR builder: the one from the official repositories (paru on
+        // CachyOS) is installed first, the way Rexon installs any missing
+        // program (decision of Wehrwolfmann 29.11.2026). The callers asked the
+        // person about it (the theme parts window names it).
+        if let Some(builder) = live_builder_package() {
+            live_install_repo_packages(std::slice::from_ref(&builder), PkgSource::Tools)?;
+        }
+    }
     if !aur.is_empty() && allow_aur {
         let Some(helper) = crate::compliance::AUR_HELPERS.iter().find(|h| have(h)) else {
             return Err(crate::appearance_page::aur_no_builder());
@@ -3584,6 +3634,23 @@ pub(crate) fn live_in_official(package: &str) -> bool {
 pub(crate) fn live_aur_builder() -> bool {
     crate::compliance::AUR_HELPERS.iter().any(|h| have(h))
 }
+
+/// The AUR builder package Rexon can install by itself when none is
+/// installed: paru, if the official repositories of this Arch system have it
+/// (CachyOS does; plain Arch doesn't — there it is only in the AUR, and Rexon
+/// has no way to build a builder without one). `None` — a builder is already
+/// installed, or there is none to install this way.
+pub(crate) fn live_builder_package() -> Option<String> {
+    if live_aur_builder() {
+        return None;
+    }
+    let family = crate::system::DistroDetector::detect_live().family_live();
+    (family == crate::system::PkgFamily::Arch && in_official_for(family, AUR_BUILDER_PACKAGE))
+        .then(|| AUR_BUILDER_PACKAGE.to_string())
+}
+
+/// The AUR builder Rexon installs from the repositories when none is there.
+pub const AUR_BUILDER_PACKAGE: &str = "paru";
 
 /// The remembered answer of the theme parts AUR window
 /// ([`crate::themes::THEME_DEPS_AUR_KEY`]).
@@ -5840,9 +5907,6 @@ pub struct LiveInstaller {
     /// The answer of the theme parts AUR window ([`LiveInstaller::set_aur_choice`]);
     /// `None` — the window wasn't shown, the remembered answer decides.
     aur_choice: Option<bool>,
-    /// The parts [`LiveInstaller::prepare_theme_deps`] left out and why: the
-    /// theme is applied without them, and the result says so.
-    dep_skips: Vec<(crate::themes::DepItem, crate::themes::DepSkip)>,
     /// The section the last installation went to instead of the item's own
     /// ([`LiveInstaller::kind_by_content`]); `None` — its own.
     moved_to: Option<String>,
@@ -5874,7 +5938,6 @@ impl LiveInstaller {
             icons_choice: None,
             global_choice: None,
             aur_choice: None,
-            dep_skips: Vec::new(),
             moved_to: None,
         }
     }
@@ -6632,19 +6695,21 @@ impl LiveInstaller {
         self.icons_choice = yes;
     }
 
-    /// The answer of the theme parts AUR window: `Some(true)` — build them
-    /// from the AUR, `Some(false)` — apply without them, `None` — the window
-    /// wasn't shown (the remembered answer decides, [`live_aur_answer`]).
+    /// The answer of the theme parts window: `Some(true)` — «Install all»
+    /// (build the AUR parts too), `None` — the window wasn't shown (the
+    /// remembered answer decides, [`live_aur_answer`]). «Cancel» never gets
+    /// here: the theme is not installed or applied at all.
     pub fn set_aur_choice(&mut self, yes: Option<bool>) {
         self.aur_choice = yes;
     }
 
-    /// What to ask before "Apply" for theme `item`, in the UI thread BEFORE
-    /// the background work ([`crate::themes::deps_ask`]): the window about the
-    /// parts that only the AUR has (with the icons question inside), only the
-    /// icons question, or nothing (the theme asks for nothing, everything is
-    /// in place or comes from the official repositories without a question,
-    /// the answers are remembered).
+    /// What to ask before installing or applying theme `item`, in the UI
+    /// thread BEFORE the background work ([`crate::themes::deps_ask`]): the
+    /// theme parts window when something only the AUR has is needed (with the
+    /// icons question inside), only the icons question, a refusal (an AUR part
+    /// and no builder — the theme would not work whole), or nothing (the
+    /// theme asks for nothing, everything is in place or comes from the
+    /// official repositories without a question, the answers are remembered).
     pub fn theme_deps_ask(
         &self,
         item: &crate::models::ThemeItem,
@@ -6665,6 +6730,7 @@ impl LiveInstaller {
         }
         let current = crate::theme_watch::live_looks(&self.de).icons;
         let in_official = |p: &str| live_in_official(p);
+        let builder = live_builder_package();
         crate::themes::deps_ask(&crate::themes::DepsFacts {
             theme: theme_name,
             items: &plan,
@@ -6672,8 +6738,21 @@ impl LiveInstaller {
             remembered_icons: crate::theme_watch::live_icons_choice(theme_name),
             remembered_aur: live_aur_answer(),
             aur_builder: live_aur_builder(),
+            builder_pkg: builder.as_deref(),
             in_official: &in_official,
         })
+    }
+
+    /// Whether theme `theme` (just unpacked from the store) needs a part that
+    /// is not on disk: then it is settled before the theme counts as installed
+    /// ([`Self::theme_deps_ask`], [`Self::prepare_theme_deps`]).
+    pub fn theme_parts_pending(&self, item: &crate::models::ThemeItem, theme: &str) -> bool {
+        let cat = crate::categories::category_by_id(&self.home_path(), item.category_id);
+        brings_theme_sets(&apply_action_for(cat.as_ref(), theme))
+            && self
+                .theme_deps_plan(theme)
+                .iter()
+                .any(|i| !matches!(i.state, crate::themes::DepState::Installed(_)))
     }
 
     /// The requests of GTK theme `theme` to the live system: what is
@@ -6696,105 +6775,61 @@ impl LiveInstaller {
         })
     }
 
-    /// Before "Apply" for theme `item`, install what it comes with and what is
-    /// missing (the cursor; icons if "Download and turn on" was chosen). First
-    /// into the home directory without a password where possible; then the
-    /// packages from the official repositories BY THEMSELVES, without a
-    /// "Yes/No" question (the protection is the polkit password window); the
-    /// packages only the AUR has — with the consent of the AUR window or its
-    /// remembered answer ([`crate::themes::aur_consent`]).
+    /// Before "Apply" (or right after a store theme is unpacked) install
+    /// everything theme `item` needs — ALL OR NOTHING (decision of
+    /// Wehrwolfmann 29.11.2026, [`crate::themes::run_theme_deps`]): the cursor,
+    /// and the icons if "Download and turn on" was chosen. First into the home
+    /// folder without a password where possible; packages from the official
+    /// repositories BY THEMSELVES, without a "Yes/No" question (the protection
+    /// is the polkit password window); packages only the AUR has — with the
+    /// consent of the theme parts window or its remembered answer
+    /// ([`crate::themes::aur_consent`]); all packages in one go.
     ///
-    /// Not "all or nothing" any more (decision 27.11.2026): what didn't
-    /// install is left out ([`Self::dep_skips`]), the theme is applied without
-    /// it, and the result names it. What got installed is decided by the
+    /// `Err` is the reason ([`crate::themes::theme_not_applied`] /
+    /// [`crate::themes::theme_not_installed`] wrap it): the caller must not
+    /// apply the theme then. A part that exists nowhere doesn't stop the theme
+    /// (the result of "Apply" names it). What got installed is decided by the
     /// disk, not by the exit code.
-    pub fn prepare_theme_deps(&mut self, item: &crate::models::ThemeItem, theme: &str) {
-        use crate::themes::{deps_to_prepare, DepState};
-        self.dep_skips.clear();
+    pub fn prepare_theme_deps(
+        &mut self,
+        item: &crate::models::ThemeItem,
+        theme: &str,
+    ) -> Result<(), String> {
         let cat = crate::categories::category_by_id(&self.home_path(), item.category_id);
         if !brings_theme_sets(&apply_action_for(cat.as_ref(), theme)) {
-            return;
+            return Ok(());
         }
         if self.icons_choice.is_none() {
             self.icons_choice = crate::theme_watch::live_icons_choice(theme);
         }
-        let wanted = deps_to_prepare(
+        let wanted = crate::themes::deps_to_prepare(
             &self.theme_deps_plan(theme),
             self.icons_choice == Some(true),
         );
-        if wanted.is_empty() {
-            return;
-        }
-        let mut home_err: Option<String> = None;
-        let mut need_package: Vec<crate::themes::DepItem> = Vec::new();
-        for i in &wanted {
-            if crate::themes::dep_home_source(i.role, &i.wanted).is_some() {
-                match self.install_home_set(i.role, &i.wanted) {
-                    Ok(_) => continue,
-                    Err(e) => home_err = Some(e),
-                }
-            }
-            need_package.push(i.clone());
-        }
         let consent = crate::themes::aur_consent(self.aur_choice, live_aur_answer());
         let in_official = |p: &str| live_in_official(p);
-        let packages = crate::themes::split_dep_packages(
-            &need_package,
-            &in_official,
+        let run = crate::themes::DepsRun {
+            wanted: &wanted,
+            in_official: &in_official,
             consent,
-            live_aur_builder(),
-        );
-        let mut repo_err: Option<String> = None;
-        let mut aur_err: Option<String> = None;
-        if !packages.repo.is_empty() {
-            let line = trf(
-                "📥 Installing what the theme comes with: %1 (an administrator password may be requested)…",
-                &[&packages.repo.join(", ")],
-            );
-            self.say(&line);
-            repo_err = live_install_repo_packages(&packages.repo, PkgSource::ThemeSets).err();
-        }
-        if !packages.aur.is_empty() {
-            let line = trf(
-                "📥 Building from the AUR what the theme comes with: %1 (this can take a few minutes)…",
-                &[&packages.aur.join(", ")],
-            );
-            self.say(&line);
-            aur_err = live_install_dep_packages(&packages.aur).err();
-        }
-        // Everything installed is in place: from here "Apply" takes what is ready.
-        let now = self.theme_deps_plan(theme);
-        let installed = |w: &crate::themes::DepItem| {
-            now.iter()
-                .any(|n| n.role == w.role && matches!(n.state, DepState::Installed(_)))
+            // No builder but one in the repositories: the installation brings
+            // it first ([`live_install_packages`]); the window has said so.
+            aur_builder: live_aur_builder() || live_builder_package().is_some(),
         };
-        self.dep_skips = crate::themes::deps_left_out(
-            &wanted,
-            &installed,
-            &packages,
-            repo_err.as_deref(),
-            aur_err.as_deref(),
-            home_err.as_deref(),
+        let result = crate::themes::run_theme_deps(
+            &mut LiveDepsIo {
+                installer: self,
+                theme,
+            },
+            &run,
         );
-        for (i, skip) in &self.dep_skips {
-            crate::log_warn!(
-                "theme",
-                "\"{theme}\" applied without {:?} \"{}\": {}",
-                i.role,
-                i.wanted,
-                skip.reason()
-            );
+        if let Err(why) = &result {
+            crate::log_warn!("theme", "\"{theme}\" not applied, its parts failed: {why}");
+            return result;
         }
         // The rest of "Apply" installs nothing: what was to be installed is done.
         self.deps_install = true;
-    }
-
-    /// Why [`Self::prepare_theme_deps`] left out the set of role `role`.
-    fn dep_skip(&self, role: crate::themes::DepRole) -> Option<&crate::themes::DepSkip> {
-        self.dep_skips
-            .iter()
-            .find(|(i, _)| i.role == role)
-            .map(|(_, s)| s)
+        Ok(())
     }
 
     /// Apply the icons and cursor GTK theme `theme` comes with (installing
@@ -6837,22 +6872,6 @@ impl LiveInstaller {
         // The theme's icons only by the person's answer (decision 3a): "Keep
         // mine" or undecided means the set is neither downloaded nor enabled.
         let mut lines = Vec::new();
-        // What "Apply" already tried to install and left out
-        // ([`Self::prepare_theme_deps`]) is not installed a second time: one
-        // line with the reason.
-        items.retain(|i| {
-            let skipped = self
-                .dep_skips
-                .iter()
-                .find(|(s, _)| s.role == i.role && s.wanted == i.wanted);
-            if let Some((_, skip)) = skipped {
-                if !matches!(i.state, crate::themes::DepState::Installed(_)) {
-                    lines.push(crate::themes::dep_skipped_line(i.role, &i.wanted, skip));
-                    return false;
-                }
-            }
-            true
-        });
         let icons_ok = self.icons_choice == Some(true);
         if !icons_ok {
             if self.icons_choice == Some(false) {
@@ -7334,21 +7353,9 @@ impl LiveInstaller {
                     }
                     _ => self.press_plan(None, action, &name),
                 };
-                let dep_role = match part {
-                    Part::Icons => Some(crate::themes::DepRole::Icons),
-                    Part::Pointer => Some(crate::themes::DepRole::Cursor),
-                    _ => None,
-                };
-                let skipped = dep_role
-                    .filter(|_| !disk.has(part, &name))
-                    .and_then(|r| self.dep_skip(r));
                 let got = match action {
                     Some(_) if part == Part::Icons && self.icons_choice == Some(false) => {
                         Err(ng::kept_icons_reason())
-                    }
-                    // "Apply" tried to install the set and left it out: the reason, not a bare refusal.
-                    Some(_) if skipped.is_some() => {
-                        Err(skipped.map(|s| s.reason()).unwrap_or_default())
                     }
                     Some(action) => match plan(&action) {
                         PressPlan::Steps { steps, .. } => Ok(steps),
@@ -7487,6 +7494,18 @@ impl LiveInstaller {
                 }
                 // The icons and cursor the GTK theme was designed with, the same
                 // way as the section buttons, in all environments.
+                // A whole desktop theme brings its cursor and icons inside the
+                // press; what was missing was settled before it
+                // ([`Self::prepare_theme_deps`]): the session guard doesn't ask
+                // about the same GTK theme again (live case 29.11.2026, MATE
+                // Yaru-MATE-dark: «Missing icons or cursor» after «Apply»).
+                if ok && *action == ApplyAction::NativeGlobal {
+                    if let Some(t) =
+                        crate::native_global::find_live(&self.de, &self.home, theme_name)
+                    {
+                        crate::theme_watch::note_rexon_applied(self, &t.gtk);
+                    }
+                }
                 if ok && *action == ApplyAction::Gtk {
                     let lines = self.apply_theme_deps(theme_name);
                     if !lines.is_empty() {
@@ -10729,7 +10748,10 @@ mod tests {
             println!("просьба: {i:?}");
         }
         if std::env::var("REXON_DEPS_STAND_INSTALL").is_ok() {
-            installer.prepare_theme_deps(&item, &theme);
+            if let Err(why) = installer.prepare_theme_deps(&item, &theme) {
+                println!("{}", crate::themes::theme_not_applied(&theme, &why));
+                return;
+            }
         }
         let (ok, msg) = installer.apply(&item, &theme);
         println!("итог ({ok}):\n{msg}");

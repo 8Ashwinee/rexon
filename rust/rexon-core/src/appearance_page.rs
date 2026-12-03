@@ -5136,6 +5136,26 @@ pub fn card_local_button(local_kind: &str) -> CardButton {
     }
 }
 
+/// The tile button of an item installed partially (`partial_install`):
+/// «Complete installation» (`fix`, an action) when a missing part can be
+/// installed now; otherwise the yellow `badge` in place of a status badge
+/// («✅ Active», «✅ Applied»). An action button («🎨 Apply», «▶️ Start»,
+/// «⏹️ Stop») stays as it is: `None`.
+pub fn partial_card_button(base: &CardButton, badge: &str, fix: &str) -> Option<CardButton> {
+    if !fix.is_empty() {
+        return Some(CardButton {
+            text: fix.to_string(),
+            state: "false",
+            enabled: true,
+        });
+    }
+    (!base.enabled || base.state == "applied").then(|| CardButton {
+        text: badge.to_string(),
+        state: "partial",
+        enabled: base.enabled,
+    })
+}
+
 /// The local tile button, taking the section kind into account.
 ///
 /// Themes are like [`card_local_button`]: "🎨 Apply", the enabled one gets
@@ -5325,6 +5345,10 @@ pub fn card_button_colors(state: &str) -> (&'static str, &'static str, &'static 
         // "✓ Installed" is an OUTLINED teal one: a filled green button reads as
         // an offer of an action, an outline as a state.
         "true" => ("", "#7fe3da", "#4fd1c5"),
+        // "⚠️ Installed partially" is an OUTLINED amber one: a state like
+        // "✓ Installed", but not the green/teal of a complete one
+        // (`partial_install`, decision of Wehrwolfmann 29.11.2026).
+        "partial" => ("", "#f6c453", "#e0a526"),
         // "Install" / "🎨 Apply" is a filled green action button in the colour
         // of the active skin.
         _ => ("accent_green", "#ffffff", ""),
@@ -6839,5 +6863,30 @@ mod grid_width_tests {
             let (c, w) = (grid_columns(usable), grid_cell_width(usable));
             assert!(c * w <= usable && usable - c * w < c, "{usable}: {c}×{w}");
         }
+    }
+}
+
+#[cfg(test)]
+mod partial_button_tests {
+    use super::*;
+
+    /// The active badge becomes the yellow «Installed partially»; an action
+    /// button stays; an available part turns it into «Complete installation».
+    #[test]
+    fn partial_button_replaces_only_a_status_badge() {
+        let active = card_local_button("active");
+        let b = partial_card_button(&active, "⚠️ partial", "").unwrap();
+        assert_eq!(
+            (b.text.as_str(), b.state, b.enabled),
+            ("⚠️ partial", "partial", false)
+        );
+        assert_ne!(card_button_colors("partial"), card_button_colors("true"));
+        let apply = card_local_button("downloaded");
+        assert_eq!(partial_card_button(&apply, "⚠️ partial", ""), None);
+        let fix = partial_card_button(&apply, "⚠️ partial", "Complete").unwrap();
+        assert_eq!(
+            (fix.text.as_str(), fix.state, fix.enabled),
+            ("Complete", "false", true)
+        );
     }
 }
