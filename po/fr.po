@@ -33207,6 +33207,24 @@ msgid ""
 "advance"
 msgstr ""
 
+#. TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"%1 — downloaded into your home folder; if the download fails, package %2 "
+"from the AUR (built from community sources)"
+msgstr ""
+
+#. TRANSLATORS: %1 the theme name. The parts are listed below the text.
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"For the theme “%1” to work fully, Rexon also has to install what it is made "
+"for. It is downloaded into your home folder; if a download fails, Rexon "
+"builds the same set from the AUR instead — packages made by the community, "
+"not checked by your distribution, which may take a few minutes and asks for "
+"the administrator password. Install everything? If you cancel, the theme "
+"isn't installed."
+msgstr ""
+
 #, fuzzy
 #~| msgid ""
 #~| "This theme was made in Conky Studio, a visual editor for Conky widgets. "

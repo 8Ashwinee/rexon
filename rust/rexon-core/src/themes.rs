@@ -4744,6 +4744,22 @@ pub fn aur_only_items(
         .collect()
 }
 
+/// The requests downloaded into the home folder whose fallback — when the
+/// download fails — is a package only the AUR has (WhiteSur on plain Arch).
+/// They go into the theme parts window too: otherwise a failed download would
+/// meet an AUR build nobody agreed to, and the theme would not be installed.
+pub fn aur_fallback_items(
+    items: &[DepItem],
+    icons_ok: bool,
+    in_official: &dyn Fn(&str) -> bool,
+) -> Vec<DepItem> {
+    deps_to_prepare(items, icons_ok)
+        .into_iter()
+        .filter(|i| dep_home_source(i.role, &i.wanted).is_some())
+        .filter(|i| matches!(&i.state, DepState::Installable(p) if !in_official(p)))
+        .collect()
+}
+
 /// The one window before installing when a part of the theme is only in the
 /// AUR: everything the theme needs, a line per part, and «Install all» /
 /// «Cancel».
@@ -4806,11 +4822,19 @@ fn dep_part_line(item: &DepItem, in_official: &dyn Fn(&str) -> bool, icons_asked
         _ => "",
     };
     let line = if dep_home_source(item.role, &item.wanted).is_some() {
-        trf(
-            // TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
-            "%1 — downloaded into your home folder",
-            &[&dep_label(item.role, &item.wanted)],
-        )
+        if !pkg.is_empty() && !in_official(pkg) {
+            trf(
+                // TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “WhiteSur-cursors””, %2 a package.
+                "%1 — downloaded into your home folder; if the download fails, package %2 from the AUR (built from community sources)",
+                &[&dep_label(item.role, &item.wanted), &pkg],
+            )
+        } else {
+            trf(
+                // TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””.
+                "%1 — downloaded into your home folder",
+                &[&dep_label(item.role, &item.wanted)],
+            )
+        }
     } else if in_official(pkg) {
         trf(
             // TRANSLATORS: a line of the theme parts window: %1 is e.g. “the cursor “Yaru””, %2 a package.
@@ -4877,7 +4901,13 @@ pub fn deps_ask(f: &DepsFacts) -> DepsAsk {
     // question is asked right here.
     let icons_may = f.remembered_icons == Some(true) || icons.is_some();
     let aur = aur_only_items(f.items, icons_may, f.in_official);
-    if aur.is_empty() {
+    // A home download with an AUR fallback is asked about only where the
+    // fallback can run (a builder is installed): without one the download is
+    // the only way, as before, and no builder is installed just in case.
+    let fallback = aur.is_empty()
+        && f.aur_builder
+        && !aur_fallback_items(f.items, icons_may, f.in_official).is_empty();
+    if aur.is_empty() && !fallback {
         return icons.map_or(DepsAsk::Nothing, DepsAsk::Icons);
     }
     let builder = if f.aur_builder { None } else { f.builder_pkg };
@@ -4900,14 +4930,26 @@ pub fn deps_ask(f: &DepsFacts) -> DepsAsk {
             .iter()
             .map(|i| dep_part_line(i, f.in_official, icons.is_some())),
     );
-    let mut text = trf(
-        // TRANSLATORS: %1 the theme name. The parts are listed below the text.
-        "For the theme “%1” to work fully, Rexon also has to install what it is made for. Some of \
-         it is only in the AUR — packages made by the community, not checked by your distribution; \
-         they are built from source, which may take a few minutes. The administrator password will \
-         be requested. Install everything? If you cancel, the theme isn't installed.",
-        &[&f.theme],
-    );
+    let mut text = if fallback {
+        trf(
+            // TRANSLATORS: %1 the theme name. The parts are listed below the text.
+            "For the theme “%1” to work fully, Rexon also has to install what it is made for. It is \
+             downloaded into your home folder; if a download fails, Rexon builds the same set from \
+             the AUR instead — packages made by the community, not checked by your distribution, \
+             which may take a few minutes and asks for the administrator password. Install \
+             everything? If you cancel, the theme isn't installed.",
+            &[&f.theme],
+        )
+    } else {
+        trf(
+            // TRANSLATORS: %1 the theme name. The parts are listed below the text.
+            "For the theme “%1” to work fully, Rexon also has to install what it is made for. Some of \
+             it is only in the AUR — packages made by the community, not checked by your distribution; \
+             they are built from source, which may take a few minutes. The administrator password will \
+             be requested. Install everything? If you cancel, the theme isn't installed.",
+            &[&f.theme],
+        )
+    };
     if let Some(pkg) = builder {
         text.push(' ');
         text.push_str(&trf(
@@ -6501,6 +6543,66 @@ mod deps_tests {
         f.aur_builder = false;
         f.builder_pkg = Some("paru");
         assert_eq!(deps_ask(&f), DepsAsk::Nothing);
+    }
+
+    /// A set downloaded into the home folder with an AUR package as its
+    /// fallback (WhiteSur on plain Arch): the theme parts window names the
+    /// fallback, so «Install all» covers it; a failed download then builds the
+    /// package instead of refusing the theme. Without a builder nothing is
+    /// asked (the download is the only way, as before).
+    #[test]
+    fn home_download_with_aur_fallback_is_in_the_window() {
+        let whitesur = DepItem {
+            role: DepRole::Cursor,
+            wanted: "WhiteSur-cursors".into(),
+            state: DepState::Installable("whitesur-cursor-theme-git".into()),
+        };
+        let items = vec![whitesur.clone()];
+        let only_aur = |_: &str| false;
+        let DepsAsk::Confirm(q) = deps_ask(&facts(&items, &only_aur)) else {
+            panic!("the theme parts window")
+        };
+        assert_eq!(q.parts.len(), 1, "{:?}", q.parts);
+        assert!(
+            q.parts[0].contains("home folder") && q.parts[0].contains("whitesur-cursor-theme-git"),
+            "{:?}",
+            q.parts
+        );
+        assert!(q.text.contains("AUR"), "{}", q.text);
+        // «Install all» remembered — no window.
+        let mut f = facts(&items, &only_aur);
+        f.remembered_aur = Some(AurAnswer::Install);
+        assert_eq!(deps_ask(&f), DepsAsk::Nothing);
+        // No builder: the download is the only way, nothing to ask or refuse.
+        let mut f = facts(&items, &only_aur);
+        f.aur_builder = false;
+        f.builder_pkg = Some("paru");
+        assert_eq!(deps_ask(&f), DepsAsk::Nothing);
+        // The download fails: with the window's consent the AUR package is built.
+        struct Io {
+            built: Vec<String>,
+        }
+        impl DepsIo for Io {
+            fn install_home(&mut self, _: DepRole, _: &str) -> Result<(), String> {
+                Err("network".into())
+            }
+            fn install_packages(&mut self, _: &[String], aur: &[String]) -> Result<(), String> {
+                self.built.extend(aur.iter().cloned());
+                Ok(())
+            }
+            fn installed(&mut self, _: &DepItem) -> bool {
+                !self.built.is_empty()
+            }
+        }
+        let mut io = Io { built: Vec::new() };
+        let run = DepsRun {
+            wanted: &items,
+            in_official: &only_aur,
+            consent: aur_consent(Some(true), None),
+            aur_builder: true,
+        };
+        assert_eq!(run_theme_deps(&mut io, &run), Ok(()));
+        assert_eq!(io.built, vec!["whitesur-cursor-theme-git".to_string()]);
     }
 
     /// The answers: only «Install all» with the box is remembered; the old
