@@ -1141,6 +1141,12 @@ msgid "Couldn't save a copy of the panel, so nothing was changed: %1"
 msgstr ""
 
 #: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
 msgid "Couldn't change the application menu: %1"
 msgstr ""
 
@@ -1155,6 +1161,10 @@ msgstr ""
 #: rust/rexon-core/src/app_menu.rs
 msgid ""
 "There is nothing to restore: Rexon hasn't changed the menu of this desktop."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "✅ Every panel has its previous menu back."
 msgstr ""
 
 #: rust/rexon-core/src/app_menu.rs

@@ -28827,6 +28827,18 @@ msgstr "当前使用的是自定义布局（%1）；在此更改按钮会将其�
 msgid "Window border size:"
 msgstr "窗口边框大小："
 
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr ""
+
+#: rust/rexon-core/src/app_menu.rs
+#, fuzzy
+#| msgid "There's no set “%1”"
+msgid "✅ Every panel has its previous menu back."
+msgstr "没有组合“%1”"
+
 #~ msgid "About"
 #~ msgstr "关于"
 

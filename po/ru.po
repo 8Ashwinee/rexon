@@ -30297,6 +30297,16 @@ msgstr ""
 msgid "Window border size:"
 msgstr "Размер рамки окна:"
 
+#: rust/rexon-core/src/app_menu.rs
+msgid ""
+"Couldn't remember the current menu (the file %1 wasn't written), so nothing "
+"was changed: “Restore previous menu” would have nothing to go back to."
+msgstr "Не удалось запомнить текущее меню (файл %1 не записан), поэтому ничего не изменено: «Вернуть прежнее меню» было бы не к чему возвращать."
+
+#: rust/rexon-core/src/app_menu.rs
+msgid "✅ Every panel has its previous menu back."
+msgstr "✅ На каждую панель вернулось её прежнее меню."
+
 #~ msgid "About"
 #~ msgstr "О программе"
 

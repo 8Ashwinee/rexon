@@ -601,6 +601,17 @@ pub fn plasma_menus(text: &str) -> Vec<(String, String, String)> {
 /// The appletsrc text with every panel menu widget switched to `target` (the
 /// same group: place, settings and shortcut stay). `None` — no menu widget.
 pub fn plasma_offline_edit(text: &str, target: &str) -> Option<String> {
+    plasma_offline_edit_for(text, target, &BTreeMap::new())
+}
+
+/// [`plasma_offline_edit`] with a widget per panel: a panel (containment id)
+/// listed in `per_panel` gets its own widget, the others `target` (empty —
+/// left as they are).
+fn plasma_offline_edit_for(
+    text: &str,
+    target: &str,
+    per_panel: &BTreeMap<String, String>,
+) -> Option<String> {
     let menus = plasma_menus(text);
     if menus.is_empty() {
         return None;
@@ -613,16 +624,19 @@ pub fn plasma_offline_edit(text: &str, target: &str) -> Option<String> {
             out.push(line.to_string());
             continue;
         }
-        let is_menu = match group.as_slice() {
-            [c, cid, a, aid] if c == "Containments" && a == "Applets" => {
-                menus.iter().any(|(mc, ma, _)| mc == cid && ma == aid)
+        let want = match group.as_slice() {
+            [c, cid, a, aid]
+                if c == "Containments"
+                    && a == "Applets"
+                    && menus.iter().any(|(mc, ma, _)| mc == cid && ma == aid) =>
+            {
+                Some(per_panel.get(cid).map(String::as_str).unwrap_or(target))
+                    .filter(|w| !w.is_empty())
             }
-            _ => false,
+            _ => None,
         };
-        match line.split_once('=') {
-            Some((key, _)) if is_menu && key.trim() == "plugin" => {
-                out.push(format!("plugin={target}"))
-            }
+        match (line.split_once('='), want) {
+            (Some((key, _)), Some(w)) if key.trim() == "plugin" => out.push(format!("plugin={w}")),
             _ => out.push(line.to_string()),
         }
     }
@@ -641,22 +655,35 @@ pub fn plasma_offline_edit(text: &str, target: &str) -> Option<String> {
 /// menu on any panel, the menu is put at the start of the first panel. Prints
 /// the number of changed widgets.
 pub fn plasma_script(target: &str, add: bool) -> String {
+    plasma_script_for(target, &BTreeMap::new(), add)
+}
+
+/// [`plasma_script`] with a widget per panel: a panel whose id is in
+/// `per_panel` gets its own widget, the others `target` (empty — left as they are).
+fn plasma_script_for(target: &str, per_panel: &BTreeMap<String, String>, add: bool) -> String {
     let from: Vec<String> = menus_of(Desk::Plasma)
         .iter()
         .map(|m| format!("\"{}\"", m.native))
         .collect();
+    let map: Vec<String> = per_panel
+        .iter()
+        .map(|(id, w)| format!("\"{id}\": \"{w}\""))
+        .collect();
     format!(
         "var from = [{from}];\n\
          var to = \"{target}\";\n\
+         var map = {{{map}}};\n\
          var done = 0;\n\
          var ps = panels();\n\
          for (var i = 0; i < ps.length; i++) {{\n\
          \x20 var p = ps[i];\n\
+         \x20 var want = map.hasOwnProperty(String(p.id)) ? map[String(p.id)] : to;\n\
+         \x20 if (!want) continue;\n\
          \x20 var ws = p.widgets();\n\
          \x20 for (var j = 0; j < ws.length; j++) {{\n\
          \x20   var w = ws[j];\n\
          \x20   if (from.indexOf(w.type) < 0) continue;\n\
-         \x20   if (w.type == to) {{ done++; continue; }}\n\
+         \x20   if (w.type == want) {{ done++; continue; }}\n\
          \x20   var index = w.index;\n\
          \x20   var shortcut = w.globalShortcut;\n\
          \x20   w.currentConfigGroup = [\"General\"];\n\
@@ -664,8 +691,8 @@ pub fn plasma_script(target: &str, add: bool) -> String {
          \x20   var values = [];\n\
          \x20   for (var k = 0; k < keys.length; k++) values.push(w.readConfig(keys[k]));\n\
          \x20   w.globalShortcut = \"\";\n\
-         \x20   var n = p.addWidget(to);\n\
-         \x20   if (!n || n.type != to) {{ w.globalShortcut = shortcut; continue; }}\n\
+         \x20   var n = p.addWidget(want);\n\
+         \x20   if (!n || n.type != want) {{ w.globalShortcut = shortcut; continue; }}\n\
          \x20   n.currentConfigGroup = [\"General\"];\n\
          \x20   for (var k = 0; k < keys.length; k++) n.writeConfig(keys[k], values[k]);\n\
          \x20   n.reloadConfig();\n\
@@ -675,13 +702,45 @@ pub fn plasma_script(target: &str, add: bool) -> String {
          \x20   done++;\n\
          \x20 }}\n\
          }}\n\
-         if (done == 0 && {add} && ps.length > 0) {{\n\
+         if (done == 0 && {add} && to && ps.length > 0) {{\n\
          \x20 var n = ps[0].addWidget(to);\n\
          \x20 if (n && n.type == to) {{ n.index = 0; done++; }}\n\
          }}\n\
          print(done);\n",
         from = from.join(", "),
+        map = map.join(", "),
     )
+}
+
+/// The menu widget of every Plasma panel now: containment id → widget id
+/// (the first menu of a panel).
+fn plasma_panel_menus(io: &dyn LookIo, ctx: &LookCtx) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for (cid, _, w) in io
+        .read(&ctx.cfg(PLASMA_APPLETSRC))
+        .map(|t| plasma_menus(&t))
+        .unwrap_or_default()
+    {
+        out.entry(cid).or_insert(w);
+    }
+    out
+}
+
+/// The plan that gives every panel of `per_panel` its own menu widget back.
+fn plasma_panels_plan(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    per_panel: &BTreeMap<String, String>,
+) -> Result<Vec<LookStep>, String> {
+    if is_live(io, ctx) {
+        let mut marker = vec![PLASMA_SCRIPT_MARKER.to_string(), String::new()];
+        marker.extend(per_panel.iter().map(|(id, w)| format!("{id}={w}")));
+        return Ok(vec![LookStep::Notify(vec![marker])]);
+    }
+    let path = ctx.cfg(PLASMA_APPLETSRC);
+    let text = io.read(&path).ok_or_else(|| unreadable_text(ctx))?;
+    let content = plasma_offline_edit_for(&text, "", per_panel).ok_or_else(|| no_menu_text(ctx))?;
+    Ok(vec![LookStep::WriteFile { path, content }])
 }
 
 /// The ways to hand a script to the running shell, in order of preference.
@@ -880,6 +939,13 @@ fn lxqt_conf(ctx: &LookCtx) -> String {
     ctx.cfg("lxqt/panel.conf")
 }
 
+/// GNOME's global "Extensions" switch is off (`disable-user-extensions`): the
+/// shell runs no extension except those of the session mode — whether it was
+/// installed by the person or by the system.
+fn gnome_extensions_off(io: &dyn LookIo) -> bool {
+    gsettings_get(io, "org.gnome.shell", "disable-user-extensions").as_deref() == Some("true")
+}
+
 fn gnome_list(io: &dyn LookIo, key: &str) -> Vec<String> {
     gsettings_get(io, "org.gnome.shell", key)
         .map(|v| gvariant_strings(&v))
@@ -959,6 +1025,11 @@ pub fn current_natives(io: &dyn LookIo, ctx: &LookCtx) -> Vec<String> {
             })
             .unwrap_or_default(),
         Desk::Gnome => {
+            // "Extensions" switched off as a whole: no extension menu runs,
+            // whatever `enabled-extensions` lists.
+            if gnome_extensions_off(io) {
+                return vec![String::new()];
+            }
             let enabled = gnome_list(io, "enabled-extensions");
             let disabled = gnome_list(io, "disabled-extensions");
             let on: Vec<String> = menus_of(desk)
@@ -1294,11 +1365,8 @@ pub fn plan(io: &dyn LookIo, ctx: &LookCtx, m: &MenuDef) -> Result<Vec<LookStep>
                         &gvariant_string_array(&rest),
                     ));
                 }
-                // A user extension works only while user extensions are allowed.
-                if m.sources.arch == Source::Ego
-                    && gsettings_get(io, "org.gnome.shell", "disable-user-extensions").as_deref()
-                        == Some("true")
-                {
+                // An extension menu works only while extensions are on.
+                if gnome_extensions_off(io) {
                     steps.push(crate::animations::gsettings_set(
                         "org.gnome.shell",
                         "disable-user-extensions",
@@ -1321,8 +1389,12 @@ pub fn plan(io: &dyn LookIo, ctx: &LookCtx, m: &MenuDef) -> Result<Vec<LookStep>
 /// The Plasma live step is the shell script; it is kept as a marker in the plan
 /// (the commands depend on which D-Bus tool is present, chosen when run).
 fn plasma_live_marker(target: &str) -> LookStep {
-    LookStep::Notify(vec![argv(&["rexon-plasma-menu-script", target])])
+    LookStep::Notify(vec![argv(&[PLASMA_SCRIPT_MARKER, target])])
 }
+
+/// The first word of the Plasma live marker: the target widget follows, then
+/// `panel-id=widget` pairs for panels that get their own.
+const PLASMA_SCRIPT_MARKER: &str = "rexon-plasma-menu-script";
 
 /// Run plan `steps`; the Plasma live marker becomes the shell script.
 fn run_plan(io: &dyn LookIo, ctx: &LookCtx, steps: &[LookStep], add: bool) -> Result<(), String> {
@@ -1331,10 +1403,16 @@ fn run_plan(io: &dyn LookIo, ctx: &LookCtx, steps: &[LookStep], add: bool) -> Re
         match step {
             LookStep::Notify(v)
                 if v.first().and_then(|a| a.first()).map(String::as_str)
-                    == Some("rexon-plasma-menu-script") =>
+                    == Some(PLASMA_SCRIPT_MARKER) =>
             {
                 let target = v[0].get(1).cloned().unwrap_or_default();
-                let js = plasma_script(&target, add);
+                let per_panel: BTreeMap<String, String> = v[0]
+                    .iter()
+                    .skip(2)
+                    .filter_map(|p| p.split_once('='))
+                    .map(|(id, w)| (id.to_string(), w.to_string()))
+                    .collect();
+                let js = plasma_script_for(&target, &per_panel, add);
                 let mut done = false;
                 let mut why = String::new();
                 for a in plasma_script_argvs(&js) {
@@ -1376,6 +1454,19 @@ pub struct Saved {
     /// The panel copy taken before that change (empty — none).
     #[serde(default)]
     pub snapshot: String,
+    /// Every menu that was on the panels then (our identifiers, without
+    /// repeats): more than one — the panels had different menus, and restoring
+    /// one of them everywhere would not be "as before".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub originals: Vec<String>,
+    /// Plasma: the menu widget each panel had (containment id → widget id),
+    /// so that every panel gets its own back.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub panels: BTreeMap<String, String>,
+    /// GNOME: the global "Extensions" switch was off (`disable-user-extensions`);
+    /// turning an extension menu on switches it on, restoring switches it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gnome_extensions_off: Option<bool>,
 }
 
 /// The state file (one for all desktops).
@@ -1646,6 +1737,26 @@ pub fn apply(
         return fail(tr("This menu doesn't belong to the chosen desktop."));
     };
     let title = tr(m.title);
+    // What is on the panel BEFORE anything is installed: installing a GNOME
+    // extension may turn it on by itself, and "before" would then be the new menu.
+    let before = current_id(io, ctx);
+    let before_all: Vec<String> = current_natives(io, ctx)
+        .iter()
+        .filter_map(|n| find_native(m.desk, n))
+        .map(|d| d.id.to_string())
+        .fold(Vec::new(), |mut v, id| {
+            if !v.contains(&id) {
+                v.push(id);
+            }
+            v
+        });
+    let before_panels = if m.desk == Desk::Plasma {
+        plasma_panel_menus(io, ctx)
+    } else {
+        BTreeMap::new()
+    };
+    let before_extensions_off = (m.desk == Desk::Gnome).then(|| gnome_extensions_off(io));
+    let mut installed = false;
     match install_need(io, ctx, m, family) {
         Err(why) => return fail(why),
         Ok(Some(need)) => {
@@ -1655,16 +1766,19 @@ pub fn apply(
                     &[&title, &why.trim_end_matches('.')],
                 ));
             }
+            installed = true;
         }
         Ok(None) => {}
     }
-    let before = current_id(io, ctx);
     let add = current_natives(io, ctx).is_empty();
     let steps = match plan(io, ctx, m) {
         Ok(s) => s,
         Err(why) => return fail(why),
     };
-    if steps.is_empty() {
+    // The install itself put the menu on (a GNOME extension turns on when
+    // installed): nothing left to do, but the menu before it is still remembered.
+    let changed_by_install = installed && before != Some(m.id);
+    if steps.is_empty() && !changed_by_install {
         return Applied {
             ok: true,
             text: trf("✅ “%1” is already on the panel.", &[&title]),
@@ -1688,10 +1802,19 @@ pub fn apply(
             Saved {
                 original: before.unwrap_or("").to_string(),
                 snapshot: copy,
+                originals: before_all,
+                panels: before_panels,
+                gnome_extensions_off: before_extensions_off,
             },
         );
+        // Without the remembered menu "Restore previous menu" could not bring it
+        // back: the panel is not touched then.
         if !store_all(io, ctx, &all) {
             crate::log_warn!("app_menu", "state file {} not written", state_path(ctx));
+            return fail(trf(
+                "Couldn't remember the current menu (the file %1 wasn't written), so nothing was changed: “Restore previous menu” would have nothing to go back to.",
+                &[&state_path(ctx)],
+            ));
         }
     }
     if let Err(why) = run_plan(io, ctx, &steps, add) {
@@ -1734,9 +1857,23 @@ pub fn revert(
             "There is nothing to restore: Rexon hasn't changed the menu of this desktop.",
         ));
     };
-    let back =
-        find(&s.original).filter(|m| desk_of(&ctx.de) == Some(m.desk) && is_installed(io, ctx, m));
+    let desk = desk_of(&ctx.de);
+    // Plasma: every panel gets its own widget back.
+    let per_panel = desk == Some(Desk::Plasma)
+        && !s.panels.is_empty()
+        && s.panels
+            .values()
+            .all(|w| find_native(Desk::Plasma, w).is_some_and(|m| is_installed(io, ctx, m)));
+    // Panels with different menus elsewhere: one menu everywhere would not be
+    // "as before" — the copy is.
+    let mixed = s.originals.len() > 1 && !per_panel && desk != Some(Desk::Gnome);
+    let back = find(&s.original)
+        .filter(|m| desk == Some(m.desk) && is_installed(io, ctx, m))
+        .filter(|_| !mixed || s.snapshot.is_empty());
     let result = match back {
+        _ if per_panel => plasma_panels_plan(io, ctx, &s.panels)
+            .and_then(|steps| run_plan(io, ctx, &steps, false))
+            .map(|_| tr("✅ Every panel has its previous menu back.")),
         Some(m) => match plan(io, ctx, m) {
             Ok(steps) => {
                 let add = current_natives(io, ctx).is_empty();
@@ -1751,6 +1888,20 @@ pub fn revert(
             "the previous menu is no longer installed, and there is no saved panel copy",
         )),
     };
+    // GNOME: the global "Extensions" switch goes back to what it was.
+    let result = result.and_then(|text| match s.gnome_extensions_off {
+        Some(off) if gnome_extensions_off(io) != off => run_steps(
+            io,
+            ctx,
+            &[crate::animations::gsettings_set(
+                "org.gnome.shell",
+                "disable-user-extensions",
+                if off { "true" } else { "false" },
+            )],
+        )
+        .map(|_| text),
+        _ => Ok(text),
+    });
     match result {
         Ok(text) => {
             all.remove(&key);
@@ -1820,7 +1971,9 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         files: RefCell<HashMap<String, String>>,
-        answers: HashMap<String, (bool, String)>,
+        answers: RefCell<HashMap<String, (bool, String)>>,
+        /// A path whose write fails.
+        deny_write: Option<String>,
         tools: Vec<&'static str>,
         session: Option<String>,
         ran: RefCell<Vec<String>>,
@@ -1839,9 +1992,15 @@ mod tests {
                 .insert(path.to_string(), text.to_string());
             self
         }
-        fn answer(mut self, cmd: &str, ok: bool, out: &str) -> Self {
-            self.answers.insert(cmd.to_string(), (ok, out.to_string()));
+        fn answer(self, cmd: &str, ok: bool, out: &str) -> Self {
+            self.set_answer(cmd, ok, out);
             self
+        }
+        /// The desktop changes its answer (an install turned something on).
+        fn set_answer(&self, cmd: &str, ok: bool, out: &str) {
+            self.answers
+                .borrow_mut()
+                .insert(cmd.to_string(), (ok, out.to_string()));
         }
         fn live(mut self, de: &str) -> Self {
             self.session = Some(de.to_string());
@@ -1857,6 +2016,7 @@ mod tests {
             let line = a.join(" ");
             self.ran.borrow_mut().push(line.clone());
             self.answers
+                .borrow()
                 .get(&line)
                 .cloned()
                 .unwrap_or((true, String::new()))
@@ -1868,6 +2028,9 @@ mod tests {
             self.files.borrow().get(path).cloned()
         }
         fn write(&self, path: &str, text: &str) -> bool {
+            if self.deny_write.as_deref() == Some(path) {
+                return false;
+            }
             self.files
                 .borrow_mut()
                 .insert(path.to_string(), text.to_string());
@@ -2001,8 +2164,8 @@ mod tests {
             "\"org.kde.plasma.kickoff\", \"org.kde.plasma.kicker\", \"org.kde.plasma.kickerdash\""
         ));
         // The old widget keeps its shortcut if the new one could not be created.
-        assert!(js.contains("if (!n || n.type != to) { w.globalShortcut = shortcut; continue; }"));
-        assert!(js.contains("if (done == 0 && true && ps.length > 0)"));
+        assert!(js.contains("if (!n || n.type != want) { w.globalShortcut = shortcut; continue; }"));
+        assert!(js.contains("if (done == 0 && true && to && ps.length > 0)"));
         assert!(plasma_script("x", false).contains("done == 0 && false"));
     }
 
@@ -2391,7 +2554,30 @@ mod tests {
                 true,
                 "true",
             );
-        assert_eq!(current_id(&io, &c), Some("gnome-apps-menu"));
+        // Extensions are switched off as a whole: the listed menu does not run.
+        assert_eq!(current_id(&io, &c), Some("gnome-overview"));
+        assert!(plan(&io, &c, find("gnome-overview").unwrap())
+            .unwrap()
+            .is_empty());
+        // Applying the listed menu still switches extensions on.
+        assert_eq!(
+            plan(&io, &c, find("gnome-apps-menu").unwrap()).unwrap(),
+            vec![LookStep::Cmd(argv(&[
+                "gsettings",
+                "set",
+                "org.gnome.shell",
+                "disable-user-extensions",
+                "false"
+            ]))]
+        );
+        let st = read_state(&io, &c, "arch");
+        assert!(
+            st.options
+                .iter()
+                .any(|o| o.id == "gnome-apps-menu" && !o.current && o.can_apply),
+            "{:?}",
+            st.options
+        );
         let steps = plan(&io, &c, find("gnome-arcmenu").unwrap()).unwrap();
         assert_eq!(
             steps,
@@ -2412,6 +2598,12 @@ mod tests {
                 ])),
             ]
         );
+        io.set_answer(
+            "gsettings get org.gnome.shell disable-user-extensions",
+            true,
+            "false",
+        );
+        assert_eq!(current_id(&io, &c), Some("gnome-apps-menu"));
         let steps = plan(&io, &c, find("gnome-overview").unwrap()).unwrap();
         assert_eq!(
             steps,
@@ -2465,7 +2657,9 @@ mod tests {
             saved(&io, &c),
             Some(Saved {
                 original: "cinnamon-menu".into(),
-                snapshot: "/copies/1".into()
+                snapshot: "/copies/1".into(),
+                originals: vec!["cinnamon-menu".into()],
+                ..Default::default()
             })
         );
         let st = read_state(&io, &c, "arch");
@@ -2492,6 +2686,137 @@ mod tests {
             .any(|l| l.contains("enabled-applets ['panel1:left:0:menu@cinnamon.org:2']")));
         assert_eq!(saved(&io, &c), None);
         assert!(!revert(&io, &c, &mut |_| Ok(())).ok);
+    }
+
+    /// The menu to go back to is read before installing: GNOME may turn the
+    /// newly installed extension on by itself. The global "Extensions" switch
+    /// is remembered and put back.
+    #[test]
+    fn gnome_remembers_the_menu_and_the_switch_before_installing() {
+        let c = ctx("gnome");
+        let io = Fake::new(&["gnome-shell", "gsettings"])
+            .answer(
+                "gsettings get org.gnome.shell enabled-extensions",
+                true,
+                "@as []",
+            )
+            .answer(
+                "gsettings get org.gnome.shell disabled-extensions",
+                true,
+                "@as []",
+            )
+            .answer(
+                "gsettings get org.gnome.shell disable-user-extensions",
+                true,
+                "true",
+            )
+            .live("gnome");
+        let r = apply(
+            &io,
+            &c,
+            "gnome-arcmenu",
+            "arch",
+            &mut |need| {
+                assert_eq!(need, &Install::Ego("arcmenu@arcmenu.com".into()));
+                // The site's install turns the extension (and extensions) on.
+                io.set_answer(
+                    "gsettings get org.gnome.shell enabled-extensions",
+                    true,
+                    "['arcmenu@arcmenu.com']",
+                );
+                io.set_answer(
+                    "gsettings get org.gnome.shell disable-user-extensions",
+                    true,
+                    "false",
+                );
+                io.write(
+                    "/home/u/.local/share/gnome-shell/extensions/arcmenu@arcmenu.com/metadata.json",
+                    "{}",
+                );
+                Ok(())
+            },
+            &mut || Ok("/copy".into()),
+        );
+        assert!(r.ok, "{}", r.text);
+        let s = saved(&io, &c).expect("remembered");
+        assert_eq!(s.original, "gnome-overview");
+        assert_eq!(s.gnome_extensions_off, Some(true));
+        let r = revert(&io, &c, &mut |_| panic!("no copy needed"));
+        assert!(r.ok, "{}", r.text);
+        let ran = io.ran();
+        assert!(
+            ran.iter()
+                .any(|l| l == "gsettings set org.gnome.shell enabled-extensions @as []"),
+            "{ran:?}"
+        );
+        assert!(
+            ran.iter()
+                .any(|l| l == "gsettings set org.gnome.shell disable-user-extensions true"),
+            "{ran:?}"
+        );
+    }
+
+    /// The state file can't be written: the panel is not touched.
+    #[test]
+    fn unwritable_state_stops_before_the_panel_changes() {
+        let c = ctx("lxqt");
+        let conf = "[mainmenu]\ntype=mainmenu\n\n[panel1]\nplugins=mainmenu\n";
+        let io = Fake {
+            deny_write: Some(state_path(&c)),
+            ..Fake::new(&["lxqt-panel"])
+        }
+        .file(&c.cfg("lxqt/panel.conf"), conf);
+        let r = apply(
+            &io,
+            &c,
+            "lxqt-fancymenu",
+            "arch",
+            &mut no_install,
+            &mut || Ok("/copies/1".into()),
+        );
+        assert!(!r.ok, "{}", r.text);
+        assert!(r.text.contains("app-menu.json"), "{}", r.text);
+        assert_eq!(io.read(&c.cfg("lxqt/panel.conf")).unwrap(), conf);
+        assert!(io.ran().is_empty(), "{:?}", io.ran());
+    }
+
+    /// Two Plasma panels with different menus: each gets its own back.
+    #[test]
+    fn plasma_restores_the_menu_of_each_panel() {
+        const TWO: &str = "[Containments][2]\nplugin=org.kde.panel\n\n\
+[Containments][2][Applets][3]\nplugin=org.kde.plasma.kickoff\n\n\
+[Containments][5]\nplugin=org.kde.panel\n\n\
+[Containments][5][Applets][6]\nplugin=org.kde.plasma.kicker\n";
+        let c = ctx("kde");
+        let io = Fake::new(&["plasmashell"]).file(&c.cfg(PLASMA_APPLETSRC), TWO);
+        let r = apply(
+            &io,
+            &c,
+            "plasma-kicker",
+            "arch",
+            &mut no_install,
+            &mut || Ok("/copy".into()),
+        );
+        assert!(r.ok, "{}", r.text);
+        let s = saved(&io, &c).unwrap();
+        assert_eq!(
+            s.panels,
+            BTreeMap::from([
+                ("2".to_string(), "org.kde.plasma.kickoff".to_string()),
+                ("5".to_string(), "org.kde.plasma.kicker".to_string()),
+            ])
+        );
+        let now = io.read(&c.cfg(PLASMA_APPLETSRC)).unwrap();
+        assert_eq!(now.matches("plugin=org.kde.plasma.kicker\n").count(), 2);
+        let r = revert(&io, &c, &mut |_| panic!("no copy needed"));
+        assert!(r.ok, "{}", r.text);
+        assert_eq!(io.read(&c.cfg(PLASMA_APPLETSRC)).unwrap(), TWO);
+        // The running shell gets the same per-panel map.
+        let js = plasma_script_for("", &s.panels, false);
+        assert!(js.contains(
+            "var map = {\"2\": \"org.kde.plasma.kickoff\", \"5\": \"org.kde.plasma.kicker\"};"
+        ));
+        assert!(js.contains("if (!want) continue;"));
     }
 
     #[test]
