@@ -119,15 +119,9 @@ attach it.
 
 Security problems: please do not open a public issue; see [SECURITY.md](SECURITY.md).
 
-## License and Contributor License Agreement
+## License
 
-Rexon is licensed under the [Apache License 2.0](LICENSE), and your contribution is
-licensed under it as well.
-
-Before your first pull request can be merged, please accept the
-[Contributor License Agreement](CLA.md). It is based on the Apache Individual CLA:
-you keep the copyright in your work and grant the project a permanent license to use
-it. This applies to code, translations, artwork and documentation alike. You accept
-the CLA by ticking the box in the pull request description; the CLA check stays red
-until the box is ticked. Contributors who signed with a comment before are already
-covered.
+Rexon is licensed under the [Apache License 2.0](LICENSE). By sending a pull
+request you agree that your contribution — code, translations, artwork or
+documentation — is licensed under it as well (section 5 of the license). You
+keep the copyright in your work; there is nothing to sign.
