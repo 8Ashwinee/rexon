@@ -6191,7 +6191,16 @@ pub(crate) fn usable_preview(path: &str, cache_dir: &str) -> bool {
     // A font file is a fit "picture" too: the font tile draws a sample with it.
     // A picture cut short (cached before the download checked its length) is
     // removed: the next request downloads it again.
-    if (ap::looks_like_image(&head[..n]) && ap::image_looks_complete(&head[..n], &tail[..t], len))
+    // A JPEG whose tail shows no end mark may carry a trailer after it (a
+    // motion photo's video): then the file's structure decides.
+    let whole = |head: &[u8]| {
+        ap::image_looks_complete(head, &tail[..t], len)
+            || (ap::is_jpeg_header(head)
+                && std::fs::File::open(path)
+                    .map(ap::jpeg_reaches_end_mark)
+                    .unwrap_or(false))
+    };
+    if (ap::looks_like_image(&head[..n]) && whole(&head[..n]))
         || (ap::is_font_file(path) && ap::looks_like_font(&head[..n]))
     {
         return true;
@@ -6690,6 +6699,33 @@ fn aur_image_urls(state: &Arc<State>, src: &str, purpose: rp::Purpose) -> Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cached JPEG with a long trailer after its end mark (a motion photo)
+    /// is kept and shown; a JPEG cut before its end mark is removed.
+    #[test]
+    fn preview_with_a_trailer_is_kept_and_a_cut_one_removed() {
+        let dir = std::env::temp_dir().join(format!("rexon-preview-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.to_string_lossy().into_owned();
+        // SOI, a JFIF segment, a scan header, scan data with a stuffed FF, EOI.
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        jpeg.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 1, 1, 0, 0, 0x3F, 0]);
+        jpeg.extend_from_slice(&[0x12, 0xFF, 0x00, 0x34, 0x56]);
+        let body_end = jpeg.len();
+        jpeg.extend_from_slice(&[0xFF, 0xD9]);
+        let mut motion = jpeg.clone();
+        motion.extend(std::iter::repeat_n(0x5Au8, 100 * 1024));
+        let kept = dir.join("motion.jpg").to_string_lossy().into_owned();
+        std::fs::write(&kept, &motion).unwrap();
+        assert!(usable_preview(&kept, &cache));
+        assert!(std::path::Path::new(&kept).exists());
+        let cut = dir.join("cut.jpg").to_string_lossy().into_owned();
+        std::fs::write(&cut, &jpeg[..body_end]).unwrap();
+        assert!(!usable_preview(&cut, &cache));
+        assert!(!std::path::Path::new(&cut).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The contract with the page: the catalogue answer MUST have a request key.
     /// The core compares it with the current one (`requests.answer`) and
