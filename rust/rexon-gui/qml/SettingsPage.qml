@@ -1023,19 +1023,15 @@ Item {
                 font.weight: root.pal.text_secondary_weight
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-
-                Item { Layout.fillWidth: true }
-
-                RexonButton {
-                    id: fmApply
-                    pal: root.pal
-                    tone: root.sty.primary
-                    text: root.txt["fm.apply"]
-                    onClicked: root.did(root.actions.applyFileManager())
-                    onActiveFocusChanged: if (activeFocus) root.ensureVisible(fmApply)
-                }
+            // Action buttons stand at the start of the line, under their text
+            // (the form rule: `RexonActionRow.qml`).
+            RexonButton {
+                id: fmApply
+                pal: root.pal
+                tone: root.sty.primary
+                text: root.txt["fm.apply"]
+                onClicked: root.did(root.actions.applyFileManager())
+                onActiveFocusChanged: if (activeFocus) root.ensureVisible(fmApply)
             }
 
             RexonText {
@@ -1081,10 +1077,12 @@ Item {
                 font.weight: root.pal.text_secondary_weight
             }
 
-            RowLayout {
+            // The button goes under its text, at the start of the line: beside a
+            // text stretched over the row it landed wherever the text ended.
+            ColumnLayout {
                 Layout.fillWidth: true
                 visible: qfBody.qf.known === true
-                spacing: 8
+                spacing: root.sty.group.spacing
 
                 RexonText {
                     Layout.fillWidth: true
@@ -1112,7 +1110,8 @@ Item {
     Component {
         id: cCompleteness
 
-        RowLayout {
+        // Text, then the button under it at the start of the line.
+        ColumnLayout {
             width: parent ? parent.width : 0
             height: implicitHeight
             spacing: root.sty.group.spacing
@@ -1185,9 +1184,7 @@ Item {
                     font.weight: root.pal.text_secondary_weight
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-
+                RexonActionRow {
                     // The red button of an irreversible action is a shared type
                     // (`RexonDangerButton`), not a tinted ordinary one: the "dangerous action"
                     // colour is one for the whole product and arrives from the core with the
@@ -1201,8 +1198,6 @@ Item {
                         onClicked: root.did(root.actions.stopWallpaper())
                         onActiveFocusChanged: if (activeFocus) root.ensureVisible(wpStop)
                     }
-
-                    Item { Layout.fillWidth: true }
                 }
 
                 RexonText {
@@ -1310,10 +1305,7 @@ Item {
                     font.weight: root.pal.text_secondary_weight
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
+                RexonActionRow {
                     RexonButton {
                         id: wpPickImage
                         pal: root.pal
@@ -1333,8 +1325,6 @@ Item {
                         onActiveFocusChanged: if (activeFocus)
                             root.ensureVisible(wpPickVideo)
                     }
-
-                    Item { Layout.fillWidth: true }
                 }
 
                 // ── YouTube / Vimeo ───────────────────────────────────────
@@ -1363,10 +1353,8 @@ Item {
                     }
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
+                // "Apply" right after the last combo box, not at the far edge.
+                RexonActionRow {
                     RexonText {
                         text: root.txt["yt.quality_label"]
                         color: root.colText
@@ -1398,8 +1386,6 @@ Item {
                         onActiveFocusChanged: if (activeFocus) root.ensureVisible(ytMode)
                     }
 
-                    Item { Layout.fillWidth: true }
-
                     RexonButton {
                         id: ytApply
                         pal: root.pal
@@ -1426,9 +1412,10 @@ Item {
                     onActiveFocusChanged: if (activeFocus) root.ensureVisible(ytAudio)
                 }
 
-                RowLayout {
+                // The yt-dlp state, then its button under it at the start of the line.
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: root.sty.group.spacing
 
                     RexonText {
                         Layout.fillWidth: true
@@ -1727,9 +1714,7 @@ Item {
                 font.weight: root.pal.text_secondary_weight
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-
+            RexonActionRow {
                 RexonButton {
                     id: impPick
                     pal: root.pal
@@ -1741,8 +1726,6 @@ Item {
                     onClicked: root.did(root.actions.pickImport())
                     onActiveFocusChanged: if (activeFocus) root.ensureVisible(impPick)
                 }
-
-                Item { Layout.fillWidth: true }
             }
 
             RexonText {
@@ -1825,10 +1808,7 @@ Item {
                     }
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
+                RexonActionRow {
                     RexonButton {
                         id: blurApply
                         pal: root.pal
@@ -1853,8 +1833,6 @@ Item {
                         onActiveFocusChanged: if (activeFocus)
                             root.ensureVisible(blurRemove)
                     }
-
-                    Item { Layout.fillWidth: true }
                 }
             }
         }
@@ -1897,10 +1875,8 @@ Item {
                     font.bold: true
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
+                // "Stop all" right after the volume, not at the far edge.
+                RexonActionRow {
                     RexonButton {
                         id: ambAdd
                         pal: root.pal
@@ -1919,8 +1895,7 @@ Item {
 
                     RexonSlider {
                         id: ambVolume
-                        Layout.maximumWidth: root.sty.widths.ambientSlider
-                        Layout.fillWidth: true
+                        Layout.preferredWidth: root.sty.widths.ambientSlider
                         pal: root.pal
                         from: 0
                         to: 100
@@ -1936,8 +1911,6 @@ Item {
                                       String(Math.round(ambVolume.value)))
                         color: root.colText
                     }
-
-                    Item { Layout.fillWidth: true }
 
                     RexonDangerButton {
                         id: ambStopAll
@@ -2633,7 +2606,8 @@ Item {
                 HoverHandler { id: protNoteHover }
             }
 
-            RowLayout {
+            // Title and explanation, the button under them at the start of the line.
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -2667,7 +2641,7 @@ Item {
                 }
             }
 
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -2712,7 +2686,8 @@ Item {
             readonly property var others: panelBody.panel.others || []
             property bool othersOpen: false
 
-            RowLayout {
+            // Title and explanation, the button under them at the start of the line.
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 

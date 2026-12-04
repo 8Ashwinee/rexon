@@ -1,0 +1,64 @@
+# The font manager (Appearance → Fonts → «⚙️ Settings» → «Manage Fonts…») follows the rule of
+# the forms: an action button stands at the start of its line. The card of
+# the chosen family had its actions («Disable», «Add to Group…», «Remove»)
+# pushed to the far edge by the stretched family name; now they stand under
+# the name. Format and safety: docs/testing.md, "Accessibility robot".
+name = "font-manager-buttons-left"
+description = """
+Appearance → Fonts → «⚙️ Settings» → «Manage Fonts…»: the robot chooses a common family from the list
+(the rows are list items for a screen reader now) and checks every push button
+of the page with `align`. The per-style buttons of the samples list are row
+actions and are not judged."""
+language = "ru"
+allow = []
+settle = 1.5
+
+[stand]
+env = { XDG_CURRENT_DESKTOP = "MATE", XDG_SESSION_DESKTOP = "mate", DESKTOP_SESSION = "mate" }
+
+[[step]]
+do = "open"
+section = "Оформление"
+sub = "Шрифты"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "the section's settings view"
+name = "⚙️ Настройки"
+role = ["push button", "toggle button"]
+window = "main"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "open the font manager"
+name = "🗂️ Управление шрифтами…"
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "choose a family present everywhere"
+name = ["DejaVu Sans", "Noto Sans", "Liberation Sans"]
+role = "list item"
+window = "main"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the family card is up"
+name = ["Выключить", "Включить"]
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "align"
+label = "every button at the start of its line"
+role = "push button"
+window = "main"
+# The page header's navigation stands at the right edge in every section;
+# the style rows' own buttons are row actions.
+except = ["Обновить каталог", "← Назад к каталогу", "Выключить ·*", "Включить ·*", "Убрать ·*"]
