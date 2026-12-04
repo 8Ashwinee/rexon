@@ -1988,9 +1988,14 @@ pub const NEMO_SHOW_ICONS_KEY: &str = "show-desktop-icons";
 /// Our value in `ignored-desktop-handlers`: a `WM_CLASS` substring of all
 /// wallpaper hosts (`RexonVideoWallpaper`, `RexonWebWallpaper`, …).
 pub const NEMO_REXON_HANDLER: &str = "rexon";
+/// The waywallen X11 output client (`WM_CLASS` `waywallen-x11`): it also
+/// owns a `_NET_WM_WINDOW_TYPE_DESKTOP` window under the icons.
+pub const NEMO_WAYWALLEN_HANDLER: &str = "waywallen";
+/// Everything Rexon appends to `ignored-desktop-handlers`, in order.
+pub const NEMO_OUR_HANDLERS: &[&str] = &[NEMO_REXON_HANDLER, NEMO_WAYWALLEN_HANDLER];
 
-fn is_rexon_handler(entry: &str) -> bool {
-    entry.trim().eq_ignore_ascii_case(NEMO_REXON_HANDLER)
+fn is_handler(entry: &str, name: &str) -> bool {
+    entry.trim().eq_ignore_ascii_case(name)
 }
 
 /// Parsing a GVariant string array as `gsettings get` prints it:
@@ -2089,7 +2094,12 @@ fn prepare_nemo_handlers(io: &mut impl DesktopIconsIo) {
         );
         return;
     };
-    if list.iter().any(|e| is_rexon_handler(e)) {
+    let missing: Vec<&str> = NEMO_OUR_HANDLERS
+        .iter()
+        .copied()
+        .filter(|name| !list.iter().any(|e| is_handler(e, name)))
+        .collect();
+    if missing.is_empty() {
         return;
     }
     update_saved(io, |saved| {
@@ -2097,7 +2107,7 @@ fn prepare_nemo_handlers(io: &mut impl DesktopIconsIo) {
             saved.nemo_ignored_before = Some(raw.clone());
         }
     });
-    list.push(NEMO_REXON_HANDLER.to_string());
+    list.extend(missing.iter().map(|name| name.to_string()));
     if nemo_ignored_set(io, &format_gvariant_strv(&list)) {
         crate::log_info!(
             "desktop-icons",
@@ -2106,20 +2116,23 @@ fn prepare_nemo_handlers(io: &mut impl DesktopIconsIo) {
     }
 }
 
-/// Remove `rexon` from `ignored-desktop-handlers`. If nobody has changed the
+/// Remove what Rexon appended ([`NEMO_OUR_HANDLERS`] that were not in the
+/// recorded value) from `ignored-desktop-handlers`. If nobody has changed the
 /// list since then — restore the recorded value as it was; otherwise remove
 /// only ours and keep the foreign edits.
 fn restore_nemo_handlers(io: &mut impl DesktopIconsIo, before: &str) {
     let Some((_, current)) = nemo_ignored_get(io) else {
         return;
     };
-    if !current.iter().any(|e| is_rexon_handler(e)) {
+    let before_list = parse_gvariant_strv(before).unwrap_or_default();
+    let appended_by_us = |entry: &str| {
+        NEMO_OUR_HANDLERS.iter().any(|name| is_handler(entry, name))
+            && !before_list.iter().any(|b| is_handler(b, entry.trim()))
+    };
+    if !current.iter().any(|e| appended_by_us(e)) {
         return;
     }
-    let rest: Vec<String> = current
-        .into_iter()
-        .filter(|e| !is_rexon_handler(e))
-        .collect();
+    let rest: Vec<String> = current.into_iter().filter(|e| !appended_by_us(e)).collect();
     if parse_gvariant_strv(before).as_deref() != Some(rest.as_slice()) {
         nemo_ignored_set(io, &format_gvariant_strv(&rest));
         return;
