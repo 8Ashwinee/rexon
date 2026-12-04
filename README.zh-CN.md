@@ -106,7 +106,7 @@ Rexon 使用 Rust 编写，界面基于 Qt 6 / QML（通过 [cxx-qt](https://git
 | Debian / Ubuntu、Fedora、openSUSE、Gentoo、Alpine、Void、Solus、Clear Linux、ALT | Rexon 内置了这些发行版家族的软件包表，但测试要少得多。 |
 | NixOS | Rexon 不会自己安装桌面，而是给出一段 `configuration.nix` 配置片段。 |
 
-软件包面向 x86_64 构建。需要 Qt 6.6 或更高版本。
+软件包面向 x86_64 构建。需要 Qt 6.9 或更高版本。
 
 ## 安装
 

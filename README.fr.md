@@ -168,7 +168,7 @@ Version française : [Bureaux](guide/fr/desktops.md) · [Apparence](guide/fr/ap
 | Debian / Ubuntu, Fedora, openSUSE, Gentoo, Alpine, Void, Solus, Clear Linux, ALT | Rexon a des tables de paquets pour ces familles, mais elles sont beaucoup moins testées. |
 | NixOS | Rexon n'installe pas lui-même les environnements de bureau, il fournit un fragment pour `configuration.nix`. |
 
-Le paquet est construit pour x86_64. Qt 6.6 ou plus récent est nécessaire.
+Le paquet est construit pour x86_64. Qt 6.9 ou plus récent est nécessaire.
 
 ## Installation
 

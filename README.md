@@ -145,7 +145,7 @@ Wallpaper Engine, Steam and Settings — in English, Russian, German, Chinese, F
 | Debian / Ubuntu, Fedora, openSUSE, Gentoo, Alpine, Void, Solus, Clear Linux, ALT | Rexon has package tables for these families, but they are tested much less. |
 | NixOS | Rexon does not install desktops itself; it gives you a `configuration.nix` snippet. |
 
-The package is built for x86_64. Qt 6.6 or newer is required.
+The package is built for x86_64. Qt 6.9 or newer is required.
 
 ## Installing
 
