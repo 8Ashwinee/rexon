@@ -159,7 +159,7 @@ auf Deutsch, Englisch, Russisch, Chinesisch, Französisch, Spanisch und Ukrainis
 | Debian / Ubuntu, Fedora, openSUSE, Gentoo, Alpine, Void, Solus, Clear Linux, ALT | Rexon hat Pakettabellen für diese Familien, sie sind aber deutlich weniger getestet. |
 | NixOS | Rexon installiert Desktops nicht selbst, sondern liefert einen Ausschnitt für `configuration.nix`. |
 
-Das Paket wird für x86_64 gebaut. Qt 6.6 oder neuer wird benötigt.
+Das Paket wird für x86_64 gebaut. Qt 6.9 oder neuer wird benötigt.
 
 ## Installation
 

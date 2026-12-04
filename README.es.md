@@ -166,7 +166,7 @@ Versión en español: [Escritorios](guide/es/desktops.md) · [Apariencia](guide/
 | Debian / Ubuntu, Fedora, openSUSE, Gentoo, Alpine, Void, Solus, Clear Linux, ALT | Rexon tiene tablas de paquetes para estas familias, pero están mucho menos probadas. |
 | NixOS | Rexon no instala los entornos de escritorio por sí mismo, sino que ofrece un fragmento para `configuration.nix`. |
 
-El paquete se compila para x86_64. Se necesita Qt 6.6 o posterior.
+El paquete se compila para x86_64. Se necesita Qt 6.9 o posterior.
 
 ## Instalación
 
