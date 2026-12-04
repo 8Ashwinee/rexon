@@ -1075,7 +1075,9 @@ fn nemo_ignored_handlers_get_rexon_and_come_back() {
     );
     assert_eq!(
         d.sets,
-        [format!("{NEMO_KEY}=['conky', 'csd-background', 'rexon']")]
+        [format!(
+            "{NEMO_KEY}=['conky', 'csd-background', 'rexon', 'waywallen']"
+        )]
     );
     let saved = wb::DesktopIconsSaved::parse(d.state.as_deref().unwrap()).unwrap();
     assert_eq!(
@@ -1101,8 +1103,8 @@ fn nemo_ignored_handlers_get_rexon_and_come_back() {
 fn nemo_restore_keeps_foreign_edits() {
     let mut d = with_nemo(FakeDesk::default(), "@as []");
     wb::prepare_desktop_icons(&mut d, Owner::Nemo);
-    assert_eq!(d.get(NEMO_KEY), "['rexon']");
-    d.put(NEMO_KEY, "['rexon', 'my-dock']");
+    assert_eq!(d.get(NEMO_KEY), "['rexon', 'waywallen']");
+    d.put(NEMO_KEY, "['rexon', 'waywallen', 'my-dock']");
     d.sets.clear();
     assert!(wb::restore_desktop_icons(&mut d));
     assert_eq!(d.sets, [format!("{NEMO_KEY}=['my-dock']")]);
@@ -1119,11 +1121,12 @@ fn nemo_restore_keeps_foreign_edits() {
     assert_eq!(d.get(NEMO_KEY), "@as []");
 }
 
-/// `rexon` is already in the list (the person added it themselves, any case)
-/// — not touched and not rolled back; no Nemo schema — not touched at all.
+/// `rexon` and `waywallen` are already in the list (the person added them
+/// themselves, any case) — not touched and not rolled back; no Nemo schema —
+/// not touched at all.
 #[test]
 fn nemo_left_alone_when_already_ignored_or_absent() {
-    let mut d = with_nemo(FakeDesk::default(), "['conky', 'Rexon']");
+    let mut d = with_nemo(FakeDesk::default(), "['conky', 'Rexon', 'WayWallen']");
     wb::prepare_desktop_icons(&mut d, Owner::Nemo);
     assert!(d.sets.is_empty());
     assert_eq!(d.state, None);
@@ -1137,6 +1140,20 @@ fn nemo_left_alone_when_already_ignored_or_absent() {
     let mut d = with_nemo(FakeDesk::default(), "<странное>");
     wb::prepare_desktop_icons(&mut d, Owner::Nemo);
     assert!(d.sets.is_empty());
+    assert_eq!(d.state, None);
+}
+
+/// The person had `waywallen` in the list before Rexon (Defect 04.12.2026:
+/// waywallen-x11 owns a desktop-type window too). Rexon appends only `rexon`
+/// and the rollback keeps the person's `waywallen`.
+#[test]
+fn nemo_keeps_a_waywallen_entry_the_person_had() {
+    let mut d = with_nemo(FakeDesk::default(), "['conky', 'waywallen']");
+    wb::prepare_desktop_icons(&mut d, Owner::Nemo);
+    assert_eq!(d.get(NEMO_KEY), "['conky', 'waywallen', 'rexon']");
+    d.sets.clear();
+    assert!(wb::restore_desktop_icons(&mut d));
+    assert_eq!(d.get(NEMO_KEY), "['conky', 'waywallen']");
     assert_eq!(d.state, None);
 }
 
