@@ -14,7 +14,25 @@ use crate::i18n::{n_, tr};
 
 // ── Versions ─────────────────────────────────────────────────────────
 
-pub const REXON_VERSION: (u32, u32, u32) = (0, 1, 2);
+/// The workspace version (`rust/Cargo.toml`): taken at build time, so the
+/// About window cannot fall behind a release (it said 0.1.2 in a 0.1.3 build).
+pub const REXON_VERSION: (u32, u32, u32) = (
+    parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
+    parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
+    parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
+);
+
+const fn parse_version_part(s: &str) -> u32 {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut n = 0u32;
+    while i < b.len() {
+        assert!(b[i].is_ascii_digit(), "a version part is digits");
+        n = n * 10 + (b[i] - b'0') as u32;
+        i += 1;
+    }
+    n
+}
 pub const FORMAT_VERSION: u32 = 3;
 
 // ── Extension types ──────────────────────────────────────────────────
