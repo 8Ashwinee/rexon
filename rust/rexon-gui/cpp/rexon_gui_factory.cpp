@@ -8,7 +8,10 @@
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
 #include <QtCore/QEventLoop>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QJsonValue>
 #include <QtCore/QLibraryInfo>
 #include <QtCore/QThread>
 #include <QtCore/QThreadPool>
@@ -66,8 +69,19 @@ QByteArray rexon_variant_to_json(const QVariant& value)
     // and gives null, and the setting would go to the daemon empty. They are
     // unwrapped by the meta-reflection of the gadget shim — one for the
     // project.
-    return QJsonDocument::fromVariant(rexon_plain_variant(unwrapped))
-        .toJson(QJsonDocument::Compact);
+    const QJsonValue json = QJsonValue::fromVariant(rexon_plain_variant(unwrapped));
+    if (json.isObject())
+        return QJsonDocument(json.toObject()).toJson(QJsonDocument::Compact);
+    if (json.isArray())
+        return QJsonDocument(json.toArray()).toJson(QJsonDocument::Compact);
+    // Warning: a scalar too (a number, a string, a bool). QJsonDocument holds
+    // only an object or an array, and `fromVariant` of a scalar gave an empty
+    // document — every scalar arrived in Rust as null: `sizeOf(wp)` read the
+    // size as 0 and the details panel hid its «Size» row (04.12.2026), a
+    // bare-string plugin label translated to nothing. The scalar is written
+    // as a one-element array and the brackets are cut off.
+    const QByteArray wrapped = QJsonDocument(QJsonArray { json }).toJson(QJsonDocument::Compact);
+    return wrapped.mid(1, wrapped.size() - 2);
 }
 
 QObject* rexon_new_search_result_model(QObject* parent)

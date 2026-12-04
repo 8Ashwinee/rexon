@@ -113,3 +113,36 @@ pub fn qml_to_i64(value: f64) -> i64 {
 pub fn qml_to_u64(value: f64) -> u64 {
     value as u64
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A scalar from QML used to arrive as null: `sizeOf(wp)` read every
+    /// wallpaper's size as 0 and the details panel hid its «Size» row
+    /// (04.12.2026).
+    #[test]
+    fn scalars_reach_rust() {
+        assert_eq!(
+            variant_to_json(&QVariant::from(&2907912.0_f64)),
+            json!(2907912)
+        );
+        assert_eq!(variant_to_json(&QVariant::from(&7_i32)), json!(7));
+        assert_eq!(variant_to_json(&QVariant::from(&true)), json!(true));
+        assert_eq!(
+            variant_to_json(&QVariant::from(&QString::from("Enable audio"))),
+            json!("Enable audio")
+        );
+        assert_eq!(variant_to_json(&QVariant::default()), Value::Null);
+    }
+
+    /// Maps and lists go as before.
+    #[test]
+    fn containers_unchanged() {
+        let map = json!({"size": 2907912, "tags": ["Game"], "name": "Ghost Master"});
+        assert_eq!(variant_to_json(&json_to_variant(&map)), map);
+        let list = json!([1, "a", false]);
+        assert_eq!(variant_to_json(&json_to_variant(&list)), list);
+    }
+}
