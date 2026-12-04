@@ -601,6 +601,15 @@ ColumnLayout {
                     color: famRow.modelData.family === section.selected
                            ? (section.pal.bg_card_hover || "#2a475e")
                            : (famMouse.containsMouse ? (section.pal.surface_button || "#32363d") : "transparent")
+                    // A screen reader (and the robot) chooses a family the way a click
+                    // does: the row was mute before.
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: famRow.modelData.family
+                    Accessible.selected: famRow.modelData.family === section.selected
+                    Accessible.onPressAction: {
+                        section.selected = famRow.modelData.family;
+                        familyList.currentIndex = famRow.index;
+                    }
 
                     RexonText {
                         id: famText
@@ -708,18 +717,18 @@ ColumnLayout {
                 visible: section.current !== null
                 spacing: 6
 
-                RowLayout {
+                RexonText {
                     Layout.fillWidth: true
-                    spacing: 8
+                    text: section.current ? section.current.family : ""
+                    font.bold: true
+                    elide: Text.ElideRight
+                    color: section.colText
+                }
 
-                    RexonText {
-                        Layout.fillWidth: true
-                        text: section.current ? section.current.family : ""
-                        font.bold: true
-                        elide: Text.ElideRight
-                        color: section.colText
-                    }
-
+                // The family's actions stand under its name, at the start of the
+                // line (RexonActionRow): next to a stretched name they were pushed
+                // to the far edge of the card.
+                RexonActionRow {
                     RexonButton {
                         id: toggleFamily
                         visible: section.current !== null
@@ -967,6 +976,9 @@ ColumnLayout {
                                 pal: section.pal
                                 readonly property bool turnOn: styleRow.modelData.disabled === true
                                 text: toggleStyle.turnOn ? (section.texts.enable || "") : (section.texts.disable || "")
+                                // Many rows say "Disable": the screen reader also names the style
+                                // (and the robot tells them from the family's own button).
+                                Accessible.name: toggleStyle.text + " · " + styleRow.modelData.style
                                 ToolTip.visible: hovered
                                 ToolTip.text: toggleStyle.turnOn ? (section.texts.enable_tip || "")
                                                                  : (section.texts.disable_tip || "")
@@ -985,6 +997,7 @@ ColumnLayout {
                                 pal: section.pal
                                 tone: section.sty.danger
                                 text: "❌"
+                                Accessible.name: (section.texts.remove || "") + " · " + styleRow.modelData.style
                                 ToolTip.visible: hovered
                                 ToolTip.text: section.texts.remove_tip || ""
                                 onClicked: section.did(section.actions.removeFont(

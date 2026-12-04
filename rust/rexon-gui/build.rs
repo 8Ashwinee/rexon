@@ -137,6 +137,9 @@ const QML_FILES: &[&str] = &[
     // vendored QML of the Wallpaper Engine tab lives next door.
     "qml/RexonButton.qml",
     "qml/RexonDangerButton.qml",
+    // A line of action buttons that sits at the start of the line (the
+    // form rule — in the file header).
+    "qml/RexonActionRow.qml",
     "qml/RexonCheckBox.qml",
     "qml/RexonComboBox.qml",
     "qml/RexonScrollBar.qml",
