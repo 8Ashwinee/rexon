@@ -22,7 +22,8 @@ fn recommended_extensions_serialize_byte_identical() {
 /// Versions.
 #[test]
 fn versions() {
-    assert_eq!(constants::REXON_VERSION, (0, 1, 2));
+    let (a, b, c) = constants::REXON_VERSION;
+    assert_eq!(format!("{a}.{b}.{c}"), env!("CARGO_PKG_VERSION"));
     assert_eq!(constants::FORMAT_VERSION, 3);
 }
 
