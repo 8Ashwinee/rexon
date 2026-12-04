@@ -69,6 +69,7 @@ pub mod de_progress;
 pub mod deepin_treeland;
 pub mod defaults;
 pub mod desktop_shell;
+pub mod desktop_stand;
 pub mod distro_compat;
 pub mod distro_looks;
 pub mod dm_autologin;

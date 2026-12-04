@@ -211,7 +211,8 @@ and `NN-<step>-diff.png` — a failed `compare`. Both:
 Exit codes: 0 — the audit finished (findings do not fail it) / every scenario step
 passed; 1 — the stand could not start or the window never appeared on the
 accessibility bus; 2 — bad arguments or a bad scenario; 3 — a scenario step
-failed; 4 — the scenario reached a password prompt and stopped.
+failed; 4 — the scenario reached a password prompt and stopped; 5 — the scenario was
+skipped: this machine lacks what its stand needs (a desktop stand's programs).
 
 #### Scenarios
 
@@ -272,6 +273,12 @@ timeout = 90
 [[step]]
 do = "order"                         # this card comes before its siblings (screen position)
 first = "Blue-Submarine"
+
+[[step]]
+do = "align"                         # every button at the start of its line, none pushed to the edge
+role = "push button"
+window = "main"
+except = ["Restore"]                 # row actions of a list line up at the row end
 ```
 
 Steps (`do`): `open` (`section`, `sub`), `press`, `choose` (an option: radio
@@ -281,9 +288,15 @@ button, list item, check box; the robot reports whether it shows as selected),
 (on screen now, `state = ["checked", "!selected", …]`; `min_width`/`max_width`/
 `min_height`/`max_height` — limits of its rectangle in pixels, measured over
 AT-SPI: a combo box that must not run across a wide window), `order` (`first`, optional
-`names`), `shot`, `compare` (the picture of an element against a golden one —
+`names`), `align` (every element of the main window that matches — usually
+`role = "push button"` — stands at the start of its line: flush with the text
+above it or right after the control before it; the empty gap may not exceed
+`max_gap` pixels, default 24; `except` — names not judged, such as the row
+actions of a list; an entry ending in `*` is a prefix: `"Disable ·*"` spares the
+style rows' «Disable · Bold» but still judges the family's «Disable»), `shot`, `compare` (the picture of an element against a golden one —
 see "Visual comparison" below), `sleep` (`seconds`), `note` (`message` — a line into the report
-for what the robot cannot check). Every step may have `label`, `timeout`,
+for what the robot cannot check); on the stand also `click_at`, `remember`,
+`changed`/`unchanged` and `log` — see "Desktop stand" below. Every step may have `label`, `timeout`,
 `settle` (the pause after its action; `0` when the next step must catch a
 short-lived message), `shot = false`, `optional = true` (a failure is reported but does not stop the run)
 and `only = "stand" | "live"`.
@@ -390,6 +403,47 @@ A scenario is written for a change, and it stays: one scenario per toggling acti
 ("Start → Stop", "Enable → Disable", "Apply → Active"), so a regression in any of
 them shows up in the next run of all of them.
 
+#### Untranslated text and OCR: `untranslated`, `ocr = true`, `scroll`
+
+`do = "untranslated"` fails when the window, in a language other than
+English, shows English nobody translated. It walks the tree on screen (names
+and descriptions; typed text in fields is skipped) and flags a string by the
+rule in `a11y_scenario::looks_untranslated` (tests there): Latin letters only;
+URLs, files, numbers, units, acronyms ("FPS", "MSAA") and identifiers are
+dropped; what is left is flagged when it is one English INTERFACE word
+("Presets", "Apply"), a phrase with lower-case words and an interface word
+("Enable audio", "Mouse parallax"), or nothing but interface and function
+words ("Frame Rate"). Title Case made of other words ("Deep Space") is a name
+and passes. Strings that may stay English: `allow_english = [...]` on the step
+and the shared `tools/robot-scenarios/untranslated-allow.txt` (brands; `*` at
+an end matches any prefix/suffix). The step looks again every second until the
+page is clean or its `timeout` runs out (plugin labels arrive a moment after
+the page); the failure lists each string with its role and path in the tree
+(`NN-…-untranslated.txt`). An English window passes at once. The audit (no
+`--scenario`) runs the same check on every section when the language is not
+English and prints "untranslated English" per section and in the summary.
+
+`ocr = true` (on `press`, `wait`, `assert`, `scroll`, `untranslated`; stand
+only) reads the SCREEN with tesseract instead of the tree — for the waywallen
+pages, which publish nothing to AT-SPI. `name`/`contains` then match a line of
+text (`name` — whole words of the line); `press` clicks the middle of the line
+(through the same safety door); `untranslated` judges the lines read with at
+least 60 % confidence. Two reads are merged: inverted grey with raised contrast
+(text on the plain background) and a hard threshold (captions over wallpaper
+previews). Needs `import`/`magick` (ImageMagick) and `tesseract`; for the
+Russian model put `rus.traineddata` with `eng.traineddata` into
+`~/.cache/rexon/tessdata` (or point `REXON_TESSDATA_DIR` at a folder) — the
+system package ships only English here, and without the window's language a
+Russian label cannot be found by name.
+
+`do = "scroll"` turns the mouse wheel over the target, `notches` down
+(negative: up) — for a list without a published scroll bar (the waywallen
+details panel: `name = "Отражение"`, `ocr = true`, `notches = 15`).
+
+The first such scenario: `we-tab-translations` (needs the person's Steam
+library: `share = ["~/.local/share/Steam"]`; the cards it opens are this
+machine's).
+
 #### Visual comparison: `compare`
 
 `assert` measures a rectangle; `compare` looks at the pixels: the picture of an
@@ -486,6 +540,87 @@ AT-SPI elements, so a frame of a game port is compared the same way:
 `visual_compare::compare(&frame, &golden, &params)` with frames captured from
 the window (by name or PID) after a sequence of key presses.
 
+#### Desktop stand: clicks on the wallpaper under the icons
+
+`[stand] desktop = "mate"` raises a DESKTOP on the stand instead of the Rexon window
+(`rexon-core/src/desktop_stand.rs` decides, the robot runs it): Marco with
+compositing (`marco --composite`), Caja's desktop (`caja -n --force-desktop`) and the
+waywallen daemon (`/usr/bin/waywallen --no-ui --no-tray --plugin /usr/lib/rexon/engine`)
+showing `wallpaper` — a source id of a package the scenario writes with
+`[[stand.file]]` under `~/.steam/steam/steamapps/workshop/content/431960/` (the
+robot asks the daemon over its control plane to auto-detect the library, rescan
+and apply it). Caja runs with its own HOME, dconf, session bus and
+`GDK_CORE_DEVICE_EVENTS=1` (under Xvfb GTK takes XTest clicks only from the core
+device). The stand's dconf gets `org.mate.background picture-filename=''` (the
+packaged default is an unexpanded `${prefix}/…/Stripes.png`: on a fresh profile
+Caja retries it without end, one core busy and ~25 MB/s of memory — measured
+04.12.2026; the desktop also runs under a 2 GiB data limit),
+`draw-background=false`,
+`show-desktop-icons=true`, `org.mate.Marco.general compositing-manager=true`:
+only with compositing is Caja's icon window 32-bit with transparent empty places,
+as on a real MATE desktop.
+
+Which display client the daemon starts is a manifest the stand writes into its
+own `$XDG_DATA_HOME/waywallen/displays/x11.toml`: `[stand] display_client`, or
+`--display-client PATH` on the command line (it wins; `--all` passes it on);
+default — `waywallen-x11` of the daemon's own installation.
+
+```toml
+[stand]
+desktop = "mate"
+wallpaper = "3999999001"
+
+[[step]]
+do = "remember"                      # the picture of an area and where every log ends
+mark = "a"
+area = { x = 560, y = 400, w = 800, h = 400 }
+
+[[step]]
+do = "click_at"                      # XTest click: x/y, point = "empty", or an element
+point = "empty"                      # an empty spot of the desktop (transparent icon window)
+near = [960, 450]                    # … nearest to this point
+button = "left"                      # left (default) | middle | right; double = true
+
+[[step]]
+do = "changed"                       # the area of "a" differs (within timeout); "unchanged":
+mark = "a"                           # it holds still for `seconds` (default 3)
+tolerance = 0.05                     # pixel_threshold, mask: as in compare
+
+[[step]]
+do = "log"                           # a log of the stand has a line with `contains`
+log = "daemon"                       # daemon (with the display client's lines) | desktop | wm |
+contains = "pointer button"          # window | xvfb | dbus
+mark = "a"                           # only what was written after that remember
+gone = true                          # … has NO such line
+```
+
+`click_at` with `name`/`role`/`contains` clicks the middle of an element found over
+AT-SPI (a desktop icon: Caja is the application the steps look into). `assert …
+state = "selected"` also asks the element's container (`Selection.IsChildSelected`):
+a GTK icon view — Caja's desktop — keeps the selection there and never marks the
+icon itself SELECTED. The point
+`"empty"` is read from the icon window's alpha: the nearest spot (on a 4-pixel grid)
+with 12 transparent pixels every way. `click_at`, `remember`, `changed`/`unchanged`
+and `log` run on the stand only (`only = "live"` is refused): a live run never clicks
+at a point of the person's screen. A failed `changed`/`unchanged` leaves
+`NN-<step>-after.png` and `NN-<step>-diff.png`; `remember` leaves `NN-<step>-area.png`.
+
+A machine without Marco, Caja, waywallen or the display client SKIPS the scenario:
+exit code 5, `SKIPPED (not here)` in the `--all` summary, which does not fail the run.
+Time: about a minute (the web renderer starts).
+
+`tools/robot-scenarios/desktop-wallpaper-clicks.toml`: (a) a click on an empty spot
+changes the web wallpaper and the client logs a forwarded button; (b) a click on a
+Caja icon leaves the wallpaper as it was, logs nothing, and the icon is selected; (c)
+a right click on an empty spot opens Caja's desktop menu. The released
+`waywallen-x11` 0.4.8 fails (a); the build with the click-through fix passes:
+
+```bash
+$R --scenario tools/robot-scenarios/desktop-wallpaper-clicks.toml --out ~/robot-desk
+$R --scenario tools/robot-scenarios/desktop-wallpaper-clicks.toml --out ~/robot-desk-fix \
+   --display-client ~/build/waywallen-x11-clickthrough/waywallen-x11
+```
+
 #### All scenarios: `--all`
 
 ```bash
@@ -500,7 +635,8 @@ rest. At the end a summary (`PASS`/`FAIL`/`STOP (password prompt)`/`BAD SCENARIO
 `STAND FAILED` per scenario, with the path of its `report.txt`), also written to
 `DIR/summary.txt`. Exit code: 0 — every scenario passed; otherwise the most telling
 failure: 2 (a bad scenario, or none found), 1 (a stand did not start), 4 (a password
-prompt), 3 (a step failed). `--all` never runs live.
+prompt), 3 (a step failed); a scenario skipped for lack of its stand (5) does not
+fail it. `--all` never runs live.
 
 ⭐ This is the step before merging ANY branch that changes the interface: build
 it (`cargo build-app`), run `--all` against its window, read the FAILs. The core
