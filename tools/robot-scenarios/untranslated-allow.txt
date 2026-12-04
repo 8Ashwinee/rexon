@@ -1,0 +1,11 @@
+# Strings the `untranslated` check of rexon-a11y-robot lets through in every
+# scenario: names that stay English in any interface language (brands,
+# products). One per line, compared without case and surrounding icons; `*`
+# at the start or the end matches any prefix or suffix. A label that a person
+# reads as interface text does NOT belong here: translate it instead.
+Wallpaper Engine
+Steam Workshop*
+Open Wallpaper Engine
+waywallen
+Wallhaven
+Rexon
