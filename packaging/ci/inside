@@ -609,17 +609,12 @@ test_install() {
   install -m755 "$OUT/rexon-a11y-robot" /usr/local/bin/rexon-a11y-robot
   # The Wallpaper Engine tab finds the bundled daemon: "About waywallen" is
   # on its rail only when the daemon answered.
-  local scens=(package-smoke) scen rc qt
-  qt=$(cat /usr/lib/rexon/qml_modules/QExtra/QT_VERSION 2>/dev/null || echo 0)
+  local scens=(package-smoke) scen rc
   if [[ -e /usr/lib/rexon/engine/waywallen.AppImage ]]; then
-    # Known defect, found by this check: with Qt 6.10 (Ubuntu 26.04) the
-    # vendored waywallen pages of the tab stay empty although the daemon
-    # answers; Qt 6.11 (Debian forky, Fedora 45) and 6.12 show them.
-    if [[ "$(printf '%s\n' 6.11 "$qt" | sort -V | head -n1)" == 6.11 ]]; then
-      scens+=(we-about-waywallen)
-    else
-      echo "::warning::Qt $qt: the Wallpaper Engine pages are known to stay empty, scenario we-about-waywallen skipped"
-    fi
+    # Found by this check on Qt 6.10 (Ubuntu 26.04): the vendored pages stayed
+    # empty while a QmlMaterial type cycle never finished loading
+    # (tools/qml_material_patches/0001-menu-no-type-cycle.patch).
+    scens+=(we-about-waywallen)
   fi
   local fuse_env=()
   [[ -e /dev/fuse ]] || fuse_env=(APPIMAGE_EXTRACT_AND_RUN=1)

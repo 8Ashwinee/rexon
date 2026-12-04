@@ -1095,6 +1095,8 @@ fn run_material_script(prepared_font: Option<&str>) -> (bool, Option<String>, St
         .env("PATH", path)
         .env("QML_MATERIAL_SRC", &work)
         .env("QML_MATERIAL_PIN", &pin)
+        // The stand-in tree has none of the files our patches touch.
+        .env("QML_MATERIAL_PATCHES", root.join("no-patches"))
         .output()
         .unwrap();
     let built =
