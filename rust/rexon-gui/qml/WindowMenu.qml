@@ -411,6 +411,13 @@ MenuBar {
     delegate: MenuBarItem {
         id: barItem
 
+        // The custom look dropped what a screen reader needs: the item showed up
+        // as one more "menu bar" without a Press action, so "About", "Uninstall
+        // Rexon" and "Quit" were out of reach (found by the robot, 04.12.2026).
+        // With the menu item role Qt gives the Press action itself.
+        Accessible.role: Accessible.MenuItem
+        Accessible.name: barItem.text
+
         contentItem: RexonText {
             text: barItem.text
             font: barItem.font
