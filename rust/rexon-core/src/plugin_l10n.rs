@@ -360,6 +360,69 @@ where
     out
 }
 
+// ============================================================================
+// When to ask the daemon for the catalogs
+// ============================================================================
+
+/// What the bridge must do about the `plugin_translation_list` request.
+///
+/// The upstream store (`plugin_translation.cpp`) asks on EVERY connection
+/// and again when a plugin changes; ours asked lazily, on the first label,
+/// and only when the tab's "connected" flag said yes. That flag starts as
+/// `true` before the socket has ever opened, so a label read while the page
+/// was being built (the daemon still starting) sent the request into a
+/// closed socket, marked it as done — and nothing asked again: every plugin
+/// label of the session fell back to our layer or to the English `msgid`
+/// ("Enable audio", "Scene", "Mouse parallax"; the Workshop tag "Game" got
+/// our «Игра» instead of the plugin's «Игры»). Measured on the stand
+/// (04.12.2026): the daemon serves a Russian catalog for
+/// `org.waywallen.open-wallpaper-engine` with all three labels, the window
+/// never asked for it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CatalogRequests {
+    /// A request went out on the current connection.
+    requested: bool,
+}
+
+impl CatalogRequests {
+    /// A label is being resolved. `open` — the socket is REALLY open (not a
+    /// flag that may be ahead of it). `true` — send the request now.
+    pub fn on_label(&mut self, open: bool) -> bool {
+        if !open {
+            // Nothing can go out; the connection will ask (`on_connected`).
+            self.requested = false;
+            return false;
+        }
+        if self.requested {
+            return false;
+        }
+        self.requested = true;
+        true
+    }
+
+    /// The socket opened (the first time or after a daemon restart): ask
+    /// again, whatever happened before — the daemon may carry other plugins
+    /// now, and a request made earlier may have gone nowhere.
+    pub fn on_connected(&mut self) -> bool {
+        self.requested = true;
+        true
+    }
+
+    /// The socket closed: the next connection asks anew.
+    pub fn on_disconnected(&mut self) {
+        self.requested = false;
+    }
+
+    /// A plugin was installed, updated or removed: its catalogs changed.
+    pub fn on_plugins_changed(&mut self, open: bool) -> bool {
+        if !open {
+            return false;
+        }
+        self.requested = true;
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,5 +614,43 @@ msgstr ""
         let m = parse_po(po);
         assert_eq!(m.get("good").map(String::as_str), Some("ок"));
         assert_eq!(m.get("tail").map(String::as_str), Some("хвост"));
+    }
+
+    /// The defect of 04.12.2026: the page asked for a label while the
+    /// daemon was still starting. The request must not count as made, and
+    /// the connection must ask.
+    #[test]
+    fn label_before_the_socket_opens_is_asked_again_on_connect() {
+        let mut r = CatalogRequests::default();
+        assert!(
+            !r.on_label(false),
+            "nothing can go out through a closed socket"
+        );
+        assert!(r.on_connected(), "the connection asks for the catalogs");
+        assert!(
+            !r.on_label(true),
+            "one request per connection, not per label"
+        );
+    }
+
+    #[test]
+    fn every_connection_asks_once() {
+        let mut r = CatalogRequests::default();
+        assert!(r.on_label(true));
+        assert!(!r.on_label(true));
+        r.on_disconnected();
+        assert!(!r.on_label(false));
+        // A daemon restart: asked by the connection itself, even with no
+        // label read in between.
+        assert!(r.on_connected());
+        assert!(!r.on_label(true));
+    }
+
+    #[test]
+    fn a_plugin_change_asks_again_while_connected() {
+        let mut r = CatalogRequests::default();
+        assert!(r.on_connected());
+        assert!(r.on_plugins_changed(true));
+        assert!(!r.on_plugins_changed(false));
     }
 }
