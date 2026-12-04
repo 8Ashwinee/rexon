@@ -32,7 +32,8 @@ concurrency:
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
   # ASCII-only (lito) and on the runner's work disk.
-  REXON_PKG_CI_CACHE: ${{ github.workspace }}/../rexon-pkg-ci
+  # Outside the checkout, with no "..": upload-artifact refuses such paths.
+  REXON_PKG_CI_CACHE: /home/runner/rexon-pkg-ci
   REXON_PKG_CI_JOBS: "4"
 
 jobs:
@@ -48,6 +49,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+          # packaging/ci/run pushes the commit into a bare repository, and
+          # git refuses a shallow push.
+          fetch-depth: 0
 
       # A release build with LTO plus the engine needs more than the free
       # space of a fresh runner.
