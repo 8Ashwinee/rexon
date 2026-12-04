@@ -1,0 +1,48 @@
+Subject: Menu: no type cycle through MenuItemStyle and MenuSeparator
+
+Menu.qml uses MenuSeparator and ActionMenuItem (-> MenuItem ->
+MenuItemStyle), and both of those named MD.Menu back: as a property type and
+for MD.Menu.Variant.Baseline. Qt 6.10 (Ubuntu 26.04, Qt 6.10.2) never
+finishes loading such a cycle of composite types: every component that uses
+a menu (MD.Menu, MD.ComboBox, MD.ActionToolBar, MD.Page through MD.AppBar)
+stays in Component.Loading with progress 1, without an error, and a
+synchronous load waits forever in QQmlTypeLoader::getType. All waywallen
+pages of the Wallpaper Engine tab use one, so the tab stayed empty. Qt 6.11
+and 6.12 load the same files.
+
+The two files type the menu as MD.MenuBase (the C++ base of Menu.qml) and
+compare with the value of Variant.Baseline; `variant` and `vibrant` are read
+at run time as before.
+---
+--- a/qml/popup/MenuItemStyle.qml
++++ b/qml/popup/MenuItemStyle.qml
+@@ -6,8 +6,12 @@
+ MD.StateMenuItem {
+     id: style
+     readonly property var control: item
+-    readonly property MD.Menu owner: control ? (control.menu as MD.Menu) ?? control.ListView.view?.menu ?? null : null
+-    expressive: owner?.variant !== MD.Menu.Variant.Baseline
++    // Typed as MenuBase and compared with the value of MD.Menu.Variant.Baseline:
++    // naming MD.Menu here closes the cycle Menu -> ActionMenuItem -> MenuItem
++    // -> MenuItemStyle -> Menu, and Qt 6.10 never finishes loading such a cycle
++    // asynchronously (every component that uses a menu stays Loading).
++    readonly property MD.MenuBase owner: control ? (control.menu as MD.MenuBase) ?? control.ListView.view?.menu ?? null : null
++    expressive: owner?.variant !== 1 // MD.Menu.Variant.Baseline
+     vibrant: owner?.vibrant ?? false
+ 
+     property string supportText
+--- a/qml/popup/MenuSeparator.qml
++++ b/qml/popup/MenuSeparator.qml
+@@ -6,8 +6,10 @@
+     id: control
+ 
+     property bool gap: false
+-    readonly property MD.Menu menu: ListView.view?.menu ?? null
+-    readonly property bool expressive: menu?.variant !== MD.Menu.Variant.Baseline
++    // Not MD.Menu: Menu uses MenuSeparator, and the cycle never finishes
++    // loading asynchronously on Qt 6.10 (see MenuItemStyle.qml).
++    readonly property MD.MenuBase menu: ListView.view?.menu ?? null
++    readonly property bool expressive: menu?.variant !== 1 // MD.Menu.Variant.Baseline
+ 
+     focusPolicy: Qt.NoFocus
+     padding: 0
