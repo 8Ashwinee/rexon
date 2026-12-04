@@ -60,8 +60,9 @@ fi
 # in name order). The tree keeps edits between runs (see `checkout -f` above),
 # so a patch that is already in is recognised by a clean reverse dry run and
 # skipped; one that applies neither way stops the build instead of building
-# the module without it.
-for p in "$HERE"/qml_material_patches/*.patch; do
+# the module without it. QML_MATERIAL_PATCHES points elsewhere (the tests use
+# an empty directory: their stand-in tree has nothing to patch).
+for p in "${QML_MATERIAL_PATCHES:-$HERE/qml_material_patches}"/*.patch; do
     [ -e "$p" ] || continue
     if patch -d "$WORK" -p1 -R -s -f --dry-run < "$p" >/dev/null 2>&1; then
         continue
