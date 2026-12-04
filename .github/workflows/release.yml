@@ -1,0 +1,115 @@
+name: Release packages
+
+# Builds the installable packages of a release tag, installs each one into a
+# clean container of its distribution, checks that it starts, and attaches it
+# with its .sha256 to the GitHub release of the tag. The AppImage is not built
+# here (packaging/appimage/build).
+#
+# Every step is packaging/ci/run, the same command a developer runs locally:
+#   packaging/ci/run build ubuntu26.04 && packaging/ci/run test ubuntu26.04
+#
+# The deb and rpm packages bundle the wallpaper engine like the AppImage
+# (packaging/PKGBUILD.bundled-engine). Its Open Wallpaper Engine plugin zip is
+# a file of the Rexon release itself: upload it to the release before pushing
+# the tag, or run this workflow again by hand once it is there.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (for example v0.1.3)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # ASCII-only (lito) and on the runner's work disk.
+  REXON_PKG_CI_CACHE: ${{ github.workspace }}/../rexon-pkg-ci
+  REXON_PKG_CI_JOBS: "4"
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [arch, debian-forky, ubuntu26.04, fedora45, tumbleweed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      # A release build with LTO plus the engine needs more than the free
+      # space of a fresh runner.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - name: Fetch the OWE plugin zip of the release
+        if: matrix.target != 'arch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip=$(bash -c 'startdir=packaging/rexon CARCH=x86_64; . packaging/PKGBUILD.bundled-engine; echo "$_owe_zip"')
+          mkdir -p "$REXON_PKG_CI_CACHE/dl/src"
+          gh release download "$TAG" --pattern "$zip" --dir "$REXON_PKG_CI_CACHE/dl/src" --clobber \
+            || echo "::warning::$zip is not on the release $TAG yet"
+
+      - name: Build
+        env:
+          REXON_VERSION: ${{ env.TAG }}
+        run: packaging/ci/run build ${{ matrix.target }}
+
+      - name: Install into a clean container and start
+        run: packaging/ci/run test ${{ matrix.target }}
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.target }}
+          path: |
+            ${{ env.REXON_PKG_CI_CACHE }}/out/*.log
+            ${{ env.REXON_PKG_CI_CACHE }}/out/${{ matrix.target }}/robot-*
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.target }}
+          path: |
+            ${{ env.REXON_PKG_CI_CACHE }}/out/${{ matrix.target }}/*.deb
+            ${{ env.REXON_PKG_CI_CACHE }}/out/${{ matrix.target }}/*.rpm
+            ${{ env.REXON_PKG_CI_CACHE }}/out/${{ matrix.target }}/*.pkg.tar.zst
+            ${{ env.REXON_PKG_CI_CACHE }}/out/${{ matrix.target }}/*.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          files: packages/*
+          fail_on_unmatched_files: true

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Build and check the release packages of Rexon in containers, one command
+# per target. The same script runs on the GitHub runner (release.yml) and on a
+# developer machine, so a local run is the CI run.
+#
+#   packaging/ci/run build TARGET   # the package of TARGET in $CACHE/out/TARGET
+#   packaging/ci/run test TARGET    # install it into a clean container and check
+#   packaging/ci/run shell TARGET   # a shell in the build container
+#
+# TARGET: arch | debian-forky | ubuntu26.04 | fedora45 | tumbleweed
+#
+# Rexon needs Qt >= 6.9 and layer-shell-qt >= 6.5 (QImage::flipped,
+# QFontDatabase::addApplicationEmojiFontFamily, LayerShellQt::Window::setScreen):
+# Debian 13 (Qt 6.8.2, layer-shell-qt 6.3.4) does not build it, Debian is
+# served by testing (forky) until its next stable release.
+#
+# arch builds packaging/rexon/PKGBUILD with makepkg (the engine comes from the
+# AUR packages waywallen and open-wallpaper-engine). The deb and rpm targets
+# build packaging/PKGBUILD.bundled-engine — the recipe of the AppImage — against
+# the distribution's own Qt: the waywallen daemon and the Open Wallpaper
+# Engine plugin lie inside the package in /usr/lib/rexon/engine, where the
+# core looks for a bundled engine (rexon_core::we_client::ENGINE_DIR).
+# Qt's private API ties every build to one Qt minor version, so there is one
+# package per distribution release.
+#
+# The source is HEAD of this checkout plus uncommitted changes of tracked files
+# (`git stash create` writes a commit object and touches no ref or stash).
+#
+# Everything is cached in $REXON_PKG_CI_CACHE (default ~/build/rexon-pkg-ci;
+# not /tmp, which is often RAM): downloads, Rust, cargo's target directory
+# per target. Containers run through podman, or docker when podman is
+# missing. Locally the build shares the machine: nice 19 / ionice idle,
+# $REXON_PKG_CI_JOBS jobs (4), $REXON_PKG_CI_MEMORY of memory (8g) and thin LTO
+# ($REXON_PKG_CI_LTO; enough to check that the package installs and starts).
+# On GitHub the release build is exactly the PKGBUILD's (fat LTO).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+CACHE="${REXON_PKG_CI_CACHE:-$HOME/build/rexon-pkg-ci}"
+JOBS="${REXON_PKG_CI_JOBS:-4}"
+
+die() { printf '\033[1;31mci/run:\033[0m %s\n' "$*" >&2; exit 1; }
+info() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+
+image_of() {
+  case $1 in
+    arch) echo docker.io/library/archlinux:latest ;;
+    debian-forky) echo docker.io/library/debian:forky ;;
+    ubuntu26.04) echo docker.io/library/ubuntu:26.04 ;;
+    fedora45) echo registry.fedoraproject.org/fedora:45 ;;
+    tumbleweed) echo registry.opensuse.org/opensuse/tumbleweed:latest ;;
+    *) die "unknown target: $1 (arch, debian-forky, ubuntu26.04, fedora45, tumbleweed)" ;;
+  esac
+}
+
+cmd=${1:-}
+target=${2:-}
+[[ $cmd == build || $cmd == test || $cmd == shell ]] && [[ -n $target ]] \
+  || die "usage: packaging/ci/run build|test|shell TARGET"
+image=$(image_of "$target")
+
+if command -v podman >/dev/null; then engine=podman; else engine=docker; fi
+command -v "$engine" >/dev/null || die "neither podman nor docker is installed"
+# lito (QExtra) crashes on non-ASCII paths; the cache is mounted as /work, but
+# keep the host path plain too.
+LC_ALL=C grep -q '[^ -~]' <<<"$CACHE" && die "the cache must be an ASCII-only path: $CACHE"
+mkdir -p "$CACHE"/{dl,out/"$target",work/"$target",src}
+
+# The tree being built, as a plain directory and as a bare repository (makepkg
+# clones its git source).
+rev="$(git -C "$ROOT" stash create 2>/dev/null || true)"
+[[ -n $rev ]] || rev="$(git -C "$ROOT" rev-parse HEAD)"
+info "source: $(git -C "$ROOT" rev-parse --short=8 HEAD)${rev:+ ($rev)}"
+[[ -d $CACHE/rexon.git ]] || git init -q --bare "$CACHE/rexon.git"
+git -C "$ROOT" push -q --force "$CACHE/rexon.git" "$rev:refs/heads/build"
+rm -rf "$CACHE/src.new"
+mkdir -p "$CACHE/src.new"
+git -C "$ROOT" archive --format=tar "$rev" | tar -x -C "$CACHE/src.new"
+echo "$rev" > "$CACHE/src.new/.ci-source-commit"
+# --checksum without -t: every snapshot is a new commit with new file times;
+# unchanged files keep their old ones, so cargo rebuilds only what changed.
+rsync -rlp --checksum --delete "$CACHE/src.new/" "$CACHE/src/"
+rm -rf "$CACHE/src.new"
+
+run=("$engine" run --rm --init
+  -v "$CACHE/src:/src:ro" -v "$CACHE/rexon.git:/repo.git:ro"
+  -v "$CACHE/dl:/dl" -v "$CACHE/out:/out"
+  -e "JOBS=$JOBS" -e "TARGET=$target" -e "REXON_VERSION=${REXON_VERSION:-}"
+  -e "GITHUB_ACTIONS=${GITHUB_ACTIONS:-}")
+if [[ $engine == podman ]]; then
+  run+=(--security-opt label=disable)
+fi
+if [[ -z ${GITHUB_ACTIONS:-} ]]; then
+  run=(nice -n 19 ionice -c 3 "${run[@]}" --cpus="$JOBS" --memory="${REXON_PKG_CI_MEMORY:-8g}"
+    -e "CARGO_PROFILE_RELEASE_LTO=${REXON_PKG_CI_LTO:-thin}")
+fi
+
+case $cmd in
+  build)
+    rm -rf "$CACHE/out/$target"/*
+    "${run[@]}" -v "$CACHE/work/$target:/work" "$image" \
+      bash /src/packaging/ci/inside build 2>&1 | tee "$CACHE/out/$target.build.log"
+    (( PIPESTATUS[0] == 0 )) || die "build of $target failed, see $CACHE/out/$target.build.log"
+    ls -l "$CACHE/out/$target"
+    ;;
+  test)
+    # A clean container: nothing of the build container is reused. The FUSE
+    # device lets the bundled waywallen AppImage mount itself as on a desktop.
+    fuse=()
+    [[ -e /dev/fuse ]] && fuse=(--device /dev/fuse --cap-add SYS_ADMIN)
+    # REXON_PKG_CI_GPU=1: the host's render nodes for the engine (a desktop
+    # has a GPU; a CI runner does not).
+    if [[ ${REXON_PKG_CI_GPU:-} == 1 ]]; then
+      for d in /dev/dri/renderD*; do fuse+=(--device "$d"); done
+    fi
+    "${run[@]}" "${fuse[@]}" --shm-size=1g "$image" \
+      bash /src/packaging/ci/inside test 2>&1 | tee "$CACHE/out/$target.test.log"
+    (( PIPESTATUS[0] == 0 )) || die "check of $target failed, see $CACHE/out/$target.test.log"
+    ;;
+  shell)
+    exec "${run[@]}" -it -v "$CACHE/work/$target:/work" "$image" bash
+    ;;
+esac
