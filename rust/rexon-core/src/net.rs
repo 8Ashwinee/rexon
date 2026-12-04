@@ -891,10 +891,21 @@ impl UreqNet {
                 // The timeouts are tuned to urllib: there it is a SOCKET timeout —
                 // both for connecting and for every wait for data, not for the whole
                 // request. So we do NOT set a global timeout.
+                //
+                // How ureq 3 counts them (timings.rs): the timeout of the CURRENT
+                // phase restarts at every wait, but the timeouts of the PRECEDING
+                // phases stay in force as fixed deadlines. So `recv_response` must
+                // stay unset: while the body is read it would act as a deadline for
+                // the whole body, and a 16 MB Wallhaven picture on a slow line was
+                // cut off after `t` seconds even though bytes kept flowing
+                // (04.12.2026). The wait for the response header is still bounded:
+                // there `send_request` is the preceding phase, a deadline of `t`
+                // from sending the request. `recv_body` is the idle limit between
+                // chunks of the body.
                 let config = ureq::Agent::config_builder()
                     .timeout_connect(Some(t))
                     .timeout_send_request(Some(t))
-                    .timeout_recv_response(Some(t))
+                    .timeout_recv_response(None)
                     .timeout_recv_body(Some(t))
                     .max_redirects(10)
                     // We parse an answer outside 2xx ourselves (below), as before: that
