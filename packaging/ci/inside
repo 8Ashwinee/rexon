@@ -591,11 +591,17 @@ test_install() {
   info "window self-test (offscreen)"
   "${as[@]}" QT_QPA_PLATFORM=offscreen timeout 180 /usr/lib/rexon/rexon-main-window --selftest
 
+  local fuse=()
   if [[ -e /usr/lib/rexon/engine/waywallen.AppImage ]]; then
     info "bundled waywallen daemon"
-    local fuse=()
-    [[ -e /dev/fuse ]] || fuse=(APPIMAGE_EXTRACT_AND_RUN=1)
-    "${as[@]}" "${fuse[@]}" timeout 60 /usr/lib/rexon/engine/waywallen.AppImage --version
+    # A container may have /dev/fuse and still be refused the mount (the
+    # GitHub runners: "fusermount3: mount failed: Permission denied"), so try
+    # FUSE first and fall back to extract-and-run. A user's system mounts it.
+    if ! "${as[@]}" timeout 60 /usr/lib/rexon/engine/waywallen.AppImage --version; then
+      info "no FUSE mount here: extract-and-run"
+      fuse=(APPIMAGE_EXTRACT_AND_RUN=1)
+      "${as[@]}" "${fuse[@]}" timeout 60 /usr/lib/rexon/engine/waywallen.AppImage --version
+    fi
     # The daemon as Rexon starts it (we_client::DAEMON_ARGS + --plugin) loads
     # the bundled Open Wallpaper Engine plugin.
     "${as[@]}" "${fuse[@]}" timeout 20 dbus-run-session -- \
@@ -616,7 +622,7 @@ test_install() {
     # (tools/qml_material_patches/0001-menu-no-type-cycle.patch).
     scens+=(we-about-waywallen)
   fi
-  local fuse_env=()
+  local fuse_env=("${fuse[@]}")
   [[ -e /dev/fuse ]] || fuse_env=(APPIMAGE_EXTRACT_AND_RUN=1)
   mkdir -p /home/tester/robot
   chown tester /home/tester/robot

@@ -53,6 +53,12 @@ jobs:
           # git refuses a shallow push.
           fetch-depth: 0
 
+      # The product is built from the tag; the build and test harness
+      # (packaging/ci) comes from the revision of this workflow, so a harness
+      # fix reaches an already signed tag without moving it.
+      - name: Take packaging/ci from the workflow revision
+        run: git checkout ${{ github.sha }} -- packaging/ci
+
       # A release build with LTO plus the engine needs more than the free
       # space of a fresh runner.
       - name: Free disk space
