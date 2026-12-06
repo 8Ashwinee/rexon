@@ -30,7 +30,7 @@ Rexon написан на Rust, интерфейс — на Qt 6 / QML (чере
 
 <details>
 <summary>▶ Вкладка Steam в движении</summary>
-<img src=".github/screenshots/steam.gif" alt="Вкладка Steam в движении" loading="lazy">
+<img src=".github/screenshots/steam.ru.gif" alt="Вкладка Steam в движении" loading="lazy">
 </details>
 
 <table>
