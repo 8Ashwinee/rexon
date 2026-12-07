@@ -4,6 +4,10 @@
 
 # Rexon
 
+![Rexon: живі шпалери Wallpaper Engine застосовуються на всю стільницю](.github/screenshots/live-wallpaper.gif)
+
+[![Завантажити](https://img.shields.io/badge/%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B8%D1%82%D0%B8-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#встановлення)
+
 Rexon — безкоштовний менеджер стільниць для Linux. В одному вікні він встановлює,
 перемикає та вилучає стільниці, а також застосовує до них теми, розширення й
 живі шпалери.
@@ -16,10 +20,6 @@ Cinnamon, Hyprland та інші — або змінити вигляд пото
 Rexon написано мовою Rust, інтерфейс — на Qt 6 / QML (через [cxx-qt](https://github.com/KDAB/cxx-qt)).
 Програма молода: номер версії поки що 0.x, а основна платформа розробки й
 перевірки — Arch Linux / CachyOS.
-
-[![Завантажити](https://img.shields.io/badge/%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B8%D1%82%D0%B8-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#встановлення)
-
-![Rexon: живі шпалери Wallpaper Engine застосовуються на всю стільницю](.github/screenshots/live-wallpaper.gif)
 
 ![Rexon: застосування глобальної теми MATE — уся стільниця змінює вигляд](.github/screenshots/global-theme.gif)
 

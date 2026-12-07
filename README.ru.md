@@ -4,6 +4,10 @@
 
 # Rexon
 
+![Rexon: живые обои Wallpaper Engine применяются на весь рабочий стол](.github/screenshots/live-wallpaper.gif)
+
+[![Скачать](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#установка)
+
 Rexon — бесплатный менеджер рабочих столов для Linux. В одном окне он ставит,
 переключает и удаляет рабочие столы, а также применяет к ним темы, расширения и
 живые обои.
@@ -16,10 +20,6 @@ Cinnamon, Hyprland и другие — или поменять вид нынеш
 Rexon написан на Rust, интерфейс — на Qt 6 / QML (через [cxx-qt](https://github.com/KDAB/cxx-qt)).
 Программа молодая: номер версии пока 0.x, а основная платформа разработки и
 проверки — Arch Linux / CachyOS.
-
-[![Скачать](https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#установка)
-
-![Rexon: живые обои Wallpaper Engine применяются на весь рабочий стол](.github/screenshots/live-wallpaper.gif)
 
 ![Rexon: применение глобальной темы MATE — весь стол меняет вид](.github/screenshots/global-theme.gif)
 

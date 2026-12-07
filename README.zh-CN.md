@@ -4,15 +4,15 @@
 
 # Rexon
 
+![Rexon：将 Wallpaper Engine 动态壁纸应用到整个桌面](.github/screenshots/live-wallpaper.gif)
+
+[![下载](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#安装)
+
 Rexon 是一款免费的 Linux 桌面环境管理器。在同一个窗口里，它可以安装、切换和卸载桌面环境，并为它们应用主题、扩展和动态壁纸。
 
 它面向想尝试其他桌面（KDE Plasma、GNOME、Cinnamon、Hyprland 等）或想改变当前桌面外观的用户，不需要事先了解每个桌面的软件包名、配置文件和主题目录。
 
 Rexon 使用 Rust 编写，界面基于 Qt 6 / QML（通过 [cxx-qt](https://github.com/KDAB/cxx-qt)）。目前仍处于早期阶段：版本号还是 0.x，主要的开发和测试平台是 Arch Linux / CachyOS。
-
-[![下载](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#安装)
-
-![Rexon：将 Wallpaper Engine 动态壁纸应用到整个桌面](.github/screenshots/live-wallpaper.gif)
 
 ![Rexon：应用 MATE 全局主题——整个桌面随之改变外观](.github/screenshots/global-theme.gif)
 

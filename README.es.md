@@ -4,6 +4,10 @@
 
 # Rexon
 
+![Rexon: un fondo animado de Wallpaper Engine aplicado a todo el escritorio](.github/screenshots/live-wallpaper.gif)
+
+[![Descargar](https://img.shields.io/badge/Descargar-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#instalación)
+
 Rexon es un gestor de entornos de escritorio gratuito para Linux. En una sola
 ventana instala, cambia y desinstala entornos de escritorio, y les aplica
 temas, extensiones y fondos de pantalla animados.
@@ -16,10 +20,6 @@ archivos de configuración y sus carpetas de temas.
 Rexon está escrito en Rust, y su interfaz, en Qt 6 / QML (mediante [cxx-qt](https://github.com/KDAB/cxx-qt)).
 El programa es joven: su número de versión aún es 0.x, y la plataforma
 principal de desarrollo y pruebas es Arch Linux / CachyOS.
-
-[![Descargar](https://img.shields.io/badge/Descargar-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#instalación)
-
-![Rexon: un fondo animado de Wallpaper Engine aplicado a todo el escritorio](.github/screenshots/live-wallpaper.gif)
 
 ![Rexon: se aplica un tema global de MATE y todo el escritorio cambia de aspecto](.github/screenshots/global-theme.gif)
 

@@ -4,6 +4,10 @@ English | [Русский](README.ru.md) | [Deutsch](README.de.md) | [简体中�
 
 # Rexon
 
+![Rexon: a live Wallpaper Engine wallpaper applied to the whole desktop](.github/screenshots/live-wallpaper.gif)
+
+[![Download](https://img.shields.io/badge/Download-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#installing)
+
 Rexon is a free desktop environment manager for Linux. In one window it installs,
 switches and removes desktop environments, and applies themes, extensions and live
 wallpapers to them.
@@ -15,10 +19,6 @@ learning each desktop's package names, config files and theme folders first.
 Rexon is written in Rust with a Qt 6 / QML interface (via [cxx-qt](https://github.com/KDAB/cxx-qt)).
 It is early software: the version number is still 0.x, and the main development
 and test platform is Arch Linux / CachyOS.
-
-[![Download](https://img.shields.io/badge/Download-Debian%20%C2%B7%20Ubuntu%20%C2%B7%20Fedora%20%C2%B7%20openSUSE%20%C2%B7%20Arch%20%C2%B7%20AppImage-2EA043?style=for-the-badge)](#installing)
-
-![Rexon: a live Wallpaper Engine wallpaper applied to the whole desktop](.github/screenshots/live-wallpaper.gif)
 
 ![Rexon: a MATE global theme applied — the whole desktop changes its look](.github/screenshots/global-theme.gif)
 
