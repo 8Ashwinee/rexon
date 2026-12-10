@@ -10,6 +10,8 @@
 //
 //     rexon-theme-shot qt --style Fusion --out /tmp/x.png [--color Window=#202326]… [--text …]…
 //     rexon-theme-shot gtk --out /tmp/x.png [--text …]…   (theme — GTK_THEME, the session display)
+//     rexon-theme-shot gtk --piece files:680x400:1360x800:/tmp/f.png --piece dialog-backdrop:…
+//         [--icon role=/path.svg]… [--label …]…   (the pieces of a desktop picture)
 //
 // Exit code: 0 — the snapshot is written; 2 — argument parsing; 3 — the
 // style/theme did not load; 4 — the snapshot was not written; 5 — GTK did
@@ -75,6 +77,9 @@ fn qt(args: &rexon_core::widget_shot::HelperArgs) -> i32 {
 }
 
 fn main() {
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let args = match rexon_core::widget_shot::parse_helper_args(&raw) {
         Ok(a) => a,

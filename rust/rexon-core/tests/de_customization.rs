@@ -87,6 +87,8 @@ fn valid_types_derived_from_matrix_keeps_composition() {
         "nemo-action",
         "theme-xfwm4",
         "theme-marco",
+        // 29.11.2026: Caja actions (Nemo actions translated for caja-actions).
+        "caja-action",
         "theme-lxqt",
         // 01.11.2026: Openbox and labwc frames (parity item 5.10).
         "theme-openbox",
@@ -1028,7 +1030,7 @@ fn rxn_install_never_applies_what_the_button_applies() {
     let snapshot = json!({
         "dirs": {
             "/ext": ["data", "manifest.json"],
-            "/ext/data": ["MyTheme", "MyTheme.colors", "my.nemo_action"],
+            "/ext/data": ["MyTheme", "MyTheme.colors", "my.nemo_action", "my-action.desktop"],
             "/ext/data/MyTheme": [
                 "cursors", "contents", "index.theme", "metadata.json", "xfwm4",
                 "metacity-1", "gnome-shell", "cinnamon", "lxqt-panel.qss", "conky.conf", "openbox-3",
@@ -1045,6 +1047,7 @@ fn rxn_install_never_applies_what_the_button_applies() {
         "files": {
             "/ext/data/MyTheme.colors": {"size": 10, "text": "[General]\n"},
             "/ext/data/my.nemo_action": {"size": 10, "text": "[Nemo Action]\n"},
+            "/ext/data/my-action.desktop": {"size": 10, "text": "[Desktop Entry]\nType=Action\n"},
             "/ext/data/MyTheme/index.theme": {"size": 10, "text": "[Icon Theme]\nName=MyTheme\n"},
             "/ext/data/MyTheme/metadata.json": {"size": 10, "text": "{\"uuid\": \"my@rexon\", \"KPlugin\": {\"Id\": \"MyTheme\"}}"},
             "/ext/data/MyTheme/lxqt-panel.qss": {"size": 10, "text": ""},

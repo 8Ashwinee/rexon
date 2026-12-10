@@ -21,6 +21,9 @@ fn files() -> Vec<(String, String)> {
 }
 
 fn main() {
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = |line: &str| println!("{line}");
     let rc = match args.as_slice() {

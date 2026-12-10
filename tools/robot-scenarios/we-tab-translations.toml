@@ -1,0 +1,253 @@
+# The Wallpaper Engine tab speaks Russian everywhere a Russian window should:
+# the grid, the details panel of a scene, a video and a web wallpaper (its
+# type, its fields, the wallpaper's own properties) and the pages of the rail.
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+#
+# The waywallen pages publish nothing to AT-SPI (QmlMaterial), so the steps
+# read the stand's screen with OCR (`ocr = true`; tesseract with the Russian
+# model, see docs/testing.md). The wallpapers are the person's own Steam
+# Workshop subscriptions (`share`), so the cards named below are this
+# machine's; another library needs other names.
+name = "we-tab-translations"
+description = """
+Wallpaper Engine in a Russian window: the plugin labels come from the plugin's
+own catalog (the type «Сцена», not «Scene»; «Скорость воспроизведения» and
+«Параллакс от мыши», not «Playback speed»/«Mouse parallax»), the details
+panel has «Путь», «Разрешение» and «Размер» like waywallen's own window, and
+no page shows English a person reads as interface text."""
+branch = "fix/we-plugin-labels-l10n"
+language = "ru"
+allow = []
+settle = 2
+
+[stand]
+share = ["~/.local/share/Steam"]
+# No network: the daemon's own "Plugin update available" desktop notification
+# (English in waywallen 0.6.3 itself, not translatable) pops up over the page
+# at a random moment; the Discover page shows its offline state.
+offline = true
+
+[[step]]
+do = "open"
+section = "Wallpaper Engine"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "the empty library finds the Steam library"
+name = "Найти библиотеки автоматически"
+ocr = true
+timeout = 90
+
+[[step]]
+do = "wait"
+label = "the grid is filled"
+contains = "Cyberpunk 2077"
+ocr = true
+timeout = 60
+
+[[step]]
+do = "untranslated"
+label = "the grid"
+ocr = true
+timeout = 5
+# Wallpaper titles of the library, not interface text.
+allow_english = ["Default Background"]
+
+# ── a scene from the Workshop ───────────────────────────────────────────────
+
+[[step]]
+do = "press"
+label = "open a scene"
+contains = "Cyberpunk 2077"
+ocr = true
+
+[[step]]
+do = "wait"
+label = "the type of a scene is translated"
+name = "Сцена"
+ocr = true
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "the scene's path row"
+name = "Путь"
+ocr = true
+
+[[step]]
+do = "assert"
+label = "the scene's resolution row"
+name = "Разрешение"
+ocr = true
+
+[[step]]
+do = "assert"
+label = "the scene's size row (Steam measured the Workshop item)"
+name = "Размер"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the top of the scene's panel"
+ocr = true
+timeout = 10
+# The last two: the wallpaper's own description (its author's text).
+allow_english = ["Default Background", "screen (#1)", "*re-apply wallpaper*"]
+
+[[step]]
+do = "scroll"
+label = "to the scene's properties"
+name = "Отражение"
+notches = 15
+ocr = true
+
+[[step]]
+do = "wait"
+label = "the playback speed label from the plugin catalog"
+name = "Скорость воспроизведения"
+ocr = true
+timeout = 20
+
+[[step]]
+do = "untranslated"
+label = "the scene's properties"
+ocr = true
+timeout = 10
+# "Presets": untranslated in waywallen 0.6.3 itself (waywallen_ru.ts,
+# type="unfinished"); goes away with the upstream translation.
+allow_english = ["Default Background", "screen (#1)", "Presets"]
+
+# ── a video ─────────────────────────────────────────────────────────────────
+
+[[step]]
+do = "press"
+label = "open a video"
+contains = "Faith Factory"
+ocr = true
+
+[[step]]
+do = "wait"
+label = "the type of a video is translated"
+name = "Видео"
+ocr = true
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "the video's size row"
+name = "Размер"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the video's panel"
+ocr = true
+timeout = 10
+allow_english = ["Default Background", "screen (#1)", "Presets"]
+
+# ── a web wallpaper ─────────────────────────────────────────────────────────
+
+[[step]]
+do = "press"
+label = "open a web wallpaper"
+contains = "Aemeath"
+ocr = true
+
+[[step]]
+do = "wait"
+label = "the type of a web wallpaper is translated"
+name = "Веб"
+ocr = true
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "the web wallpaper's size row"
+name = "Размер"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the web wallpaper's panel"
+ocr = true
+timeout = 10
+allow_english = ["Default Background", "screen (#1)", "Presets"]
+
+# ── the pages of the rail ───────────────────────────────────────────────────
+
+[[step]]
+do = "press"
+label = "the Discover page"
+name = "Обзор"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the Discover page"
+ocr = true
+timeout = 15
+
+[[step]]
+do = "press"
+label = "the Displays page"
+name = "Мониторы"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the Displays page"
+ocr = true
+timeout = 10
+allow_english = ["screen (#1)"]
+
+[[step]]
+do = "press"
+label = "the Status page"
+name = "Состояние"
+ocr = true
+
+[[step]]
+do = "untranslated"
+label = "the Status page"
+ocr = true
+timeout = 10
+
+[[step]]
+do = "press"
+label = "the Plugins page"
+name = "Плагины"
+role = "push button"
+
+[[step]]
+do = "untranslated"
+label = "the Plugins page"
+ocr = true
+timeout = 10
+# The plugins' manifest names: waywallen 0.6.3 shows `name` as is (no
+# localized display name for its own image/video plugins).
+allow_english = ["Image", "Video"]
+
+[[step]]
+do = "press"
+label = "the Settings page"
+name = "Настройки"
+role = "push button"
+
+[[step]]
+do = "untranslated"
+label = "the Settings page"
+ocr = true
+timeout = 10
+
+[[step]]
+do = "press"
+label = "the About page"
+name = "О waywallen"
+role = "push button"
+
+[[step]]
+do = "untranslated"
+label = "the About page"
+ocr = true
+timeout = 10

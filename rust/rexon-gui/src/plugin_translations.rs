@@ -86,13 +86,14 @@ pub mod qobject {
     }
 
     impl cxx_qt::Threading for PluginTranslations {}
+    impl cxx_qt::Initialize for PluginTranslations {}
 }
 
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QByteArray, QString, QVariant};
 use prost::Message;
-use rexon_core::plugin_l10n::{self, Catalogs};
+use rexon_core::plugin_l10n::{self, CatalogRequests, Catalogs};
 use rexon_core::proto::control as pb;
 use serde_json::Value;
 
@@ -108,8 +109,8 @@ pub struct PluginTranslationsRust {
     revision: i64,
     /// Interface language.
     locale: String,
-    /// A request has already been sent on the current connection.
-    requested: bool,
+    /// When to ask the daemon (the rule is in the core).
+    requests: CatalogRequests,
     /// Token of the sent request (other answers are ignored).
     pending: Option<i64>,
 }
@@ -121,7 +122,7 @@ impl Default for PluginTranslationsRust {
             generation: 0,
             revision: 0,
             locale: env_locale(),
-            requested: false,
+            requests: CatalogRequests::default(),
             pending: None,
         }
     }
@@ -233,9 +234,28 @@ impl qobject::PluginTranslations {
         ))
     }
 
-    pub fn reload(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().requested = true;
+    pub fn reload(self: Pin<&mut Self>) {
         self.send_list_request();
+    }
+
+    /// The transport's news (see [`transport`]): ask on every connection and
+    /// after a plugin change, as the upstream store does.
+    fn on_transport(mut self: Pin<&mut Self>, event: transport::Event) {
+        let open = crate::we_socket::is_open();
+        let send = {
+            let mut rust = self.as_mut().rust_mut();
+            match event {
+                transport::Event::Connected => rust.requests.on_connected(),
+                transport::Event::Disconnected => {
+                    rust.requests.on_disconnected();
+                    false
+                }
+                transport::Event::PluginsChanged => rust.requests.on_plugins_changed(open),
+            }
+        };
+        if send {
+            self.send_list_request();
+        }
     }
 
     pub fn deliver_response(mut self: Pin<&mut Self>, token: i64, frame: &QByteArray) {
@@ -290,28 +310,29 @@ impl qobject::PluginTranslations {
         subscribers::dispatch();
     }
 
-    /// Ask for the catalogues if there is a connection and no request has been
-    /// made yet.
+    /// Ask for the catalogues if the socket is open and no request has been
+    /// made on this connection yet.
+    ///
+    /// Warning: the socket's own state, not `discover_queries::connected()`:
+    /// that flag is `true` before the socket has ever opened, and a request
+    /// "sent" then went nowhere while counting as made (the defect of
+    /// 04.12.2026, see `CatalogRequests`). The connection itself asks too
+    /// ([`transport`]).
     fn ensure_requested(mut self: Pin<&mut Self>) {
-        if !crate::discover_queries::connected() {
-            // The connection was lost — the next connection will start over: the
-            // daemon may have changed together with the set of plugins. We write only
-            // when there is something to change: we get here for EVERY label.
-            if self.requested {
-                self.as_mut().rust_mut().requested = false;
-            }
-            return;
+        let open = crate::we_socket::is_open();
+        // We get here for EVERY label: no write unless something changes.
+        let mut next = self.requests;
+        if next.on_label(open) {
+            self.as_mut().rust_mut().requests = next;
+            self.send_list_request();
+        } else if next != self.requests {
+            self.as_mut().rust_mut().requests = next;
         }
-        if self.requested {
-            return;
-        }
-        self.as_mut().rust_mut().requested = true;
-        self.send_list_request();
     }
 
     /// The `plugin_translation_list` frame into the tab's shared transport.
     fn send_list_request(mut self: Pin<&mut Self>) {
-        if !crate::discover_queries::connected() {
+        if !crate::we_socket::is_open() {
             return;
         }
         const FIELD: &str = "plugin_translation_list";
@@ -327,6 +348,67 @@ impl qobject::PluginTranslations {
         let raw: *mut Self = unsafe { Pin::get_unchecked_mut(self.as_mut()) };
         unsafe { crate::we_transport::remember(token, raw.cast::<std::ffi::c_void>()) };
         crate::we_transport::send(token, FIELD, &bytes);
+    }
+}
+
+impl cxx_qt::Initialize for qobject::PluginTranslations {
+    /// One instance per process (the QML singleton and the C++ helper of the
+    /// property model share it): it hears the transport from now on.
+    fn initialize(self: Pin<&mut Self>) {
+        transport::attach(cxx_qt::Threading::qt_thread(&*self));
+    }
+}
+
+/// The transport's news for the singleton: socket opened or closed, a
+/// plugin changed. The socket's subscribers and the `pluginChanged` event
+/// are called on the main thread; the singleton gets the news through its
+/// own queue, so a news item never re-enters a running `translate`.
+pub mod transport {
+    use std::sync::Mutex;
+
+    /// What happened.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Event {
+        Connected,
+        Disconnected,
+        PluginsChanged,
+    }
+
+    type Handle = cxx_qt::CxxQtThread<super::qobject::PluginTranslations>;
+
+    static INSTANCE: Mutex<Option<Handle>> = Mutex::new(None);
+
+    /// Remember the live singleton and subscribe it to the socket.
+    pub fn attach(handle: Handle) {
+        let first = {
+            let mut slot = INSTANCE.lock().expect("singleton slot not poisoned");
+            let first = slot.is_none();
+            *slot = Some(handle);
+            first
+        };
+        if first {
+            crate::we_socket::subscribe(|event| match event {
+                crate::we_socket::DaemonEvent::Connected => tell(Event::Connected),
+                crate::we_socket::DaemonEvent::Disconnected { .. } => tell(Event::Disconnected),
+                _ => {}
+            });
+        }
+    }
+
+    /// Pass the news to the singleton, if it exists (a dead one is dropped).
+    pub fn tell(event: Event) {
+        let handle = INSTANCE
+            .lock()
+            .expect("singleton slot not poisoned")
+            .clone();
+        let Some(handle) = handle else {
+            return;
+        };
+        if let Err(cxx_qt::ThreadingQueueError::ObjectDestroyed) =
+            handle.queue(move |obj| obj.on_transport(event))
+        {
+            *INSTANCE.lock().expect("singleton slot not poisoned") = None;
+        }
     }
 }
 

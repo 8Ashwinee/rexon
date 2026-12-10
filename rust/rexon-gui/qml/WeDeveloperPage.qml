@@ -178,6 +178,7 @@ Item {
     }
 
     ScrollView {
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
         anchors.fill: parent
         anchors.margins: root.m.pageMargin
         contentWidth: availableWidth
@@ -357,6 +358,7 @@ Item {
 
                 // Changelog panel for the range "our version → the latest one".
                 ScrollView {
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     Layout.fillWidth: true
                     Layout.minimumHeight: root.m.changelogMinHeight
                     Layout.maximumHeight: root.m.changelogMaxHeight

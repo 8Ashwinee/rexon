@@ -257,7 +257,8 @@ fn the_engine_only_ever_sees_prose_sentences() {
             // itself throws off the decoder, and there is no point spending it needlessly.
             "This global theme brings a warm, muted palette to the whole desktop.".to_string(),
             "It ships matching Plasma, Aurorae and Kvantum styles.".to_string(),
-            "Installation:".to_string(),
+            // «Installation:» is a ready label of the glossary since 28.11 and
+            // does not reach the engine.
             // Since 03.10 also phrases with a path and a link inside (the command in `<pre>`
             // is still not visible to the engine at all).
             "Copy the folder to ~/.themes and pick it in Settings.".to_string(),
@@ -270,9 +271,9 @@ fn the_engine_only_ever_sees_prose_sentences() {
         ],
         "движку досталось не то"
     );
-    // The first pass is ONE block for all five sentences (the batch path, not
+    // The first pass is ONE block for all four sentences (the batch path, not
     // one by one), the second is a block of the two damaged ones.
-    assert_eq!(engine.block_sizes(), vec![5, 2]);
+    assert_eq!(engine.block_sizes(), vec![4, 2]);
 }
 
 /// ⭐ THE MAIN THING ABOUT NAMES: the engine lost (multiplied, nibbled) a placeholder — the
@@ -520,13 +521,30 @@ fn a_shipped_model_is_found_inside_the_package() {
     }
     let on_disk = |p: &str| std::path::Path::new(p).is_file();
 
-    let found = te::pick_model(None, &root.0, "/нет-такого-дома", "en", "ru", &on_disk)
-        .expect("модель в пакете обязана найтись");
+    let found = te::pick_model(
+        None,
+        None,
+        &root.0,
+        "/нет-такого-дома",
+        "en",
+        "ru",
+        &on_disk,
+    )
+    .expect("модель в пакете обязана найтись");
     assert_eq!(found.model, format!("{dir}/model.enru.intgemm.alphas.bin"));
     assert_eq!(found.src_vocab, found.trg_vocab, "у пары общий словарь");
 
     // There is no other direction in the package — and that is not an error but "no translation".
-    assert!(te::pick_model(None, &root.0, "/нет-такого-дома", "en", "de", &on_disk).is_none());
+    assert!(te::pick_model(
+        None,
+        None,
+        &root.0,
+        "/нет-такого-дома",
+        "en",
+        "de",
+        &on_disk
+    )
+    .is_none());
 }
 
 /// No model — no translation, and no error: the original and `was_translated = false`.
@@ -963,6 +981,634 @@ fn a_term_slip_of_the_engine_is_fixed_on_the_way_out() {
         "регистр первой буквы: {}",
         out.text
     );
+}
+
+// ============================================================================
+// Pivot route: X→en→ru
+// ============================================================================
+
+/// A stand-in engine with SEVERAL single models — the shape of the Firefox
+/// catalogue (X→en and en→X only). Every call is remembered with its pair.
+///
+/// The legs answer in a recognizable way: X→en by a small phrase book (an
+/// unknown sentence comes back as `english: …`), en→ru — `перевод: …` and,
+/// like the live model, it mangles a bare lowercase «conky» into «торки»
+/// (measured 29.11 on the chain «Merci beaucoup ce beau conky»).
+struct PivotEngine {
+    pairs: Vec<(&'static str, &'static str)>,
+    calls: Mutex<Vec<(String, String, Vec<String>)>>,
+    stamp: String,
+}
+
+/// The phrase book of the first leg.
+const PHRASES: &[(&str, &str)] = &[
+    (
+        "Merci beaucoup ce beau conky",
+        "thank you very much this beautiful conky",
+    ),
+    (
+        "Muito obrigado, ficou lindo o tema!",
+        "thank you very much, the theme was beautiful!",
+    ),
+    (
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+        "it does not work on my Ubuntu 24.04, the clock does not appear.",
+    ),
+    // The domain fixes (29.11.2026): the source as the glossary hands it
+    // to leg 1, and an English answer leg 2 must get fixed.
+    (
+        "Este widget mostra a hora e o clima na área de trabalho.",
+        "this widget shows the time and weather on the desktop.",
+    ),
+    (
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+        "the source is very small and the transparent background is unreadable.",
+    ),
+    (
+        "Je n'ai pas le temps de tout configurer, merci beaucoup.",
+        "I don't have time to set everything up, thank you very much.",
+    ),
+];
+
+impl PivotEngine {
+    fn with(pairs: &[(&'static str, &'static str)]) -> Self {
+        PivotEngine {
+            pairs: pairs.to_vec(),
+            calls: Mutex::default(),
+            stamp: String::new(),
+        }
+    }
+
+    fn stamped(pairs: &[(&'static str, &'static str)], stamp: &str) -> Self {
+        PivotEngine {
+            stamp: stamp.to_string(),
+            ..PivotEngine::with(pairs)
+        }
+    }
+
+    /// The pairs the engine was called on, in order.
+    fn legs(&self) -> Vec<(String, String)> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(s, t, _)| (s.clone(), t.clone()))
+            .collect()
+    }
+
+    /// Everything the engine saw on one pair.
+    fn seen_on(&self, src: &str, tgt: &str) -> Vec<String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(s, t, _)| s == src && t == tgt)
+            .flat_map(|(_, _, b)| b.clone())
+            .collect()
+    }
+}
+
+impl TranslateEngine for PivotEngine {
+    fn available(&self, src: &str, tgt: &str) -> bool {
+        self.pairs.iter().any(|(s, t)| *s == src && *t == tgt)
+    }
+
+    fn translate_block(&self, src: &str, tgt: &str, block: &[&str]) -> Vec<String> {
+        assert!(
+            self.available(src, tgt),
+            "called on a missing pair {src}→{tgt}"
+        );
+        assert!(block.len() <= MAX_BLOCK_SENTENCES);
+        self.calls.lock().unwrap().push((
+            src.to_string(),
+            tgt.to_string(),
+            block.iter().map(|s| s.to_string()).collect(),
+        ));
+        block
+            .iter()
+            .map(|s| match tgt {
+                "en" => PHRASES
+                    .iter()
+                    .find(|(from, _)| from == s)
+                    .map(|(_, to)| to.to_string())
+                    .unwrap_or_else(|| format!("english: {s}")),
+                _ => {
+                    let mut answer = format!("перевод: {s}");
+                    for (name, ru) in MANGLED_NAMES.iter().chain([("conky", "торки")].iter()) {
+                        answer = answer.replace(name, ru);
+                    }
+                    answer
+                }
+            })
+            .collect()
+    }
+
+    fn model_stamp(&self, src: &str, tgt: &str) -> String {
+        if self.stamp.is_empty() {
+            return String::new();
+        }
+        format!("{}:{src}{tgt}", self.stamp)
+    }
+}
+
+/// ⭐ No pt→ru model, but pt→en and en→ru exist: the comment goes through
+/// English — leg 1 on the source, leg 2 on the intermediate English — and
+/// comes back translated, with the first letter lifted.
+#[test]
+fn a_comment_without_a_direct_model_goes_through_english() {
+    let home = TempHome::new("pivot");
+    let engine = PivotEngine::with(&[("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let source = "Muito obrigado, ficou lindo o tema!";
+    let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(out.was_translated, "no translation: {out:?}");
+    assert_eq!(
+        engine.legs(),
+        vec![
+            ("pt".to_string(), "en".to_string()),
+            ("en".to_string(), "ru".to_string())
+        ]
+    );
+    assert_eq!(
+        engine.seen_on("en", "ru"),
+        vec!["Thank you very much, the theme was beautiful!".to_string()],
+        "leg 2 must get the intermediate English, case lifted by leg 1"
+    );
+    assert_eq!(
+        out.text,
+        "Перевод: Thank you very much, the theme was beautiful!"
+    );
+}
+
+/// ⭐ The domain fixes sit on the right leg: the source phrase before leg 1
+/// («o tempo» next to «hora» is the weather), the misread English word
+/// before leg 2 («source» for a Portuguese «fonte» of a small text is a
+/// font), and the English abbreviations stay out of other languages («le
+/// temps» is not «temps» = temperatures).
+#[test]
+fn domain_fixes_reach_each_leg() {
+    let home = TempHome::new("pivot-domain");
+    let engine = PivotEngine::with(&[("pt", "en"), ("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let texts = [
+        "Este widget mostra a hora e o tempo na área de trabalho.",
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+        "Je n'ai pas le temps de tout configurer, merci beaucoup.",
+    ];
+    let done = te::translate_live_batch(&texts, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    let pt = engine.seen_on("pt", "en");
+    assert!(
+        pt.contains(&"Este widget mostra a hora e o clima na área de trabalho.".to_string()),
+        "{pt:?}"
+    );
+    let fr = engine.seen_on("fr", "en");
+    assert_eq!(
+        fr,
+        vec![texts[2].to_string()],
+        "French goes to leg 1 untouched"
+    );
+    let en = engine.seen_on("en", "ru");
+    assert!(
+        en.contains(
+            &"The font is very small and the transparent background is unreadable.".to_string()
+        ),
+        "{en:?}"
+    );
+    assert!(
+        en.contains(&"This widget shows the time and weather on the desktop.".to_string()),
+        "{en:?}"
+    );
+    // The fixed source is what the engine was asked; the text on screen
+    // and the cache key still come from what the author wrote.
+    let again = te::translate_live_batch(&texts, "ru_RU.UTF-8", &engine, &mut cache);
+    assert_eq!(again, done);
+}
+
+/// A direct model wins over the two legs.
+#[test]
+fn a_direct_model_wins_over_the_pivot() {
+    let home = TempHome::new("pivot-direct");
+    let engine = PivotEngine::with(&[("pt", "ru"), ("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live(
+        "Muito obrigado, ficou lindo o tema!",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+    );
+    assert!(out.was_translated);
+    assert_eq!(engine.legs(), vec![("pt".to_string(), "ru".to_string())]);
+}
+
+/// One leg missing — no route: the text stays the original whole, and the
+/// engine is not called at all (no English model for a Portuguese text,
+/// OCS 2132097).
+#[test]
+fn a_missing_leg_leaves_the_original() {
+    let source = "Muito obrigado, ficou lindo o tema!";
+    for pairs in [&[("pt", "en")][..], &[("en", "ru")][..]] {
+        let home = TempHome::new("pivot-missing");
+        let engine = PivotEngine::with(pairs);
+        let mut cache = LiveCache::open(&home.0);
+        let out = te::translate_live(source, "ru_RU.UTF-8", &engine, &mut cache);
+        assert!(!out.was_translated, "{pairs:?}: {out:?}");
+        assert_eq!(out.text, source);
+        assert!(engine.legs().is_empty(), "{pairs:?}: {:?}", engine.legs());
+    }
+}
+
+/// ⭐ Name guarding is done on the INTERMEDIATE English: «conky» appears only
+/// there (leg 1 carried it over), leg 2 mangles it bare («торки»), and the
+/// glue must catch that against the English and bring conky back.
+#[test]
+fn names_are_guarded_on_the_intermediate_english() {
+    let home = TempHome::new("pivot-conky");
+    let engine = PivotEngine::with(&[("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live(
+        "Merci beaucoup ce beau conky",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+    );
+    assert!(out.was_translated, "{out:?}");
+    // The author's spelling comes back verbatim, as on the direct route
+    // (`canonical_spelling` restores only camel case: `Kwin` → `KWin`).
+    assert!(out.text.contains("conky"), "conky lost: {}", out.text);
+    assert!(!out.text.contains("торки"), "conky mangled: {}", out.text);
+    assert!(!out.text.contains('@'), "placeholder leaked: {}", out.text);
+}
+
+/// The caller's guarded name (the item name) survives BOTH legs.
+#[test]
+fn the_item_name_survives_both_legs() {
+    let home = TempHome::new("pivot-name");
+    let engine = PivotEngine::with(&[("pt", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let out = te::translate_live_guarded(
+        "Muito obrigado pelo tema Nordic, ficou lindo no meu computador!",
+        "ru_RU.UTF-8",
+        &engine,
+        &mut cache,
+        &["Nordic"],
+    );
+    assert!(out.was_translated, "{out:?}");
+    assert!(out.text.contains("Nordic"), "name lost: {}", out.text);
+    assert!(
+        !out.text.contains("скандинавская"),
+        "name translated: {}",
+        out.text
+    );
+}
+
+/// The cache: the key is the final pair, a second run is free, and a NEW
+/// model on the route (another stamp) starts from an empty cache.
+#[test]
+fn the_pivot_cache_is_keyed_by_the_route_models() {
+    let home = TempHome::new("pivot-cache");
+    let pairs = [("pt", "en"), ("en", "ru")];
+    let source = "Não funciona no meu Ubuntu 24.04, o relógio não aparece.";
+
+    let first = PivotEngine::stamped(&pairs, "v1");
+    let out1 = te::translate_live(source, "ru_RU.UTF-8", &first, &mut LiveCache::open(&home.0));
+    assert!(out1.was_translated, "{out1:?}");
+    assert!(out1.text.contains("Ubuntu 24.04"), "{}", out1.text);
+
+    let again = PivotEngine::stamped(&pairs, "v1");
+    let out2 = te::translate_live(source, "ru_RU.UTF-8", &again, &mut LiveCache::open(&home.0));
+    assert!(
+        again.legs().is_empty(),
+        "the cache did not work: {:?}",
+        again.legs()
+    );
+    assert_eq!(out2, out1);
+
+    let updated = PivotEngine::stamped(&pairs, "v2");
+    let _ = te::translate_live(
+        source,
+        "ru_RU.UTF-8",
+        &updated,
+        &mut LiveCache::open(&home.0),
+    );
+    assert!(
+        !updated.legs().is_empty(),
+        "a new model was served the old model's cache"
+    );
+}
+
+/// A page with Portuguese, French and English comments: every language its
+/// own route, the Portuguese ones share ONE leg-1 block.
+#[test]
+fn a_multilingual_page_takes_each_route_once() {
+    let home = TempHome::new("pivot-page");
+    let engine = PivotEngine::with(&[("pt", "en"), ("fr", "en"), ("en", "ru")]);
+    let mut cache = LiveCache::open(&home.0);
+    let asked = [
+        "Muito obrigado, ficou lindo o tema!",
+        "Merci beaucoup ce beau conky",
+        "Thanks, works like a charm.",
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+    ];
+    let done = te::translate_live_batch(&asked, "ru_RU.UTF-8", &engine, &mut cache);
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    let pt_blocks = engine
+        .legs()
+        .iter()
+        .filter(|(s, t)| s == "pt" && t == "en")
+        .count();
+    assert_eq!(
+        pt_blocks,
+        1,
+        "pt comments were not batched: {:?}",
+        engine.legs()
+    );
+    assert_eq!(engine.seen_on("pt", "en").len(), 2);
+    assert!(
+        done[2].text.contains("Thanks, works like a charm."),
+        "{}",
+        done[2].text
+    );
+}
+
+/// Live X→en→ru on the real models: pt→en and fr→en downloaded into the
+/// user directory, en→ru from the package or the bench.
+///
+/// `#[ignore]` on purpose — three downloaded models are needed. Run with a
+/// throwaway data directory (NOT the real `~/.local/share/rexon`):
+///
+/// ```sh
+/// XDG_DATA_HOME=/tmp/…/xdg-data \
+/// REXON_TRANSLATE_MODEL_DIR=/usr/lib/rexon/rexon/translate/enru \
+/// cargo test -p rexon-core --release --test translator_engine \
+///     live_pivot_through_english -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "needs downloaded Firefox pt→en, fr→en and en→ru models (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_pivot_through_english() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    let engine = te::LiveEngine::new();
+    for pair in [("pt", "en"), ("fr", "en"), ("en", "ru")] {
+        assert!(
+            te::pick_model_live(pair.0, pair.1).is_some(),
+            "no {pair:?} model under XDG_DATA_HOME / {}",
+            te::MODEL_DIR_ENV
+        );
+    }
+    assert!(te::route_possible_live("pt", "ru"));
+    assert!(te::route_possible_live("fr", "ru"));
+    assert!(!te::route_possible_live("de", "ru"), "no de→en here");
+    assert!(te::translation_may_follow(
+        "Merci beaucoup ce beau conky",
+        "ru_RU.UTF-8"
+    ));
+
+    let home = TempHome::new("live-pivot");
+    let mut cache = LiveCache::open(&home.0);
+    let comments = [
+        "Muito obrigado, ficou lindo o tema!",
+        "Não funciona no meu Ubuntu 24.04, o relógio não aparece.",
+        "Ça ne marche pas chez moi, l'horloge reste vide.",
+        "Merci beaucoup ce beau conky",
+        "Thanks, works like a charm.",
+    ];
+    let started = std::time::Instant::now();
+    let done = te::translate_live_batch(&comments, "ru_RU.UTF-8", &engine, &mut cache);
+    let took = started.elapsed();
+    for (c, d) in comments.iter().zip(done.iter()) {
+        println!("{c}\n  → {} (translated: {})", d.text, d.was_translated);
+    }
+    println!("batch took {took:?}");
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    assert!(
+        done[3].text.to_lowercase().contains("conky"),
+        "conky lost: {}",
+        done[3].text
+    );
+    assert!(done[1].text.contains("Ubuntu 24.04"), "{}", done[1].text);
+    // Both directions of pt and fr in one batch: the swap slot changed
+    // hands, and the pinned en→ru stayed.
+    assert!(engine.available("en", "ru"));
+
+    // The cache: a second run gives the same text.
+    let again = te::translate_live_batch(&comments, "ru_RU.UTF-8", &engine, &mut cache);
+    assert_eq!(again, done);
+}
+
+/// Live uk→en→ru: Ukrainian reviews are translated for Russian readers
+/// (Wehrwolfmann, 29.11.2026). Same setup as [`live_pivot_through_english`],
+/// with the uk→en model (`tiny`) downloaded into a throwaway XDG_DATA_HOME.
+#[test]
+#[ignore = "needs downloaded Firefox uk→en and en→ru models (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_ukrainian_through_english() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    assert!(te::pick_model_live("uk", "en").is_some(), "no uk→en model");
+    assert!(te::route_possible_live("uk", "ru"));
+    let home = TempHome::new("live-uk");
+    let mut cache = LiveCache::open(&home.0);
+    let comments = [
+        "Дуже гарна тема, дякую автору!",
+        "Не працює на моєму Ubuntu 24.04, годинник не з'являється.",
+        "Чудовий віджет, але шрифт занадто дрібний на моєму екрані.",
+    ];
+    let done =
+        te::translate_live_batch(&comments, "ru_RU.UTF-8", &te::LiveEngine::new(), &mut cache);
+    for (c, d) in comments.iter().zip(done.iter()) {
+        println!("{c}\n  → {} (translated: {})", d.text, d.was_translated);
+    }
+    assert!(done.iter().all(|d| d.was_translated), "{done:?}");
+    assert!(done[1].text.contains("Ubuntu 24.04"), "{}", done[1].text);
+}
+
+/// Typical review and description phrases of widgets, themes and wallpapers
+/// in the first-wave languages (clock, weather, temperature, CPU/RAM, dark
+/// theme, desktop, thanks, «doesn't work», font, transparent, icons,
+/// wallpaper, panel) — the corpus the domain fixes of
+/// `translator_glossary` were collected on (29.11.2026).
+const REVIEW_CORPUS: &[(&str, &str)] = &[
+    (
+        "pt",
+        "Este widget mostra a hora e o tempo na área de trabalho.",
+    ),
+    ("pt", "Mostra a hora, a data e o tempo da sua cidade."),
+    ("pt", "Ótimo tema escuro, obrigado ao autor!"),
+    ("pt", "Não funciona, o relógio não aparece no painel."),
+    (
+        "pt",
+        "A temperatura e o uso de CPU e RAM aparecem no canto da tela.",
+    ),
+    (
+        "pt",
+        "A fonte é muito pequena e o fundo transparente fica ilegível.",
+    ),
+    (
+        "pt",
+        "Lindo papel de parede e ícones combinando com a barra de tarefas.",
+    ),
+    (
+        "pt",
+        "Não tenho tempo para configurar tudo, mas ficou lindo.",
+    ),
+    ("pt", "O tempo de carregamento do tema é muito longo."),
+    (
+        "es",
+        "Este widget muestra la hora y el tiempo en el escritorio.",
+    ),
+    ("es", "Muestra la hora, la fecha y el tiempo de tu ciudad."),
+    ("es", "Excelente tema oscuro, gracias al autor!"),
+    ("es", "No funciona, el reloj no aparece en el panel."),
+    (
+        "es",
+        "La temperatura y el uso de CPU y RAM aparecen en la esquina de la pantalla.",
+    ),
+    (
+        "es",
+        "La fuente es muy pequeña y el fondo transparente es ilegible.",
+    ),
+    (
+        "es",
+        "Precioso fondo de pantalla e iconos a juego con la barra de tareas.",
+    ),
+    (
+        "es",
+        "No tengo tiempo para configurarlo todo, pero quedó precioso.",
+    ),
+    ("fr", "Ce widget affiche l'heure et la météo sur le bureau."),
+    (
+        "fr",
+        "Affiche l'heure et le temps qu'il fait dans votre ville.",
+    ),
+    ("fr", "Super thème sombre, merci à l'auteur !"),
+    (
+        "fr",
+        "Ça ne marche pas, l'horloge n'apparaît pas dans le panneau.",
+    ),
+    (
+        "fr",
+        "La température et l'utilisation du CPU et de la RAM s'affichent dans le coin de l'écran.",
+    ),
+    (
+        "fr",
+        "La police est trop petite et le fond transparent est illisible.",
+    ),
+    (
+        "fr",
+        "Très beau fond d'écran et icônes assorties à la barre des tâches.",
+    ),
+    ("fr", "Je n'ai pas le temps de tout configurer."),
+    (
+        "de",
+        "Dieses Widget zeigt Uhrzeit und Wetter auf dem Desktop.",
+    ),
+    ("de", "Tolles dunkles Theme, danke an den Autor!"),
+    (
+        "de",
+        "Funktioniert nicht, die Uhr erscheint nicht in der Leiste.",
+    ),
+    (
+        "de",
+        "Temperatur und CPU- und RAM-Auslastung werden in der Ecke angezeigt.",
+    ),
+    (
+        "de",
+        "Die Schrift ist zu klein und der transparente Hintergrund ist unlesbar.",
+    ),
+    (
+        "de",
+        "Schönes Hintergrundbild und passende Symbole für die Taskleiste.",
+    ),
+    ("de", "Die Arbeitsfläche sieht jetzt viel besser aus."),
+    ("it", "Questo widget mostra l'ora e il tempo sul desktop."),
+    ("it", "Mostra l'ora, la data e il meteo della tua città."),
+    ("it", "Ottimo tema scuro, grazie all'autore!"),
+    ("it", "Non funziona, l'orologio non appare nel pannello."),
+    (
+        "it",
+        "La temperatura e l'uso di CPU e RAM appaiono nell'angolo dello schermo.",
+    ),
+    (
+        "it",
+        "Il carattere è troppo piccolo e lo sfondo trasparente è illeggibile.",
+    ),
+    (
+        "it",
+        "Bellissimo sfondo e icone abbinate alla barra delle applicazioni.",
+    ),
+    ("it", "Non ho tempo per configurare tutto."),
+    ("pl", "Ten widżet pokazuje godzinę i pogodę na pulpicie."),
+    ("pl", "Świetny ciemny motyw, dziękuję autorowi!"),
+    ("pl", "Nie działa, zegar nie pojawia się na panelu."),
+    (
+        "pl",
+        "Temperatura i użycie CPU oraz RAM pokazują się w rogu ekranu.",
+    ),
+    (
+        "pl",
+        "Czcionka jest za mała, a przezroczyste tło jest nieczytelne.",
+    ),
+    ("pl", "Piękna tapeta i ikony pasujące do paska zadań."),
+    ("pl", "Nie mam czasu, żeby wszystko skonfigurować."),
+    ("uk", "Цей віджет показує час і погоду на робочому столі."),
+    ("uk", "Чудова темна тема, дякую автору!"),
+    ("uk", "Не працює, годинник не з'являється на панелі."),
+    (
+        "uk",
+        "Температура та завантаження CPU і RAM показуються в куті екрана.",
+    ),
+    ("uk", "Шрифт занадто дрібний, а прозорий фон нечитабельний."),
+    ("uk", "Гарні шпалери та значки під панель завдань."),
+    ("uk", "Тема дуже гарна, але іконки не міняються."),
+];
+
+/// The review corpus through the live X→en→ru chain: «before» — the two
+/// bare legs (the engine alone), «after» — the whole glue with the domain
+/// fixes. Run like [`live_pivot_through_english`], with all first-wave
+/// X→en models in the throwaway XDG_DATA_HOME:
+///
+/// ```sh
+/// … live_review_corpus -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "needs downloaded Firefox X→en models for pt/es/fr/de/it/pl/uk and en→ru (XDG_DATA_HOME, REXON_TRANSLATE_MODEL_DIR)"]
+fn live_review_corpus() {
+    if std::env::var_os(te::MODEL_DIR_ENV).is_none() {
+        std::env::set_var(te::MODEL_DIR_ENV, stand_model_dir());
+    }
+    let engine = te::LiveEngine::new();
+    let home = TempHome::new("live-corpus");
+    let mut cache = LiveCache::open(&home.0);
+    let mut untranslated = Vec::new();
+    // `REXON_REVIEW_CORPUS=<file>` — other phrases, one `lang<TAB>text` per line.
+    let extra = std::env::var("REXON_REVIEW_CORPUS")
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok());
+    let corpus: Vec<(&str, &str)> = match &extra {
+        Some(text) => text.lines().filter_map(|l| l.split_once('\t')).collect(),
+        None => REVIEW_CORPUS.to_vec(),
+    };
+    for (lang, text) in &corpus {
+        // An English phrase goes straight to the second leg.
+        let mid = if *lang == "en" {
+            text.to_string()
+        } else {
+            assert!(engine.available(lang, "en"), "no {lang}→en model");
+            engine.translate_block(lang, "en", &[text]).remove(0)
+        };
+        let raw = engine.translate_block("en", "ru", &[&mid]).remove(0);
+        let done = te::translate_live_batch(&[text], "ru_RU.UTF-8", &engine, &mut cache).remove(0);
+        println!(
+            "[{lang}] {text}\n  leg 1: {mid}\n  before: {raw}\n  after:  {}",
+            done.text
+        );
+        if !done.was_translated {
+            untranslated.push(*text);
+        }
+    }
+    println!("untranslated by the glue: {untranslated:#?}");
 }
 
 /// The stand model directory is in the home directory of whoever runs the check.
@@ -1542,16 +2188,18 @@ fn live_acceptance_defects_of_24_09_are_fixed() {
     );
     assert!(supporter.contains("KDE"), "имя KDE потерялось: {supporter}");
 
-    // D2: the engine's made-up word did not get into the output — the line stayed the original.
+    // D2: the engine's made-up word did not get into the output. Since 28.11
+    // the sentence is asked again with the mangled source word under a
+    // placeholder, so it is translated with `tooltips` verbatim (before —
+    // the honest original).
     let tooltips = &out[3];
     assert!(
         !tooltips.contains("toolbep"),
         "каша движка уехала покупателю: {tooltips}"
     );
-    assert_eq!(
-        tooltips.trim(),
-        "graphical item support - tooltips, bars",
-        "ожидался честный оригинал: {tooltips}"
+    assert!(
+        tooltips.contains("tooltips"),
+        "слово потерялось: {tooltips}"
     );
 }
 
@@ -1753,8 +2401,9 @@ fn xp_product_names_from_core_tables_stay_latin() {
         "{}",
         out.text
     );
+    // The engine's «т. Д.» is lowered by the glossary.
     assert!(
-        out.text.contains("(Discord, Steam и т. Д.)"),
+        out.text.contains("(Discord, Steam и т. д.)"),
         "{}",
         out.text
     );
@@ -1786,7 +2435,8 @@ fn xp_pictographs_survive_byte_for_byte() {
         _ => None,
     });
     let out = xp_translate("<p>### ✨ Features:<br />Enjoy the ✨ look</p>", &engine);
-    assert!(out.text.contains("### ✨ Особенности:"), "{}", out.text);
+    // «Features:» is a ready label of the glossary (KDE ru: «Возможности»).
+    assert!(out.text.contains("### ✨ Возможности:"), "{}", out.text);
     assert!(out.text.contains("Наслаждайтесь ✨ видом"), "{}", out.text);
     assert!(!out.text.contains('👍'), "знак подменён: {}", out.text);
     assert!(

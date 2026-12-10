@@ -96,7 +96,31 @@ use serde::Serialize;
 /// dictionary of stable terms — «тема значков», «тема курсоров»,
 /// «Примечание», «заявка», «запрос на слияние», «виджет Plasma». Without the
 /// bump «моему Сладкий тема темы» would live in the cache until the TTL ended.
-pub const TRANSLATOR_VERSION: u32 = 8;
+///
+/// `9` — THE «Batman conky theme» DESCRIPTION (28.11, OCS 2366693): the
+/// glossary «as written in Russian» ([`crate::translator_glossary`]: Lua,
+/// Cairo, KWin and fonts in Latin, «Мистер Фриз», «Готэм», «композитор»,
+/// «разрешение экрана»), ready labels («Требования»), name-like Latin
+/// chains guarded, sentences no longer split after «Mr.»/«etc.». Without
+/// the bump «Conky с Луа + Каир» would live in the cache until the TTL ended.
+///
+/// `10` — MULLECA CONKY (29.11, OCS 2349781): «applet»/«skin» terms (no
+/// more «аппетит», «кожа»),
+/// quoted names after «named»/«called» kept, screen sizes no longer make a
+/// sentence technical.
+///
+/// `11` — QUALITY PASS (29.11, 36 store descriptions and two comment pages):
+/// font lists and font-site links keep their names («Скаут», «Освальд»),
+/// series titles, variant labels and players after a version stay Latin
+/// («Драко», «Аметист», «Банши»), commands after a colon or in quotes and
+/// quoted code are technical text, acronym plurals lose the `s` («PNGs»),
+/// glossary labels lead a sentence («DISCLAIMER:», «Requires:»), lone
+/// «or»/«and», informal «temp», settings sections («Автозапуск»), console
+/// output in comments stays as written while the prose around it is
+/// translated, mentions `@nick` are prose, short French comments are
+/// French. Without the bump «Purchase Alterf Pro на Ко-фи Shop» would live
+/// in the cache until the TTL ended.
+pub const TRANSLATOR_VERSION: u32 = 11;
 
 // ── src_hash (translation cache key) ───────────────────────────────────────
 
@@ -104,6 +128,24 @@ pub const TRANSLATOR_VERSION: u32 = 8;
 /// A bit-exact port of computing `h` in `translate()`/the `translate_html` tail.
 pub fn translation_cache_key(src: &str, tgt: &str, text: &str) -> String {
     translation_cache_key_versioned(TRANSLATOR_VERSION, src, tgt, text)
+}
+
+/// The same key, plus the identity of the models the translation came from
+/// (`stamp`, [`crate::translator_engine::TranslateEngine::model_stamp`]).
+///
+/// The key stays the FINAL pair (`pt`, `ru`, source text) even when the
+/// translation went through English: the intermediate text is not cached.
+/// The stamp is what makes a new model (an update of a downloaded `pten`,
+/// a new `enru` in the package) start from an empty cache instead of serving
+/// the old model's answers until the TTL ends. An empty stamp gives exactly
+/// [`translation_cache_key`] — an engine that cannot say which model it runs
+/// keeps the old keys.
+pub fn translation_cache_key_stamped(src: &str, tgt: &str, stamp: &str, text: &str) -> String {
+    if stamp.is_empty() {
+        return translation_cache_key(src, tgt, text);
+    }
+    let payload = format!("{TRANSLATOR_VERSION}:{src}:{tgt}:{stamp}:{text}");
+    sha1_hex(payload.as_bytes())
 }
 
 /// The same key, but with an EXPLICIT engine version.
@@ -582,7 +624,7 @@ const COMMAND_HEADS: &[&str] = &[
 /// ⚠️ The spelling is CANONICAL (`GNOME`, not `gnome`): the case of a word
 /// found in the text is checked against it ([`name_casing_matches`]). For the
 /// segment filter the case still does not matter.
-const PRODUCT_NAMES: &[&str] = &[
+pub(crate) const PRODUCT_NAMES: &[&str] = &[
     "GNOME",
     "KDE",
     "Plasma",
@@ -788,6 +830,16 @@ pub fn is_version_or_resolution_token(tok: &str) -> bool {
             .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// A screen size: `800x600`, `1920×1080` (punctuation at the edges trimmed).
+fn is_resolution_token(tok: &str) -> bool {
+    let t = trim_token_punct(tok);
+    let mut split = t.splitn(2, ['x', 'X', '×']);
+    matches!((split.next(), split.next()), (Some(a), Some(b))
+        if !a.is_empty() && !b.is_empty()
+            && a.chars().all(|c| c.is_ascii_digit())
+            && b.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// A «technical by form» token: it has `/`, `\`, `::`, `--`, `~/`, `$`, `@`
 /// or it ends with a file extension.
 ///
@@ -803,6 +855,10 @@ pub fn is_technical_token(tok: &str) -> bool {
         || tok.contains("--")
         || tok.contains('$')
         || tok.contains('@')
+        || is_plus_joined(tok)
+        || is_snake_case(trim_token_punct(tok))
+        || is_function_call(tok)
+        || is_kebab_command(trim_token_punct(tok))
     {
         return true;
     }
@@ -815,6 +871,227 @@ pub fn is_technical_token(tok: &str) -> bool {
         .any(|ext| lower.ends_with(ext) || base.ends_with(ext))
 }
 
+/// A mention of a person: `@nick` (edge punctuation trimmed), one `@` at the
+/// start, then letters, digits, `_`, `-` — no dot, so not an email.
+pub fn is_mention(tok: &str) -> bool {
+    let t = tok
+        .trim_start_matches(|c: char| "([{\"'«“‘".contains(c))
+        .trim_end_matches(|c: char| ".,;:!?)]}\"'»”’".contains(c));
+    t.strip_prefix(NAME_PLACEHOLDER_MARK).is_some_and(|nick| {
+        !nick.is_empty()
+            && nick.chars().any(|c| c.is_ascii_alphabetic())
+            && nick
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    })
+}
+
+/// Every mention of the source stands in the translation verbatim. Text with
+/// an `@` is never masked ([`mask_names_exact`]), so this is the sieve that
+/// keeps `@closebox73x` from becoming «@клоузбокс».
+pub fn mentions_survive(source: &str, translated: &str) -> bool {
+    source
+        .split_whitespace()
+        .filter(|w| is_mention(w))
+        .all(|w| {
+            let t = w
+                .trim_start_matches(|c: char| "([{\"'«“‘".contains(c))
+                .trim_end_matches(|c: char| ".,;:!?)]}\"'»”’".contains(c));
+            translated.contains(t)
+        })
+}
+
+/// An identifier with an underscore between letters or digits: `lm_sensors`,
+/// `api_key`, `own_window_transparent`, `conky_lua`. English prose has no
+/// such words; the model split them («lm_сенсоры», OCS 1170490, 29.11.2026).
+pub fn is_snake_case(tok: &str) -> bool {
+    let chars: Vec<char> = tok.chars().collect();
+    !tok.contains(char::is_whitespace)
+        && chars.iter().any(|c| c.is_ascii_alphabetic())
+        && chars
+            .windows(3)
+            .any(|w| w[0].is_ascii_alphanumeric() && w[1] == '_' && w[2].is_ascii_alphanumeric())
+}
+
+/// A package identifier: one token of lower-case Latin words joined by
+/// hyphens (`dynamic-wallpaper-catalina-gnome-timed-git`,
+/// `whitesur-gtk-theme`), digits, dots and pluses allowed — the AUR and
+/// distribution naming. A name with a capital letter or a space is a title,
+/// not an identifier.
+pub fn is_package_identifier(tok: &str) -> bool {
+    tok.contains('-')
+        && !tok.starts_with('-')
+        && !tok.ends_with('-')
+        && tok.chars().any(|c| c.is_ascii_lowercase())
+        && tok
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_.+".contains(c))
+}
+
+/// A program or package name in lower case made of a product name and more
+/// parts through hyphens: `gnome-session-quit`, `conky-all`, `xfce4-panel`.
+/// The engine broke such a name around the product part («гном-сессию-выкв»,
+/// Ridge V2, 29.11.2026), and masking the product part alone left
+/// «@3@-session-quit» to the decoder.
+fn is_kebab_command(tok: &str) -> bool {
+    let mut parts = tok.split('-');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    let rest: Vec<&str> = parts.collect();
+    let head = first.trim_end_matches(|c: char| c.is_ascii_digit());
+    !rest.is_empty()
+        && rest.iter().all(|p| !p.is_empty())
+        && tok
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && head.len() >= 3
+        && (PRODUCT_NAMES.iter().any(|n| n.eq_ignore_ascii_case(head))
+            || crate::translator_glossary::is_latin_word(head))
+}
+
+/// A function call written in prose: `require('cairo_xlib')`, `main()`,
+/// `setup("dark")` — a name glued to `(`, the token closing with `)`. The
+/// model turned `require(…)` into «must(…)» and the whole comment stayed
+/// English (OCS 1869486 comments, 29.11.2026). A plural mark `file(s)` is
+/// prose: the parentheses must be empty or hold a quote, a digit, `_` or `.`.
+fn is_function_call(tok: &str) -> bool {
+    let t = tok.trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+    let t = t.trim_start_matches(|c: char| "\"'«“‘".contains(c));
+    let Some(open) = t.find('(') else {
+        return false;
+    };
+    let (name, args) = t.split_at(open);
+    let Some(inner) = args.strip_prefix('(').and_then(|a| a.strip_suffix(')')) else {
+        return false;
+    };
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && (inner.is_empty()
+            || inner.starts_with(['\'', '"'])
+            || inner.chars().next().is_some_and(|c| c.is_ascii_digit())
+            || inner.contains(['_', '.']))
+}
+
+/// Words that follow a command head on a command line: a subcommand, not
+/// English prose («make install» is a command, «make sure» is not).
+const COMMAND_SUBWORDS: &[&str] = &[
+    "install",
+    "update",
+    "upgrade",
+    "remove",
+    "purge",
+    "clone",
+    "add",
+    "search",
+    "reinstall",
+];
+
+/// A command written INSIDE a phrase, without a switch next to the head:
+/// «-- requires: sudo apt install conky-all» (OCS 2361879, 29.11.2026:
+/// «требует: sudo apt установить conky-all»), «type this in terminal "sudo
+/// apt-get install fortune"» (OCS 1115067: the «install» was eaten). A run
+/// starts at a lower-case command head that opens a quote or follows a colon,
+/// and the head is `sudo` or is followed by another head, a subcommand, a
+/// switch or technical text. The run ends at the closing quote or at the end
+/// of the line (the final period stays prose). (start, end) in bytes.
+fn command_runs(text: &str, tokens: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    const OPEN_QUOTES: &str = "\"'«“‘";
+    let mut out = Vec::new();
+    for (t, &(s, e)) in tokens.iter().enumerate() {
+        let tok = &text[s..e];
+        let quote = tok.chars().next().filter(|c| OPEN_QUOTES.contains(*c));
+        let head_from = s + quote.map_or(0, char::len_utf8);
+        let head = text[head_from..e].trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+        if !COMMAND_HEADS.contains(&head) {
+            continue;
+        }
+        let after_colon = t > 0 && text[tokens[t - 1].0..tokens[t - 1].1].ends_with(':');
+        if quote.is_none() && !after_colon {
+            continue;
+        }
+        let Some(&(ns, ne)) = tokens.get(t + 1) else {
+            continue;
+        };
+        let next = text[ns..ne].trim_end_matches(|c: char| ",;:!?.\"'»”’".contains(c));
+        let commandish = head == "sudo"
+            || COMMAND_HEADS.contains(&next)
+            || COMMAND_SUBWORDS.contains(&next)
+            || is_command_flag(next)
+            || is_technical_token(next);
+        if !commandish {
+            continue;
+        }
+        let end = match quote {
+            Some(q) => {
+                let close = match q {
+                    '«' => '»',
+                    '“' => '”',
+                    '‘' => '’',
+                    other => other,
+                };
+                match text[head_from..].find(close) {
+                    Some(at) => head_from + at,
+                    None => continue,
+                }
+            }
+            None => {
+                let body = text[head_from..].trim_end();
+                head_from + body.trim_end_matches(['.', '!', '?', ';', ',']).len()
+            }
+        };
+        if end > head_from {
+            out.push((head_from, end));
+        }
+    }
+    out
+}
+
+/// A piece of code in double quotes: «I replaced line "lua_draw_hook_pre =
+/// 'ring_stats'," with "lua_draw_hook_post = 'ring_stats',"» (OCS 1869486
+/// comments, 29.11.2026). Hidden token by token, the line had five
+/// placeholders, the engine broke them and the comment stayed English;
+/// the quoted code is ONE piece. The content is code when it has `=` or a
+/// technical token, and is not longer than ten tokens.
+fn quoted_code_runs(text: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (open, close) in [('"', '"'), ('“', '”')] {
+        let mut from = 0;
+        while let Some(a) = text[from..].find(open).map(|i| from + i + open.len_utf8()) {
+            let Some(len) = text[a..].find(close) else {
+                break;
+            };
+            let b = a + len;
+            from = b + close.len_utf8();
+            let body = &text[a..b];
+            let tokens: Vec<&str> = body.split_whitespace().collect();
+            let code = !tokens.is_empty()
+                && tokens.len() <= 10
+                && !body.contains(NAME_PLACEHOLDER_MARK)
+                && (tokens.contains(&"=") || tokens.iter().any(|t| is_technical_token(t)));
+            if code {
+                let lead = body.len() - body.trim_start().len();
+                out.push((a + lead, a + body.trim_end().len()));
+            }
+        }
+    }
+    out
+}
+
+/// Words joined by `+` without spaces — a value written for a config file
+/// or a URL query: «EX: Cincinnati+OH, New+York+NY» (OCS 2287070, 28.11:
+/// «Цинциннати+О, Нью+Йорк+Нью»). `Vanilla+`, `C++` and «Lua + Cairo» are
+/// not this: the `+` must stand between two letters or digits.
+fn is_plus_joined(tok: &str) -> bool {
+    let chars: Vec<char> = tok.chars().collect();
+    chars
+        .windows(3)
+        .any(|w| w[0].is_alphanumeric() && w[1] == '+' && w[2].is_alphanumeric())
+}
+
 /// A whole product name (case-insensitive, punctuation trimmed at the edges).
 ///
 /// Case does not matter here on purpose: the fate of a WHOLE segment is
@@ -825,6 +1102,7 @@ pub fn is_product_name_token(tok: &str) -> bool {
     let t = trim_token_punct(tok);
     !t.is_empty()
         && (PRODUCT_NAMES.iter().any(|n| n.eq_ignore_ascii_case(t))
+            || crate::translator_glossary::is_latin_word(t)
             || is_de_display_word(t)
             || is_distro_id_word(t))
 }
@@ -931,8 +1209,18 @@ pub fn technical_spans(text: &str) -> Vec<(usize, usize)> {
         tokens.push((s, text.len()));
     }
     let mut found: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in command_runs(text, &tokens)
+        .into_iter()
+        .chain(quoted_code_runs(text))
+    {
+        if !in_ticks(a, b) && !found.iter().any(|(s, e)| a < *e && b > *s) {
+            found.push((a, b));
+        }
+    }
+    let in_found =
+        |s: usize, e: usize, found: &[(usize, usize)]| found.iter().any(|(a, b)| s < *b && e > *a);
     for (s, e) in tokens {
-        if in_ticks(s, e) {
+        if in_ticks(s, e) || in_found(s, e, &found) {
             continue;
         }
         let tok = &text[s..e];
@@ -1022,10 +1310,43 @@ pub fn is_prose_segment(text: &str) -> bool {
         return false;
     }
     // (4) technical text inside the line — under a placeholder, the rest decides.
-    if words.iter().any(|w| w.contains(NAME_PLACEHOLDER_MARK)) {
+    // A mention `@closebox73x` is not an email: «I could fix "bars" problem
+    // (thank you @closebox73x for your help)…» stayed English (OCS 1869486
+    // comments, 29.11.2026). It must survive the translation verbatim
+    // ([`mentions_survive`]).
+    if words
+        .iter()
+        .any(|w| w.contains(NAME_PLACEHOLDER_MARK) && !is_mention(w))
+    {
         return false;
     }
     let spans = technical_spans(trimmed);
+    // An example of values for a config file: «EX: Cincinnati+OH,
+    // New+York+NY, London.», «e.g. 1920x1080» (OCS 2287070, 28.11: «Экс:
+    // …, Лондон»). The author wrote what to type — none of it is prose.
+    let example_label = {
+        let head = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_lowercase();
+        let head = head.trim_start_matches(['(', '[']);
+        [
+            "ex:",
+            "ex.",
+            "eg:",
+            "e.g.",
+            "e.g.:",
+            "e.g.,",
+            "example:",
+            "examples:",
+            "i.e.",
+        ]
+        .contains(&head)
+    };
+    if example_label && !spans.is_empty() {
+        return false;
+    }
     if !spans.is_empty() {
         // Technical start. The exception is a list of names through a slash
         // (`Fedora/RedHat distros:`, a live heading of the Qogir description):
@@ -1064,8 +1385,15 @@ pub fn is_prose_segment(text: &str) -> bool {
     if words.len() == 1 {
         return is_plain_word(words[0]);
     }
-    // (7) share of non-letters.
-    let dense: Vec<char> = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+    // (7) share of non-letters. Screen sizes do not count: «For example,
+    // with sizes of 800x600 and 1024x768.» is prose (OCS 2349781, 29.11.2026:
+    // it stayed English). Versions still do — the honest boundary below
+    // (`number_heavy_lines_are_not_prose`).
+    let dense: Vec<char> = tokens
+        .iter()
+        .filter(|t| !is_resolution_token(t))
+        .flat_map(|t| t.chars())
+        .collect();
     let letters = dense.iter().filter(|c| c.is_alphabetic()).count();
     if (dense.len() - letters) * 3 > dense.len() {
         return false;
@@ -1206,6 +1534,7 @@ fn is_masked_name(word: &str) -> bool {
         name_casing_matches(n, word) || (is_acronym_name(n) && word.eq_ignore_ascii_case(n))
     }) || is_de_display_word(word)
         || is_distro_id_word(word)
+        || crate::translator_glossary::is_latin_word(word)
 }
 
 /// Word boundaries: maximal runs of letters and digits. They are what give
@@ -1251,7 +1580,8 @@ fn is_name_glue(sep: &str) -> bool {
 /// ([`is_name_glue`]): that one decides the fate of words foreign to each
 /// other, while this one is the seam of a name known in advance.
 fn is_guarded_gap(sep: &str) -> bool {
-    matches!(sep.trim(), "" | "," | "/" | "-" | "–" | "—" | "_")
+    // `.` — the honorific of `Mr. Freeze`-like names ([`crate::translator_glossary::latin_names_in`]).
+    matches!(sep.trim(), "" | "," | "/" | "-" | "–" | "—" | "_" | ".")
 }
 
 /// How many characters a caller's name must have to be hidden at all.
@@ -1320,6 +1650,17 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
     let Some(words) = guarded_name_words(name) else {
         return Vec::new();
     };
+    // An identifier name (`conky_calendar`, `conky_grey`) is one token: its
+    // parts are ordinary words of the description («displays calendar and
+    // quotes» kept «calendar» in Latin, OCS 1115067, 29.11.2026), and the
+    // identifier itself is technical text, guarded whole anyway.
+    // A package name (`dynamic-wallpaper-catalina-gnome-timed-git`) is the
+    // same kind of identifier: guarding its parts one by one kept «wallpaper»
+    // in Latin all through the package's description and broke the sentence
+    // around it (AUR, 29.11.2026).
+    if is_snake_case(name.trim()) || is_package_identifier(name.trim()) {
+        return vec![words];
+    }
     let mut out: Vec<Vec<String>> = vec![words.clone()];
     let mut group: Vec<String> = Vec::new();
     let mut groups: Vec<Vec<String>> = Vec::new();
@@ -1339,6 +1680,12 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
         }
         out.extend(group.into_iter().map(|w| vec![w]));
     }
+    // A word of an established Russian name («Batman» of «Batman conky
+    // theme») is not guarded in Latin on its own: Russian writes «Бэтмен»
+    // ([`crate::translator_glossary::ESTABLISHED_NAMES`]).
+    out.retain(|words| {
+        !(words.len() == 1 && crate::translator_glossary::is_established_word(&words[0]))
+    });
     let mut seen: Vec<Vec<String>> = Vec::with_capacity(out.len());
     out.retain(|words| {
         let fresh = !seen.contains(words);
@@ -1367,6 +1714,28 @@ fn guarded_name_variants(name: &str) -> Vec<Vec<String>> {
 ///     translated («тёмная тема»), while «Dark» as an item name must not.
 ///     This is exactly the rule `Mate`, `Unity`, `Cinnamon` from the shared
 ///     list already live by (rule #12: one rule for both lists).
+/// Words after which a lower-case word is still the item's name: «the
+/// infinity theme», «choose infinity dark» (OCS 2112373 comments, 28.11:
+/// «темой бесконечности», «темную темную»).
+const NAME_FOLLOWERS: &[&str] = &[
+    "theme", "themes", "icons", "icon", "pack", "set", "dark", "light", "variant", "version",
+    "cursors",
+];
+
+/// A lower-case spelling of a ONE-word item name still counts as the name
+/// when it is quoted («"coffee" icon theme») or followed by a theme word.
+fn lowercase_name_in_context(text: &str, runs: &[(usize, usize)], k: usize) -> bool {
+    let (s, e) = runs[k];
+    let quote = |c: Option<char>| c.is_some_and(|c| "\"'“”«»‘’".contains(c));
+    if quote(text[..s].chars().next_back()) && quote(text[e..].chars().next()) {
+        return true;
+    }
+    runs.get(k + 1).is_some_and(|(ns, ne)| {
+        text[e..*ns].trim().is_empty()
+            && NAME_FOLLOWERS.contains(&text[*ns..*ne].to_lowercase().as_str())
+    })
+}
+
 fn guarded_name_at(
     text: &str,
     runs: &[(usize, usize)],
@@ -1382,6 +1751,8 @@ fn guarded_name_at(
             let found = &text[s..e];
             let same = if words.len() == 1 {
                 name_casing_matches(word, found)
+                    || (found.eq_ignore_ascii_case(word)
+                        && lowercase_name_in_context(text, runs, k))
             } else {
                 found.to_lowercase() == word.to_lowercase()
             };
@@ -1430,6 +1801,15 @@ pub fn mask_tech_names(text: &str) -> MaskedNames {
 /// spelling that stood in the source text, not the one from the caller), and
 /// if the placeholders do not match, the segment is returned as the original.
 pub fn mask_names(text: &str, guarded: &[&str]) -> MaskedNames {
+    mask_names_exact(text, guarded, &[])
+}
+
+/// The same as [`mask_names`], plus names guarded only as a WHOLE chain
+/// (`exact`): names the core guessed from the text itself
+/// ([`crate::translator_glossary::latin_names_in`]). Splitting «Villain
+/// Case File» into words would guard every capitalized «File» of the
+/// description.
+pub fn mask_names_exact(text: &str, guarded: &[&str], exact: &[&str]) -> MaskedNames {
     if text.contains(NAME_PLACEHOLDER_MARK) {
         return MaskedNames {
             text: text.to_string(),
@@ -1444,6 +1824,7 @@ pub fn mask_names(text: &str, guarded: &[&str]) -> MaskedNames {
         .iter()
         .flat_map(|n| guarded_name_variants(n))
         .collect();
+    extra.extend(exact.iter().filter_map(|n| guarded_name_words(n)));
     extra.sort_by(|a, b| b.len().cmp(&a.len()));
 
     // Technical text inside a phrase (path, link, file, variable, `code`) —
@@ -1547,12 +1928,41 @@ pub fn unmask_tech_names(translated: &str, names: &[String]) -> Option<String> {
         if out.matches(&placeholder).count() != 1 {
             return None;
         }
+        out = drop_stub_after(&out, &placeholder);
         out = out.replace(&placeholder, name);
     }
     if out.contains(NAME_PLACEHOLDER_MARK) {
         return None;
     }
     Some(out)
+}
+
+/// A lone `@` right after a WHOLE placeholder (only spaces between, a space,
+/// punctuation or the line end after it) is decoder stutter of that
+/// placeholder's tail: «…просто отмените и перезапустите @1@ @» (OCS
+/// 1961175, 29.11.2026 — the sentence and its paragraph stayed English).
+/// The same kind as the glued repeat ([`collapse_adjacent_repeat`]): every
+/// placeholder is already found exactly once, so nothing is lost by removing
+/// the stub. A stub in place of an EATEN placeholder («@0@ @ тема» with `@1@`
+/// missing) is still refused — the count check comes first.
+fn drop_stub_after(text: &str, placeholder: &str) -> String {
+    let Some(at) = text.find(placeholder) else {
+        return text.to_string();
+    };
+    let after = at + placeholder.len();
+    let rest = &text[after..];
+    let gap = rest.len() - rest.trim_start_matches([' ', '\u{a0}']).len();
+    let Some(tail) = rest[gap..].strip_prefix(NAME_PLACEHOLDER_MARK) else {
+        return text.to_string();
+    };
+    let free = tail
+        .chars()
+        .next()
+        .is_none_or(|c| !c.is_alphanumeric() && c != NAME_PLACEHOLDER_MARK);
+    if gap == 0 || !free {
+        return text.to_string();
+    }
+    format!("{}{}", &text[..after], tail)
 }
 
 /// Collapse GLUED placeholder repeats: `@1@ @1@` → `@1@`.
@@ -2300,7 +2710,8 @@ pub const TERM_FIXES: &[TermFix] = &[
     TermFix {
         src: "en",
         tgt: "ru",
-        source_words: &["install"],
+        // «instalation» — the authors' frequent typo (OCS 2200954).
+        source_words: &["install", "instalation"],
         gate: always,
         forms: &[
             TermForm::Word("инсталляция", "установка"),
@@ -2692,7 +3103,7 @@ fn right_forms(fix: &TermFix) -> Vec<String> {
 }
 
 /// Apply one group to the translation.
-fn apply_term_fix(fix: &TermFix, translated: &str) -> String {
+pub(crate) fn apply_term_fix(fix: &TermFix, translated: &str) -> String {
     let runs = letter_runs(translated);
     let mut out = String::with_capacity(translated.len());
     let mut copied = 0usize;
@@ -2748,7 +3159,11 @@ pub fn apply_term_fixes(src: &str, tgt: &str, source: &str, translated: &str) ->
     let lower = source.to_lowercase();
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let mut out = translated.to_string();
-    for fix in TERM_FIXES.iter().filter(|f| f.src == src && f.tgt == tgt) {
+    // The core's fixes and the glossary's Cyrillic terms — one mechanism, one pass.
+    let all = TERM_FIXES
+        .iter()
+        .chain(crate::translator_glossary::GLOSSARY_TERM_FIXES.iter());
+    for fix in all.filter(|f| f.src == src && f.tgt == tgt) {
         let has_term = fix
             .source_words
             .iter()
@@ -3059,7 +3474,65 @@ fn is_name_shaped_link_text(text: &str) -> bool {
 /// The link is a proper name: the text looks like a name and leads to an item
 /// or repository page. Such text is never translated.
 pub fn is_name_link(text: &str, href: &str) -> bool {
-    is_name_shaped_link_text(text) && is_product_page_url(href)
+    (is_name_shaped_link_text(text) || is_store_item_title(text, href))
+        && (is_product_page_url(href) || is_font_page_url(href))
+}
+
+/// Hosts of font pages: a link there with a name-shaped text is the font's
+/// name — «<a href=…/specimen/Oswald>Oswald</a>» (OCS 1961175, 29.11.2026:
+/// «Освальд», «Манджари», «Скаут»).
+const FONT_HOSTS: &[&str] = &[
+    "fonts.google.com",
+    "dafont.com",
+    "dafontfree.io",
+    "dafontfree.net",
+    "fontsquirrel.com",
+    "fontlibrary.org",
+    "1001fonts.com",
+    "fontspace.com",
+    "fonts.adobe.com",
+    "nerdfonts.com",
+];
+
+/// The link leads to a font page on a font site ([`FONT_HOSTS`]), not to the
+/// site's front page.
+pub fn is_font_page_url(href: &str) -> bool {
+    let lower = href.trim().to_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    FONT_HOSTS.contains(&host) && path.split(['?', '#']).next().is_some_and(|p| p.len() > 1)
+}
+
+/// A link to an item page of a STORE whose text starts with a capital is
+/// that item's title — «Mimosa Dark - Conky theme», «Mimosa Dark ( Calendar
+/// version ) - Conky theme» (OCS 2200954, 28.11: «Мимоза Темнота - Conky
+/// тема»). A title is a name as a whole, whatever words it is made of.
+fn is_store_item_title(text: &str, href: &str) -> bool {
+    let lower = href.to_lowercase();
+    let store = STORE_HOSTS
+        .iter()
+        .any(|h| lower.contains(&format!("{h}/")) || lower.contains(&format!(".{h}/")));
+    let words: Vec<&str> = text.split_whitespace().collect();
+    // «Download», «Get it here», «See more» lead to an item page too, but
+    // they are link words, not a title.
+    const LINK_VERBS: &[&str] = &[
+        "get", "see", "visit", "check", "buy", "go", "open", "more", "read",
+    ];
+    let first = words
+        .first()
+        .map(|w| trim_token_punct(w).to_lowercase())
+        .unwrap_or_default();
+    store
+        && (1..=10).contains(&words.len())
+        && text.trim().chars().next().is_some_and(char::is_uppercase)
+        && !LINK_WORDS_NOT_NAMES.contains(&first.as_str())
+        && !LINK_VERBS.contains(&first.as_str())
 }
 
 /// The address from the opening `<a …>` tag (attribute name case-insensitive).

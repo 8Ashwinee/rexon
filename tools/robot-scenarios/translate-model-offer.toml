@@ -1,0 +1,83 @@
+# The offer to download a translation model under an untranslated store
+# description, and the «Translation» section of Settings. Offline stand: the
+# press gets one clear refusal, no retry loop. Format and safety:
+# docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "translate-model-offer"
+description = """
+Appearance → Conky Widgets: a store card with a Portuguese description and no
+pt→en model. The card offers «Translate from Portuguese?» with the size and
+«Download»; without network the press ends in «Couldn't reach the Mozilla
+server» and «Try again». Settings → Translation shows the empty list and the
+«without asking» check box."""
+branch = "translate/consent-ui"
+language = "en"
+allow = ["Download", "Download models for other languages without asking"]
+settle = 1.5
+
+[stand]
+offline = true
+
+[[stand.store_item]]
+section = "conky"
+id = "9000002"
+name = "Robot Tema Escuro"
+author = "rexon-robot"
+description = "Este widget mostra a hora e o tempo na área de trabalho. Eu fiz ele para o meu computador e funciona muito bem com temas escuros."
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Conky Widgets"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "open the card with the Portuguese description"
+name = "Robot Tema Escuro"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the offer under the description"
+contains = "Translate from Portuguese?"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "offer: Download"
+name = "Download"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "wait"
+label = "offline: one clear refusal"
+contains = "Couldn't reach the Mozilla server"
+window = "main"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "the refusal offers Try again"
+name = "Try again"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "open"
+section = "Settings"
+
+[[step]]
+do = "press"
+label = "Settings → Translation: the setting check box (scrolls the section into view)"
+name = "Download models for other languages without asking"
+role = "check box"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "nothing downloaded (an English reader has no built-in model: en→en is no translation)"
+contains = "No models downloaded yet"

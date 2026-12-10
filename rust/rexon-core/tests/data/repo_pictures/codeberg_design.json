@@ -1,0 +1,180 @@
+{
+"truncated": false,
+"tree": [
+{
+"path": "LICENSE",
+"type": "blob",
+"size": 317
+},
+{
+"path": "README.md",
+"type": "blob",
+"size": 2756
+},
+{
+"path": "logo",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/horizontal",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/horizontal/png",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/horizontal/png/codeberg-logo_horizontal_blue-850x250.png",
+"type": "blob",
+"size": 23089
+},
+{
+"path": "logo/horizontal/png/codeberg-logo_horizontal_white-850x250.png",
+"type": "blob",
+"size": 16513
+},
+{
+"path": "logo/horizontal/svg",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/horizontal/svg/codeberg-logo_horizontal_blue.svg",
+"type": "blob",
+"size": 9680
+},
+{
+"path": "logo/horizontal/svg/codeberg-logo_horizontal_white.svg",
+"type": "blob",
+"size": 9501
+},
+{
+"path": "logo/icon",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/icon/png",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/icon/png/codeberg-logo_icon_blue-512x512.png",
+"type": "blob",
+"size": 20141
+},
+{
+"path": "logo/icon/png/codeberg-logo_icon_blue-64x64.png",
+"type": "blob",
+"size": 2551
+},
+{
+"path": "logo/icon/png/codeberg-logo_icon_white-512x512.png",
+"type": "blob",
+"size": 14405
+},
+{
+"path": "logo/icon/png/codeberg-logo_icon_white-64x64.png",
+"type": "blob",
+"size": 1908
+},
+{
+"path": "logo/icon/svg",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/icon/svg/codeberg-logo_icon_blue.svg",
+"type": "blob",
+"size": 5909
+},
+{
+"path": "logo/icon/svg/codeberg-logo_icon_white.svg",
+"type": "blob",
+"size": 5908
+},
+{
+"path": "logo/special",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/special/codeberg-logo_special_fake-transaprency.svg",
+"type": "blob",
+"size": 4910
+},
+{
+"path": "logo/vertical",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/vertical/png",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/vertical/png/codeberg-logo_vertical_blue-512x512.png",
+"type": "blob",
+"size": 21116
+},
+{
+"path": "logo/vertical/png/codeberg-logo_vertical_white-512x512.png",
+"type": "blob",
+"size": 15807
+},
+{
+"path": "logo/vertical/svg",
+"type": "tree",
+"size": 0
+},
+{
+"path": "logo/vertical/svg/codeberg-logo_vertical_blue.svg",
+"type": "blob",
+"size": 10416
+},
+{
+"path": "logo/vertical/svg/codeberg-logo_vertical_white.svg",
+"type": "blob",
+"size": 9975
+},
+{
+"path": "wiki-assets",
+"type": "tree",
+"size": 0
+},
+{
+"path": "wiki-assets/codeberg-palette.avif",
+"type": "blob",
+"size": 19109
+},
+{
+"path": "wiki-assets/codeberg-palette.svg",
+"type": "blob",
+"size": 35235
+},
+{
+"path": "wiki-assets/font-download-button.svg",
+"type": "blob",
+"size": 295686
+},
+{
+"path": "wiki-assets/font-download-button.webp",
+"type": "blob",
+"size": 16462
+},
+{
+"path": "wiki-assets/logo-kit-download-button.svg",
+"type": "blob",
+"size": 45327
+},
+{
+"path": "wiki-assets/logo-kit-download-button.webp",
+"type": "blob",
+"size": 13398
+}
+]
+}

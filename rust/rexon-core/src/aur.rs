@@ -58,6 +58,9 @@ pub struct AurPackage {
     pub installed: bool,
     pub category: String,
     pub last_modified: i64,
+    /// The package base (`PackageBase`): the AUR git branch with the
+    /// PKGBUILD and `.SRCINFO` (a split package shares it). Empty — the name.
+    pub package_base: String,
 }
 
 impl AurPackage {
@@ -76,6 +79,12 @@ impl AurPackage {
     ///
     /// * a font: the file of this font from Google Fonts (the `google-font:`
     ///   marker, [`GOOGLE_FONT_SCHEME`]): the tile draws a text sample with it;
+    /// * a KDE Store / Pling product (in any section): its store screenshot
+    ///   (the `ocs-item:` marker, [`crate::repo_pictures::ocs_marker`]);
+    /// * a wallpaper set: one of its wallpapers from the source repository
+    ///   (the `repo-pictures:` / `aur-source:` markers,
+    ///   [`crate::repo_pictures::wallpaper_marker`]); the README picture is
+    ///   used only when the repository has no wallpapers;
     /// * a project on GitHub: the first README picture (the `github-readme:`
     ///   marker, [`README_PREVIEW_SCHEME`]): for wallpaper, icon and theme sets
     ///   it is a screenshot of the set itself;
@@ -95,9 +104,24 @@ impl AurPackage {
                 .map(|family| format!("{GOOGLE_FONT_SCHEME}{family}"))
                 .unwrap_or_default();
         }
+        if let Some(m) = crate::repo_pictures::ocs_marker(&self.upstream_url) {
+            return m;
+        }
+        if self.category == "wallpapers" {
+            return crate::repo_pictures::wallpaper_marker(&self.upstream_url, self.base());
+        }
         match github_owner_repo(&self.upstream_url) {
             Some((owner, repo)) => format!("{README_PREVIEW_SCHEME}{owner}/{repo}"),
             None => String::new(),
+        }
+    }
+
+    /// The package base, the name when the answer did not give one.
+    pub fn base(&self) -> &str {
+        if self.package_base.is_empty() {
+            &self.name
+        } else {
+            &self.package_base
         }
     }
 
@@ -994,6 +1018,7 @@ pub fn parse_record(rec: &Value) -> AurPackage {
         installed: false,
         category: String::new(),
         last_modified: int_loose(rec.get("LastModified")),
+        package_base: str_or_empty(rec, "PackageBase"),
     }
 }
 
@@ -1582,6 +1607,7 @@ impl AurInfo {
             installed: false,
             category: String::new(),
             last_modified: self.last_modified,
+            package_base: self.package_base.clone(),
         }
     }
 }
@@ -2010,6 +2036,37 @@ pub fn detail_image_sources(upstream_url: &str) -> Vec<String> {
     }
 }
 
+/// The card pictures of a package (its tile record `pkg`, the project
+/// address from the passport `upstream_url`), in display order. Each source
+/// may stand for several pictures (a wallpaper set's gallery).
+///
+/// * a font: as [`detail_image_sources`] (the sample is not a card frame);
+/// * a KDE Store / Pling product: its store screenshots (`ocs-item:`);
+/// * a wallpaper set: its wallpapers from the source repository — of the
+///   project address, or of the `.SRCINFO` sources when the address is a
+///   site (`repo-pictures:` / `aur-source:pictures:`);
+/// * otherwise [`detail_image_sources`]; and when the address gives nothing,
+///   the README of the repository named in `.SRCINFO` (`aur-source:readme:`):
+///   many packages name the project site, while the code is on GitHub.
+pub fn detail_picture_sources(pkg: &AurPackage, upstream_url: &str) -> Vec<String> {
+    use crate::repo_pictures as rp;
+    if pkg.is_font() {
+        return detail_image_sources(upstream_url);
+    }
+    if let Some(m) = rp::ocs_marker(upstream_url) {
+        return vec![m];
+    }
+    if pkg.category == "wallpapers" {
+        let m = rp::wallpaper_marker(upstream_url, pkg.base());
+        return if m.is_empty() { Vec::new() } else { vec![m] };
+    }
+    let direct = detail_image_sources(upstream_url);
+    if !direct.is_empty() || pkg.base().is_empty() {
+        return direct;
+    }
+    vec![rp::aur_source_marker(rp::SourceWant::Readme, pkg.base())]
+}
+
 /// `og:image` from the page HTML; a relative address is resolved against `page_url`.
 pub fn parse_og_image(html: &str, page_url: &str) -> Option<String> {
     let lower = html.to_ascii_lowercase();
@@ -2247,16 +2304,9 @@ pub fn resolve_readme_preview(net: &mut dyn NetIo, marker: &str) -> Option<Strin
 
 // ── Card lines ───────────────────────────────────────────────────────────
 
-/// A card details line: label, value, warning, link.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct AurFact {
-    pub label: String,
-    pub value: String,
-    /// Paint as a warning ("flagged out of date").
-    pub warn: bool,
-    /// The value is an address that can be followed.
-    pub link: bool,
-}
+/// A card details line: label, value, warning, link — the shared fact row
+/// of every store card ([`crate::models::ItemFact`]).
+pub use crate::models::ItemFact as AurFact;
 
 /// The day from an epoch, UTC: `2026-06-19`. 0 and below give an empty string.
 pub fn epoch_day(ts: i64) -> String {

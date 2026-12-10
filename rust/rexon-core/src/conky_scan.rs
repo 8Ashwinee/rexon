@@ -437,6 +437,38 @@ pub fn widget_title(name: &str) -> String {
         .to_string()
 }
 
+/// The widget's name for the person: the `name` of its `theme.json`, otherwise
+/// the store title it was installed under (the install journal entry whose
+/// paths hold the widget folder), otherwise the folder name ([`widget_title`]).
+/// "youtube-music-conky-1.0.0" on the screen map was the folder of the store's
+/// "YouTube Conky" (the owner's check of 28.11.2026).
+pub fn widget_display_title(io: &dyn LookIo, ctx: &Ctx, name: &str) -> String {
+    if let Some(n) = crate::conky_theme::widget_meta(io, ctx, name).and_then(|m| m.name) {
+        return n;
+    }
+    let path = widget_path(ctx, name);
+    let log = crate::ocs_store::install_log_path_xdg(ctx.xdg_config_home.as_deref(), &ctx.home);
+    let from_store = io
+        .read(&log)
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| {
+            v.as_object()?.values().find_map(|e| {
+                let owns = e
+                    .get("paths")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|p| p.as_str())
+                    .any(|p| {
+                        let p = p.trim_end_matches('/');
+                        p == path || path.starts_with(&format!("{p}/"))
+                    });
+                let title = e.get("name")?.as_str()?.trim();
+                (owns && !title.is_empty()).then(|| title.to_string())
+            })
+        });
+    from_store.unwrap_or_else(|| widget_title(name))
+}
+
 /// The widget's parts — its settings files; `primary` (the main one, chosen by
 /// the button by file name) — first, the rest — by contents
 /// ([`config_files`]). A widget-file is one part, itself.
@@ -1012,37 +1044,36 @@ pub fn widget_picture(io: &dyn LookIo, path: &str, confs: &[String]) -> Option<S
 }
 
 /// Where the widget is from and who its author is — from `source.txt` and `credits.txt` in its
-/// folder (that is how theme packs put them). A ready markup piece for the card
-/// description: the address as a link (only `http`/`https`), the rest as text.
-/// `None` — neither one nor the other.
-pub fn widget_credits_html(io: &dyn LookIo, path: &str) -> Option<String> {
+/// folder (that is how theme packs put them): the card's fact rows, the address as a
+/// link (only `http`/`https`), the credits as written. Empty — neither one nor the other.
+///
+/// Facts, not description: «Source:» and «Credits:» are our labels, and glued into the
+/// description they went to the machine translator with it
+/// ([`crate::models::ThemeItem::facts`]).
+pub fn widget_credits(io: &dyn LookIo, path: &str) -> Vec<crate::models::ItemFact> {
+    use crate::models::ItemFact;
     let path = path.trim_end_matches('/');
+    let mut out = Vec::new();
     // A widget as a single file has no folder of its own — and no source.txt of its own either.
     if !is_dir(io, path) {
-        return None;
+        return out;
     }
     let dir = path.to_string();
-    let esc = crate::translator::html_escape;
-    let mut parts: Vec<String> = Vec::new();
     if let Some(text) = io.read(&format!("{dir}/source.txt")) {
         let url = text
             .split_whitespace()
             .find(|w| w.starts_with("https://") || w.starts_with("http://"));
         if let Some(url) = url {
-            let url = esc(url);
-            parts.push(trf(
-                "Source: %1",
-                &[&format!("<a href=\"{url}\">{url}</a>")],
-            ));
+            out.push(ItemFact::link(tr("Source"), url));
         }
     }
     if let Some(text) = io.read(&format!("{dir}/credits.txt")) {
         let text = text.trim();
         if !text.is_empty() && text.len() <= 2000 {
-            parts.push(trf("Credits: %1", &[&esc(text).replace('\n', "<br>")]));
+            out.push(ItemFact::new(tr("Credits"), text));
         }
     }
-    (!parts.is_empty()).then(|| parts.join("<br>"))
+    out
 }
 
 /// The tile picture of the widget `name` now: the author's own picture, otherwise
@@ -1063,7 +1094,7 @@ pub fn decorate_item(io: &dyn LookIo, ctx: &Ctx, item: &mut ThemeItem) {
     let name = name.as_str();
     let path = widget_path(ctx, name);
     // The theme description (`theme.json`): name, author, version, description; its
-    // `preview.png` takes priority over other pictures next to it.
+    // preview (`preview.png`, `.jpg`, `.jpeg`) takes priority over other pictures next to it.
     let meta = crate::conky_theme::meta(io, &path);
     if let Some(m) = &meta {
         crate::conky_theme::decorate(m, &widget_title(name), item);
@@ -1087,10 +1118,8 @@ pub fn decorate_item(io: &dyn LookIo, ctx: &Ctx, item: &mut ThemeItem) {
             }
         }
     }
-    if item.description.is_empty() {
-        if let Some(html) = widget_credits_html(io, &path) {
-            item.description = html;
-        }
+    if item.facts.is_empty() {
+        item.facts = widget_credits(io, &path);
     }
 }
 
@@ -1158,7 +1187,7 @@ mod tests {
             None,
             "снимок экрана в домашней папке — не картинка виджета"
         );
-        assert_eq!(widget_credits_html(&io, &rc), None);
+        assert!(widget_credits(&io, &rc).is_empty());
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1482,13 +1511,16 @@ mod tests {
                 let (pid, what) = rest.split_once('/')?;
                 let procs = self.procs.borrow();
                 let (_, cmd) = procs.iter().find(|(x, _)| x == pid)?;
-                return Some(if what == "comm" {
-                    "conky\n".to_string()
-                } else {
-                    cmd.clone()
+                return Some(match what {
+                    "comm" => "conky\n".to_string(),
+                    "environ" => crate::conky_procs::TEST_ENVIRON.to_string(),
+                    _ => cmd.clone(),
                 });
             }
             SystemIo.read(p)
+        }
+        fn own_environ(&self) -> Option<Vec<u8>> {
+            Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
         }
         fn write(&self, p: &str, t: &str) -> bool {
             SystemIo.write(p, t)

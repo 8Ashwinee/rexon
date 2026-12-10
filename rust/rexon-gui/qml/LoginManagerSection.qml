@@ -98,6 +98,7 @@ Rectangle {
     }
 
     function ask(row) {
+        confirmDialog.install = "";
         confirmDialog.lookAction = "";
         const greeter = section.chosenGreeter(row);
         const withGreeter = (row.greeters || []).find(g => g.id === greeter);
@@ -110,7 +111,32 @@ Rectangle {
         confirmDialog.open();
     }
 
+    /// "Install SDDM and make it the default" (the probe's `installOffer`):
+    /// the same confirmation window, the text says what gets installed.
+    function askInstall(offer) {
+        confirmDialog.lookAction = "";
+        confirmDialog.session = "";
+        confirmDialog.greeter = "";
+        confirmDialog.unit = "";
+        confirmDialog.install = offer.unit || "";
+        confirmDialog.installProgress = offer.progress || "";
+        confirmDialog.yesText = offer.yes || "";
+        confirmDialog.heading = offer.confirmTitle || "";
+        confirmDialog.question = offer.confirm || "";
+        confirmDialog.open();
+    }
+
+    function startInstall(unit, progress) {
+        if (!section.actions || !section.actions.installLoginManager || section.busy)
+            return;
+        section.busy = true;
+        section.failed = false;
+        section.message = progress;
+        section.actions.installLoginManager(unit);
+    }
+
     function askSession(offer) {
+        confirmDialog.install = "";
         confirmDialog.lookAction = "";
         confirmDialog.unit = "";
         confirmDialog.greeter = "";
@@ -176,6 +202,8 @@ Rectangle {
         section.lookMessage = qsTranslate("rexon", "Changing the login screen…");
         if (kind === "background")
             section.actions.setLoginBackground(path);
+        else if (kind === "lookInstall" || kind === "lookSkip")
+            section.actions.applyLoginLookParts(kind === "lookInstall");
         else
             section.actions.applyLoginLook(kind === "lookReset");
     }
@@ -187,6 +215,7 @@ Rectangle {
         confirmDialog.unit = "";
         confirmDialog.greeter = "";
         confirmDialog.session = "";
+        confirmDialog.install = "";
         confirmDialog.lookAction = kind;
         confirmDialog.yesText = kind === "lookReset" ? qsTranslate("rexon", "Reset") : qsTranslate("rexon", "Apply");
         confirmDialog.heading = kind === "lookReset" ? (look.reset || "").replace("…", "") : (look.confirmTitle || "");
@@ -203,6 +232,12 @@ Rectangle {
     readonly property var managers: section.st.managers || []
     /// The login screen itself opens a deprecated X11 session (`null` — no).
     readonly property var sessionOffer: section.st.waylandDefault || null
+    /// SDDM is not installed: "Install SDDM and make it the default" (`null` — it is).
+    readonly property var installOffer: section.st.installOffer || null
+    /// Plasma Login Manager: parts of the look installed only for this user
+    /// (the probe's `plmLookParts`; `null` — none). Asked after "Apply".
+    readonly property var lookParts: section.st.plmGreeter && section.st.plmGreeter.visible
+                                     && section.st.plmLookParts ? section.st.plmLookParts : null
     /// Login screen background and look block (SDDM or Plasma Login Manager;
     /// `null` — none).
     readonly property var greeter: section.st.sddmGreeter && section.st.sddmGreeter.visible
@@ -211,6 +246,7 @@ Rectangle {
                                       ? section.st.plmGreeter : null)
 
     visible: section.managers.length > 0 || section.sessionOffer !== null || section.greeter !== null
+             || section.installOffer !== null
     color: section.sty.group ? section.sty.group.background : section.pal.bg_card
     border.color: section.sty.group ? section.sty.group.border : section.pal.border
     border.width: 1
@@ -395,6 +431,70 @@ Rectangle {
                         text: qsTranslate("rexon", "Make default")
                         onClicked: section.ask(row.modelData)
                     }
+                }
+            }
+        }
+
+        // SDDM is not installed: its row with "Install SDDM and make it the
+        // default…" (store themes need it). Locked with the reason where it would
+        // not work (rule #13); the system-wide reason is the section's `note`.
+        Rectangle {
+            objectName: "loginInstallOffer"
+            Layout.fillWidth: true
+            visible: section.installOffer !== null
+            implicitHeight: offerLayout.implicitHeight + 16
+            radius: 6
+            color: section.pal.bg_card
+            border.width: 1
+            border.color: section.pal.border
+
+            RowLayout {
+                id: offerLayout
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: 12
+                y: 8
+                spacing: 10
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        RexonText {
+                            text: section.installOffer ? section.installOffer.label : ""
+                            color: section.pal.text_primary
+                            font.bold: true
+                        }
+
+                        RexonText {
+                            text: section.installOffer ? section.installOffer.state : ""
+                            color: section.pal.text_secondary
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    RexonText {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: section.installOffer ? section.installOffer.reason : ""
+                        color: section.pal.text_disabled !== undefined ? section.pal.text_disabled
+                                                                      : section.pal.text_secondary
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                RexonButton {
+                    objectName: "loginInstallAndMakeDefault"
+                    enabled: !section.busy && section.installOffer !== null
+                             && section.installOffer.canInstall === true
+                    pal: section.pal
+                    text: section.installOffer ? section.installOffer.button : ""
+                    onClicked: section.askInstall(section.installOffer)
                 }
             }
         }
@@ -678,6 +778,9 @@ Rectangle {
         /// Not empty — a question of the login screen look block (`look`,
         /// `lookReset`).
         property string lookAction: ""
+        /// Not empty — "Install this login screen and make it the default".
+        property string install: ""
+        property string installProgress: ""
 
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -739,9 +842,15 @@ Rectangle {
                         const greeter = confirmDialog.greeter;
                         const session = confirmDialog.session;
                         const lookAction = confirmDialog.lookAction;
+                        const install = confirmDialog.install;
                         confirmDialog.lookAction = "";
+                        confirmDialog.install = "";
                         confirmDialog.close();
-                        if (lookAction !== "")
+                        if (install !== "")
+                            section.startInstall(install, confirmDialog.installProgress);
+                        else if (lookAction === "look" && section.lookParts !== null)
+                            partsDialog.open();
+                        else if (lookAction !== "")
                             section.startLook(lookAction, "");
                         else if (session !== "")
                             section.startSession(session);
@@ -761,5 +870,107 @@ Rectangle {
         }
 
         onOpened: confirmNo.forceActiveFocus()
+    }
+
+    // ── Parts of the look installed only for this user (PLM) ─────────────
+    //
+    // The login screen sees only system copies (KDE bug 515174): "Install for
+    // All Users" (password, then the sync), "Continue Without Them" (the sync
+    // without their keys) or "Cancel". Focus on "Cancel", as above.
+
+    Popup {
+        id: partsDialog
+        objectName: "loginLookPartsDialog"
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        width: Math.min((parent ? parent.width : 600) - 40, 600)
+        padding: 16
+
+        background: Rectangle {
+            color: section.pal.bg_secondary
+            border.color: section.pal.border
+            border.width: 1
+            radius: 8
+        }
+
+        Overlay.modal: Rectangle {
+            color: section.pal.modal_dim
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 10
+
+            RexonText {
+                Layout.fillWidth: true
+                text: section.lookParts ? section.lookParts.title : ""
+                color: section.pal.text_primary
+                font.bold: true
+                font.pointSize: 14
+                wrapMode: Text.WordWrap
+            }
+
+            TextEdit {
+                Layout.fillWidth: true
+                text: section.lookParts ? section.lookParts.text : ""
+                readOnly: true
+                selectByMouse: true
+                color: section.pal.text_primary
+                selectionColor: section.pal.accent
+                wrapMode: TextEdit.Wrap
+                horizontalAlignment: TextEdit.AlignLeft
+            }
+
+            // Why "Install for All Users" is locked (before the password).
+            RexonText {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: section.lookParts ? section.lookParts.reason : ""
+                color: section.pal.state_warn
+                wrapMode: Text.WordWrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Item { Layout.fillWidth: true }
+
+                RexonButton {
+                    objectName: "loginLookInstallParts"
+                    pal: section.pal
+                    highlighted: true
+                    enabled: section.lookParts !== null && section.lookParts.canInstall === true
+                    text: section.lookParts ? section.lookParts.install : ""
+                    onClicked: {
+                        partsDialog.close();
+                        section.startLook("lookInstall", "");
+                    }
+                }
+
+                RexonButton {
+                    objectName: "loginLookSkipParts"
+                    pal: section.pal
+                    text: section.lookParts ? section.lookParts.skip : ""
+                    onClicked: {
+                        partsDialog.close();
+                        section.startLook("lookSkip", "");
+                    }
+                }
+
+                RexonButton {
+                    id: partsNo
+                    objectName: "loginLookPartsCancel"
+                    pal: section.pal
+                    text: qsTranslate("rexon", "Cancel", "dialog button")
+                    onClicked: partsDialog.close()
+                }
+            }
+        }
+
+        onOpened: partsNo.forceActiveFocus()
     }
 }

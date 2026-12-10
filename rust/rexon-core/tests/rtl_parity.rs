@@ -529,6 +529,23 @@ const ARROW_USERS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "SteamMediaCard.qml",
+        &[
+            (
+                "RexonArrows{mirrored:card.LayoutMirroring.enabled}",
+                "свой RexonArrows у карточки витрины",
+            ),
+            (
+                "Keys.onRightPressed:card.focusNeighbour(card.arrows.rightStep>0)",
+                "клавиша → — к соседней карточке",
+            ),
+            (
+                "Keys.onLeftPressed:card.focusNeighbour(card.arrows.leftStep>0)",
+                "клавиша ← — к соседней карточке",
+            ),
+        ],
+    ),
+    (
         "DesktopsPage.qml",
         &[
             (
@@ -832,6 +849,8 @@ const PHYSICAL_ZONES: &[(&str, &str, &str)] = &[
         "cmpParts",
         "части витрины рядом",
     ),
+    // The schematic preview of an application menu: a screen, its panel and the popup.
+    ("AppMenuSection.qml", "pv", "схема меню на экране"),
 ];
 
 /// Where mirroring is turned off not by a physical zone — by name: the vendored

@@ -143,7 +143,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
         // Warning: a layout inside an ORDINARY Item (not inside another layout)
         // must get its height by hand: by itself it stays at zero, and the page
@@ -743,7 +743,8 @@ Item {
                 // In a low window the table scrolls — and then the bar is always visible,
                 // not only under the mouse: otherwise there is no way to tell there are
                 // more rows below.
-                ScrollBar.vertical: ScrollBar {
+                ScrollBar.vertical: RexonScrollBar {
+                    pal: root.pal
                     policy: pairFlick.contentHeight > pairFlick.height
                             ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
                 }

@@ -254,7 +254,8 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                ScrollBar.vertical: ScrollBar {
+                ScrollBar.vertical: RexonScrollBar {
+                    pal: root.pal
                     policy: flick.contentHeight > flick.height ? ScrollBar.AlwaysOn
                                                                : ScrollBar.AlwaysOff
                 }

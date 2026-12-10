@@ -28,8 +28,12 @@
 //!   * a login screen and a boot splash without an owner package, put in by
 //!     hand or by another installer — by the same root helper by path
 //!     (`LiveInstaller::remove_loose_system_theme`), also without delay;
-//!   * other system things (`/usr/share/…`) — the button is disabled with a
-//!     hint ([`removal_system_reason`]): the files belong to a package;
+//!   * other system things (`/usr/share/…`), enabled or not, and the
+//!     built-in KDE borders and Nemo actions — no button at all
+//!     ([`Verdict::System`]): the files belong to a package, and a disabled
+//!     «Remove» on every system tile only raised "why can't I?". The details
+//!     panel says instead which package it comes with
+//!     ([`system_package_note`], [`live_owner_package`]);
 //!   * a tile without a path (a Qt style from `QStyleFactory`) has no button
 //!     at all.
 //!
@@ -79,12 +83,16 @@ pub enum Verdict {
     RunningConky { path: String },
     /// The button is visible but disabled; `reason` is the hint on it.
     Blocked { reason: String },
+    /// A system item (`/usr/share/…`): no button, the details panel names the
+    /// package it comes with ([`system_package_note`]); `path` is what the
+    /// package manager is asked about ([`live_owner_package`]).
+    System { path: String },
 }
 
 impl Verdict {
     /// Whether the button is visible.
     pub fn visible(&self) -> bool {
-        !matches!(self, Verdict::Hidden)
+        !matches!(self, Verdict::Hidden | Verdict::System { .. })
     }
     /// Whether it can be pressed.
     pub fn enabled(&self) -> bool {
@@ -101,6 +109,8 @@ impl Verdict {
     pub fn tooltip(&self) -> String {
         match self {
             Verdict::Blocked { reason } => reason.clone(),
+            // No button to hang it on — but a removal attempt still says why.
+            Verdict::System { .. } => removal_system_reason(),
             _ => String::new(),
         }
     }
@@ -126,6 +136,26 @@ pub fn removal_system_reason() -> String {
         "This came with the system (it is in /usr/share), so Rexon doesn't remove it. \
         It goes away together with its package.",
     )
+}
+
+/// The line in the details panel of a system item instead of «Remove»: which
+/// package it comes with (`None` — the package manager could not say).
+/// Shared by every system tile of «Appearance» (themes, icons, cursors, KDE
+/// parts, Nemo actions…), so that they all read alike.
+pub fn system_package_note(package: Option<&str>) -> String {
+    match package.map(str::trim).filter(|p| !p.is_empty()) {
+        // TRANSLATORS: %1 is a distribution package name, e.g. mate-themes.
+        Some(p) => trf("Comes with the “%1” package", &[&p]),
+        None => tr("Comes with the system"),
+    }
+}
+
+/// Which distribution package owns `path`, asked the same way as for Rexon's
+/// own files (`installer_exec::owner_package`: `pacman -Qoq`, `dpkg -S`,
+/// `rpm -qf`). Up to a second on Arch — call it off the interface thread.
+pub fn live_owner_package(path: &str) -> Option<String> {
+    let family = crate::system::DistroDetector::detect_live().family_live();
+    crate::installer_exec::owner_package(&crate::installer_exec::LiveInstallIo::new(), family, path)
 }
 
 /// Hint on «Remove» of an item lying outside the user directories.
@@ -288,6 +318,19 @@ impl RemovalRoots {
             return Verdict::Hidden;
         }
         if active {
+            // A system item is not removable whether it is enabled or not: it
+            // reads like every other system tile (the package line, no button)
+            // instead of a disabled «Remove» that says "in use" — the enabled
+            // built-in Cinnamon applets showed exactly that. The login screen and
+            // boot splash directories stay out: a theme put there by hand or by
+            // Rexon is removable once switched off.
+            let target = disk_target(path);
+            let in_helper_dir = target
+                .rsplit_once('/')
+                .is_some_and(|(parent, _)| self.helper.iter().any(|d| d == parent));
+            if self.is_system(&target) && !in_helper_dir {
+                return Verdict::System { path: target };
+            }
             return Verdict::Blocked {
                 reason: removal_active_reason(),
             };
@@ -324,18 +367,19 @@ impl RemovalRoots {
                 return Verdict::Loose { path: target };
             }
         }
-        if self
-            .system
-            .iter()
-            .any(|d| target == *d || target.starts_with(&format!("{d}/")))
-        {
-            return Verdict::Blocked {
-                reason: removal_system_reason(),
-            };
+        if self.is_system(&target) {
+            return Verdict::System { path: target };
         }
         Verdict::Blocked {
             reason: removal_outside_reason(),
         }
+    }
+
+    /// Whether `target` lies in a system theme directory or under the usr root.
+    fn is_system(&self, target: &str) -> bool {
+        self.system
+            .iter()
+            .any(|d| target == d || target.starts_with(&format!("{d}/")))
     }
 
     /// Whether `path` is the folder of a nested widget of a Conky package.
@@ -803,7 +847,13 @@ fn forget_in_journal(log_path: &str, removed: &HashSet<String>) -> Result<(), St
         });
         if paths.len() != before {
             changed = true;
-            let left = paths.iter().filter_map(Value::as_str).any(present);
+            // A folder Rexon made only to serve the item (a Conky widget's fonts)
+            // does not keep the item installed: otherwise the store tile of a
+            // widget removed with the bin still said "▶️ Start" (28.11.2026).
+            let left = paths
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|p| present(p) && !is_companion(p));
             if !left {
                 forget.push(id.clone());
             }
@@ -816,6 +866,12 @@ fn forget_in_journal(log_path: &str, removed: &HashSet<String>) -> Result<(), St
         crate::ocs_store::forget_installed(&mut data, &id);
     }
     crate::install_journal::put_store_log(log_path, &data).map_err(|e| e.to_string())
+}
+
+/// A folder Rexon makes only to serve an installed item — a Conky widget's own
+/// fonts (`~/.local/share/fonts/rexon-conky-<name>`): it goes with the item.
+pub fn is_companion(p: &str) -> bool {
+    p.contains("/.local/share/fonts/rexon-conky-")
 }
 
 /// Whether the path `p` was removed — by itself or together with the folder it was in.
@@ -834,6 +890,107 @@ fn builtin_decoration_without_removal(item: &ThemeItem, home: &str) -> bool {
         .is_some();
     let home = format!("{}/", home.trim_end_matches('/'));
     builtin && !item.install_path.starts_with(&home)
+}
+
+/// A Nemo action shipped with Cinnamon/Nemo (`/usr/share/nemo/actions`): a
+/// system file goes away only with its package, and a disabled «Remove» on
+/// every such tile only raises the question "why can't I?". It can still be
+/// turned off — Nemo keeps a list of disabled actions for exactly that.
+fn builtin_nemo_action(item: &ThemeItem, home: &str) -> bool {
+    item.id.starts_with("local:nemoactions:")
+        && crate::installed_scan::nemo_action_builtin(&item.install_path, home)
+}
+
+/// «Remove» of an item shipped with the desktop that the general path rules
+/// would not call system: a built-in KDE border (`local:aurorae:<module>/<theme>`
+/// — a Qt module like Breeze or a system QML theme package; KDE has no remove
+/// button for them either) and a Nemo action outside the home folder. Both read
+/// like every other system tile ([`Verdict::System`]): no button, the details
+/// panel names the package. `None` — the general rules decide.
+fn builtin_verdict(item: &ThemeItem, home: &str) -> Option<Verdict> {
+    (builtin_decoration_without_removal(item, home) || builtin_nemo_action(item, home)).then(|| {
+        Verdict::System {
+            path: item.install_path.trim_end_matches('/').to_string(),
+        }
+    })
+}
+
+/// Hint on «Remove» of Rexon's own shell extension when it is the only copy.
+pub fn removal_own_extension_reason() -> String {
+    tr(
+        "Rexon needs this extension for live wallpapers and screen effects \
+        here. It is removed together with Rexon.",
+    )
+}
+
+/// «Remove» of Rexon's own GNOME/Cinnamon extension
+/// (`wallpaper_engine::SHELL_EXT_ID`); `None` — the tile is not it, or it is
+/// a home copy that may go ([`own_extension_locked`]).
+pub fn own_extension_verdict(
+    item: &ThemeItem,
+    data_dirs: &[String],
+    exists: &dyn Fn(&str) -> bool,
+) -> Option<Verdict> {
+    let (kind, name) = item.id.strip_prefix("local:")?.split_once(':')?;
+    if !matches!(kind, "gnomeext" | "cinnamonext") {
+        return None;
+    }
+    own_extension_locked(name, &item.install_path, data_dirs, exists).then(|| Verdict::Blocked {
+        reason: removal_own_extension_reason(),
+    })
+}
+
+/// Whether the extension `uuid` lying at `path` is Rexon's own one and must
+/// not be removed from a tile.
+///
+/// Without the extension the wallpapers and screen effects of the shell stop
+/// working, and only Rexon's own installer puts it back — so a lone copy is not
+/// removable (like an enabled theme). A copy in the home folder that hides
+/// another copy of the same `uuid` in a system data directory
+/// (`<data dir>/<shell>/extensions/<uuid>`) may go: the system copy takes over,
+/// nothing is lost — and an outdated home copy is exactly what broke the
+/// effects on Cinnamon 6.8 (15.11.2026). `exists` answers whether a directory
+/// is on disk (live — `Path::is_dir`). One rule for the section tile and the
+/// GNOME Shell card (`gnome_ext_section::shell_fields`).
+pub fn own_extension_locked(
+    uuid: &str,
+    path: &str,
+    data_dirs: &[String],
+    exists: &dyn Fn(&str) -> bool,
+) -> bool {
+    if uuid != crate::wallpaper_engine::SHELL_EXT_ID {
+        return false;
+    }
+    let path = path.trim_end_matches('/');
+    let in_system = |p: &str| {
+        data_dirs
+            .iter()
+            .any(|d| p.starts_with(&format!("{}/", d.trim_end_matches('/'))))
+    };
+    if in_system(path) {
+        return true;
+    }
+    // `<…>/<shell>/extensions/<uuid>` → `<shell>/extensions/<uuid>`.
+    let mut tail = path.rsplitn(4, '/');
+    let (Some(dir), Some(ext), Some(shell)) = (tail.next(), tail.next(), tail.next()) else {
+        return true;
+    };
+    let rel = format!("{shell}/{ext}/{dir}");
+    let system_copy = data_dirs
+        .iter()
+        .map(|d| format!("{}/{rel}", d.trim_end_matches('/')))
+        .any(|p| exists(&p));
+    !system_copy
+}
+
+/// [`own_extension_locked`] on this machine (`$XDG_DATA_DIRS`, the disk).
+pub fn live_own_extension_locked(uuid: &str, path: &str) -> bool {
+    uuid == crate::wallpaper_engine::SHELL_EXT_ID
+        && own_extension_locked(uuid, path, &live_data_dirs(), &|p| Path::new(p).is_dir())
+}
+
+fn live_data_dirs() -> Vec<String> {
+    crate::plugin_journal::data_dirs(&std::env::var("XDG_DATA_DIRS").unwrap_or_default())
 }
 
 // ── Live wrappers ──────────────────────────────────────────────────────
@@ -897,11 +1054,12 @@ impl LiveRemoval {
                 Err(reason) => Verdict::Blocked { reason },
             };
         }
-        // A built-in KDE border (`local:aurorae:<module>/<theme>`): a Qt module
-        // (Breeze, Oxygen) and a system QML theme package come with Plasma; KDE has no
-        // remove button for them — and neither do we.
-        if builtin_decoration_without_removal(item, &live_home()) {
-            return Verdict::Hidden;
+        if let Some(v) = builtin_verdict(item, &live_home()) {
+            return v;
+        }
+        if let Some(v) = own_extension_verdict(item, &live_data_dirs(), &|p| Path::new(p).is_dir())
+        {
+            return v;
         }
         let own_conky = item.id.starts_with("local:conky:");
         let active = item.local_kind.as_deref() == Some("active");
@@ -1066,15 +1224,11 @@ pub fn store_paths(journal: &Map<String, Value>, content_id: &str, home: &str) -
         })
         .unwrap_or_default();
     if let Some((t, key)) = crate::cinnamon_spices::parse_item_id(content_id) {
-        let dir = format!(
-            "{}/{key}",
-            crate::cinnamon_spices::install_root(
-                &crate::cinnamon_spices::SpiceEnv::for_home(home),
-                t
-            )
-        );
-        if !out.contains(&dir) {
-            out.push(dir);
+        let env = crate::cinnamon_spices::SpiceEnv::for_home(home);
+        for dir in crate::cinnamon_spices::installed_paths(&env, t, key) {
+            if !out.contains(&dir) {
+                out.push(dir);
+            }
         }
     }
     out
@@ -1112,6 +1266,98 @@ pub fn live_store_blocked(content_id: &str, de: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rexon's own shell extension: a lone copy (system or home) can't be
+    /// removed from a tile; a home copy over a system one can — the system copy
+    /// takes over. Other add-ons are not affected.
+    #[test]
+    fn own_extension_is_protected_unless_a_system_copy_remains() {
+        let id = crate::wallpaper_engine::SHELL_EXT_ID;
+        let dirs = vec!["/usr/local/share".to_string(), "/usr/share".to_string()];
+        let home = format!("/h/.local/share/cinnamon/extensions/{id}");
+        let sys = format!("/usr/share/cinnamon/extensions/{id}");
+        let item = |kind: &str, name: &str, path: &str| ThemeItem {
+            id: format!("local:{kind}:{name}"),
+            install_path: path.to_string(),
+            ..Default::default()
+        };
+        let blocked = Some(Verdict::Blocked {
+            reason: removal_own_extension_reason(),
+        });
+        let only_home = |p: &str| p == home;
+        let both = |p: &str| p == home || p == sys;
+        // the only copy — at home (user-mode install) or in the system
+        assert_eq!(
+            own_extension_verdict(&item("cinnamonext", id, &home), &dirs, &only_home),
+            blocked
+        );
+        assert_eq!(
+            own_extension_verdict(&item("cinnamonext", id, &sys), &dirs, &both),
+            blocked
+        );
+        // a home copy over the system one — the common rules decide
+        assert_eq!(
+            own_extension_verdict(&item("cinnamonext", id, &home), &dirs, &both),
+            None
+        );
+        // GNOME: the same rule
+        let g_home = format!("/h/.local/share/gnome-shell/extensions/{id}");
+        let g_sys = format!("/usr/share/gnome-shell/extensions/{id}");
+        assert_eq!(
+            own_extension_verdict(&item("gnomeext", id, &g_home), &dirs, &|p| p == g_home),
+            blocked
+        );
+        assert!(!own_extension_locked(id, &g_home, &dirs, &|p| p == g_sys));
+        // someone else's extension and another kind with our name — untouched
+        let other = "/h/.local/share/cinnamon/extensions/a@b";
+        assert_eq!(
+            own_extension_verdict(&item("cinnamonext", "a@b", other), &dirs, &only_home),
+            None
+        );
+        assert_eq!(
+            own_extension_verdict(&item("gtk", id, &home), &dirs, &only_home),
+            None
+        );
+        assert!(!own_extension_locked("a@b", other, &dirs, &|_| false));
+    }
+
+    /// A Conky widget removed with the bin leaves only its fonts folder in the
+    /// journal: the item is forgotten, so the store tile offers "Install" again
+    /// (28.11.2026: Ridge V2, ShelyakDark_Modified). The fonts folder itself is
+    /// not touched here.
+    #[test]
+    fn widget_fonts_do_not_keep_a_removed_widget_installed() {
+        let dir = std::env::temp_dir().join(format!("rexon-removal-fonts-{}", std::process::id()));
+        let home = dir.to_string_lossy().into_owned();
+        let widget = format!("{home}/.config/conky/RidgeV2");
+        let fonts = format!("{home}/.local/share/fonts/rexon-conky-RidgeV2");
+        let other = format!("{home}/.config/conky/Keep");
+        for d in [&widget, &fonts, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let log = format!("{home}/.config/rexon/ocs_installed.json");
+        std::fs::create_dir_all(format!("{home}/.config/rexon")).unwrap();
+        std::fs::write(
+            &log,
+            serde_json::json!({
+                "2328802": {"name": "Ridge V2", "rexon_type": "theme-conky", "paths": [widget.clone(), fonts.clone()]},
+                "1": {"name": "Keep", "rexon_type": "theme-conky", "paths": [other.clone()]},
+            })
+            .to_string(),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(&widget).unwrap();
+        forget_in_journal(&log, &HashSet::from([widget.clone()])).unwrap();
+        let view = crate::install_journal::store_log_view(&log);
+        assert!(!view.contains_key("2328802"), "{view:?}");
+        assert!(view.contains_key("1"));
+        assert!(
+            std::path::Path::new(&fonts).exists(),
+            "nothing is deleted by forgetting"
+        );
+        assert!(std::path::Path::new(&other).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use std::collections::HashMap;
     use std::path::PathBuf;
 
@@ -1223,7 +1469,7 @@ mod tests {
     }
 
     #[test]
-    fn active_system_and_outside_are_blocked_with_reason() {
+    fn active_own_and_outside_are_blocked_system_is_not() {
         let (root, home, usr) = sandbox("blocked");
         let roots = RemovalRoots::new(&home, &usr);
         let journal = Map::new();
@@ -1239,22 +1485,67 @@ mod tests {
         assert!(active.visible() && !active.enabled());
         assert_eq!(active.tooltip(), removal_active_reason());
 
+        // A system item: no button at all (not a disabled one), the details name
+        // its package; a removal attempt still gets the reason.
         let sys = format!("{usr}/share/icons/breeze");
         mkdir(&sys);
+        let system = roots.verdict(&sys, false, &journal, &HashSet::new());
+        assert_eq!(system, Verdict::System { path: sys.clone() });
+        assert!(!system.visible() && !system.enabled());
+        assert_eq!(system.tooltip(), removal_system_reason());
+        // Enabled or not, a system item reads the same: the enabled built-in
+        // Cinnamon applets showed a disabled «Remove» saying "in use".
+        let applet = format!("{usr}/share/cinnamon/applets/calendar@cinnamon.org");
+        mkdir(&applet);
         assert_eq!(
-            roots.verdict(&sys, false, &journal, &HashSet::new()),
-            Verdict::Blocked {
-                reason: removal_system_reason()
+            roots.verdict(&applet, true, &journal, &HashSet::new()),
+            Verdict::System {
+                path: applet.clone()
             }
+        );
+        assert_eq!(
+            roots.verdict(&sys, true, &journal, &HashSet::new()),
+            Verdict::System { path: sys.clone() }
+        );
+        // …but an enabled login screen or boot splash keeps "in use": once
+        // switched off a hand-put or Rexon-installed one is removable.
+        let splash = format!("{usr}/share/plymouth/themes/bgrt");
+        mkdir(&splash);
+        assert_eq!(
+            roots.verdict(&splash, true, &journal, &HashSet::new()),
+            Verdict::Blocked {
+                reason: removal_active_reason()
+            }
+        );
+        // A system GTK/Cinnamon theme (mate-themes' Menta) — the same.
+        let menta = format!("{usr}/share/themes/Menta");
+        mkdir(&menta);
+        assert_eq!(
+            roots.verdict(&menta, false, &journal, &HashSet::new()),
+            Verdict::System {
+                path: menta.clone()
+            }
+        );
+        // …and in use (Overview → Active, MATE: GTK, window borders and icons
+        // from mate-themes) — the package line, not a disabled trash can.
+        assert_eq!(
+            roots.verdict(&menta, true, &journal, &HashSet::new()),
+            Verdict::System {
+                path: menta.clone()
+            }
+        );
+        let menta_icons = format!("{usr}/share/icons/Menta");
+        mkdir(&menta_icons);
+        assert_eq!(
+            roots.verdict(&menta_icons, true, &journal, &HashSet::new()),
+            Verdict::System { path: menta_icons }
         );
         // Plymouth not from the log — also a system one, the helper is not called.
         let ply = format!("{usr}/share/plymouth/themes/spinner");
         mkdir(&ply);
         assert_eq!(
             roots.verdict(&ply, false, &journal, &HashSet::new()),
-            Verdict::Blocked {
-                reason: removal_system_reason()
-            }
+            Verdict::System { path: ply }
         );
 
         let outside = root.join("elsewhere/Theme").to_string_lossy().into_owned();
@@ -1314,14 +1605,24 @@ mod tests {
         assert!(!roots.verdict(&hand, true, &journal, &loose).enabled());
         assert_eq!(
             roots.verdict(&hand, false, &journal, &HashSet::new()),
-            Verdict::Blocked {
-                reason: removal_system_reason()
-            }
+            Verdict::System { path: hand.clone() }
         );
         // The enabled one is not touched via the log either.
         assert!(!roots
             .verdict(&ply, true, &journal, &HashSet::new())
             .enabled());
+    }
+
+    /// A system item names its package; without an answer from the package
+    /// manager — just "with the system", never an empty or broken line.
+    #[test]
+    fn system_package_note_names_the_package() {
+        assert_eq!(
+            system_package_note(Some("mate-themes")),
+            "Comes with the “mate-themes” package"
+        );
+        assert_eq!(system_package_note(Some("  ")), "Comes with the system");
+        assert_eq!(system_package_note(None), "Comes with the system");
     }
 
     /// The captions of the bar and of the «Remove» hints don't call the removed item
@@ -1814,5 +2115,51 @@ mod tests {
         assert!(!builtin_decoration_without_removal(&mine, home));
         let svg = tile("local:aurorae:Sweet", "/usr/share/aurorae/themes/Sweet");
         assert!(!builtin_decoration_without_removal(&svg, home));
+    }
+
+    #[test]
+    fn builtin_items_read_like_every_system_tile() {
+        let tile = |id: &str, path: &str| ThemeItem {
+            id: id.into(),
+            install_path: path.into(),
+            ..Default::default()
+        };
+        let home = "/h";
+        let nemo = "/usr/share/nemo/actions/set-as-background.nemo_action";
+        let v = builtin_verdict(&tile("local:nemoactions:set-as-background", nemo), home);
+        assert_eq!(v, Some(Verdict::System { path: nemo.into() }));
+        let v = v.unwrap();
+        assert!(!v.visible() && !v.enabled());
+        let breeze = "/usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.breeze.so";
+        assert_eq!(
+            builtin_verdict(&tile("local:aurorae:org.kde.breeze/Breeze", breeze), home),
+            Some(Verdict::System {
+                path: breeze.into()
+            })
+        );
+        // Own ones — by the general rules.
+        let mine = "/h/.local/share/nemo/actions/my-tool.nemo_action";
+        assert_eq!(
+            builtin_verdict(&tile("local:nemoactions:my-tool", mine), home),
+            None
+        );
+        // The same decision the path rules give every other system add-on.
+        let roots = RemovalRoots::new(home, "/usr");
+        let none = HashSet::new();
+        for sys in [
+            "/usr/share/cinnamon/applets/calendar@cinnamon.org",
+            "/usr/share/cinnamon/desklets/clock@cinnamon.org",
+            "/usr/share/cinnamon/extensions/watermark@cinnamon.org",
+            "/usr/share/gnome-shell/extensions/apps-menu@gnome-shell-extensions.gcampax.github.com",
+            "/usr/share/plasma/plasmoids/org.kde.plasma.digitalclock",
+            "/usr/share/kwin/scripts/minimizeall",
+            "/usr/share/kwin/effects/dimscreen",
+        ] {
+            assert_eq!(
+                roots.verdict(sys, false, &Map::new(), &none),
+                Verdict::System { path: sys.into() },
+                "{sys}"
+            );
+        }
     }
 }

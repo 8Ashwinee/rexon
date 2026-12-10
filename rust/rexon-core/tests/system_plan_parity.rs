@@ -272,6 +272,24 @@ fn scripts_match_python_verbatim() {
     // Updated 2026-11-27 (pkg helper, by hand): picom joined the tool table
     // (`utils::TOOL_PACKAGES`) for «Screen effects» on MATE/Xfce/LXQt — one
     // word added to the arch/debian/fedora/suse install allowlists, nothing else.
+    // Updated 2026-11-27 (pkg helper, by hand): the «Application menu» section
+    // (`app_menu::all_packages`) — kdeplasma-addons, the Whisker menu and the
+    // GNOME Applications menu packages added to the install allowlists of the
+    // four families (names already there are not repeated), nothing else.
+    // Updated 2026-11-29 (pkg helper, by hand): Conky widget programs joined the
+    // tool table (`utils::TOOL_PACKAGES`): trash-cli, xmlstarlet, Python and
+    // its modules from install scripts, gdbus (glib2) and the programs of one
+    // desktop a widget may start (`conky_foreign`: nautilus, geary, caja…) —
+    // words added to the four install allowlists, nothing else.
+    // Updated 2026-11-29 (pkg helper, by hand): paru joined the tool table —
+    // the AUR builder Rexon installs from the repositories when a theme part
+    // is only in the AUR (`appearance_installer::live_builder_package`); one
+    // word added to the arch install allowlist, nothing else.
+    // Updated 2026-11-29 (pkg helper, by hand): the «Panel applets» section of
+    // MATE (`mate_applets::all_packages`) — the applet packages per family
+    // (mate-applets, mate-media, mate-sensors-applet, the dock, the global menu…)
+    // added to the four install allowlists (names already there are not
+    // repeated), nothing else.
     assert_eq!(
         json!(de_helper_pkg_table()),
         s["de_helper_pkg_table"],
@@ -3512,6 +3530,34 @@ fn download_failure_is_explained_not_dumped() {
         rexon_core::system_plan::download_failed_message()
     );
     assert!(!out.message.contains("up to date"));
+}
+
+/// A live case of 29.11.2026 (Deepin on CachyOS): every mirror answered 404 —
+/// not the network but a stale local database. The person hears that, and
+/// the window gets the marker stage for the «Update the system and continue»
+/// offer (`pkg_recovery`).
+#[test]
+fn all_404_is_a_stale_database_not_the_network() {
+    let _lang = i18n_pin::en();
+    let stdout = "error: failed retrieving file 'deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst' from mirror.cachyos.org : The requested URL returned error: 404\n\
+        error: failed retrieving file 'deepin-control-center-6.1.101-1.1-x86_64_v4.pkg.tar.zst' from cdn77.cachyos.org : The requested URL returned error: 404\n\
+        warning: failed to retrieve some files\n\
+        error: failed to commit transaction (failed to retrieve some files)\n";
+    let out = rexon_core::system_plan::batch_main_result(
+        Some((1, "", stdout)),
+        true,
+        &["deepin-control-center".to_string()],
+        false,
+        PkgFamily::Arch,
+        &|| true,
+        &|| None,
+    );
+    assert!(!out.ok);
+    assert_eq!(out.message, rexon_core::pkg_recovery::stale_db_message());
+    assert!(out
+        .logs
+        .iter()
+        .any(|(stage, _)| stage == rexon_core::pkg_recovery::STAGE_STALE_DB));
 }
 
 /// A refusal without a parsed reason: only the `error:` lines remain, and

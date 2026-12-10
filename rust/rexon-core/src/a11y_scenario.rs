@@ -22,6 +22,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use crate::models::ThemeItem;
+
 /// Words that mark a search control (English and Russian UI).
 // i18n-exempt-begin: recognition data, words looked for in the names the window publishes
 pub const SEARCH_WORDS: &[&str] = &["search", "find", "поиск", "найти", "искать"];
@@ -42,6 +44,7 @@ pub const DENY_WORDS: &[&str] = &[
     "enable",
     "disable",
     "download",
+    "upload",
     "save",
     "import",
     "export",
@@ -61,7 +64,14 @@ pub const DENY_WORDS: &[&str] = &[
     "включ",
     "выключ",
     "скача",
-    "загруз",
+    // "Load/upload" as an action: the verb ("Загрузить новые…", "Загрузите
+    // части", "загружаем") and the thing being started ("Продолжить
+    // загрузку"). Not the bare stem: "загрузки"/"загрузка" are nouns that
+    // name things — "Заставка загрузки (Plymouth)" is a section, "Загрузка…"
+    // a status line.
+    "загрузит",
+    "загружа",
+    "загрузку",
     "сохран",
     "импорт",
     "экспорт",
@@ -315,6 +325,87 @@ pub fn live_gate(live: bool, confirmed: bool, has_scenario: bool) -> Result<bool
     }
 }
 
+// ── All scenarios in one run (`--all`) ────────────────────────────────────
+
+/// Where `--all` looks for scenarios: `tools/robot-scenarios` in the first
+/// of `start` and its parents that has it (the robot runs from anywhere in
+/// the tree or a worktree).
+pub fn scenario_dir_from(start: &std::path::Path) -> Option<std::path::PathBuf> {
+    start
+        .ancestors()
+        .map(|d| d.join("tools").join("robot-scenarios"))
+        .find(|d| d.is_dir())
+}
+
+/// The scenario files of a folder, `*.toml` by name, so every run goes in
+/// the same order.
+pub fn scenario_files(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut v: Vec<String> = names
+        .into_iter()
+        .filter(|n| n.ends_with(".toml") && !n.starts_with('.'))
+        .collect();
+    v.sort();
+    v
+}
+
+/// What one scenario's exit code says, for the `--all` summary.
+pub fn outcome_word(code: i32) -> &'static str {
+    match code {
+        0 => "PASS",
+        3 => "FAIL",
+        4 => "STOP (password prompt)",
+        2 => "BAD SCENARIO",
+        1 => "STAND FAILED",
+        SKIPPED_CODE => "SKIPPED (not here)",
+        // Killed by a signal or an unexpected exit: not a pass either.
+        _ => "ABORTED",
+    }
+}
+
+/// The `--all` summary: one line per scenario (`PASS`/`FAIL`/…, the name,
+/// where its report is) and the exit code of the whole run: 0 only when
+/// every scenario passed; otherwise the most telling one of them — a bad
+/// scenario (2) before a stand that did not start (1) before a password
+/// prompt (4) before a failed step (3). There are no scenarios — 2.
+pub fn all_summary(results: &[(String, i32, String)]) -> (String, i32) {
+    use std::fmt::Write as _;
+    let mut out = String::from("== All scenarios ==\n");
+    for (name, code, report) in results {
+        let _ = writeln!(out, "  {:<22} {name}  ({report})", outcome_word(*code));
+    }
+    let passed = results.iter().filter(|(_, c, _)| *c == 0).count();
+    let skipped = results
+        .iter()
+        .filter(|(_, c, _)| *c == SKIPPED_CODE)
+        .count();
+    let _ = writeln!(
+        out,
+        "  passed: {passed} of {}{}",
+        results.len(),
+        if skipped > 0 {
+            format!(", skipped (this machine lacks their stand): {skipped}")
+        } else {
+            String::new()
+        }
+    );
+    let code = if results.is_empty() {
+        2
+    } else {
+        [2, 1, 4]
+            .into_iter()
+            .find(|w| results.iter().any(|(_, c, _)| c == w))
+            .or_else(|| {
+                results
+                    .iter()
+                    .map(|(_, c, _)| *c)
+                    .find(|c| *c != 0 && *c != SKIPPED_CODE)
+                    .map(|_| 3)
+            })
+            .unwrap_or(0)
+    };
+    (out, code)
+}
+
 /// Turns the session's accessibility switch back off when dropped, if the run
 /// turned it on. It is made the moment the switch is turned on — before the
 /// next step of the connection can fail — so every way out of a live run puts
@@ -428,6 +519,371 @@ pub struct StandConfig {
     /// folder for the Steam sections. Nothing is written through them.
     #[serde(default)]
     pub share: Vec<String>,
+    /// Files written into the stand profile before the window starts
+    /// (`[[stand.file]]`): a widget in `~/.config/conky`, an install log.
+    #[serde(default, rename = "file")]
+    pub files: Vec<StandFile>,
+    /// Store items the stand's catalog cache holds (`[[stand.store_item]]`):
+    /// the store section shows them without the network.
+    #[serde(default, rename = "store_item")]
+    pub store_items: Vec<StandStoreItem>,
+    /// No network for the window (`bwrap --unshare-net`): the store answers
+    /// only from the seeded cache, the run does not depend on the KDE Store.
+    #[serde(default)]
+    pub offline: bool,
+    /// The window is EXPECTED to reach a blocked command (`pkexec` and the
+    /// other stubs of the stand): the scenario checks what the window shows
+    /// when the privileged step fails (the progress window of a desktop
+    /// install). The call is written into the report and the run goes on; see
+    /// [`blocked_call_stops`]. A password WINDOW still stops every run.
+    #[serde(default)]
+    pub expect_blocked: bool,
+    /// Programs of the stand (`[[stand.command]]`): put first in the window's
+    /// `PATH` and, under bubblewrap, over `/usr/bin/<name>` — a package
+    /// manager that answers from a made-up database (a desktop with some of
+    /// its packages missing). Only the stand window sees them.
+    #[serde(default, rename = "command")]
+    pub commands: Vec<StandCommand>,
+    /// What a blocked command answers instead of failing
+    /// (`[[stand.privileged]]`): the stub runs NOTHING, it prints the canned
+    /// `output` and writes it into the log files its arguments name, as the
+    /// privileged package step would. See [`blocked_stub_script`].
+    #[serde(default, rename = "privileged")]
+    pub privileged: Vec<StandPrivileged>,
+    /// A desktop on the stand INSTEAD of the Rexon window (`desktop =
+    /// "mate"`, [`crate::desktop_stand::DESKTOP_KINDS`]): a compositing window
+    /// manager, the file manager's desktop with its icons, and the waywallen
+    /// daemon showing [`StandConfig::wallpaper`] through
+    /// [`StandConfig::display_client`]. The steps act on the desktop: the
+    /// file manager is the application looked into over AT-SPI, `click_at`
+    /// clicks the screen. A machine without the desktop's programs skips the
+    /// scenario (exit code [`SKIPPED_CODE`]).
+    #[serde(default)]
+    pub desktop: Option<String>,
+    /// Desktop stand: the wallpaper the daemon shows, by its source id (the
+    /// Workshop number of a `[[stand.file]]` package under
+    /// `~/.steam/steam/steamapps/workshop/content/431960/`).
+    #[serde(default)]
+    pub wallpaper: Option<String>,
+    /// Desktop stand: the display client the daemon starts (a path; default:
+    /// `waywallen-x11` next to the daemon). `--display-client` overrides it.
+    /// [`crate::desktop_stand::PACKAGED`] (`"packaged"`): as a person has it —
+    /// no manifest from the stand and nothing from the live HOME, only what
+    /// the installed packages (and Rexon, with [`StandConfig::window`]) give
+    /// the daemon; a missing client then FAILS the run instead of skipping it.
+    #[serde(default)]
+    pub display_client: Option<String>,
+    /// Desktop stand: the Rexon window runs on that desktop too (above it,
+    /// as a person opens it). The daemon is then started by Rexon itself and
+    /// the wallpaper is picked in its interface (steps with `ocr = true`:
+    /// the waywallen pages publish nothing to AT-SPI); `wallpaper` is not
+    /// applied by the stand. The steps still look into the desktop's
+    /// application over AT-SPI; `minimize` hides the Rexon window.
+    #[serde(default)]
+    pub window: bool,
+}
+
+/// The exit code of a scenario that did not run because this machine lacks
+/// what its stand needs (a desktop stand without MATE): not a failure.
+pub const SKIPPED_CODE: i32 = 5;
+
+/// Whether a call of a blocked command (a stub on the stand) stops the run.
+///
+/// The stub only writes the call down and fails: nothing is installed and no
+/// password is asked for. So a scenario that declares the call
+/// ([`StandConfig::expect_blocked`]) may watch the window handle that failure.
+/// A live run has no stubs: there the real command would ask for a password,
+/// and the run stops whatever the scenario says.
+pub fn blocked_call_stops(stand: &StandConfig, live: bool) -> bool {
+    live || !stand.expect_blocked
+}
+
+/// One file of `[[stand.file]]`.
+///
+/// `path` starts with `~/` (the stand HOME) or with `$XDG_CONFIG_HOME/`,
+/// `$XDG_DATA_HOME/`, `$XDG_CACHE_HOME/`, `$XDG_STATE_HOME/` (the stand's own
+/// folders: they are not under its HOME). In `text`, `{home}`, `{config}`,
+/// `{data}`, `{cache}` and `{state}` become those folders' real paths, so an
+/// install log can name the files it lists. `exec = true` makes the file
+/// executable (mode 0755): a stub of an outside program the window starts
+/// (a Conky Studio that answers `--version` and writes down its arguments).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StandFile {
+    pub path: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub exec: bool,
+    /// A file of the tree copied byte for byte instead of `text` (a picture,
+    /// a video): a path from the root of the tree that holds the scenario,
+    /// like a golden picture ([`golden_file`]). The robot makes it absolute
+    /// before the stand starts ([`resolve_stand_files`]).
+    #[serde(default)]
+    pub from: Option<String>,
+}
+
+/// One item of `[[stand.store_item]]`: a store card of an Appearance section.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StandStoreItem {
+    /// The Appearance section key (`conky`, `gtk`, `icons`…).
+    pub section: String,
+    /// The store number (content id) of the item.
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// One program of `[[stand.command]]`: `name` (a plain command name, not
+/// one of [`STAND_BLOCKED_COMMANDS`]) and its script `text` (mode 0755).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StandCommand {
+    pub name: String,
+    pub text: String,
+}
+
+/// One answer of `[[stand.privileged]]`: a call of a blocked command whose
+/// arguments contain `contains` prints `output` and ends with `exit`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StandPrivileged {
+    pub contains: String,
+    #[serde(default)]
+    pub output: String,
+    #[serde(default)]
+    pub exit: i32,
+}
+
+/// Commands the stand window may not run: each is replaced by a stub that
+/// writes the call down and fails (the polkit agent of the live session
+/// would otherwise show a password window on the live screen).
+pub const STAND_BLOCKED_COMMANDS: &[&str] = &[
+    "pkexec", "sudo", "su", "run0", "doas", "paru", "yay", "pikaur", "trizen", "pamac",
+];
+
+/// The stub of the [`STAND_BLOCKED_COMMANDS`]. It writes every call into
+/// `blocked_log`. Without an answer that fits it fails (126). An answer
+/// (`replies`: the `contains` of a [`StandPrivileged`], the file holding its
+/// output, the exit code) is printed and appended to every existing `*.log`
+/// file an argument names — a whole argument or one word of a script passed
+/// as an argument (`pkexec bash -c '… > /tmp/x.log'`), each file once. The
+/// stub never runs what it was given.
+pub fn blocked_stub_script(blocked_log: &str, replies: &[(String, String, i32)]) -> String {
+    let q = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    let mut out = format!(
+        "#!/bin/sh\nprintf '%s %s\\n' \"$0\" \"$*\" >> {}\n",
+        q(blocked_log)
+    );
+    if replies.is_empty() {
+        out.push_str("echo \"rexon-a11y-robot: $0 is blocked on the stand\" >&2\nexit 126\n");
+        return out;
+    }
+    out.push_str("reply=\ncode=126\ncase \"$*\" in\n");
+    for (contains, file, code) in replies {
+        out.push_str(&format!(
+            "  *{}*) reply={}; code={code} ;;\n",
+            q(contains),
+            q(file)
+        ));
+    }
+    out.push_str(
+        "esac\n\
+         if [ -z \"$reply\" ]; then\n\
+         \x20 echo \"rexon-a11y-robot: $0 is blocked on the stand\" >&2\n\
+         \x20 exit 126\n\
+         fi\n\
+         set -f\n\
+         seen=' '\n\
+         for arg in \"$@\"; do\n\
+         \x20 for w in $arg; do\n\
+         \x20   case \"$w\" in\n\
+         \x20     /*.log)\n\
+         \x20       case \"$seen\" in *\" $w \"*) continue ;; esac\n\
+         \x20       seen=\"$seen$w \"\n\
+         \x20       if [ -f \"$w\" ] && [ -w \"$w\" ]; then cat \"$reply\" >> \"$w\"; fi\n\
+         \x20       ;;\n\
+         \x20   esac\n\
+         \x20 done\n\
+         done\n\
+         cat \"$reply\"\n\
+         exit \"$code\"\n",
+    );
+    out
+}
+
+/// The program a `[[stand.command]]` named `name` is in the stand's PATH: a
+/// guard that refuses a nested call of itself (a fake that reaches itself
+/// instead of the real program) and otherwise runs the scenario's script
+/// `script`.
+pub fn stand_command_guard(name: &str, script: &str) -> String {
+    let var: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_uppercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!(
+        "#!/bin/sh\n\
+         if [ -n \"${{REXON_STAND_IN_{var}:-}}\" ]; then\n\
+         \x20 echo \"rexon-a11y-robot: the stand's {name} called itself\" >&2\n\
+         \x20 exit 125\n\
+         fi\n\
+         REXON_STAND_IN_{var}=1\n\
+         export REXON_STAND_IN_{var}\n\
+         exec '{}' \"$@\"\n",
+        script.replace('\'', "'\\''")
+    )
+}
+
+/// The checks of `[[stand.command]]` and `[[stand.privileged]]`.
+fn check_stand_fakes(stand: &StandConfig) -> Result<(), String> {
+    for c in &stand.commands {
+        let plain = !c.name.is_empty()
+            && c.name
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || "-_.+".contains(ch))
+            && !c.name.starts_with('.');
+        if !plain {
+            return Err(format!(
+                "scenario: [[stand.command]] name \"{}\" is not a plain command name",
+                c.name
+            ));
+        }
+        if STAND_BLOCKED_COMMANDS.contains(&c.name.as_str()) || c.name.starts_with("rexon") {
+            return Err(format!(
+                "scenario: [[stand.command]] cannot replace \"{}\" (a blocked command or Rexon's own)",
+                c.name
+            ));
+        }
+        if !c.text.starts_with("#!") {
+            return Err(format!(
+                "scenario: [[stand.command]] \"{}\": text must start with #!",
+                c.name
+            ));
+        }
+    }
+    if !stand.privileged.is_empty() && !stand.expect_blocked {
+        return Err(
+            "scenario: [[stand.privileged]] needs [stand] expect_blocked = true (the window calls a blocked command)"
+                .to_string(),
+        );
+    }
+    for p in &stand.privileged {
+        let ok = !p.contains.trim().is_empty()
+            && p.contains
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || " -_./:".contains(ch));
+        if !ok {
+            return Err(format!(
+                "scenario: [[stand.privileged]] contains \"{}\": letters, digits, space and -_./: only",
+                p.contains
+            ));
+        }
+        if !(0..=255).contains(&p.exit) {
+            return Err("scenario: [[stand.privileged]] exit is 0…255".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// The stand profile's folders, the roots of [`StandFile::path`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StandDirs {
+    pub home: String,
+    pub config: String,
+    pub data: String,
+    pub cache: String,
+    pub state: String,
+}
+
+impl StandDirs {
+    fn roots(&self) -> [(&'static str, &'static str, &str); 5] {
+        [
+            ("~/", "{home}", self.home.as_str()),
+            ("$XDG_CONFIG_HOME/", "{config}", self.config.as_str()),
+            ("$XDG_DATA_HOME/", "{data}", self.data.as_str()),
+            ("$XDG_CACHE_HOME/", "{cache}", self.cache.as_str()),
+            ("$XDG_STATE_HOME/", "{state}", self.state.as_str()),
+        ]
+    }
+
+    /// The real path of a [`StandFile::path`] (checked by [`parse`]).
+    pub fn resolve(&self, path: &str) -> Option<String> {
+        let (dir, rel) = self
+            .roots()
+            .into_iter()
+            .find_map(|(prefix, _, dir)| path.strip_prefix(prefix).map(|rel| (dir, rel)))?;
+        plain_relative(rel).then(|| format!("{}/{rel}", dir.trim_end_matches('/')))
+    }
+
+    /// [`StandFile::text`] with the folder placeholders filled in.
+    pub fn expand(&self, text: &str) -> String {
+        self.roots()
+            .into_iter()
+            .fold(text.to_string(), |t, (_, mark, dir)| {
+                t.replace(mark, dir.trim_end_matches('/'))
+            })
+    }
+}
+
+/// A path below a folder: no `..`, `.`, empty parts or leading `/`.
+fn plain_relative(rel: &str) -> bool {
+    !rel.is_empty()
+        && !rel
+            .split('/')
+            .any(|p| p == ".." || p.is_empty() || p == ".")
+}
+
+/// The OCS category number of an Appearance section key.
+fn store_category(section: &str) -> Option<i64> {
+    crate::categories::DE_SECTIONS
+        .iter()
+        .chain(crate::categories::KDE_INSTALLED_SECTIONS)
+        .find(|(_, key)| *key == section)
+        .map(|(id, _)| *id)
+}
+
+/// The catalog cache pages that show `items` with no network: per section,
+/// the first page of every sort order with an empty search (the keys the
+/// store page asks for, [`crate::ocs::list_key`]), the items in file order.
+pub fn store_seed_pages(items: &[StandStoreItem]) -> Vec<(String, Vec<ThemeItem>)> {
+    let mut by_category: Vec<(i64, Vec<ThemeItem>)> = Vec::new();
+    for it in items {
+        let Some(category) = store_category(&it.section) else {
+            continue;
+        };
+        let item = ThemeItem {
+            id: it.id.clone(),
+            name: it.name.clone(),
+            author: it.author.clone(),
+            description: it.description.clone(),
+            category_id: category,
+            ..ThemeItem::default()
+        };
+        match by_category.iter_mut().find(|(c, _)| *c == category) {
+            Some((_, list)) => list.push(item),
+            None => by_category.push((category, vec![item])),
+        }
+    }
+    let mut out = Vec::new();
+    for (category, list) in by_category {
+        for sort in crate::ocs::SORT_MODES.iter().copied().chain(["updated"]) {
+            out.push((
+                crate::ocs::list_key(&category.to_string(), 0, sort, ""),
+                list.clone(),
+            ));
+        }
+    }
+    out
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -456,9 +912,23 @@ struct RawStep {
     #[serde(default)]
     state: OneOrMany,
     #[serde(default)]
+    min_width: Option<i32>,
+    #[serde(default)]
+    max_width: Option<i32>,
+    #[serde(default)]
+    min_height: Option<i32>,
+    #[serde(default)]
+    max_height: Option<i32>,
+    #[serde(default)]
     names: Vec<String>,
     #[serde(default)]
     first: Option<String>,
+    /// `align`: the widest allowed gap, pixels (default [`DEFAULT_ALIGN_GAP`]).
+    #[serde(default)]
+    max_gap: Option<i32>,
+    /// `align`: names of the matched elements not judged (row actions of a list).
+    #[serde(default)]
+    except: Vec<String>,
     #[serde(default)]
     gone: bool,
     #[serde(default)]
@@ -477,6 +947,97 @@ struct RawStep {
     optional: bool,
     #[serde(default)]
     only: Option<String>,
+    /// `compare`: the golden picture, a path from the tree root.
+    #[serde(default)]
+    golden: Option<String>,
+    /// `compare`: the element whose rectangle is compared (default: the window).
+    #[serde(default)]
+    region: Option<RawRegion>,
+    #[serde(default)]
+    tolerance: Option<f64>,
+    #[serde(default)]
+    pixel_threshold: Option<i64>,
+    #[serde(default)]
+    mask: Vec<RawMask>,
+    /// `untranslated`: strings that may stay English on this page.
+    #[serde(default)]
+    allow_english: Vec<String>,
+    /// Read the screen with OCR instead of the accessibility tree.
+    #[serde(default)]
+    ocr: bool,
+    /// `scroll`: mouse wheel notches, down (negative: up).
+    #[serde(default)]
+    notches: Option<i32>,
+    /// `click_at`: the point of the screen.
+    #[serde(default)]
+    x: Option<i32>,
+    #[serde(default)]
+    y: Option<i32>,
+    /// `click_at`: a named point instead of x/y — `"empty"`, an empty spot of
+    /// the desktop (desktop stand).
+    #[serde(default)]
+    point: Option<String>,
+    /// `click_at` with `point = "empty"`: the spot nearest to `[x, y]`.
+    #[serde(default)]
+    near: Option<[i32; 2]>,
+    /// `click_at`: `left` (default), `middle` or `right`.
+    #[serde(default)]
+    button: Option<String>,
+    /// `click_at`: a double click.
+    #[serde(default)]
+    double: bool,
+    /// `remember`: the name a later `changed`/`unchanged`/`log` refers to;
+    /// in those steps, the `remember` they compare with.
+    #[serde(default)]
+    mark: Option<String>,
+    /// `remember`: the area of the screen kept for a later comparison.
+    #[serde(default)]
+    area: Option<RawArea>,
+    /// `log`: which log of the stand ([`STAND_LOGS`]).
+    #[serde(default)]
+    log: Option<String>,
+    /// `color`: the wanted colour, `"#rrggbb"`.
+    #[serde(default)]
+    color: Option<String>,
+    /// `color`: the share of the area (0…1) that must have it.
+    #[serde(default)]
+    share: Option<f64>,
+}
+
+/// `area = { x = 600, y = 300, w = 400, h = 200 }`: screen pixels.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawArea {
+    x: i64,
+    y: i64,
+    w: i64,
+    h: i64,
+}
+
+/// `region = { name = "Menta", role = "list item" }` of a `compare` step.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRegion {
+    #[serde(default)]
+    name: OneOrMany,
+    #[serde(default)]
+    contains: OneOrMany,
+    #[serde(default)]
+    role: OneOrMany,
+    #[serde(default, rename = "in")]
+    inside: OneOrMany,
+    #[serde(default)]
+    window: Option<String>,
+}
+
+/// `mask = [{ x = 0, y = 0, w = 200, h = 40 }]`: in the region's pixels.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawMask {
+    x: i64,
+    y: i64,
+    w: i64,
+    h: i64,
 }
 
 /// Which windows of the Rexon process a target is looked for in.
@@ -567,6 +1128,40 @@ pub struct StateReq {
     pub present: bool,
 }
 
+/// Size limits an `assert` may require of the element's rectangle, in
+/// pixels (`min_width`, `max_width`, `min_height`, `max_height`): a combo box
+/// that does not run across a wide window, a button sized to its label.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SizeReq {
+    pub min_width: Option<i32>,
+    pub max_width: Option<i32>,
+    pub min_height: Option<i32>,
+    pub max_height: Option<i32>,
+}
+
+impl SizeReq {
+    pub fn is_empty(&self) -> bool {
+        *self == SizeReq::default()
+    }
+
+    /// The limits the rectangle `width` x `height` breaks, as
+    /// "width 1700 > 420"; empty when it fits.
+    pub fn check(&self, width: i32, height: i32) -> Vec<String> {
+        let mut bad = Vec::new();
+        let mut test = |what: &str, have: i32, min: Option<i32>, max: Option<i32>| {
+            if let Some(m) = min.filter(|m| have < *m) {
+                bad.push(format!("{what} {have} < {m}"));
+            }
+            if let Some(m) = max.filter(|m| have > *m) {
+                bad.push(format!("{what} {have} > {m}"));
+            }
+        };
+        test("width", width, self.min_width, self.max_width);
+        test("height", height, self.min_height, self.max_height);
+        bad
+    }
+}
+
 /// The states a step may name.
 pub const KNOWN_STATES: &[&str] = &[
     "checked",
@@ -609,6 +1204,7 @@ pub enum Action {
         target: Target,
         gone: bool,
         states: Vec<StateReq>,
+        size: SizeReq,
     },
     /// `first` comes before every other of `names` (empty: before every
     /// sibling of its role, e.g. the other cards); names not on screen are
@@ -617,12 +1213,163 @@ pub enum Action {
         names: Vec<String>,
         first: String,
     },
+    /// Every element of the main window that matches `target` (buttons) sits
+    /// at the start of its line: flush with the text above it or right after
+    /// the control before it, never pushed to the far edge by empty space.
+    /// See [`check_left_aligned`].
+    Align {
+        target: Target,
+        max_gap: i32,
+        except: Vec<String>,
+    },
     /// A screenshot only.
     Shot,
+    /// The picture of the element (`region`; `None` — the whole main window)
+    /// compared with `golden` within `params` (see [`crate::visual_compare`]).
+    Compare {
+        region: Option<Target>,
+        golden: String,
+        params: crate::visual_compare::Params,
+    },
     Sleep(Duration),
     /// A line into the report (what the scenario cannot check by itself).
     Note(String),
+    /// The progress journal on screen (the text areas of the window: the
+    /// steps and "Details" of an operation window) keeps the rules of
+    /// [`crate::journal_lint`]: no raw package manager output, no runs of
+    /// lines that differ only by a counter, numbers that agree with each
+    /// other, numbers and nouns that agree in the interface language.
+    Journal {
+        window: WindowSel,
+    },
+    /// No English left untranslated on screen (see [`find_untranslated`]);
+    /// `allow` — strings that may stay English here, on top of the shared
+    /// [`ENGLISH_ALLOW_FILE`]. Passes at once in an English window.
+    Untranslated {
+        window: WindowSel,
+        allow: Vec<String>,
+    },
+    /// The mouse wheel over the target, `notches` down (negative: up): a list
+    /// the tree does not publish a scroll bar for (the waywallen details
+    /// panel).
+    Scroll {
+        target: Target,
+        notches: i32,
+    },
+    /// A mouse click at a point of the stand's screen (XTest), as a person's
+    /// hand does it: not through AT-SPI, so whatever window is under the
+    /// point gets it — the icon window, or the wallpaper under it.
+    ClickAt {
+        point: ClickPoint,
+        button: MouseButton,
+        double: bool,
+    },
+    /// Keeps the picture of `area` (when given) and where every log of the
+    /// stand ends now, under `mark`.
+    Remember {
+        mark: String,
+        area: Option<crate::visual_compare::Rect>,
+    },
+    /// The area of `mark` changed (`changed`, within the step's timeout) or
+    /// did not (`!changed`, watched for `hold`), compared within `params`.
+    Changed {
+        mark: String,
+        changed: bool,
+        hold: Duration,
+        params: crate::visual_compare::Params,
+    },
+    /// A log of the stand has a line with one of `contains` (or none, with
+    /// `gone`) — counting only what was written after `since` (a `remember`).
+    Log {
+        log: String,
+        contains: Vec<String>,
+        gone: bool,
+        since: Option<String>,
+    },
+    /// At least `share` of the pixels of `area` are `rgb`, each channel
+    /// within `threshold` (within the step's timeout): the wallpaper on the
+    /// desktop is the one picked, not black, not the previous one.
+    Color {
+        area: crate::visual_compare::Rect,
+        rgb: [u8; 3],
+        threshold: u8,
+        share: f64,
+    },
+    /// Minimizes the Rexon window of a desktop stand (`[stand] window`), as a
+    /// person does to look at the desktop; `restore` (`do = "restore"`) brings
+    /// the minimized window back.
+    Minimize {
+        restore: bool,
+    },
 }
+
+/// `color`: how far a channel may be from the wanted colour by default.
+pub const DEFAULT_COLOR_THRESHOLD: u8 = 40;
+
+/// `color`: the share of the area that must have the colour by default.
+pub const DEFAULT_COLOR_SHARE: f64 = 0.9;
+
+/// `"#rrggbb"` → its three bytes.
+pub fn parse_rgb(s: &str) -> Option<[u8; 3]> {
+    let hex = s.trim().strip_prefix('#')?;
+    if hex.len() != 6 || !hex.is_ascii() {
+        return None;
+    }
+    let b = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some([b(0)?, b(2)?, b(4)?])
+}
+
+/// Where a `click_at` clicks.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ClickPoint {
+    At(i32, i32),
+    /// An empty spot of the desktop nearest to the point (the icon window is
+    /// transparent around it), see [`crate::desktop_stand::empty_point`].
+    EmptyDesktop {
+        near: Option<(i32, i32)>,
+    },
+    /// The middle of an element found over AT-SPI (an icon of the desktop).
+    Element(Target),
+}
+
+impl ClickPoint {
+    pub fn describe(&self) -> String {
+        match self {
+            ClickPoint::At(x, y) => format!("{x},{y}"),
+            ClickPoint::EmptyDesktop { near: None } => "an empty spot of the desktop".into(),
+            ClickPoint::EmptyDesktop { near: Some((x, y)) } => {
+                format!("the empty spot of the desktop nearest to {x},{y}")
+            }
+            ClickPoint::Element(t) => format!("the middle of {}", t.describe()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseButton {
+    Left,
+    Middle,
+    Right,
+}
+
+impl MouseButton {
+    /// The X button number.
+    pub fn number(self) -> u8 {
+        match self {
+            MouseButton::Left => 1,
+            MouseButton::Middle => 2,
+            MouseButton::Right => 3,
+        }
+    }
+}
+
+/// The logs of the stand a `log` step may read (files of the output folder):
+/// the daemon's (with its display client's lines), the desktop's, the window
+/// manager's, the Rexon window's.
+pub const STAND_LOGS: &[&str] = &["daemon", "desktop", "wm", "window", "xvfb", "dbus"];
+
+/// How long `unchanged` watches by default, seconds.
+pub const DEFAULT_HOLD_S: f64 = 3.0;
 
 /// Where a step runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -646,6 +1393,9 @@ pub struct Step {
     /// A failed optional step is reported but does not stop the run.
     pub optional: bool,
     pub only: Only,
+    /// The step reads the screen with OCR (`press`, `wait`, `assert`,
+    /// `untranslated`): for pages that publish nothing to AT-SPI.
+    pub ocr: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -670,8 +1420,37 @@ fn secs(v: f64, what: &str) -> Result<Duration, String> {
     Ok(Duration::from_secs_f64(v))
 }
 
+/// `{rexon_version}` in a name or text: the version this robot was built
+/// with — the tree's, so a release scenario checks the About window without
+/// being edited for every release.
+pub fn with_version(list: Vec<String>) -> Vec<String> {
+    list.into_iter()
+        .map(|s| s.replace("{rexon_version}", env!("CARGO_PKG_VERSION")))
+        .collect()
+}
+
 fn target_of(raw: &RawStep, n: usize) -> Result<Target, String> {
-    let window = match raw.window.as_deref() {
+    Ok(Target {
+        name: with_version(raw.name.list()),
+        contains: with_version(raw.contains.list()),
+        role: raw.role.list(),
+        inside: raw.inside.list(),
+        window: window_of(raw.window.as_deref(), n)?,
+    })
+}
+
+fn region_of(raw: &RawRegion, n: usize) -> Result<Target, String> {
+    Ok(Target {
+        name: raw.name.list(),
+        contains: raw.contains.list(),
+        role: raw.role.list(),
+        inside: raw.inside.list(),
+        window: window_of(raw.window.as_deref(), n)?,
+    })
+}
+
+fn window_of(window: Option<&str>, n: usize) -> Result<WindowSel, String> {
+    Ok(match window {
         None | Some("any") => WindowSel::Any,
         Some("main") => WindowSel::Main,
         Some("dialog") => WindowSel::Dialog,
@@ -681,13 +1460,6 @@ fn target_of(raw: &RawStep, n: usize) -> Result<Target, String> {
                 "step {n}: window = \"{other}\" (main | dialog | child | any)"
             ))
         }
-    };
-    Ok(Target {
-        name: raw.name.list(),
-        contains: raw.contains.list(),
-        role: raw.role.list(),
-        inside: raw.inside.list(),
-        window,
     })
 }
 
@@ -766,8 +1538,92 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
             ));
         }
     }
+    let probe = StandDirs {
+        home: "/h".into(),
+        config: "/c".into(),
+        data: "/d".into(),
+        cache: "/k".into(),
+        state: "/s".into(),
+    };
+    for f in &raw.stand.files {
+        if probe.resolve(&f.path).is_none() {
+            return Err(format!(
+                "scenario: [[stand.file]] path \"{}\" is not a plain path under ~/ or $XDG_{{CONFIG,DATA,CACHE,STATE}}_HOME/",
+                f.path
+            ));
+        }
+        if let Some(from) = &f.from {
+            if !f.text.is_empty() {
+                return Err(format!(
+                    "scenario: [[stand.file]] {}: text or from, not both",
+                    f.path
+                ));
+            }
+            if !plain_relative(from) {
+                return Err(format!(
+                    "scenario: [[stand.file]] {}: from = \"{from}\" is not a plain path from the tree root",
+                    f.path
+                ));
+            }
+        }
+    }
+    for it in &raw.stand.store_items {
+        if store_category(&it.section).is_none() {
+            return Err(format!(
+                "scenario: [[stand.store_item]] section \"{}\" is not an Appearance section with a store",
+                it.section
+            ));
+        }
+        if it.id.trim().is_empty() || it.name.trim().is_empty() {
+            return Err("scenario: [[stand.store_item]] needs id and name".to_string());
+        }
+    }
+    check_stand_fakes(&raw.stand)?;
+    let desktop = raw.stand.desktop.as_deref();
+    if let Some(d) = desktop {
+        if !crate::desktop_stand::DESKTOP_KINDS.contains(&d) {
+            return Err(format!(
+                "scenario: [stand] desktop = \"{d}\" ({})",
+                crate::desktop_stand::DESKTOP_KINDS.join(", ")
+            ));
+        }
+        if !raw.stand.window
+            && raw
+                .stand
+                .wallpaper
+                .as_deref()
+                .is_none_or(|w| w.trim().is_empty())
+        {
+            return Err(
+                "scenario: [stand] desktop needs wallpaper (the source id the daemon shows) or window = true (Rexon picks it)"
+                    .to_string(),
+            );
+        }
+        if raw.stand.window && raw.stand.wallpaper.is_some() {
+            return Err(
+                "scenario: [stand] window = true: the wallpaper is picked in Rexon, not by the stand (no wallpaper)"
+                    .to_string(),
+            );
+        }
+        if !raw.stand.store_items.is_empty() || !raw.stand.share.is_empty() {
+            return Err(
+                "scenario: [stand] desktop has no Rexon window: no store_item or share".to_string(),
+            );
+        }
+    } else if raw.stand.wallpaper.is_some()
+        || raw.stand.display_client.is_some()
+        || raw.stand.window
+    {
+        return Err(
+            "scenario: [stand] wallpaper, display_client and window are for a desktop stand (desktop = ...)"
+                .to_string(),
+        );
+    }
+    let with_window = desktop.is_some() && raw.stand.window;
     let default_timeout = Duration::from_secs_f64(DEFAULT_TIMEOUT_S);
     let mut steps = Vec::new();
+    // Marks of the `remember` steps so far, and whether each kept an area.
+    let mut marks: Vec<(String, bool)> = Vec::new();
     for (i, r) in raw.steps.iter().enumerate() {
         let n = i + 1;
         let target = target_of(r, n)?;
@@ -815,25 +1671,314 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
             }
             "assert" => {
                 need_target(&target)?;
-                Action::Assert { target, gone: r.gone, states: states_of(r, n)? }
+                let size = SizeReq {
+                    min_width: r.min_width,
+                    max_width: r.max_width,
+                    min_height: r.min_height,
+                    max_height: r.max_height,
+                };
+                for (what, v) in [
+                    ("min_width", size.min_width),
+                    ("max_width", size.max_width),
+                    ("min_height", size.min_height),
+                    ("max_height", size.max_height),
+                ] {
+                    if v.is_some_and(|v| v < 0) {
+                        return Err(format!("step {n} (assert): {what} is negative"));
+                    }
+                }
+                if r.gone && !size.is_empty() {
+                    return Err(format!(
+                        "step {n} (assert): a size is checked on screen, not with gone"
+                    ));
+                }
+                Action::Assert { target, gone: r.gone, states: states_of(r, n)?, size }
             }
             "order" => {
                 let first = r.first.clone().ok_or_else(|| format!("step {n} (order): needs first"))?;
                 Action::Order { names: r.names.clone(), first }
             }
+            "align" => {
+                need_target(&target)?;
+                let max_gap = r.max_gap.unwrap_or(DEFAULT_ALIGN_GAP);
+                if max_gap < 0 {
+                    return Err(format!("step {n} (align): max_gap is negative"));
+                }
+                Action::Align { target, max_gap, except: r.except.clone() }
+            }
             "shot" => Action::Shot,
+            "compare" => compare_of(r, &target, n)?,
             "sleep" => Action::Sleep(secs(r.seconds.ok_or_else(|| format!("step {n} (sleep): needs seconds"))?, "sleep")?),
             "note" => Action::Note(r.message.clone().ok_or_else(|| format!("step {n} (note): needs message"))?),
+            "scroll" => {
+                need_target(&target)?;
+                let notches = r.notches.ok_or_else(|| format!("step {n} (scroll): needs notches"))?;
+                if notches == 0 || notches.abs() > 50 {
+                    return Err(format!("step {n} (scroll): notches is 1…50 down or -1…-50 up"));
+                }
+                Action::Scroll { target, notches }
+            }
+            "journal" => {
+                if !target.name.is_empty() || !target.contains.is_empty() || !target.role.is_empty() || !target.inside.is_empty() {
+                    return Err(format!("step {n} (journal): reads every text area of the window; give only window"));
+                }
+                Action::Journal { window: if r.window.is_some() { target.window } else { WindowSel::Main } }
+            }
+            "untranslated" => {
+                if !target.name.is_empty() || !target.contains.is_empty() || !target.role.is_empty() || !target.inside.is_empty() {
+                    return Err(format!("step {n} (untranslated): looks at the whole window; give only window and allow_english"));
+                }
+                if r.allow_english.iter().any(|a| a.trim().trim_matches('*').trim().is_empty()) {
+                    return Err(format!("step {n} (untranslated): an empty entry in allow_english"));
+                }
+                Action::Untranslated {
+                    window: if r.window.is_some() { target.window } else { WindowSel::Main },
+                    allow: r.allow_english.clone(),
+                }
+            }
+            "click_at" => click_of(r, &target, desktop.is_some(), n)?,
+            "remember" => {
+                let mark = r.mark.clone().filter(|m| !m.trim().is_empty()).ok_or_else(|| format!("step {n} (remember): needs mark"))?;
+                if marks.iter().any(|(m, _)| *m == mark) {
+                    return Err(format!("step {n} (remember): mark \"{mark}\" is used twice"));
+                }
+                let area = match &r.area {
+                    Some(a) if a.w <= 0 || a.h <= 0 || a.x < 0 || a.y < 0 => {
+                        return Err(format!("step {n} (remember): area needs x, y >= 0 and positive w, h"))
+                    }
+                    Some(a) => Some(crate::visual_compare::Rect { x: a.x, y: a.y, w: a.w, h: a.h }),
+                    None => None,
+                };
+                marks.push((mark.clone(), area.is_some()));
+                Action::Remember { mark, area }
+            }
+            "changed" | "unchanged" => {
+                let mark = r.mark.clone().ok_or_else(|| format!("step {n} ({}): needs mark (a remember step before it)", r.kind))?;
+                match marks.iter().find(|(m, _)| *m == mark) {
+                    None => return Err(format!("step {n} ({}): no remember step with mark \"{mark}\" before it", r.kind)),
+                    Some((_, false)) => return Err(format!("step {n} ({}): remember \"{mark}\" kept no area", r.kind)),
+                    Some(_) => {}
+                }
+                let changed = r.kind == "changed";
+                if changed && r.seconds.is_some() {
+                    return Err(format!("step {n} (changed): waits by timeout; seconds is for unchanged"));
+                }
+                let hold = secs(r.seconds.unwrap_or(DEFAULT_HOLD_S), &format!("step {n}: seconds"))?;
+                Action::Changed { mark, changed, hold, params: params_of(r, n)? }
+            }
+            "log" => {
+                let log = r.log.clone().ok_or_else(|| format!("step {n} (log): needs log ({})", STAND_LOGS.join(", ")))?;
+                if !STAND_LOGS.contains(&log.as_str()) {
+                    return Err(format!("step {n} (log): log = \"{log}\" ({})", STAND_LOGS.join(", ")));
+                }
+                if desktop.is_none() && matches!(log.as_str(), "daemon" | "desktop") {
+                    return Err(format!("step {n} (log): the {log} log is a desktop stand's"));
+                }
+                let contains = r.contains.list();
+                if contains.is_empty() {
+                    return Err(format!("step {n} (log): needs contains"));
+                }
+                if let Some(m) = &r.mark {
+                    if !marks.iter().any(|(k, _)| k == m) {
+                        return Err(format!("step {n} (log): no remember step with mark \"{m}\" before it"));
+                    }
+                }
+                Action::Log { log, contains, gone: r.gone, since: r.mark.clone() }
+            }
+            "color" => {
+                if desktop.is_none() {
+                    return Err(format!("step {n} (color): needs a desktop stand"));
+                }
+                let area = match &r.area {
+                    Some(a) if a.w > 0 && a.h > 0 && a.x >= 0 && a.y >= 0 => {
+                        crate::visual_compare::Rect { x: a.x, y: a.y, w: a.w, h: a.h }
+                    }
+                    _ => return Err(format!("step {n} (color): needs area with x, y >= 0 and positive w, h")),
+                };
+                let raw_rgb = r.color.as_deref().ok_or_else(|| format!("step {n} (color): needs color = \"#rrggbb\""))?;
+                let rgb = parse_rgb(raw_rgb).ok_or_else(|| format!("step {n} (color): color = \"{raw_rgb}\" is not #rrggbb"))?;
+                let threshold = match r.pixel_threshold {
+                    None => DEFAULT_COLOR_THRESHOLD,
+                    Some(v) if (0..=255).contains(&v) => v as u8,
+                    Some(v) => return Err(format!("step {n} (color): pixel_threshold {v} is not 0…255")),
+                };
+                let share = r.share.unwrap_or(DEFAULT_COLOR_SHARE);
+                if !(share > 0.0 && share <= 1.0) {
+                    return Err(format!("step {n} (color): share {share} is not in (0, 1]"));
+                }
+                Action::Color { area, rgb, threshold, share }
+            }
+            "minimize" | "restore" => {
+                if !with_window {
+                    return Err(format!("step {n} ({}): needs a desktop stand with window = true", r.kind));
+                }
+                Action::Minimize { restore: r.kind == "restore" }
+            }
             other => {
                 return Err(format!(
-                    "step {n}: unknown do = \"{other}\" (open, press, choose, type, key, wait, assert, order, shot, sleep, note)"
+                    "step {n}: unknown do = \"{other}\" (open, press, choose, type, key, wait, assert, order, align, shot, compare, sleep, note, journal, untranslated, scroll, click_at, remember, changed, unchanged, log, color, minimize, restore)"
                 ))
             }
         };
+        if !matches!(action, Action::Color { .. }) && (r.color.is_some() || r.share.is_some()) {
+            return Err(format!(
+                "step {n} ({}): color and share are only for color",
+                r.kind
+            ));
+        }
+        if !matches!(action, Action::Scroll { .. }) && r.notches.is_some() {
+            return Err(format!("step {n} ({}): notches is only for scroll", r.kind));
+        }
+        if !matches!(action, Action::Untranslated { .. }) && !r.allow_english.is_empty() {
+            return Err(format!(
+                "step {n} ({}): allow_english is only for untranslated",
+                r.kind
+            ));
+        }
+        if desktop.is_some()
+            && matches!(
+                action,
+                Action::Open { .. } | Action::Order { .. } | Action::Compare { region: None, .. }
+            )
+        {
+            return Err(format!(
+                "step {n} ({}): a desktop stand has no Rexon window",
+                r.kind
+            ));
+        }
+        let click = matches!(action, Action::ClickAt { .. });
+        if !click
+            && (r.x.is_some()
+                || r.y.is_some()
+                || r.point.is_some()
+                || r.near.is_some()
+                || r.button.is_some()
+                || r.double)
+        {
+            return Err(format!(
+                "step {n} ({}): x, y, point, near, button and double are only for click_at",
+                r.kind
+            ));
+        }
+        if !matches!(action, Action::Remember { .. } | Action::Color { .. }) && r.area.is_some() {
+            return Err(format!(
+                "step {n} ({}): area is only for remember and color",
+                r.kind
+            ));
+        }
+        if !matches!(
+            action,
+            Action::Remember { .. } | Action::Changed { .. } | Action::Log { .. }
+        ) && r.mark.is_some()
+        {
+            return Err(format!(
+                "step {n} ({}): mark is only for remember, changed, unchanged and log",
+                r.kind
+            ));
+        }
+        if !matches!(action, Action::Log { .. }) && r.log.is_some() {
+            return Err(format!(
+                "step {n} ({}): log is only for the log step",
+                r.kind
+            ));
+        }
         if !matches!(action, Action::Assert { .. }) && !r.state.list().is_empty() {
             return Err(format!("step {n} ({}): state is only for assert", r.kind));
         }
+        if !matches!(action, Action::Assert { .. })
+            && [r.min_width, r.max_width, r.min_height, r.max_height]
+                .iter()
+                .any(Option::is_some)
+        {
+            return Err(format!(
+                "step {n} ({}): min_/max_width and _height are only for assert",
+                r.kind
+            ));
+        }
+        if !matches!(action, Action::Align { .. }) && (r.max_gap.is_some() || !r.except.is_empty())
+        {
+            return Err(format!(
+                "step {n} ({}): max_gap and except are only for align",
+                r.kind
+            ));
+        }
+        let compare = matches!(action, Action::Compare { .. });
+        let pictured = compare || matches!(action, Action::Changed { .. });
+        let colour = matches!(action, Action::Color { .. });
+        if (!compare && (r.golden.is_some() || r.region.is_some()))
+            || (!pictured && (r.tolerance.is_some() || !r.mask.is_empty()))
+            || (!pictured && !colour && r.pixel_threshold.is_some())
+        {
+            return Err(format!(
+                "step {n} ({}): golden, region, tolerance, pixel_threshold and mask are only for compare",
+                r.kind
+            ));
+        }
+        if r.ocr {
+            let fits = match &action {
+                Action::Press(t)
+                | Action::Wait { target: t, .. }
+                | Action::Scroll { target: t, .. } => {
+                    t.role.is_empty()
+                        && t.inside.is_empty()
+                        && !(t.name.is_empty() && t.contains.is_empty())
+                }
+                Action::Assert {
+                    target: t,
+                    states,
+                    size,
+                    ..
+                } => {
+                    t.role.is_empty()
+                        && t.inside.is_empty()
+                        && states.is_empty()
+                        && size.is_empty()
+                        && !(t.name.is_empty() && t.contains.is_empty())
+                }
+                Action::Untranslated { .. } => true,
+                _ => false,
+            };
+            if !fits {
+                return Err(format!(
+                    "step {n} ({}): ocr is for press, wait, assert, scroll and untranslated, by name/contains only (no role, in, state or size: the screen has text, not elements)",
+                    r.kind
+                ));
+            }
+            if r.only.as_deref() == Some("live") {
+                return Err(format!(
+                    "step {n} ({}): ocr reads the stand's screen only",
+                    r.kind
+                ));
+            }
+        }
+        // Clicks at screen points, pictures of screen areas and the stand's
+        // logs exist only on the stand: a live run never clicks blindly at
+        // the person's screen.
+        let stand_only = matches!(
+            action,
+            Action::ClickAt { .. }
+                | Action::Remember { .. }
+                | Action::Changed { .. }
+                | Action::Log { .. }
+                | Action::Color { .. }
+                | Action::Minimize { .. }
+        );
         let only = match r.only.as_deref() {
+            // Golden pictures are taken on the stand (its screen, fonts and
+            // theme); a live desktop draws differently, so compare is stand-only.
+            None if compare || stand_only => Only::Stand,
+            None if r.ocr => Only::Stand,
+            Some("live") | Some("both") if compare => {
+                return Err(format!(
+                    "step {n} (compare): runs on the stand only (golden pictures are the stand's)"
+                ))
+            }
+            Some("live") | Some("both") if stand_only => {
+                return Err(format!(
+                    "step {n} ({}): runs on the stand only (it clicks or reads the stand's screen and logs)",
+                    r.kind
+                ))
+            }
             None => Only::Both,
             Some("stand") => Only::Stand,
             Some("live") => Only::Live,
@@ -845,7 +1990,10 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
             None => default_timeout,
         };
         let shot = r.shot.unwrap_or(raw.shots.unwrap_or(true))
-            && !matches!(action, Action::Note(_) | Action::Sleep(_));
+            && !matches!(
+                action,
+                Action::Note(_) | Action::Sleep(_) | Action::Remember { .. } | Action::Log { .. }
+            );
         let settle = r
             .settle
             .map(|v| secs(v, &format!("step {n}: settle")))
@@ -858,6 +2006,7 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
             shot: shot || matches!(r.kind.as_str(), "shot"),
             optional: r.optional,
             only,
+            ocr: r.ocr,
         });
     }
     Ok(Scenario {
@@ -894,9 +2043,239 @@ fn default_label(a: &Action) -> String {
             target.describe()
         ),
         Action::Order { first, .. } => format!("assert \"{first}\" comes first"),
+        Action::Align { target, .. } => {
+            format!("assert {} sit at the start of the line", target.describe())
+        }
         Action::Shot => "screenshot".to_string(),
+        Action::Compare { region, golden, .. } => format!(
+            "compare {} with {golden}",
+            region
+                .as_ref()
+                .map(Target::describe)
+                .unwrap_or_else(|| "the window".to_string())
+        ),
         Action::Sleep(d) => format!("sleep {:.1} s", d.as_secs_f64()),
         Action::Note(_) => "note".to_string(),
+        Action::Journal { .. } => "the progress journal reads well".to_string(),
+        Action::Untranslated { .. } => "no untranslated English on screen".to_string(),
+        Action::Scroll { target, notches } => format!(
+            "scroll {} {} over {}",
+            notches.abs(),
+            if *notches > 0 { "down" } else { "up" },
+            target.describe()
+        ),
+        Action::ClickAt {
+            point,
+            button,
+            double,
+        } => format!(
+            "{}{} click at {}",
+            if *double { "double " } else { "" },
+            match button {
+                MouseButton::Left => "left",
+                MouseButton::Middle => "middle",
+                MouseButton::Right => "right",
+            },
+            point.describe()
+        ),
+        Action::Remember { mark, .. } => format!("remember \"{mark}\""),
+        Action::Changed { mark, changed, .. } => format!(
+            "the area of \"{mark}\" {}",
+            if *changed {
+                "changed"
+            } else {
+                "did not change"
+            }
+        ),
+        Action::Log {
+            log,
+            contains,
+            gone,
+            ..
+        } => format!(
+            "the {log} log {} \"{}\"",
+            if *gone { "has no" } else { "has" },
+            contains.join("\" | \"")
+        ),
+        Action::Color { area, rgb, .. } => format!(
+            "the area {}x{} at {},{} is #{:02x}{:02x}{:02x}",
+            area.w, area.h, area.x, area.y, rgb[0], rgb[1], rgb[2]
+        ),
+        Action::Minimize { restore: false } => "minimize the Rexon window".to_string(),
+        Action::Minimize { restore: true } => "restore the Rexon window".to_string(),
+    }
+}
+
+/// A `click_at` step: x/y, `point = "empty"` (with `near`), or an element
+/// (name/role/contains) — exactly one of them.
+fn click_of(r: &RawStep, own: &Target, desktop: bool, n: usize) -> Result<Action, String> {
+    let xy = match (r.x, r.y) {
+        (Some(x), Some(y)) => Some((x, y)),
+        (None, None) => None,
+        _ => return Err(format!("step {n} (click_at): give both x and y")),
+    };
+    let element = !own.is_empty();
+    let point = match (xy, r.point.as_deref(), element) {
+        (Some((x, y)), None, false) => {
+            if x < 0 || y < 0 {
+                return Err(format!(
+                    "step {n} (click_at): x and y are screen pixels, >= 0"
+                ));
+            }
+            ClickPoint::At(x, y)
+        }
+        (None, Some("empty"), false) => {
+            if !desktop {
+                return Err(format!(
+                    "step {n} (click_at): point = \"empty\" needs a desktop stand"
+                ));
+            }
+            ClickPoint::EmptyDesktop {
+                near: r.near.map(|[x, y]| (x, y)),
+            }
+        }
+        (None, Some(p), false) => {
+            return Err(format!("step {n} (click_at): point = \"{p}\" (empty)"))
+        }
+        (None, None, true) => ClickPoint::Element(own.clone()),
+        (None, None, false) => {
+            return Err(format!(
+                "step {n} (click_at): needs x and y, point, or an element (name, contains, role)"
+            ))
+        }
+        _ => {
+            return Err(format!(
+                "step {n} (click_at): give x/y, point or an element — one of them"
+            ))
+        }
+    };
+    if r.near.is_some() && !matches!(point, ClickPoint::EmptyDesktop { .. }) {
+        return Err(format!(
+            "step {n} (click_at): near is for point = \"empty\""
+        ));
+    }
+    let button = match r.button.as_deref() {
+        None | Some("left") => MouseButton::Left,
+        Some("middle") => MouseButton::Middle,
+        Some("right") => MouseButton::Right,
+        Some(b) => {
+            return Err(format!(
+                "step {n} (click_at): button = \"{b}\" (left | middle | right)"
+            ))
+        }
+    };
+    Ok(Action::ClickAt {
+        point,
+        button,
+        double: r.double,
+    })
+}
+
+/// The comparison limits of a `compare` or `changed`/`unchanged` step.
+fn params_of(r: &RawStep, n: usize) -> Result<crate::visual_compare::Params, String> {
+    use crate::visual_compare::{Params, Rect};
+    let mut params = Params::default();
+    if let Some(t) = r.tolerance {
+        if !(0.0..=1.0).contains(&t) {
+            return Err(format!(
+                "step {n} ({}): tolerance {t} is a share of the pixels, 0.0…1.0",
+                r.kind
+            ));
+        }
+        params.tolerance = t;
+    }
+    if let Some(p) = r.pixel_threshold {
+        params.pixel_threshold = u8::try_from(p)
+            .map_err(|_| format!("step {n} ({}): pixel_threshold {p} is not 0…255", r.kind))?;
+    }
+    for m in &r.mask {
+        if m.w <= 0 || m.h <= 0 {
+            return Err(format!(
+                "step {n} ({}): a mask needs a positive w and h",
+                r.kind
+            ));
+        }
+        params.mask.push(Rect {
+            x: m.x,
+            y: m.y,
+            w: m.w,
+            h: m.h,
+        });
+    }
+    Ok(params)
+}
+
+/// A `compare` step: the region (a `region = { ... }` table or the step's own
+/// name/contains/role/in, not both), the golden path and the limits.
+fn compare_of(r: &RawStep, own: &Target, n: usize) -> Result<Action, String> {
+    let region = match (&r.region, own.is_empty() && own.inside.is_empty()) {
+        (Some(_), false) => {
+            return Err(format!(
+                "step {n} (compare): give the element either as region = {{ ... }} or as name/role, not both"
+            ))
+        }
+        (Some(reg), true) => {
+            let t = region_of(reg, n)?;
+            if t.is_empty() {
+                return Err(format!(
+                    "step {n} (compare): region needs name, contains or role"
+                ));
+            }
+            Some(t)
+        }
+        (None, false) => {
+            if own.is_empty() {
+                return Err(format!("step {n} (compare): needs name, contains or role"));
+            }
+            Some(own.clone())
+        }
+        (None, true) => None,
+    };
+    let golden = r.golden.clone().ok_or_else(|| {
+        format!("step {n} (compare): needs golden (a .png path from the tree root)")
+    })?;
+    if !golden_path_ok(&golden) {
+        return Err(format!(
+            "step {n} (compare): golden \"{golden}\" must be a relative .png path without .."
+        ));
+    }
+    let params = params_of(r, n)?;
+    Ok(Action::Compare {
+        region,
+        golden,
+        params,
+    })
+}
+
+/// A golden path is relative, under the tree, and a PNG.
+fn golden_path_ok(p: &str) -> bool {
+    let path = std::path::Path::new(p);
+    !p.trim().is_empty()
+        && path.is_relative()
+        && path.extension().and_then(|e| e.to_str()) == Some("png")
+        && !path
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)))
+}
+
+/// Where the golden picture of a scenario lies: `golden` is a path from the
+/// root of the tree that holds the scenario (the folder above
+/// `tools/robot-scenarios`), else from the scenario's own folder.
+pub fn golden_file(scenario: &std::path::Path, golden: &str) -> std::path::PathBuf {
+    let dir = scenario.parent().unwrap_or(std::path::Path::new("."));
+    dir.ancestors()
+        .find(|d| d.join("tools").join("robot-scenarios").is_dir())
+        .unwrap_or(dir)
+        .join(golden)
+}
+
+/// Makes the `from` of every `[[stand.file]]` an absolute path of the tree
+/// that holds `scenario` (the same root as [`golden_file`]).
+pub fn resolve_stand_files(scenario: &std::path::Path, stand: &mut StandConfig) {
+    for f in &mut stand.files {
+        if let Some(from) = &f.from {
+            f.from = Some(golden_file(scenario, from).to_string_lossy().into_owned());
+        }
     }
 }
 
@@ -1022,6 +2401,35 @@ pub fn file_slug(index: usize, label: &str) -> String {
         }
     }
     format!("{index:02}-{}", s.trim_matches('-'))
+}
+
+/// A hint for a failed step: the window shows no text in the script of the
+/// scenario's language. Scenarios name controls by their translated labels, so
+/// a window that fell back to English (no catalog installed, as in a container
+/// image that drops `/usr/share/locale`) fails every step with a bare
+/// "not found"; this says why. Only languages with their own script are
+/// judged (Latin-script languages share letters with English); `names` are the
+/// labels on screen at the failure.
+pub fn language_mismatch(language: &str, names: &[String]) -> Option<String> {
+    let base = language.split(['_', '-', '.']).next().unwrap_or("");
+    let in_script: fn(char) -> bool = match base {
+        "ru" | "uk" | "be" | "bg" | "sr" => |c| ('\u{0400}'..='\u{04FF}').contains(&c),
+        "zh" | "ja" => |c| ('\u{3040}'..='\u{9FFF}').contains(&c),
+        _ => return None,
+    };
+    let lettered: Vec<&String> = names
+        .iter()
+        .filter(|n| n.chars().any(char::is_alphabetic))
+        .collect();
+    if lettered.len() < 3 || lettered.iter().any(|n| n.chars().any(in_script)) {
+        return None;
+    }
+    Some(format!(
+        "the window shows no {base} text ({} labels, e.g. \"{}\"): it is not in the \
+         scenario language; is the translation catalog installed?",
+        lettered.len(),
+        lettered[0].trim()
+    ))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1241,10 +2649,771 @@ pub fn check_order(nodes: &[NodeView], names: &[String], first: &str) -> Result<
     }
 }
 
+/// The widest gap `align` allows before a button by default, pixels: a layout
+/// spacing (8) and a margin, far below the empty stretch a spacer leaves.
+pub const DEFAULT_ALIGN_GAP: i32 = 24;
+
+/// A label wider than this on the button's own line is a text stretched over
+/// the row (`Layout.fillWidth`): its words start at its LEFT edge, the space
+/// up to the button is empty. A narrower one ("Quality:") ends where its
+/// text ends.
+pub const ALIGN_WIDE_LABEL: i32 = 400;
+
+/// How far above a button the text it stands under may end, pixels.
+pub const ALIGN_REACH: i32 = 120;
+
+/// One element of a window for [`check_left_aligned`]: role, name and the
+/// rectangle on screen (x, y, width, height).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Placed {
+    pub role: String,
+    pub name: String,
+    pub rect: (i32, i32, i32, i32),
+}
+
+/// Roles whose edges a button lines up with: texts and controls. Containers
+/// (panels, scroll areas, the window) are no reference — they hold the
+/// button.
+const ALIGN_REFERENCE_ROLES: &[&str] = &[
+    "label",
+    "static",
+    "heading",
+    "paragraph",
+    "push button",
+    "toggle button",
+    "combo box",
+    "text",
+    "entry",
+    "password text",
+    "spin button",
+    "slider",
+    "check box",
+    "radio button",
+    "link",
+];
+
+/// Where the line of `b` starts: the right edge of the control just before
+/// it on the same line (a narrow label counts, a wide one by its left edge),
+/// or the left edge of the text or control standing above it within
+/// [`ALIGN_REACH`]. `None` when nothing is there to compare with.
+fn line_start(items: &[Placed], b: usize) -> Option<i32> {
+    const SLACK: i32 = 2;
+    let (bx, by, bw, bh) = items[b].rect;
+    let mut start: Option<i32> = None;
+    for (j, e) in items.iter().enumerate() {
+        let (ex, ey, ew, eh) = e.rect;
+        if j == b || ew <= 0 || eh <= 0 || !ALIGN_REFERENCE_ROLES.contains(&e.role.as_str()) {
+            continue;
+        }
+        // Something that holds the button (a card) is not before it.
+        if ex <= bx && ex + ew >= bx + bw && ey <= by && ey + eh >= by + bh {
+            continue;
+        }
+        // On one line when they overlap in height: a short label aligned to
+        // the top of a taller button ("Quick choice: [Monochrome]") does not
+        // cover the button's middle, yet it is the line the button follows.
+        let same_line = ey < by + bh - SLACK && by < ey + eh - SLACK;
+        let edge = if same_line && ex + ew <= bx + SLACK {
+            let label = matches!(
+                e.role.as_str(),
+                "label" | "static" | "heading" | "paragraph"
+            );
+            if label && ew > ALIGN_WIDE_LABEL {
+                ex
+            } else {
+                ex + ew
+            }
+        } else if !same_line
+            && ey + eh <= by + SLACK
+            && by - (ey + eh) <= ALIGN_REACH
+            && ex <= bx + SLACK
+        {
+            ex
+        } else {
+            continue;
+        };
+        start = Some(start.map_or(edge, |s: i32| s.max(edge)));
+    }
+    start
+}
+
+/// The elements of `items` that match `target` (and are not named in
+/// `except`) and do NOT sit at the start of their line: the empty space
+/// between the line start ([`line_start`]) and the button is wider than
+/// `max_gap`. A button pushed to the far edge by a spacer, or standing
+/// after a text stretched over the row, is reported as
+/// "\"Apply\" is 912 px from the start of its line (x 1640, line starts at 728)".
+/// Left-to-right layouts only. Returns the number of elements judged and the
+/// complaints.
+/// An `except` entry of `align`: a name, or a prefix ending in `*` for row
+/// actions whose names carry the row ("Disable · Bold", "Disable · Italic")
+/// while a button of the same caption outside the list is still judged.
+fn excused(entry: &str, name: &str) -> bool {
+    match entry.strip_suffix('*') {
+        Some(prefix) => {
+            let p = normalize(prefix);
+            !p.is_empty() && normalize(name).starts_with(&p)
+        }
+        None => same_name(entry, name),
+    }
+}
+
+pub fn check_left_aligned(
+    items: &[Placed],
+    target: &Target,
+    max_gap: i32,
+    except: &[String],
+) -> (usize, Vec<String>) {
+    let mut judged = 0;
+    let mut bad = Vec::new();
+    for (i, it) in items.iter().enumerate() {
+        if it.rect.2 <= 0
+            || it.rect.3 <= 0
+            || !target.matches(&it.role, &it.name, "", "")
+            || except.iter().any(|x| excused(x, &it.name))
+        {
+            continue;
+        }
+        let Some(start) = line_start(items, i) else {
+            continue;
+        };
+        judged += 1;
+        let gap = it.rect.0 - start;
+        if gap > max_gap {
+            bad.push(format!(
+                "\"{}\" is {gap} px from the start of its line (x {}, line starts at {start})",
+                it.name, it.rect.0
+            ));
+        }
+    }
+    (judged, bad)
+}
+
+// ============================================================================
+// Untranslated text: English left in a window of another language
+// ============================================================================
+//
+// The `untranslated` step (and the audit with a non-English `--language`)
+// collects the visible text of the tree — names, descriptions — and flags
+// the strings that look like English nobody translated. The check is a
+// heuristic: an interface also shows names that are English by nature
+// (brands, wallpaper and game titles, files, units), so it flags only what
+// carries English INTERFACE words, and both the scenario (`allow_english`)
+// and the shared file `tools/robot-scenarios/untranslated-allow.txt` may
+// let a string through.
+
+/// English words that are interface vocabulary rather than names: a string
+/// made of them is a label someone forgot to translate. Lower case.
+pub const ENGLISH_UI_WORDS: &[&str] = &[
+    "about",
+    "account",
+    "accounts",
+    "action",
+    "actions",
+    "active",
+    "add",
+    "added",
+    "advanced",
+    "all",
+    "allow",
+    "appearance",
+    "apply",
+    "applied",
+    "audio",
+    "auto",
+    "automatic",
+    "available",
+    "back",
+    "background",
+    "browse",
+    "brightness",
+    "built-in",
+    "busy",
+    "cancel",
+    "cancelled",
+    "canceled",
+    "category",
+    "change",
+    "changes",
+    "check",
+    "choose",
+    "clear",
+    "click",
+    "close",
+    "color",
+    "colour",
+    "configure",
+    "confirm",
+    "connect",
+    "connected",
+    "contrast",
+    "copy",
+    "create",
+    "current",
+    "custom",
+    "debugging",
+    "decoding",
+    "default",
+    "defaults",
+    "delete",
+    "description",
+    "details",
+    "disable",
+    "disabled",
+    "display",
+    "displays",
+    "done",
+    "download",
+    "downloads",
+    "edit",
+    "empty",
+    "enable",
+    "enabled",
+    "error",
+    "errors",
+    "export",
+    "failed",
+    "favorite",
+    "favorites",
+    "favourites",
+    "file",
+    "files",
+    "fill",
+    "filter",
+    "filters",
+    "find",
+    "flip",
+    "folder",
+    "folders",
+    "frame",
+    "general",
+    "hardware",
+    "help",
+    "hidden",
+    "hide",
+    "history",
+    "horizontal",
+    "image",
+    "images",
+    "import",
+    "install",
+    "installed",
+    "item",
+    "items",
+    "language",
+    "latest",
+    "layout",
+    "library",
+    "libraries",
+    "list",
+    "load",
+    "loading",
+    "local",
+    "log",
+    "login",
+    "manage",
+    "mode",
+    "monitor",
+    "monitors",
+    "more",
+    "mouse",
+    "move",
+    "mute",
+    "muted",
+    "name",
+    "network",
+    "new",
+    "next",
+    "none",
+    "nothing",
+    "ok",
+    "open",
+    "options",
+    "output",
+    "overview",
+    "page",
+    "parallax",
+    "path",
+    "pause",
+    "paused",
+    "play",
+    "playback",
+    "playlist",
+    "playlists",
+    "plugin",
+    "plugins",
+    "popular",
+    "position",
+    "preferences",
+    "preset",
+    "presets",
+    "preview",
+    "previous",
+    "properties",
+    "property",
+    "quality",
+    "random",
+    "rate",
+    "rating",
+    "recent",
+    "refresh",
+    "reload",
+    "remove",
+    "rename",
+    "render",
+    "renderer",
+    "rendering",
+    "required",
+    "rescan",
+    "reset",
+    "resolution",
+    "restart",
+    "restore",
+    "retry",
+    "rotation",
+    "running",
+    "save",
+    "saved",
+    "scale",
+    "scan",
+    "scene",
+    "scheme",
+    "screen",
+    "screens",
+    "search",
+    "select",
+    "selected",
+    "send",
+    "set",
+    "settings",
+    "share",
+    "shared",
+    "show",
+    "shuffle",
+    "sign",
+    "size",
+    "skip",
+    "slider",
+    "sort",
+    "source",
+    "sources",
+    "speed",
+    "start",
+    "status",
+    "stop",
+    "stopped",
+    "submit",
+    "subscribe",
+    "subscribed",
+    "subscriptions",
+    "support",
+    "sync",
+    "tags",
+    "texture",
+    "theme",
+    "themes",
+    "timeline",
+    "toggle",
+    "type",
+    "uninstall",
+    "unknown",
+    "unsubscribe",
+    "update",
+    "updates",
+    "upload",
+    "user",
+    "vertical",
+    "video",
+    "videos",
+    "view",
+    "visible",
+    "volume",
+    "wallpaper",
+    "wallpapers",
+    "warning",
+    "web",
+    "window",
+    "workshop",
+    "zoom",
+];
+
+/// Short English words that glue a sentence together ("Nothing TO show",
+/// "Enable audio FOR this wallpaper"). Lower case.
+pub const ENGLISH_FUNCTION_WORDS: &[&str] = &[
+    "a", "an", "and", "are", "be", "by", "can", "for", "from", "has", "have", "in", "is", "it",
+    "no", "not", "of", "on", "or", "that", "the", "this", "to", "with", "your",
+];
+
+/// Does the window speak a language that is not English? An English (or
+/// unset, "C") interface has nothing to translate.
+pub fn language_needs_translation(language: &str) -> bool {
+    let l = language.trim().to_lowercase();
+    let primary = l.split(['_', '-', '.', '@', ':']).next().unwrap_or("");
+    !(primary.is_empty() || primary == "en" || primary == "c" || primary == "posix")
+}
+
+/// A whitespace token that is not words: a URL, a mail address, a path, a
+/// file name, a number with its unit, an acronym ("FPS", "MSAA", "4K"), an
+/// identifier ("enable_audio", "SteamCMD").
+fn non_word_token(token: &str) -> bool {
+    let t = token.trim_matches(|c: char| !c.is_alphanumeric());
+    if t.is_empty() {
+        return true;
+    }
+    let lower = token.to_lowercase();
+    if lower.contains("://") || lower.starts_with("www.") || token.contains('@') {
+        return true;
+    }
+    if t.contains('/') || t.contains('\\') || t.contains('_') {
+        return true;
+    }
+    // "scene.pkg", "project.json", "org.waywallen.image".
+    if let Some((stem, ext)) = t.rsplit_once('.') {
+        if !stem.is_empty() && !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return true;
+        }
+    }
+    if t.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    let letters: Vec<char> = t.chars().filter(|c| c.is_alphabetic()).collect();
+    // An acronym: "FPS", "GPU", "VAAPI".
+    if letters.len() >= 2 && letters.iter().all(|c| c.is_uppercase()) {
+        return true;
+    }
+    // camelCase inside a word: an identifier or a brand ("SteamCMD", "iPhone").
+    let mut prev_lower = false;
+    for c in t.chars() {
+        if c.is_uppercase() && prev_lower {
+            return true;
+        }
+        prev_lower = c.is_lowercase();
+    }
+    false
+}
+
+/// Why `text` looks like English nobody translated, or `None`.
+///
+/// Only Latin strings are judged: one letter of another script (Cyrillic,
+/// CJK, an accented letter) means a translation or a foreign name. Of the
+/// words left after dropping URLs, files, numbers, acronyms and identifiers
+/// ([`non_word_token`]), a string is flagged when:
+///
+/// * it is ONE interface word ([`ENGLISH_UI_WORDS`]): "Presets", "Apply";
+/// * it is a sentence — a later word starts with a lower-case letter — and
+///   has an interface word ("Enable audio", "Mouse parallax") or, from four
+///   words up, three function words ([`ENGLISH_FUNCTION_WORDS`]; two would
+///   take "The beauty of Skyrim" — a title — for a sentence);
+/// * every word is an interface or function word ("Frame Rate").
+///
+/// Title Case made of other words ("Deep Space", "Neon Sunset") is a name —
+/// a wallpaper, a game, a theme — and is left alone.
+pub fn looks_untranslated(text: &str) -> Option<&'static str> {
+    if text.chars().any(|c| c.is_alphabetic() && !c.is_ascii()) {
+        return None;
+    }
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|t| !non_word_token(t))
+        .flat_map(|t| t.split(|c: char| !(c.is_ascii_alphabetic() || c == '\'' || c == '-')))
+        .map(|w| w.trim_matches(|c: char| c == '\'' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words.is_empty() {
+        return None;
+    }
+    let lower: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+    let ui = lower
+        .iter()
+        .filter(|w| ENGLISH_UI_WORDS.contains(&w.as_str()))
+        .count();
+    let function = lower
+        .iter()
+        .filter(|w| ENGLISH_FUNCTION_WORDS.contains(&w.as_str()))
+        .count();
+    if words.len() == 1 {
+        return (ui == 1 && words[0].len() >= 3).then_some("an English interface word");
+    }
+    let sentence = words[1..]
+        .iter()
+        .any(|w| w.chars().next().is_some_and(|c| c.is_ascii_lowercase()));
+    if sentence && ui >= 1 {
+        return Some("an English phrase with interface words");
+    }
+    if sentence && words.len() >= 4 && function >= 3 {
+        return Some("an English sentence");
+    }
+    if ui >= 1 && ui + function == words.len() {
+        return Some("English interface words only");
+    }
+    None
+}
+
+/// Strings that may stay English: one per entry, compared as names
+/// ([`core_name`]); `*` at the start or the end matches any prefix or
+/// suffix ("Wallpaper Engine*").
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnglishAllow {
+    entries: Vec<String>,
+}
+
+impl EnglishAllow {
+    pub fn new(entries: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            entries: entries
+                .into_iter()
+                .map(|e| e.trim().to_string())
+                .filter(|e| !e.is_empty())
+                .collect(),
+        }
+    }
+
+    /// The shared file: one entry per line, `#` starts a comment line.
+    pub fn parse_file(text: &str) -> Self {
+        Self::new(
+            text.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(str::to_string),
+        )
+    }
+
+    pub fn extend(&mut self, other: &EnglishAllow) {
+        self.entries.extend(other.entries.iter().cloned());
+    }
+
+    pub fn allows(&self, text: &str) -> bool {
+        let t = core_name(text);
+        self.entries.iter().any(|e| {
+            let head = e.starts_with('*');
+            let tail = e.ends_with('*') && e.len() > 1;
+            let body = core_name(e.trim_matches('*'));
+            match (head, tail) {
+                (true, true) => t.contains(&body),
+                (true, false) => t.ends_with(&body),
+                (false, true) => t.starts_with(&body),
+                (false, false) => t == body,
+            }
+        })
+    }
+}
+
+/// The shared allow file next to the scenarios.
+pub const ENGLISH_ALLOW_FILE: &str = "untranslated-allow.txt";
+
+/// One string the robot takes for untranslated English.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UntranslatedFinding {
+    /// Index into the walked nodes.
+    pub node: usize,
+    /// `name` or `description`.
+    pub field: &'static str,
+    pub text: String,
+    pub reason: &'static str,
+}
+
+/// Every on-screen string of `nodes` that [`looks_untranslated`] and
+/// `allow` does not let through; a string repeated on screen (a label in
+/// every card) is reported once.
+pub fn find_untranslated(nodes: &[NodeView], allow: &EnglishAllow) -> Vec<UntranslatedFinding> {
+    let mut out: Vec<UntranslatedFinding> = Vec::new();
+    for (i, n) in nodes.iter().enumerate() {
+        if !n.showing {
+            continue;
+        }
+        for (field, text) in [("name", &n.name), ("description", &n.description)] {
+            let text = text.trim();
+            if text.is_empty() || (field == "description" && text == n.name.trim()) {
+                continue;
+            }
+            let Some(reason) = looks_untranslated(text) else {
+                continue;
+            };
+            if allow.allows(text) || out.iter().any(|f| f.text == text) {
+                continue;
+            }
+            out.push(UntranslatedFinding {
+                node: i,
+                field,
+                text: text.to_string(),
+                reason,
+            });
+        }
+    }
+    out
+}
+
+// ============================================================================
+// Text read off the screen (OCR)
+// ============================================================================
+//
+// The waywallen pages are QmlMaterial controls that publish nothing to
+// AT-SPI (see docs/testing.md): to the tree a whole page is a few nameless
+// fillers. Steps with `ocr = true` read the stand's screen with tesseract
+// instead — find a line of text, click it, wait for it, check it for
+// untranslated English. The robot runs the programs; reading their output
+// and every decision is here.
+
+/// One line of text tesseract found, in screen pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OcrLine {
+    pub text: String,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    /// The lowest word confidence of the line, 0…100.
+    pub conf: f32,
+}
+
+impl OcrLine {
+    pub fn center(&self) -> (i32, i32) {
+        (self.x + self.w / 2, self.y + self.h / 2)
+    }
+}
+
+/// Lines below this confidence are noise (a picture read as letters).
+pub const OCR_MIN_CONF: f32 = 60.0;
+
+/// Parse tesseract's TSV (`-c tessedit_create_tsv=1`) into lines; `scale` —
+/// how much the picture was enlarged before reading (coordinates are
+/// divided back into screen pixels). Words of one (block, paragraph, line)
+/// make one line, in reading order.
+pub fn parse_ocr_tsv(tsv: &str, scale: f32) -> Vec<OcrLine> {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let mut out: Vec<((i64, i64, i64), OcrLine)> = Vec::new();
+    for row in tsv.lines().skip(1) {
+        let c: Vec<&str> = row.split('\t').collect();
+        if c.len() < 12 || c[0] != "5" {
+            continue;
+        }
+        let text = c[11].trim();
+        let conf: f32 = c[10].parse().unwrap_or(-1.0);
+        if text.is_empty() || conf < 0.0 {
+            continue;
+        }
+        let num = |i: usize| c[i].parse::<i64>().unwrap_or(0);
+        let key = (num(2), num(3), num(4));
+        let (x, y, w, h) = (num(6), num(7), num(8), num(9));
+        let px = |v: i64| (v as f32 / scale).round() as i32;
+        match out.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, line)) => {
+                let right = (line.x + line.w).max(px(x + w));
+                let bottom = (line.y + line.h).max(px(y + h));
+                line.x = line.x.min(px(x));
+                line.y = line.y.min(px(y));
+                line.w = right - line.x;
+                line.h = bottom - line.y;
+                line.text.push(' ');
+                line.text.push_str(text);
+                line.conf = line.conf.min(conf);
+            }
+            None => out.push((
+                key,
+                OcrLine {
+                    text: text.to_string(),
+                    x: px(x),
+                    y: px(y),
+                    w: px(w),
+                    h: px(h),
+                    conf,
+                },
+            )),
+        }
+    }
+    out.into_iter().map(|(_, l)| l).collect()
+}
+
+/// tesseract languages for a window language: English always (the check
+/// looks for it), plus the window's own when tesseract knows it.
+pub fn ocr_languages(language: &str, installed: &[String]) -> String {
+    let primary = language
+        .trim()
+        .to_lowercase()
+        .split(['_', '-', '.', '@', ':'])
+        .next()
+        .unwrap_or("")
+        .to_string();
+    let own = match primary.as_str() {
+        "ru" => "rus",
+        "uk" => "ukr",
+        "de" => "deu",
+        "fr" => "fra",
+        "es" => "spa",
+        "zh" => "chi_sim",
+        _ => "",
+    };
+    if !own.is_empty() && installed.iter().any(|l| l == own) {
+        format!("{own}+eng")
+    } else {
+        "eng".to_string()
+    }
+}
+
+/// Does an OCR line show `target` (its `name` — the whole line or a run of
+/// whole words in it, OCR glues neighbours into one line — or its
+/// `contains`)? Case, icons and outer punctuation do not count.
+pub fn ocr_line_matches(line: &OcrLine, target: &Target) -> bool {
+    let text = core_name(&line.text);
+    let padded = format!(" {text} ");
+    target.name.iter().any(|n| {
+        let n = core_name(n);
+        !n.is_empty() && (text == n || padded.contains(&format!(" {n} ")))
+    }) || target.contains.iter().any(|c| {
+        let c = normalize(c);
+        !c.is_empty() && normalize(&line.text).contains(&c)
+    })
+}
+
+/// The lines of an OCR read that [`looks_untranslated`] flags (confident
+/// lines only, see [`OCR_MIN_CONF`]), each text once.
+pub fn find_untranslated_ocr(
+    lines: &[OcrLine],
+    allow: &EnglishAllow,
+) -> Vec<(OcrLine, &'static str)> {
+    let mut out: Vec<(OcrLine, &'static str)> = Vec::new();
+    for l in lines {
+        if l.conf < OCR_MIN_CONF {
+            continue;
+        }
+        let Some(reason) = looks_untranslated(&l.text) else {
+            continue;
+        };
+        if allow.allows(&l.text) || out.iter().any(|(o, _)| o.text == l.text) {
+            continue;
+        }
+        out.push((l.clone(), reason));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     // i18n-exempt-begin: recognition data, Russian interface names the safety door judges
     use super::*;
+
+    #[test]
+    fn language_mismatch_names_an_english_window_in_a_russian_scenario() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // The case of the release check: the deb went into a container image
+        // that dropped /usr/share/locale, and the window came up in English.
+        let english = s(&["🖥️ Desktops", "🎨 Appearance", "⚙️ Settings", "☰"]);
+        let hint = language_mismatch("ru", &english).expect("a hint");
+        assert!(
+            hint.contains("no ru text") && hint.contains("Desktops"),
+            "{hint}"
+        );
+        // A Russian window, or one Russian label among others: no hint.
+        assert_eq!(
+            language_mismatch("ru", &s(&["🖥️ Рабочие столы", "Classic", "XFCE"])),
+            None
+        );
+        // Latin-script languages cannot be told from English by letters.
+        assert_eq!(language_mismatch("de", &english), None);
+        // Too little text to judge (a window still loading).
+        assert_eq!(language_mismatch("ru", &s(&["☰", "OK"])), None);
+        assert!(language_mismatch("zh_CN", &english).is_some());
+    }
 
     fn safe(role: &str, name: &str, intent: Intent, action: &str) -> Result<(), String> {
         action_allowed(role, name, "", intent, action, &Policy::safe())
@@ -1328,6 +3497,28 @@ mod tests {
         assert!(
             action_allowed("push button", "Reinstall", "", Intent::Action, "Press", &p).is_err()
         );
+    }
+
+    #[test]
+    fn loading_is_denied_as_an_action_not_as_a_name() {
+        let p = scen(&[]);
+        let press = |role: &str, name: &str| {
+            action_allowed(role, name, "", Intent::Action, "Press", &p).is_ok()
+        };
+        // Sections and status lines that only name the boot or a load.
+        assert!(press("list item", "Заставка загрузки (Plymouth)"));
+        assert!(press("list item", "Загрузочный экран"));
+        assert!(press("list item", "Система: загрузка и вход"));
+        // Buttons that start a load or an upload.
+        assert!(!press("push button", "Загрузить новые…"));
+        assert!(!press("push button", "Шаг 1. Загрузите части"));
+        assert!(!press(
+            "push button",
+            "Продолжить загрузку прежнего набора:"
+        ));
+        assert!(!press("push button", "Загружаем"));
+        assert!(!press("push button", "Upload"));
+        assert!(!press("push button", "Перезагрузить"));
     }
 
     #[test]
@@ -1653,6 +3844,257 @@ message = "window borders are returned separately"
             n += 1;
         }
         assert!(n >= 3, "scenarios not found in {}", dir.display());
+    }
+
+    #[test]
+    fn all_scenarios_summary_and_code() {
+        let r = |name: &str, code: i32| (name.to_string(), code, format!("{name}/report.txt"));
+        let (text, code) = all_summary(&[r("a", 0), r("b", 0)]);
+        assert_eq!(code, 0);
+        assert!(text.contains("PASS") && text.contains("passed: 2 of 2"));
+        let (text, code) = all_summary(&[r("a", 0), r("b", 3)]);
+        assert_eq!(code, 3);
+        assert!(text.contains("FAIL") && text.contains("b/report.txt"));
+        assert_eq!(all_summary(&[r("a", 3), r("b", 1)]).1, 1);
+        assert_eq!(all_summary(&[r("a", 1), r("b", 2)]).1, 2);
+        assert_eq!(all_summary(&[r("a", 3), r("b", 4)]).1, 4);
+        assert_eq!(all_summary(&[r("a", 137)]).1, 3, "a killed run fails too");
+        assert_eq!(all_summary(&[]).1, 2, "no scenarios is not a pass");
+        assert_eq!(
+            scenario_files(["b.toml", "a.toml", "x.md", ".h.toml"].map(String::from)),
+            ["a.toml", "b.toml"]
+        );
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(scenario_dir_from(here).is_some_and(|d| d.ends_with("tools/robot-scenarios")));
+    }
+
+    fn dirs() -> StandDirs {
+        StandDirs {
+            home: "/p/home".into(),
+            config: "/p/config/".into(),
+            data: "/p/data".into(),
+            cache: "/p/cache".into(),
+            state: "/p/state".into(),
+        }
+    }
+
+    #[test]
+    fn assert_checks_the_size_of_the_element() {
+        let s = parse(
+            "name = \"x\"\n[[step]]\ndo = \"assert\"\nrole = \"combo box\"\nmax_width = 420\nmin_height = 20\n",
+        )
+        .unwrap();
+        let Action::Assert { size, .. } = &s.steps[0].action else {
+            panic!("not an assert");
+        };
+        assert_eq!(size.max_width, Some(420));
+        assert!(size.check(420, 32).is_empty(), "the limit itself fits");
+        assert_eq!(
+            size.check(1700, 10),
+            vec!["width 1700 > 420", "height 10 < 20"]
+        );
+        assert!(SizeReq::default().check(5000, 0).is_empty());
+        let bad = |step: &str| parse(&format!("name = \"x\"\n[[step]]\n{step}\n")).unwrap_err();
+        assert!(bad("do = \"wait\"\nname = \"a\"\nmax_width = 1").contains("only for assert"));
+        assert!(bad("do = \"assert\"\nname = \"a\"\nmax_width = -1").contains("negative"));
+        assert!(bad("do = \"assert\"\nname = \"a\"\ngone = true\nmax_width = 9").contains("gone"));
+    }
+
+    #[test]
+    fn compare_reads_region_golden_and_limits() {
+        let one = |step: &str| {
+            parse(&format!("name = \"x\"\n[[step]]\n{step}\n")).map(|s| s.steps[0].clone())
+        };
+        let s = one(
+            "do = \"compare\"\ngolden = \"g/a.png\"\nregion = { name = \"Menta\", role = \"list item\" }\ntolerance = 0.02\npixel_threshold = 30\nmask = [ { x = 0, y = 0, w = 200, h = 40 } ]",
+        )
+        .unwrap();
+        let Action::Compare {
+            region,
+            golden,
+            params,
+        } = &s.action
+        else {
+            panic!("not a compare");
+        };
+        let r = region.as_ref().unwrap();
+        assert_eq!(
+            (r.name.clone(), r.role.clone()),
+            (vec!["Menta".into()], vec!["list item".into()])
+        );
+        assert_eq!(golden, "g/a.png");
+        assert_eq!((params.tolerance, params.pixel_threshold), (0.02, 30));
+        assert_eq!(
+            params.mask,
+            vec![crate::visual_compare::Rect {
+                x: 0,
+                y: 0,
+                w: 200,
+                h: 40
+            }]
+        );
+        assert_eq!(s.only, Only::Stand, "golden pictures are the stand's");
+        assert!(s.label.starts_with("compare [list item] \"Menta\""));
+        // The step's own name/role is the region too; none — the whole window.
+        let s = one("do = \"compare\"\ngolden = \"g/a.png\"\nname = \"Menta\"").unwrap();
+        assert!(
+            matches!(&s.action, Action::Compare { region: Some(t), .. } if t.name == ["Menta"])
+        );
+        let s = one("do = \"compare\"\ngolden = \"g/a.png\"").unwrap();
+        let Action::Compare {
+            region: None,
+            params,
+            ..
+        } = &s.action
+        else {
+            panic!("the window");
+        };
+        assert_eq!(*params, crate::visual_compare::Params::default());
+        let bad = |step: &str| one(step).unwrap_err();
+        assert!(bad("do = \"compare\"").contains("needs golden"));
+        assert!(bad("do = \"compare\"\ngolden = \"../a.png\"").contains("without .."));
+        assert!(bad("do = \"compare\"\ngolden = \"/a.png\"").contains("relative"));
+        assert!(bad("do = \"compare\"\ngolden = \"a.jpg\"").contains(".png"));
+        assert!(bad("do = \"compare\"\ngolden = \"a.png\"\ntolerance = 2").contains("0.0…1.0"));
+        assert!(
+            bad("do = \"compare\"\ngolden = \"a.png\"\npixel_threshold = 256").contains("0…255")
+        );
+        assert!(
+            bad("do = \"compare\"\ngolden = \"a.png\"\nmask = [{x=0,y=0,w=0,h=1}]")
+                .contains("positive")
+        );
+        assert!(bad(
+            "do = \"compare\"\ngolden = \"a.png\"\nname = \"A\"\nregion = { name = \"B\" }"
+        )
+        .contains("not both"));
+        assert!(
+            bad("do = \"compare\"\ngolden = \"a.png\"\nregion = { in = \"B\" }")
+                .contains("region needs")
+        );
+        assert!(bad("do = \"compare\"\ngolden = \"a.png\"\nonly = \"live\"").contains("stand only"));
+        assert!(bad("do = \"shot\"\ngolden = \"a.png\"").contains("only for compare"));
+        assert!(bad("do = \"wait\"\nname = \"a\"\ntolerance = 0.1").contains("only for compare"));
+    }
+
+    #[test]
+    fn golden_files_are_found_from_the_tree_root() {
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let scen = here.join("../../tools/robot-scenarios/release-0.1.3-mate.toml");
+        let g = golden_file(&scen, "tools/robot-scenarios/golden/x.png");
+        assert!(g.ends_with("tools/robot-scenarios/golden/x.png"));
+        assert!(g.starts_with(here.join("../..")));
+        // Outside a tree: from the scenario's own folder.
+        let g = golden_file(std::path::Path::new("/nowhere/s.toml"), "g/x.png");
+        assert_eq!(g, std::path::Path::new("/nowhere/g/x.png"));
+    }
+
+    #[test]
+    fn stand_files_land_in_the_stand_folders() {
+        let d = dirs();
+        assert_eq!(
+            d.resolve("~/.config/conky/W/conky.conf").as_deref(),
+            Some("/p/home/.config/conky/W/conky.conf")
+        );
+        assert_eq!(
+            d.resolve("$XDG_CONFIG_HOME/rexon/ocs_installed.json")
+                .as_deref(),
+            Some("/p/config/rexon/ocs_installed.json")
+        );
+        for bad in [
+            "/etc/passwd",
+            "~/../x",
+            "~/",
+            "$XDG_DATA_HOME//x",
+            "~/a/./b",
+            "x",
+        ] {
+            assert_eq!(d.resolve(bad), None, "{bad}");
+        }
+        assert_eq!(
+            d.expand(r#"{"paths": ["{home}/.config/conky/W"], "c": "{config}/x"}"#),
+            r#"{"paths": ["/p/home/.config/conky/W"], "c": "/p/config/x"}"#
+        );
+    }
+
+    #[test]
+    fn expected_blocked_call_goes_on_only_on_the_stand() {
+        let s = parse("name = \"x\"\n[stand]\nexpect_blocked = true\n[[step]]\ndo = \"shot\"\n")
+            .unwrap();
+        assert!(s.stand.expect_blocked);
+        assert!(!blocked_call_stops(&s.stand, false));
+        // Live: the real pkexec would ask for a password.
+        assert!(blocked_call_stops(&s.stand, true));
+        let plain = parse("name = \"x\"\n[[step]]\ndo = \"shot\"\n").unwrap();
+        assert!(!plain.stand.expect_blocked);
+        assert!(blocked_call_stops(&plain.stand, false));
+    }
+
+    #[test]
+    fn stand_files_and_store_items_parse_and_are_checked() {
+        let s = parse(
+            "name = \"x\"\n[stand]\noffline = true\n\
+             [[stand.file]]\npath = \"~/.config/conky/W/conky.conf\"\ntext = \"conky.text = [[x]]\"\n\
+             [[stand.store_item]]\nsection = \"conky\"\nid = \"9000001\"\nname = \"W\"\n\
+             [[step]]\ndo = \"shot\"\n",
+        )
+        .unwrap();
+        assert!(s.stand.offline);
+        assert_eq!(s.stand.files.len(), 1);
+        assert!(
+            !s.stand.files[0].exec,
+            "a stand file is not executable by default"
+        );
+        let stub = parse(
+            "name = \"x\"\n[[stand.file]]\npath = \"~/bin/stub\"\ntext = \"#!/bin/sh\"\nexec = true\n\
+             [[step]]\ndo = \"shot\"\n",
+        )
+        .unwrap();
+        assert!(stub.stand.files[0].exec);
+        assert_eq!(s.stand.store_items[0].id, "9000001");
+        let bad = |stand: &str| {
+            parse(&format!(
+                "name = \"x\"\n[stand]\n{stand}\n[[step]]\ndo = \"shot\"\n"
+            ))
+            .unwrap_err()
+        };
+        assert!(bad("[[stand.file]]\npath = \"/etc/x\"\n").contains("plain path"));
+        assert!(
+            bad("[[stand.store_item]]\nsection = \"nope\"\nid = \"1\"\nname = \"n\"\n")
+                .contains("section")
+        );
+        assert!(
+            bad("[[stand.store_item]]\nsection = \"conky\"\nid = \"\"\nname = \"n\"\n")
+                .contains("needs id")
+        );
+    }
+
+    /// The seeded pages are exactly the keys the store page asks for: the
+    /// first page of each sort with an empty search, in the section's category.
+    #[test]
+    fn store_seed_covers_every_sort_of_the_first_page() {
+        let item = |section: &str, id: &str| StandStoreItem {
+            section: section.into(),
+            id: id.into(),
+            name: format!("n{id}"),
+            ..StandStoreItem::default()
+        };
+        let pages = store_seed_pages(&[item("conky", "1"), item("conky", "2"), item("icons", "3")]);
+        let conky = crate::categories::CONKY_SECTION_ID.to_string();
+        for sort in ["new", "down", "high", "alpha", "updated", ""] {
+            let key = crate::ocs::list_key(&conky, 0, sort, "");
+            let (_, list) = pages
+                .iter()
+                .find(|(k, _)| *k == key)
+                .unwrap_or_else(|| panic!("{key}"));
+            let ids: Vec<&str> = list.iter().map(|i| i.id.as_str()).collect();
+            assert_eq!(ids, ["1", "2"], "{key}");
+            assert!(list
+                .iter()
+                .all(|i| i.category_id == crate::categories::CONKY_SECTION_ID));
+        }
+        assert!(pages
+            .iter()
+            .any(|(k, l)| k.starts_with("cat132:") && l[0].id == "3"));
     }
 
     #[test]
@@ -2027,6 +4469,175 @@ message = "window borders are returned separately"
     }
 
     #[test]
+    fn align_flags_a_button_pushed_to_the_far_edge() {
+        let p = |role: &str, name: &str, rect: (i32, i32, i32, i32)| Placed {
+            role: role.into(),
+            name: name.into(),
+            rect,
+        };
+        let buttons = Target {
+            role: vec!["push button".into()],
+            ..Target::default()
+        };
+        // A note at the left edge, the button under it pushed to the right by a spacer.
+        let spread = [
+            p("label", "Note", (40, 100, 1300, 20)),
+            p("push button", "Apply", (1200, 130, 140, 40)),
+        ];
+        let (n, bad) = check_left_aligned(&spread, &buttons, DEFAULT_ALIGN_GAP, &[]);
+        assert_eq!(n, 1);
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert!(bad[0].contains("\"Apply\" is 1160 px"), "{bad:?}");
+        // The same button flush with the note: fine.
+        let flush = [
+            p("label", "Note", (40, 100, 1300, 20)),
+            p("push button", "Apply", (40, 130, 140, 40)),
+        ];
+        assert!(check_left_aligned(&flush, &buttons, DEFAULT_ALIGN_GAP, &[])
+            .1
+            .is_empty());
+        // Right after a field or a combo box on its own line: fine.
+        let after_field = [
+            p("label", "URL:", (40, 100, 80, 20)),
+            p("text", "", (128, 95, 1000, 30)),
+            p("push button", "Apply", (1136, 90, 140, 40)),
+            p("label", "Quality:", (40, 160, 70, 20)),
+            p("combo box", "720p", (118, 155, 150, 30)),
+            p("push button", "Apply video", (276, 150, 140, 40)),
+        ];
+        let (n, bad) = check_left_aligned(&after_field, &buttons, DEFAULT_ALIGN_GAP, &[]);
+        assert_eq!((n, bad.len()), (2, 0), "{bad:?}");
+        // After a combo box, but with an empty stretch before it: flagged.
+        let stretched = [
+            p("label", "Quality:", (40, 160, 70, 20)),
+            p("combo box", "720p", (118, 155, 150, 30)),
+            p("push button", "Apply", (1200, 150, 140, 40)),
+        ];
+        assert_eq!(
+            check_left_aligned(&stretched, &buttons, DEFAULT_ALIGN_GAP, &[])
+                .1
+                .len(),
+            1
+        );
+        // After a text stretched over the row ("middle of the window"):
+        // the text starts at its left edge, so the button is far from it.
+        let beside_text = [
+            p("label", "Restore the MATE applications", (40, 100, 900, 40)),
+            p("push button", "Restore", (948, 100, 200, 40)),
+        ];
+        assert_eq!(
+            check_left_aligned(&beside_text, &buttons, DEFAULT_ALIGN_GAP, &[])
+                .1
+                .len(),
+            1
+        );
+        // A short label right before it ends where its text ends: fine.
+        let beside_label = [
+            p("label", "Volume 50 %", (40, 100, 110, 20)),
+            p("push button", "Stop all", (158, 90, 120, 40)),
+        ];
+        assert!(
+            check_left_aligned(&beside_label, &buttons, DEFAULT_ALIGN_GAP, &[])
+                .1
+                .is_empty()
+        );
+        // A short label aligned to the top of a taller button is its line.
+        let top_label = [
+            p("label", "Text smoothing", (40, 373, 800, 19)),
+            p("label", "Quick choice:", (40, 400, 121, 19)),
+            p("push button", "Monochrome", (167, 400, 135, 40)),
+        ];
+        assert!(
+            check_left_aligned(&top_label, &buttons, DEFAULT_ALIGN_GAP, &[])
+                .1
+                .is_empty()
+        );
+        // A row action of a list may be excused by name; the card holding a
+        // button is no reference; nothing around means nothing judged.
+        assert!(check_left_aligned(
+            &beside_text,
+            &buttons,
+            DEFAULT_ALIGN_GAP,
+            &["Restore".into()]
+        )
+        .1
+        .is_empty());
+        let carded = [
+            p("label", "Card", (0, 0, 1600, 900)),
+            p("push button", "Alone", (1200, 400, 140, 40)),
+        ];
+        assert_eq!(
+            check_left_aligned(&carded, &buttons, DEFAULT_ALIGN_GAP, &[]),
+            (0, vec![])
+        );
+    }
+
+    #[test]
+    fn align_except_by_prefix_spares_the_same_caption_outside_the_list() {
+        let p = |role: &str, name: &str, rect| Placed {
+            role: role.into(),
+            name: name.into(),
+            rect,
+        };
+        let buttons = Target {
+            role: vec!["push button".into()],
+            ..Target::default()
+        };
+        // A family card: its "Disable" pushed to the edge, and the style rows
+        // with their own "Disable · <style>" at the row end.
+        let card = [
+            p("label", "DejaVu Sans", (40, 100, 900, 20)),
+            p("push button", "Disable", (948, 100, 120, 40)),
+            p("label", "Bold", (40, 200, 900, 20)),
+            p("push button", "Disable · Bold", (948, 200, 120, 40)),
+        ];
+        let (n, bad) =
+            check_left_aligned(&card, &buttons, DEFAULT_ALIGN_GAP, &["Disable ·*".into()]);
+        assert_eq!(n, 1);
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert!(bad[0].starts_with("\"Disable\""), "{bad:?}");
+        assert!(excused("Disable ·*", "disable · Italic"));
+        assert!(!excused("*", "Disable"));
+        assert!(excused("Disable", "Disable"));
+    }
+
+    #[test]
+    fn version_placeholder_is_the_crate_version() {
+        let v = with_version(vec!["Rexon {rexon_version}".into()]);
+        assert_eq!(v, vec![format!("Rexon {}", env!("CARGO_PKG_VERSION"))]);
+    }
+
+    #[test]
+    fn align_step_parses() {
+        let s = parse(
+            r#"
+name = "x"
+[[step]]
+do = "align"
+role = "push button"
+max_gap = 30
+except = ["Restore"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            s.steps[0].action,
+            Action::Align {
+                target: Target {
+                    role: vec!["push button".into()],
+                    ..Target::default()
+                },
+                max_gap: 30,
+                except: vec!["Restore".into()],
+            }
+        );
+        let e = parse("name = \"x\"\n[[step]]\ndo = \"align\"\n").unwrap_err();
+        assert!(e.contains("needs name, contains or role"), "{e}");
+        let e = parse("name = \"x\"\n[[step]]\ndo = \"shot\"\nmax_gap = 3\n").unwrap_err();
+        assert!(e.contains("only for align"), "{e}");
+    }
+
+    #[test]
     fn slugs() {
         assert_eq!(
             file_slug(3, "press \"Apply\" in \"Blue-Submarine\""),
@@ -2034,6 +4645,546 @@ message = "window borders are returned separately"
         );
         assert_eq!(keysym("escape"), Some(0xff1b));
         assert_eq!(keysym("F13"), None);
+    }
+
+    /// The labels the owner found English in a Russian Wallpaper Engine tab
+    /// (04.12.2026) and the kinds of strings that are English by nature.
+    #[test]
+    fn untranslated_heuristic() {
+        for s in [
+            "Enable audio",
+            "Playback speed",
+            "Mouse parallax",
+            "Scene",
+            "Presets",
+            "Apply",
+            "Frame Rate",
+            "Hardware decoding",
+            "Nothing to show here yet",
+            "⚙ Settings",
+            "No wallpapers found",
+        ] {
+            assert!(looks_untranslated(s).is_some(), "{s} must be flagged");
+        }
+        for s in [
+            "Включить звук",
+            "О waywallen",
+            "Мастерская Steam",
+            "Wallpaper Engine",
+            "Steam Workshop",
+            "Deep Space",
+            "Neon Sunset",
+            "The beauty of Skyrim",
+            "Skyrim with Whiterun Streets soundtrack",
+            "Far cry 5 ashes + music we will rise again far cry 5",
+            "waywallen",
+            "Wallhaven",
+            "MSAA",
+            "4K",
+            "1920 × 1080",
+            "100 %",
+            "https://github.com/waywallen/waywallen",
+            "~/.local/share/Steam",
+            "scene.pkg",
+            "org.waywallen.open-wallpaper-engine",
+            "waywallen.enable_audio",
+            "SteamCMD",
+            "VAAPI",
+            "Retro",
+            "",
+            "✅",
+            "Café Settings",
+        ] {
+            assert_eq!(looks_untranslated(s), None, "{s} must pass");
+        }
+    }
+
+    #[test]
+    fn translation_needed_only_off_english() {
+        assert!(language_needs_translation("ru"));
+        assert!(language_needs_translation("ru_RU.UTF-8"));
+        assert!(language_needs_translation("de"));
+        assert!(!language_needs_translation("en"));
+        assert!(!language_needs_translation("en_US.UTF-8"));
+        assert!(!language_needs_translation("C"));
+        assert!(!language_needs_translation(""));
+    }
+
+    #[test]
+    fn english_allow_list() {
+        let a =
+            EnglishAllow::parse_file("# brands\nPlayback speed\n\nWallpaper Engine*\n*parallax\n");
+        assert!(a.allows("playback speed"));
+        assert!(a.allows("Wallpaper Engine (beta)"));
+        assert!(a.allows("Mouse parallax"));
+        assert!(!a.allows("Enable audio"));
+        assert!(!EnglishAllow::default().allows("Enable audio"));
+    }
+
+    fn node(role: &str, name: &str, showing: bool) -> NodeView {
+        NodeView {
+            depth: 1,
+            role: role.into(),
+            name: name.into(),
+            showing,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn untranslated_findings_on_a_page() {
+        let nodes = vec![
+            node("label", "Режим заполнения", true),
+            node("label", "Enable audio", true),
+            node("label", "Mouse parallax", true),
+            node("label", "Mouse parallax", true),
+            node("label", "Presets", false),
+            NodeView {
+                description: "Playback speed".into(),
+                ..node("slider", "Скорость", true)
+            },
+        ];
+        let f = find_untranslated(&nodes, &EnglishAllow::default());
+        let texts: Vec<&str> = f.iter().map(|f| f.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec!["Enable audio", "Mouse parallax", "Playback speed"]
+        );
+        assert_eq!(f[2].field, "description");
+        assert_eq!(f[2].node, 5);
+        let allow = EnglishAllow::new(["Enable audio".to_string()]);
+        assert_eq!(find_untranslated(&nodes, &allow).len(), 2);
+    }
+
+    #[test]
+    fn untranslated_step_parses() {
+        let s = parse(
+            "name = \"x\"\n[[step]]\ndo = \"untranslated\"\nallow_english = [\"Wallpaper Engine\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            s.steps[0].action,
+            Action::Untranslated {
+                window: WindowSel::Main,
+                allow: vec!["Wallpaper Engine".into()]
+            }
+        );
+        assert!(
+            parse("name = \"x\"\n[[step]]\ndo = \"shot\"\nallow_english = [\"A\"]\n")
+                .unwrap_err()
+                .contains("only for untranslated")
+        );
+        assert!(
+            parse("name = \"x\"\n[[step]]\ndo = \"untranslated\"\nname = \"A\"\n")
+                .unwrap_err()
+                .contains("whole window")
+        );
+    }
+
+    #[test]
+    fn shared_english_allow_file_parses() {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tools/robot-scenarios")
+            .join(ENGLISH_ALLOW_FILE);
+        let a = EnglishAllow::parse_file(&std::fs::read_to_string(&p).unwrap());
+        assert!(a.allows("Wallpaper Engine"));
+        // The file lets brands through, never the labels the check exists for.
+        assert!(!a.allows("Enable audio"));
+    }
+
+    const TSV: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext
+1\t1\t0\t0\t0\t0\t0\t0\t5760\t3600\t-1\t
+4\t1\t1\t1\t1\t0\t290\t138\t383\t41\t-1\t
+5\t1\t1\t1\t1\t1\t300\t150\t150\t30\t95.5\tEnable
+5\t1\t1\t1\t1\t2\t480\t150\t120\t36\t91.0\taudio
+5\t1\t2\t1\t1\t1\t900\t600\t300\t30\t97.0\tСкорость
+5\t1\t2\t1\t1\t2\t1230\t600\t420\t30\t96.0\tвоспроизведения
+5\t1\t3\t1\t1\t1\t30\t30\t60\t30\t20.0\tSettings
+";
+
+    #[test]
+    fn ocr_tsv_becomes_lines_in_screen_pixels() {
+        let lines = parse_ocr_tsv(TSV, 3.0);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].text, "Enable audio");
+        assert_eq!(
+            (lines[0].x, lines[0].y, lines[0].w, lines[0].h),
+            (100, 50, 100, 12)
+        );
+        assert_eq!(lines[0].conf, 91.0);
+        assert_eq!(lines[0].center(), (150, 56));
+        assert_eq!(lines[1].text, "Скорость воспроизведения");
+    }
+
+    #[test]
+    fn ocr_untranslated_skips_unsure_lines() {
+        let lines = parse_ocr_tsv(TSV, 3.0);
+        let f = find_untranslated_ocr(&lines, &EnglishAllow::default());
+        // "Settings" was read with 20 % confidence: noise, not a finding.
+        let texts: Vec<&str> = f.iter().map(|(l, _)| l.text.as_str()).collect();
+        assert_eq!(texts, vec!["Enable audio"]);
+    }
+
+    #[test]
+    fn ocr_line_matching() {
+        let line = OcrLine {
+            text: "© Размер 2,8 МиБ".into(),
+            x: 0,
+            y: 0,
+            w: 10,
+            h: 10,
+            conf: 90.0,
+        };
+        let by_name = |n: &str| Target {
+            name: vec![n.into()],
+            ..Default::default()
+        };
+        assert!(ocr_line_matches(&line, &by_name("Размер")));
+        assert!(!ocr_line_matches(&line, &by_name("Разм")));
+        let contains = Target {
+            contains: vec!["2,8 миб".into()],
+            ..Default::default()
+        };
+        assert!(ocr_line_matches(&line, &contains));
+    }
+
+    #[test]
+    fn ocr_languages_follow_the_window() {
+        let have = vec!["eng".to_string(), "rus".to_string(), "osd".to_string()];
+        assert_eq!(ocr_languages("ru_RU.UTF-8", &have), "rus+eng");
+        assert_eq!(ocr_languages("de", &have), "eng");
+        assert_eq!(ocr_languages("en", &have), "eng");
+    }
+
+    #[test]
+    fn ocr_steps_parse_and_refuse_elements() {
+        let s =
+            parse("name = \"x\"\n[[step]]\ndo = \"press\"\nname = \"Ghost Master\"\nocr = true\n")
+                .unwrap();
+        assert!(s.steps[0].ocr);
+        assert_eq!(s.steps[0].only, Only::Stand);
+        assert!(parse(
+            "name = \"x\"\n[[step]]\ndo = \"press\"\nname = \"A\"\nrole = \"label\"\nocr = true\n"
+        )
+        .unwrap_err()
+        .contains("ocr is for"));
+        assert!(parse("name = \"x\"\n[[step]]\ndo = \"shot\"\nocr = true\n")
+            .unwrap_err()
+            .contains("ocr is for"));
+    }
+    const DESK: &str = "name = \"d\"\n[stand]\ndesktop = \"mate\"\nwallpaper = \"3999999001\"\n";
+
+    fn desk(steps: &str) -> Result<Scenario, String> {
+        parse(&format!("{DESK}{steps}"))
+    }
+
+    #[test]
+    fn desktop_stand_needs_a_known_kind_and_a_wallpaper() {
+        let s = desk("[[step]]\ndo = \"shot\"\n").unwrap();
+        assert_eq!(s.stand.desktop.as_deref(), Some("mate"));
+        let e = parse("name = \"d\"\n[stand]\ndesktop = \"xfce\"\nwallpaper = \"1\"\n[[step]]\ndo = \"shot\"\n").unwrap_err();
+        assert!(e.contains("mate"), "{e}");
+        let e = parse("name = \"d\"\n[stand]\ndesktop = \"mate\"\n[[step]]\ndo = \"shot\"\n")
+            .unwrap_err();
+        assert!(e.contains("wallpaper"), "{e}");
+        let e = parse("name = \"d\"\n[stand]\nwallpaper = \"1\"\n[[step]]\ndo = \"shot\"\n")
+            .unwrap_err();
+        assert!(e.contains("desktop stand"), "{e}");
+        // No Rexon window there: no section to open, no window to compare.
+        let e = desk("[[step]]\ndo = \"open\"\nsection = \"Steam\"\n").unwrap_err();
+        assert!(e.contains("no Rexon window"), "{e}");
+    }
+
+    #[test]
+    fn click_at_takes_one_kind_of_point() {
+        let s = desk(
+            "[[step]]\ndo = \"click_at\"\nx = 10\ny = 20\nbutton = \"right\"\n\
+             [[step]]\ndo = \"click_at\"\npoint = \"empty\"\nnear = [960, 500]\n\
+             [[step]]\ndo = \"click_at\"\nname = \"Trash\"\nrole = \"icon\"\ndouble = true\n",
+        )
+        .unwrap();
+        assert_eq!(
+            s.steps[0].action,
+            Action::ClickAt {
+                point: ClickPoint::At(10, 20),
+                button: MouseButton::Right,
+                double: false
+            }
+        );
+        assert_eq!(MouseButton::Right.number(), 3);
+        assert_eq!(
+            s.steps[1].action,
+            Action::ClickAt {
+                point: ClickPoint::EmptyDesktop {
+                    near: Some((960, 500))
+                },
+                button: MouseButton::Left,
+                double: false
+            }
+        );
+        assert!(matches!(
+            &s.steps[2].action,
+            Action::ClickAt { point: ClickPoint::Element(t), double: true, .. } if t.name == ["Trash"]
+        ));
+        // Clicks at the screen are the stand's only.
+        assert!(s.steps.iter().all(|st| st.only == Only::Stand));
+        assert!(s.steps[0].label.contains("right click at 10,20"));
+        for (step, word) in [
+            ("x = 1", "both x and y"),
+            ("x = 1\ny = 2\npoint = \"empty\"", "one of them"),
+            ("point = \"corner\"", "empty"),
+            ("", "needs x and y"),
+            ("x = 1\ny = 2\nbutton = \"fourth\"", "left | middle | right"),
+            ("x = 1\ny = 2\nnear = [1, 2]", "near is for"),
+            ("x = -1\ny = 2", ">= 0"),
+            ("x = 1\ny = 2\nonly = \"live\"", "stand only"),
+        ] {
+            let e = desk(&format!("[[step]]\ndo = \"click_at\"\n{step}\n")).unwrap_err();
+            assert!(e.contains(word), "{step}: {e}");
+        }
+        // The empty spot of the desktop needs a desktop.
+        let e =
+            parse("name = \"x\"\n[[step]]\ndo = \"click_at\"\npoint = \"empty\"\n").unwrap_err();
+        assert!(e.contains("desktop stand"), "{e}");
+        // Click fields elsewhere.
+        let e = desk("[[step]]\ndo = \"shot\"\nbutton = \"left\"\n").unwrap_err();
+        assert!(e.contains("only for click_at"), "{e}");
+    }
+
+    #[test]
+    fn changed_and_log_refer_to_an_earlier_remember() {
+        let s = desk(
+            "[[step]]\ndo = \"remember\"\nmark = \"a\"\narea = { x = 600, y = 300, w = 400, h = 200 }\n\
+             [[step]]\ndo = \"click_at\"\nx = 800\ny = 400\n\
+             [[step]]\ndo = \"changed\"\nmark = \"a\"\ntolerance = 0.05\ntimeout = 10\n\
+             [[step]]\ndo = \"unchanged\"\nmark = \"a\"\nseconds = 2\n\
+             [[step]]\ndo = \"log\"\nlog = \"daemon\"\ncontains = \"pointer button\"\nmark = \"a\"\n",
+        )
+        .unwrap();
+        assert!(matches!(&s.steps[0].action, Action::Remember { area: Some(r), .. } if r.w == 400));
+        assert!(!s.steps[0].shot, "remember takes no screenshot");
+        match &s.steps[2].action {
+            Action::Changed {
+                changed: true,
+                params,
+                ..
+            } => assert_eq!(params.tolerance, 0.05),
+            a => panic!("{a:?}"),
+        }
+        assert!(
+            matches!(&s.steps[3].action, Action::Changed { changed: false, hold, .. } if *hold == Duration::from_secs(2))
+        );
+        assert_eq!(
+            s.steps[4].action,
+            Action::Log {
+                log: "daemon".into(),
+                contains: vec!["pointer button".into()],
+                gone: false,
+                since: Some("a".into())
+            }
+        );
+        for (steps, word) in [
+            ("[[step]]\ndo = \"changed\"\nmark = \"z\"\n", "no remember step"),
+            ("[[step]]\ndo = \"remember\"\nmark = \"a\"\n[[step]]\ndo = \"changed\"\nmark = \"a\"\n", "kept no area"),
+            ("[[step]]\ndo = \"remember\"\nmark = \"a\"\n[[step]]\ndo = \"remember\"\nmark = \"a\"\n", "twice"),
+            ("[[step]]\ndo = \"remember\"\nmark = \"a\"\narea = { x = 0, y = 0, w = 0, h = 5 }\n", "positive"),
+            ("[[step]]\ndo = \"log\"\nlog = \"syslog\"\ncontains = \"x\"\n", "daemon"),
+            ("[[step]]\ndo = \"log\"\nlog = \"daemon\"\n", "needs contains"),
+            ("[[step]]\ndo = \"log\"\nlog = \"daemon\"\ncontains = \"x\"\nmark = \"q\"\n", "no remember step"),
+            ("[[step]]\ndo = \"shot\"\nmark = \"a\"\n", "mark is only"),
+            ("[[step]]\ndo = \"shot\"\ntolerance = 0.1\n", "only for compare"),
+        ] {
+            let e = desk(steps).unwrap_err();
+            assert!(e.contains(word), "{steps}: {e}");
+        }
+        // The daemon's log is a desktop stand's.
+        let e = parse("name = \"x\"\n[[step]]\ndo = \"log\"\nlog = \"daemon\"\ncontains = \"x\"\n")
+            .unwrap_err();
+        assert!(e.contains("desktop stand"), "{e}");
+    }
+
+    #[test]
+    fn a_desktop_with_the_rexon_window_picks_its_own_wallpaper() {
+        let w = "name = \"d\"\n[stand]\ndesktop = \"mate\"\nwindow = true\ndisplay_client = \"packaged\"\n";
+        let s = parse(&format!(
+            "{w}[[stand.file]]\npath = \"~/Pictures/Wallpapers/a.png\"\nfrom = \"tools/robot-scenarios/media/a.png\"\n\
+             [[step]]\ndo = \"minimize\"\n\
+             [[step]]\ndo = \"restore\"\n\
+             [[step]]\ndo = \"color\"\narea = {{ x = 10, y = 20, w = 30, h = 40 }}\ncolor = \"#D02090\"\nshare = 0.5\npixel_threshold = 30\n"
+        ))
+        .unwrap();
+        assert!(s.stand.window);
+        assert_eq!(s.steps[0].action, Action::Minimize { restore: false });
+        assert_eq!(s.steps[1].action, Action::Minimize { restore: true });
+        assert_eq!(
+            s.steps[2].action,
+            Action::Color {
+                area: crate::visual_compare::Rect {
+                    x: 10,
+                    y: 20,
+                    w: 30,
+                    h: 40
+                },
+                rgb: [0xd0, 0x20, 0x90],
+                threshold: 30,
+                share: 0.5
+            }
+        );
+        assert!(s.steps.iter().all(|st| st.only == Only::Stand));
+        assert!(s.steps[2].label.contains("#d02090"), "{}", s.steps[2].label);
+        // The from path becomes the tree's.
+        let mut stand = s.stand.clone();
+        let tree = std::env::temp_dir().join(format!("rexon-from-{}", std::process::id()));
+        std::fs::create_dir_all(tree.join("tools/robot-scenarios")).unwrap();
+        resolve_stand_files(&tree.join("tools/robot-scenarios/x.toml"), &mut stand);
+        assert_eq!(
+            stand.files[0].from.as_deref(),
+            Some(
+                tree.join("tools/robot-scenarios/media/a.png")
+                    .to_str()
+                    .unwrap()
+            )
+        );
+        let _ = std::fs::remove_dir_all(&tree);
+        for (text, word) in [
+            // The stand applies nothing when Rexon picks the wallpaper.
+            ("name = \"d\"\n[stand]\ndesktop = \"mate\"\nwindow = true\nwallpaper = \"1\"\n[[step]]\ndo = \"shot\"\n", "picked in Rexon"),
+            ("name = \"d\"\n[stand]\nwindow = true\n[[step]]\ndo = \"shot\"\n", "desktop stand"),
+            (&format!("{DESK}[[step]]\ndo = \"minimize\"\n"), "window = true"),
+            (&format!("{DESK}[[step]]\ndo = \"restore\"\n"), "window = true"),
+            ("name = \"d\"\n[[step]]\ndo = \"color\"\narea = { x = 0, y = 0, w = 1, h = 1 }\ncolor = \"#000000\"\n", "desktop stand"),
+            (&format!("{w}[[step]]\ndo = \"color\"\ncolor = \"#000000\"\n"), "needs area"),
+            (&format!("{w}[[step]]\ndo = \"color\"\narea = {{ x = 0, y = 0, w = 1, h = 1 }}\ncolor = \"red\"\n"), "#rrggbb"),
+            (&format!("{w}[[step]]\ndo = \"color\"\narea = {{ x = 0, y = 0, w = 1, h = 1 }}\ncolor = \"#000000\"\nshare = 0\n"), "share"),
+            (&format!("{w}[[step]]\ndo = \"shot\"\ncolor = \"#000000\"\n"), "only for color"),
+            (&format!("{w}[[stand.file]]\npath = \"~/a\"\ntext = \"x\"\nfrom = \"a\"\n[[step]]\ndo = \"shot\"\n"), "not both"),
+            (&format!("{w}[[stand.file]]\npath = \"~/a\"\nfrom = \"../a\"\n[[step]]\ndo = \"shot\"\n"), "plain path"),
+        ] {
+            let e = parse(text).unwrap_err();
+            assert!(e.contains(word), "{text}: {e}");
+        }
+        assert_eq!(parse_rgb("#20c040"), Some([0x20, 0xc0, 0x40]));
+        assert_eq!(parse_rgb("20c040"), None);
+        assert_eq!(parse_rgb("#20c04"), None);
+    }
+
+    #[test]
+    fn a_skipped_scenario_does_not_fail_all() {
+        let r = |name: &str, code: i32| (name.to_string(), code, format!("{name}/report.txt"));
+        let (text, code) = all_summary(&[r("a", 0), r("desk", SKIPPED_CODE)]);
+        assert_eq!(code, 0);
+        assert!(
+            text.contains("SKIPPED")
+                && text.contains("skipped (this machine lacks their stand): 1"),
+            "{text}"
+        );
+        assert_eq!(all_summary(&[r("a", 3), r("desk", SKIPPED_CODE)]).1, 3);
+    }
+
+    #[test]
+    fn stand_fakes_are_checked() {
+        let base = "name = \"x\"\n[[step]]\ndo = \"shot\"\n";
+        let with = |stand: &str| parse(&format!("{base}{stand}"));
+        let ok = with(
+            "[stand]\nexpect_blocked = true\n[[stand.command]]\nname = \"pacman\"\ntext = \"#!/bin/sh\"\n\
+             [[stand.privileged]]\ncontains = \"rexon_install_\"\noutput = \"a\"\n",
+        )
+        .unwrap();
+        assert_eq!(ok.stand.commands[0].name, "pacman");
+        assert_eq!(ok.stand.privileged[0].exit, 0);
+        for bad in [
+            "[[stand.command]]\nname = \"pkexec\"\ntext = \"#!/bin/sh\"\n",
+            "[[stand.command]]\nname = \"../x\"\ntext = \"#!/bin/sh\"\n",
+            "[[stand.command]]\nname = \"rexon-de-helper\"\ntext = \"#!/bin/sh\"\n",
+            "[[stand.command]]\nname = \"pacman\"\ntext = \"echo\"\n",
+            // An answer of a blocked command needs expect_blocked.
+            "[[stand.privileged]]\ncontains = \"x\"\n",
+            "[stand]\nexpect_blocked = true\n[[stand.privileged]]\ncontains = \"a'b\"\n",
+            "[stand]\nexpect_blocked = true\n[[stand.privileged]]\ncontains = \"x\"\nexit = 300\n",
+        ] {
+            assert!(with(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_blocked_stub_answers_only_what_it_is_told_and_runs_nothing() {
+        let dir = std::env::temp_dir().join(format!("rexon-stub-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = |n: &str| dir.join(n).to_string_lossy().into_owned();
+        let reply = p("reply.txt");
+        std::fs::write(&reply, "warning: a-1 is up to date -- skipping\n").unwrap();
+        let stub = p("stub");
+        std::fs::write(
+            &stub,
+            blocked_stub_script(
+                &p("blocked.log"),
+                &[("rexon_install_".into(), reply.clone(), 0)],
+            ),
+        )
+        .unwrap();
+        let log = p("rexon_install_1.log");
+        std::fs::write(&log, "").unwrap();
+        let marker = p("ran");
+        // The legacy wrapper: the log named three times inside a script, and a
+        // command that would leave a marker if the stub ran it.
+        let script =
+            format!("touch {marker}; > {log}\n( pacman -S x ) >> {log} 2>&1\necho >> {log}");
+        let run = |args: &[&str]| {
+            std::process::Command::new("sh")
+                .arg(&stub)
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        let out = run(&["/bin/bash", "-c", &script, "rexon-install"]);
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "warning: a-1 is up to date -- skipping\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            "warning: a-1 is up to date -- skipping\n"
+        );
+        assert!(
+            !std::path::Path::new(&marker).exists(),
+            "the stub ran its arguments"
+        );
+        // Anything else stays blocked.
+        let out = run(&["systemctl", "enable", "sddm"]);
+        assert_eq!(out.status.code(), Some(126));
+        let calls = std::fs::read_to_string(p("blocked.log")).unwrap();
+        assert_eq!(calls.matches(stub.as_str()).count(), 2, "{calls}");
+        // Without answers: the old stub.
+        assert!(!blocked_stub_script("/l", &[]).contains("reply"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stand_command_refuses_to_call_itself() {
+        let dir = std::env::temp_dir().join(format!("rexon-guard-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The script calls itself by name: the guard stops the second level.
+        let real = dir.join("real");
+        std::fs::write(&real, "#!/bin/sh\necho level\nfakecmd \"$@\"\n").unwrap();
+        let guard = dir.join("fakecmd");
+        std::fs::write(
+            &guard,
+            stand_command_guard("fakecmd", &real.to_string_lossy()),
+        )
+        .unwrap();
+        for f in [&real, &guard] {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let out = std::process::Command::new(&guard)
+            .env("PATH", format!("{}:/usr/bin:/bin", dir.display()))
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "level\n");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("called itself"));
+        assert_eq!(out.status.code(), Some(125));
+        let _ = std::fs::remove_dir_all(&dir);
     }
     // i18n-exempt-end
 }

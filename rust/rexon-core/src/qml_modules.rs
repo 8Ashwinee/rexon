@@ -588,7 +588,30 @@ pub const SYSTEM_MODULE_DIRS: [&str; 3] = [
 /// `xdg_data_home` — `$XDG_DATA_HOME` (Fix 3), `xdg_data_dirs` — the raw value
 /// of `$XDG_DATA_DIRS` separated by colons, `multiarch` — the already expanded
 /// and sorted [`MULTIARCH_GLOB`].
+///
+/// ⭐ The running copy's own module directory
+/// ([`crate::self_locate::own_layout`]) goes right after the user build and
+/// BEFORE every system directory: the plugins are built against exactly the
+/// Qt the copy runs with, and an AppImage must not pick up the modules of an
+/// installed package (another Qt — the plugin refuses to load or crashes).
 pub fn module_dirs(
+    xdg_data_home: Option<&str>,
+    home: &str,
+    xdg_data_dirs: &str,
+    multiarch: &[String],
+) -> Vec<String> {
+    module_dirs_with(
+        crate::self_locate::own_layout(),
+        xdg_data_home,
+        home,
+        xdg_data_dirs,
+        multiarch,
+    )
+}
+
+/// [`module_dirs`] with an explicit own layout (for checks).
+pub fn module_dirs_with(
+    own: Option<&crate::installer_exec::InstallLayout>,
     xdg_data_home: Option<&str>,
     home: &str,
     xdg_data_dirs: &str,
@@ -600,6 +623,9 @@ pub fn module_dirs(
     // a non-standard XDG an already made build would otherwise be lost.
     dirs.push(format!("{}/{MODULES_REL}", data_home(xdg_data_home, home)));
     dirs.push(format!("{}/{MODULES_REL}", data_home(None, home)));
+    if let Some(own) = own {
+        dirs.push(own.qml_modules());
+    }
     for base in xdg_data_dirs.split(':') {
         let base = base.trim();
         if !base.is_empty() {

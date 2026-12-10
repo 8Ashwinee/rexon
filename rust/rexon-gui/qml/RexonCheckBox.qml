@@ -12,6 +12,7 @@
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 CheckBox {
     id: control
@@ -19,7 +20,13 @@ CheckBox {
     /// Skin palette; without it the control falls back to safe steam_dark colours.
     property var pal: null
 
-    readonly property color colBox: control.pal ? control.pal.border : "#2a4055"
+    // Frame of an empty box: the secondary text colour at 70 % — clearly a box
+    // on every skin, yet quieter than the label next to it.
+    readonly property color colFrame: {
+        const c = Qt.color(control.pal ? control.pal.text_secondary : "#c7d5e0");
+        return Qt.rgba(c.r, c.g, c.b, 0.7);
+    }
+    readonly property color colField: control.pal ? control.pal.surface_field : "#16202d"
     readonly property color colAccent: control.pal ? control.pal.accent : "#66c0f4"
     readonly property color colText: control.pal ? control.pal.text_primary : "#ffffff"
 
@@ -28,6 +35,17 @@ CheckBox {
     implicitHeight: 40
     padding: 6
 
+    // Form width cap, the same as for wrapped text (RexonText): a stretched
+    // check box keeps its hover/click strip within 800 pixels.
+    Layout.maximumWidth: Layout.fillWidth ? 800 : Number.POSITIVE_INFINITY
+
+    // A checked box is the colour "✅" glyph itself (Wehrwolfmann's decision
+    // 11.10.2026, confirmed 29.11.2026): it already is a green rounded square
+    // with a check mark, so the checked state draws no fill or frame of its
+    // own — no "square in a square". The EMPTY box is its pair (29.11.2026:
+    // the former thin dark frame barely showed next to "✅" and read as a
+    // different control): a square of the glyph's size and corner radius with
+    // a clearly visible 2-pixel frame on the field colour.
     indicator: Rectangle {
         implicitWidth: 20
         implicitHeight: 20
@@ -36,27 +54,22 @@ CheckBox {
         x: control.mirrored ? control.width - width - control.rightPadding
                             : control.leftPadding
         y: control.topPadding + (control.availableHeight - height) / 2
-        radius: 3
-        // A checked box is the "✅" glyph itself: it already is a green square
-        // with a check mark, and our own fill with a border under it would give a
-        // "square in a square". So the checked state drops the border and fill,
-        // and the glyph takes the whole indicator area. An empty box keeps the
-        // old border.
-        color: "transparent"
+        radius: 4
+        opacity: control.enabled ? 1.0 : 0.4
+        color: control.checked ? "transparent" : control.colField
         border.color: control.checked ? "transparent"
                       : (control.activeFocus || control.hovered
-                         ? control.colAccent : control.colBox)
-        border.width: control.activeFocus ? 2 : 1
+                         ? control.colAccent : control.colFrame)
+        border.width: 2
 
         // The check mark itself: a font glyph, not an image — otherwise an
         // external file would be needed, and the page must stay self-contained.
+        // A colour glyph ignores the text colour; a disabled box is dimmed by
+        // the opacity of the indicator above.
         RexonText {
             anchors.centerIn: parent
             visible: control.checked
             text: "✅"
-            // A colour glyph ignores the text colour, so a disabled box is dimmed
-            // through the opacity of the glyph itself.
-            opacity: control.enabled ? 1.0 : 0.4
             font.pixelSize: 21
         }
 

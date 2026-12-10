@@ -638,7 +638,7 @@ fn refusal_text(
             &[&desktop_name(&t.de)],
         ),
         ("shell-theme", "sway" | "hyprland" | "niri" | "river") => trf(
-            "%1 has no shell theme of its own. If you use Noctalia or DankMaterialShell, press “%2” in Color Schemes after applying: they take the colours of this look",
+            "%1 has no shell theme of its own. If you use Noctalia or Dux Shell, press “%2” in Color Schemes after applying: they take the colours of this look",
             &[&desktop_name(&t.de), &crate::shell_palette::push_label()],
         ),
         ("palette", "deepin") | ("qt-style", "deepin") => {

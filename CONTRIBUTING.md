@@ -69,6 +69,9 @@ the core (`SystemIo` and friends) instead.
 - Before opening a pull request: `cargo test-core-isolated` passes, the window
   builds with `cargo build-app`, and for interface strings
   `scripts/i18n-update.sh --check` passes.
+- Before a pull request that changes the interface (QML or a page's Rust side):
+  `rust/target/release/rexon-a11y-robot --all` passes every scenario of
+  `tools/robot-scenarios/` on an invisible stand (docs/testing.md, "All scenarios").
 - Rust code is formatted with `cargo fmt` (run it in `rust/`, without `--all`:
   `--all` would also reformat the vendored translation engine). CI checks it with
   `cargo fmt --check`. If your branch started before the formatting commit, run
@@ -119,14 +122,9 @@ attach it.
 
 Security problems: please do not open a public issue; see [SECURITY.md](SECURITY.md).
 
-## License and Contributor License Agreement
+## License
 
-Rexon is licensed under the [Apache License 2.0](LICENSE), and your contribution is
-licensed under it as well.
-
-Before your first pull request can be merged, please accept the
-[Contributor License Agreement](CLA.md). It is based on the Apache Individual CLA:
-you keep the copyright in your work and grant the project a permanent license to use
-it. This applies to code, translations, artwork and documentation alike. When you
-open a pull request, a bot posts a comment with the sentence to reply with; you only
-do this once, and it covers all your future contributions.
+Rexon is licensed under the [Apache License 2.0](LICENSE). By sending a pull
+request you agree that your contribution — code, translations, artwork or
+documentation — is licensed under it as well (section 5 of the license). You
+keep the copyright in your work; there is nothing to sign.

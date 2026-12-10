@@ -1,0 +1,72 @@
+# conda-forge environment of the Rexon AppImage build (packaging/appimage/build).
+#
+# The same base as waywallen's AppImage (its environment.yml): Qt 6.12.0,
+# clang 22 and a glibc 2.28 sysroot, so every library and binary in the image
+# needs at most GLIBC_2.28 (Ubuntu 20.04+, Debian 10+, RHEL/Alma 8+, any
+# current Fedora and openSUSE). Qt is pinned to the patch version: Rexon uses
+# Qt's private headers (rexon-gui/build.rs, QmlMaterial), so all of Rexon's
+# modules must be built against exactly the Qt that ships in the image.
+#
+# Not here, built from source by the build script: qtgrpc (Qt Protobuf,
+# conda-forge has no package), LayerShellQt and extra-cmake-modules (KDE),
+# and libmpv (see below).
+#
+# Licenses: nothing GPL-only may be loaded by the window or the wallpaper
+# host (Qt Multimedia's ffmpeg plugin runs inside them), so ffmpeg is the
+# LGPL build of conda-forge (no x264/x265/postproc), pinned to the build;
+# the build script also checks its sha256. conda-forge's mpv is a GPL build
+# and pulls a second, GPL world (libarchive/lzo, vapoursynth, yt-dlp): libmpv
+# is built from source with -Dgpl=false against this same ffmpeg, so the
+# image has exactly one ffmpeg and no GPL library outside the engine.
+name: rexon-appimage
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - qt6-main=6.12.0
+  - qt6-wayland=6.12.0
+  - qt6-multimedia=6.12.0
+
+  # Toolchain: clang/lld 22 on the glibc 2.28 sysroot (C, C++ and the Rust
+  # linker); clang-scan-deps from clang-tools for QExtra's C++ modules.
+  - clang=22
+  - clangxx=22
+  - clang-tools=22
+  - lld=22
+  - llvm-tools=22
+  - clang_linux-64=22
+  - clangxx_linux-64=22
+  - sysroot_linux-64=2.28
+
+  # Libraries Rexon links besides Qt.
+  - openssl=3
+  - alsa-lib
+  - ffmpeg=9.1.0=lgpl_hff9caec_800
+  # libmpv (LGPL, built from source): its build tools and libraries.
+  - meson
+  - libass
+  - libplacebo
+  - pulseaudio-client
+  - libva
+  - libdrm
+  # pkg-config files libass and mpv need (fontconfig.pc requires expat.pc).
+  - expat
+  - zlib
+  - libegl-devel
+  - wayland
+  - wayland-protocols
+  - libxkbcommon
+
+  # qtgrpc (Qt Protobuf for waywallen.control). LayerShellQt needs a newer
+  # extra-cmake-modules than conda-forge has (6.30): built from source too.
+  - libprotobuf
+  - protobuf
+
+  # Build infrastructure.
+  - cmake>=3.28
+  - ninja
+  - pkg-config
+  - patchelf
+  - gettext
+  # Ruffle (Flash wallpapers) compiles its ActionScript globals with Java.
+  - openjdk=21

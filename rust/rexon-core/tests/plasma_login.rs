@@ -720,3 +720,277 @@ fn live_helper_call_in_vm() {
     println!("ИТОГ {step}: {res:?}");
     res.unwrap();
 }
+
+// ── Look parts installed only for this user (KDE bug 515174) ─────────────
+
+fn plasma_look(files: &[&str]) -> PlmLook {
+    PlmLook {
+        plasma: true,
+        files: files
+            .iter()
+            .map(|f| (f.to_string(), format!("/home/u/.config/{f}")))
+            .collect(),
+        ..PlmLook::default()
+    }
+}
+
+fn look_user_files() -> std::collections::HashMap<String, String> {
+    [
+        ("/home/u/.config/plasmarc", "[Theme]\nname=Sweet\n"),
+        (
+            "/home/u/.config/kdeglobals",
+            "[General]\nColorScheme=BreezeDark\nfont=Noto Sans,10\n[Icons]\nTheme=Candy\n",
+        ),
+        (
+            "/home/u/.config/kcminputrc",
+            "[Mouse]\ncursorTheme=Candy\ncursorSize=24\n",
+        ),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
+}
+
+/// Sweet (Plasma style) and Candy (icons + cursors in one theme) are only in
+/// the home; Breeze Dark is a system one — not asked about.
+#[test]
+fn user_only_parts_found_in_home_only() {
+    let _lang = i18n_pin::en();
+    let files = look_user_files();
+    let read = |p: &str| files.get(p).cloned();
+    let present = [
+        "/home/u/.local/share/plasma/desktoptheme/Sweet",
+        "/home/u/.local/share/icons/Candy/index.theme",
+        "/home/u/.local/share/icons/Candy/cursors",
+        "/usr/share/color-schemes/BreezeDark.colors",
+    ];
+    let exists = |p: &str| present.contains(&p);
+    let look = plasma_look(&["kdeglobals", "plasmarc", "kcminputrc"]);
+    let parts = plm::user_only_parts(&look, &read, "/home/u/.local/share", "/home/u", &exists);
+    let got: Vec<(&str, &str, &str)> = parts
+        .iter()
+        .map(|p| (p.kind.category(), p.name.as_str(), p.source.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (
+                "plasma-theme",
+                "Sweet",
+                "/home/u/.local/share/plasma/desktoptheme/Sweet"
+            ),
+            ("icon-theme", "Candy", "/home/u/.local/share/icons/Candy"),
+        ]
+    );
+    assert_eq!(parts[0].label, "Plasma style “Sweet”");
+    assert_eq!(parts[1].label, "Icons “Candy”");
+
+    // Installed for all users already (here, a system copy) — nothing to ask.
+    let sys_present = |p: &str| p.starts_with("/usr/local/share/") || present.contains(&p);
+    assert!(plm::user_only_parts(
+        &look,
+        &read,
+        "/home/u/.local/share",
+        "/home/u",
+        &sys_present
+    )
+    .is_empty());
+
+    // Cursors from ~/.icons, outside Plasma the cursor is the desktop's value.
+    let mate = PlmLook {
+        plasma: false,
+        cursor_theme: Some("Bibata".into()),
+        ..PlmLook::default()
+    };
+    let icons = |p: &str| p == "/home/u/.icons/Bibata/cursors";
+    let parts = plm::user_only_parts(&mate, &read, "/home/u/.local/share", "/home/u", &icons);
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].kind, plm::LookPartKind::Cursors);
+    assert_eq!(parts[0].source, "/home/u/.icons/Bibata");
+}
+
+/// The question names each part; locked with the reasons where the helper
+/// would refuse anyway (BEFORE the password).
+#[test]
+fn look_parts_view_and_problems() {
+    let _lang = i18n_pin::en();
+    let part = |name: &str| plm::LookPart {
+        kind: plm::LookPartKind::PlasmaTheme,
+        name: name.into(),
+        source: format!("/h/{name}"),
+        label: format!("Plasma style “{name}”"),
+    };
+    let ok = plm::TreeScan {
+        links: false,
+        entries: 10,
+        bytes: 100,
+    };
+    assert_eq!(plm::part_problem(&part("Sweet"), Some(ok)), None);
+    assert!(plm::part_problem(&part("Sweet Dark"), Some(ok))
+        .unwrap()
+        .contains("characters"));
+    assert!(
+        plm::part_problem(&part("Papirus"), Some(plm::TreeScan { links: true, ..ok }))
+            .unwrap()
+            .contains("links")
+    );
+    assert!(plm::part_problem(&part("Sweet"), None).is_some());
+
+    assert!(plm::look_parts_view(&[], false).is_none());
+    let v = plm::look_parts_view(&[(part("Sweet"), None)], false).unwrap();
+    assert!(v.can_install && v.reason.is_empty());
+    assert_eq!(v.items, vec!["Plasma style “Sweet”"]);
+    assert!(v.text.contains("• Plasma style “Sweet”"), "{}", v.text);
+    assert!(v.text.contains("/usr/local/share"), "{}", v.text);
+    assert_eq!(v.install, "Install for All Users");
+    assert_eq!(v.skip, "Continue Without Them");
+
+    let v = plm::look_parts_view(
+        &[(part("Papirus"), Some("it contains links".into()))],
+        false,
+    )
+    .unwrap();
+    assert!(!v.can_install);
+    assert_eq!(v.reason, "Plasma style “Papirus”: it contains links");
+    let v = plm::look_parts_view(&[(part("Sweet"), None)], true).unwrap();
+    assert!(!v.can_install && v.reason.contains("read-only"));
+}
+
+#[test]
+fn look_parts_view_in_russian() {
+    let _lang = i18n_pin::ru();
+    let part = plm::LookPart {
+        kind: plm::LookPartKind::Icons,
+        name: "Candy".into(),
+        source: "/h/Candy".into(),
+        label: String::new(),
+    };
+    let v = plm::look_parts_view(&[(part, None)], false).unwrap();
+    assert_eq!(v.install, "Установить для всех пользователей");
+    assert_eq!(v.skip, "Продолжить без них");
+    assert_eq!(v.title, "Часть оформления установлена только для вас");
+}
+
+/// "Continue Without Them": the keys of the parts are not carried over, the
+/// rest of the files stays as it was.
+#[test]
+fn skipped_parts_are_not_synced() {
+    let files = look_user_files();
+    let read = |p: &str| files.get(p).cloned();
+    let size = |_: &str| Some(10);
+    let mut look = plasma_look(&["kdeglobals", "plasmarc", "kcminputrc"]);
+    let parts = vec![
+        plm::LookPart {
+            kind: plm::LookPartKind::PlasmaTheme,
+            name: "Sweet".into(),
+            source: String::new(),
+            label: String::new(),
+        },
+        plm::LookPart {
+            kind: plm::LookPartKind::Icons,
+            name: "Candy".into(),
+            source: String::new(),
+            label: String::new(),
+        },
+        plm::LookPart {
+            kind: plm::LookPartKind::Cursors,
+            name: "Candy".into(),
+            source: String::new(),
+            label: String::new(),
+        },
+    ];
+    plm::skip_parts(&mut look, &parts);
+    let args = plm::sync_args(&look, &read, &size);
+    let get = |n: &str| args.iter().find(|(k, _)| k == n).unwrap().1.clone();
+    assert_eq!(get("plasmarc"), "[Theme]\n");
+    assert_eq!(
+        get("kdeglobals"),
+        "[General]\nColorScheme=BreezeDark\nfont=Noto Sans,10\n[Icons]\n"
+    );
+    assert_eq!(get("kcminputrc"), "[Mouse]\ncursorSize=24\n");
+    assert_eq!(
+        plm::ini_drop("[A]\nk=1\n[B]\nk=2\n", "B", "k"),
+        "[A]\nk=1\n[B]\n"
+    );
+}
+
+/// "Install for All Users": one staging operation per part, a color scheme as
+/// a directory; the first failure stops everything with the reason.
+#[test]
+fn install_parts_one_stage_per_part_and_stop_on_failure() {
+    use rexon_core::privilege::op::PrivOp;
+    use rexon_core::system_exec::RunOut;
+    use rexon_core::utils::RunOutcome;
+    let _lang = i18n_pin::en();
+    let parts = vec![
+        plm::LookPart {
+            kind: plm::LookPartKind::ColorScheme,
+            name: "Sweet".into(),
+            source: "/h/Sweet.colors".into(),
+            label: "Color scheme “Sweet”".into(),
+        },
+        plm::LookPart {
+            kind: plm::LookPartKind::Cursors,
+            name: "Candy".into(),
+            source: "/h/icons/Candy".into(),
+            label: "Cursors “Candy”".into(),
+        },
+    ];
+    let send = |p: &plm::LookPart| {
+        Some(if p.kind == plm::LookPartKind::ColorScheme {
+            "/tmp/staged-Sweet".to_string()
+        } else {
+            p.source.clone()
+        })
+    };
+    let reply = |rc: i32, err: &str| RunOut {
+        outcome: if rc == 0 {
+            RunOutcome::Ok
+        } else {
+            RunOutcome::Failed
+        },
+        returncode: Some(rc),
+        stdout: String::new(),
+        stderr: err.to_string(),
+    };
+    let mut seen: Vec<(String, String, Vec<String>)> = Vec::new();
+    let got = plm::install_parts_with(&parts, &send, &mut |op, files| {
+        if let PrivOp::Stage { category, name, .. } = op {
+            seen.push((category.clone(), name.clone(), files.to_vec()));
+        }
+        Some(reply(0, ""))
+    });
+    assert_eq!(got, Ok(()));
+    assert_eq!(
+        seen,
+        vec![
+            (
+                "color-scheme".into(),
+                "Sweet".into(),
+                vec!["/tmp/staged-Sweet".into()]
+            ),
+            (
+                "icon-theme".into(),
+                "Candy".into(),
+                vec!["/h/icons/Candy".into()]
+            ),
+        ]
+    );
+
+    let mut calls = 0;
+    let got = plm::install_parts_with(&parts, &send, &mut |_, _| {
+        calls += 1;
+        Some(reply(2, "already installed for all users: Sweet\n"))
+    });
+    assert_eq!(calls, 1);
+    assert_eq!(
+        got,
+        Err("Couldn't install Color scheme “Sweet” for all users: already installed for all users: Sweet".into())
+    );
+    let got = plm::install_parts_with(&parts, &send, &mut |_, _| Some(reply(126, "")));
+    assert!(got
+        .unwrap_err()
+        .ends_with("the administrator password wasn't confirmed"));
+    let got = plm::install_parts_with(&parts, &send, &mut |_, _| None);
+    assert!(got.is_err());
+}

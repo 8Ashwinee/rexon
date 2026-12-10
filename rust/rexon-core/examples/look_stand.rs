@@ -15,6 +15,9 @@
 //!   widgets-state | widgets-menu true|false | widgets-buttons true|false |
 //!   widgets-toolbar icons|text|beside|under | widgets-other <same> |
 //!   widgets-defaults («Icons and toolbars», `app_widgets`)
+//!   applets-state | applet-add <id> | applet-remove <id> («Panel applets» of
+//!   MATE, `mate_applets::read_state` / `act`; installing packages is refused
+//!   on the bench: only applets already on the system are added)
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,6 +30,9 @@ fn main() {
 // ── «Animation» and «Window title bar buttons»: the same core calls as the buttons ──
 
 fn look(action: &str, value: &str) -> (bool, String) {
+    if action.starts_with("applet") {
+        return applets(action, value);
+    }
     use rexon_core::animations::{self as anim, AnimChange, LookCtx, SystemIo};
     use rexon_core::app_widgets as aw;
     use rexon_core::window_buttons as wb;
@@ -112,6 +118,37 @@ fn look(action: &str, value: &str) -> (bool, String) {
             msg
         },
     )
+}
+
+// ── «Panel applets» (MATE): the same core calls as the section's buttons ──
+
+fn applets(action: &str, id: &str) -> (bool, String) {
+    use rexon_core::animations::SystemIo;
+    use rexon_core::mate_applets as ma;
+    let ctx = ma::AppletsCtx::for_look();
+    let family = rexon_core::app_menu::live_family();
+    let act = match action {
+        "applets-state" => {
+            return (
+                true,
+                serde_json::to_string_pretty(&ma::read_state(&SystemIo, &ctx, &family))
+                    .unwrap_or_default(),
+            )
+        }
+        "applet-add" => "add",
+        "applet-remove" => "remove",
+        other => return (false, format!("unknown action {other}")),
+    };
+    let r = ma::act(
+        &SystemIo,
+        &ctx,
+        id,
+        act,
+        &family,
+        &mut |_| Err("no package installs on the bench".into()),
+        &mut ma::live_snapshot,
+    );
+    (r.ok, r.text)
 }
 
 fn split_ids(list: &str) -> Vec<String> {

@@ -14,7 +14,25 @@ use crate::i18n::{n_, tr};
 
 // ── Versions ─────────────────────────────────────────────────────────
 
-pub const REXON_VERSION: (u32, u32, u32) = (0, 1, 2);
+/// The workspace version (`rust/Cargo.toml`): taken at build time, so the
+/// About window cannot fall behind a release (it said 0.1.2 in a 0.1.3 build).
+pub const REXON_VERSION: (u32, u32, u32) = (
+    parse_version_part(env!("CARGO_PKG_VERSION_MAJOR")),
+    parse_version_part(env!("CARGO_PKG_VERSION_MINOR")),
+    parse_version_part(env!("CARGO_PKG_VERSION_PATCH")),
+);
+
+const fn parse_version_part(s: &str) -> u32 {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut n = 0u32;
+    while i < b.len() {
+        assert!(b[i].is_ascii_digit(), "a version part is digits");
+        n = n * 10 + (b[i] - b'0') as u32;
+        i += 1;
+    }
+    n
+}
 pub const FORMAT_VERSION: u32 = 3;
 
 // ── Extension types ──────────────────────────────────────────────────
@@ -165,6 +183,7 @@ const TYPE_LABELS: &[(&str, &str)] = &[
     ("nemo-action", n_("Nemo Action")),
     ("theme-xfwm4", n_("XFCE Windows (xfwm4)")),
     ("theme-marco", n_("MATE Windows (Marco)")),
+    ("caja-action", n_("Caja Action")),
     ("theme-lxqt", n_("LXQt Theme")),
     ("theme-openbox", n_("Openbox and labwc Windows")),
     ("desktop-tool", n_("Utility")),
@@ -224,6 +243,7 @@ const TYPE_ICONS: &[(&str, &str)] = &[
     ("nemo-action", "📂"),
     ("theme-xfwm4", "🐭"),
     ("theme-marco", "🍃"),
+    ("caja-action", "📁"),
     ("theme-lxqt", "🪶"),
     ("theme-openbox", "🪟"),
     ("desktop-tool", "🔧"),
@@ -296,6 +316,7 @@ const TYPE_GRADIENT_COLORS: &[(&str, [[f64; 3]; 2])] = &[
     ("nemo-action", [[0.40, 0.45, 0.30], [0.20, 0.23, 0.14]]),
     ("theme-xfwm4", [[0.20, 0.55, 0.62], [0.09, 0.27, 0.32]]),
     ("theme-marco", [[0.30, 0.58, 0.35], [0.14, 0.30, 0.17]]),
+    ("caja-action", [[0.36, 0.50, 0.30], [0.17, 0.25, 0.14]]),
     ("theme-lxqt", [[0.25, 0.42, 0.60], [0.11, 0.20, 0.32]]),
     ("theme-openbox", [[0.42, 0.45, 0.50], [0.20, 0.22, 0.26]]),
     ("desktop-tool", [[0.85, 0.55, 0.10], [0.55, 0.30, 0.05]]),

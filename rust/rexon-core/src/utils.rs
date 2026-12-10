@@ -93,6 +93,16 @@ pub fn config_home(xdg_config_home: Option<&str>, home: &str) -> String {
     }
 }
 
+/// The process environment as text: a variable whose name or value is not
+/// UTF-8 is skipped. `std::env::vars()` panics on such a variable instead (a
+/// shell that exports `_` with a path in another encoding, a game's
+/// environment), and nothing Rexon reads or passes on is in one.
+pub fn env_vars_utf8() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+        .collect()
+}
+
 /// Root of user data: `$XDG_DATA_HOME` or `~/.local/share`.
 ///
 /// The pair of [`config_home`] and the same SINGLE source. Introduced for the
@@ -870,6 +880,10 @@ pub const TOOL_SUBCOMMANDS: &[(&str, &[&str])] = &[("identify", &["magick", "ide
 /// family `debian` is taken, and if that is missing too — the FIRST value of
 /// the entry.
 pub const TOOL_PACKAGES: &[(&str, &[(&str, &str)])] = &[
+    // The AUR package builder Rexon installs when a theme part is only in the
+    // AUR and no builder is there (`appearance_installer::live_builder_package`;
+    // in the official repositories of CachyOS, not of plain Arch).
+    ("paru", &[("arch", "paru")]),
     // The compositor for «Screen effects» on MATE, Xfce and LXQt
     // (`screen_effects::install_packages`).
     (
@@ -1367,6 +1381,447 @@ pub const TOOL_PACKAGES: &[(&str, &[(&str, &str)])] = &[
             ("fedora", "playerctl"),
             ("suse", "playerctl"),
             ("debian", "playerctl"),
+        ],
+    ),
+    // Programs Conky widgets call: the Trash from the command line (trash-cli) and an XML tool.
+    (
+        "trash-put",
+        &[
+            ("arch", "trash-cli"),
+            ("fedora", "trash-cli"),
+            ("suse", "trash-cli"),
+            ("debian", "trash-cli"),
+        ],
+    ),
+    (
+        "trash-empty",
+        &[
+            ("arch", "trash-cli"),
+            ("fedora", "trash-cli"),
+            ("suse", "trash-cli"),
+            ("debian", "trash-cli"),
+        ],
+    ),
+    (
+        "xmlstarlet",
+        &[
+            ("arch", "xmlstarlet"),
+            ("fedora", "xmlstarlet"),
+            ("suse", "xmlstarlet"),
+            ("debian", "xmlstarlet"),
+        ],
+    ),
+    // Programs of one desktop that Conky widgets start (`conky_foreign`): installed
+    // only when the person chose "Install the widget's programs".
+    (
+        "nautilus",
+        &[
+            ("arch", "nautilus"),
+            ("fedora", "nautilus"),
+            ("suse", "nautilus"),
+            ("debian", "nautilus"),
+        ],
+    ),
+    (
+        "geary",
+        &[
+            ("arch", "geary"),
+            ("fedora", "geary"),
+            ("suse", "geary"),
+            ("debian", "geary"),
+        ],
+    ),
+    (
+        "evolution",
+        &[
+            ("arch", "evolution"),
+            ("fedora", "evolution"),
+            ("suse", "evolution"),
+            ("debian", "evolution"),
+        ],
+    ),
+    (
+        "gnome-session-quit",
+        &[
+            ("arch", "gnome-session"),
+            ("fedora", "gnome-session"),
+            ("suse", "gnome-session-core"),
+            ("debian", "gnome-session-bin"),
+        ],
+    ),
+    (
+        "gnome-terminal",
+        &[
+            ("arch", "gnome-terminal"),
+            ("fedora", "gnome-terminal"),
+            ("suse", "gnome-terminal"),
+            ("debian", "gnome-terminal"),
+        ],
+    ),
+    (
+        "gnome-system-monitor",
+        &[
+            ("arch", "gnome-system-monitor"),
+            ("fedora", "gnome-system-monitor"),
+            ("suse", "gnome-system-monitor"),
+            ("debian", "gnome-system-monitor"),
+        ],
+    ),
+    (
+        "caja",
+        &[
+            ("arch", "caja"),
+            ("fedora", "caja"),
+            ("suse", "caja"),
+            ("debian", "caja"),
+        ],
+    ),
+    (
+        "mate-session-save",
+        &[
+            ("arch", "mate-session-manager"),
+            ("fedora", "mate-session-manager"),
+            ("suse", "mate-session-manager"),
+            ("debian", "mate-session-manager"),
+        ],
+    ),
+    (
+        "mate-terminal",
+        &[
+            ("arch", "mate-terminal"),
+            ("fedora", "mate-terminal"),
+            ("suse", "mate-terminal"),
+            ("debian", "mate-terminal"),
+        ],
+    ),
+    (
+        "nemo",
+        &[
+            ("arch", "nemo"),
+            ("fedora", "nemo"),
+            ("suse", "nemo"),
+            ("debian", "nemo"),
+        ],
+    ),
+    (
+        "cinnamon-session-quit",
+        &[
+            ("arch", "cinnamon-session"),
+            ("fedora", "cinnamon-session"),
+            ("suse", "cinnamon-session"),
+            ("debian", "cinnamon-session"),
+        ],
+    ),
+    (
+        "dolphin",
+        &[
+            ("arch", "dolphin"),
+            ("fedora", "dolphin"),
+            ("suse", "dolphin"),
+            ("debian", "dolphin"),
+        ],
+    ),
+    (
+        "konsole",
+        &[
+            ("arch", "konsole"),
+            ("fedora", "konsole"),
+            ("suse", "konsole"),
+            ("debian", "konsole"),
+        ],
+    ),
+    (
+        "thunar",
+        &[
+            ("arch", "thunar"),
+            ("fedora", "Thunar"),
+            ("suse", "thunar"),
+            ("debian", "thunar"),
+        ],
+    ),
+    (
+        "xfce4-session-logout",
+        &[
+            ("arch", "xfce4-session"),
+            ("fedora", "xfce4-session"),
+            ("suse", "xfce4-session"),
+            ("debian", "xfce4-session"),
+        ],
+    ),
+    (
+        "xfce4-terminal",
+        &[
+            ("arch", "xfce4-terminal"),
+            ("fedora", "xfce4-terminal"),
+            ("suse", "xfce4-terminal"),
+            ("debian", "xfce4-terminal"),
+        ],
+    ),
+    (
+        "lxqt-leave",
+        &[
+            ("arch", "lxqt-session"),
+            ("fedora", "lxqt-session"),
+            ("suse", "lxqt-session"),
+            ("debian", "lxqt-session"),
+        ],
+    ),
+    // What install scripts of Conky widget packages check for
+    // (`conky_package`): Python and `gdbus` (glib2 tools).
+    (
+        "python3",
+        &[
+            ("arch", "python"),
+            ("fedora", "python3"),
+            ("suse", "python3"),
+            ("debian", "python3"),
+        ],
+    ),
+    (
+        "gdbus",
+        &[
+            ("arch", "glib2"),
+            ("fedora", "glib2"),
+            ("suse", "glib2-tools"),
+            ("debian", "libglib2.0-bin"),
+        ],
+    ),
+    // Python modules, not programs: the key is the module's package name
+    // as widget READMEs write it, and presence is checked by the module
+    // folder (`conky_package::PYTHON_MODULES`, `conky_package::present`).
+    (
+        "python3-xlib",
+        &[
+            ("arch", "python-xlib"),
+            ("fedora", "python3-xlib"),
+            ("suse", "python3-python-xlib"),
+            ("debian", "python3-xlib"),
+        ],
+    ),
+    (
+        "python3-requests",
+        &[
+            ("arch", "python-requests"),
+            ("fedora", "python3-requests"),
+            ("suse", "python3-requests"),
+            ("debian", "python3-requests"),
+        ],
+    ),
+    (
+        "python3-psutil",
+        &[
+            ("arch", "python-psutil"),
+            ("fedora", "python3-psutil"),
+            ("suse", "python3-psutil"),
+            ("debian", "python3-psutil"),
+        ],
+    ),
+    (
+        "python3-gi",
+        &[
+            ("arch", "python-gobject"),
+            ("fedora", "python3-gobject"),
+            ("suse", "python3-gobject"),
+            ("debian", "python3-gi"),
+        ],
+    ),
+    (
+        "python3-dbus",
+        &[
+            ("arch", "python-dbus"),
+            ("fedora", "python3-dbus"),
+            ("suse", "python3-dbus-python"),
+            ("debian", "python3-dbus"),
+        ],
+    ),
+    // Programs the Cinnamon Spices actions name in `Dependencies` and the
+    // caja-actions extension itself (the «Caja Actions» section, checked
+    // 29.11.2026; a family without a record has no such package in its
+    // official repositories). xenity is Linux Mint's zenity fork: only Arch
+    // packages it, elsewhere the actions get zenity (`caja_actions::with_zenity`).
+    (
+        "caja-actions-run",
+        &[
+            ("arch", "caja-actions"),
+            ("fedora", "caja-actions"),
+            ("debian", "caja-actions"),
+        ],
+    ),
+    ("xenity", &[("arch", "xenity")]),
+    (
+        "zenity",
+        &[
+            ("arch", "zenity"),
+            ("fedora", "zenity"),
+            ("suse", "zenity"),
+            ("debian", "zenity"),
+        ],
+    ),
+    (
+        "gettext",
+        &[
+            ("arch", "gettext"),
+            ("fedora", "gettext"),
+            ("suse", "gettext-runtime"),
+            ("debian", "gettext-base"),
+        ],
+    ),
+    (
+        "python3",
+        &[
+            ("arch", "python"),
+            ("fedora", "python3"),
+            ("suse", "python3"),
+            ("debian", "python3"),
+        ],
+    ),
+    (
+        "gcc",
+        &[
+            ("arch", "gcc"),
+            ("fedora", "gcc"),
+            ("suse", "gcc"),
+            ("debian", "gcc"),
+        ],
+    ),
+    (
+        "gnome-screenshot",
+        &[
+            ("arch", "gnome-screenshot"),
+            ("fedora", "gnome-screenshot"),
+            ("debian", "gnome-screenshot"),
+        ],
+    ),
+    (
+        "xclip",
+        &[
+            ("arch", "xclip"),
+            ("fedora", "xclip"),
+            ("suse", "xclip"),
+            ("debian", "xclip"),
+        ],
+    ),
+    (
+        "pdftoppm",
+        &[
+            ("arch", "poppler"),
+            ("fedora", "poppler-utils"),
+            ("suse", "poppler-tools"),
+            ("debian", "poppler-utils"),
+        ],
+    ),
+    (
+        "pdfinfo",
+        &[
+            ("arch", "poppler"),
+            ("fedora", "poppler-utils"),
+            ("suse", "poppler-tools"),
+            ("debian", "poppler-utils"),
+        ],
+    ),
+    (
+        "ssh",
+        &[
+            ("arch", "openssh"),
+            ("fedora", "openssh-clients"),
+            ("debian", "openssh-client"),
+        ],
+    ),
+    (
+        "gs",
+        &[
+            ("arch", "ghostscript"),
+            ("fedora", "ghostscript"),
+            ("suse", "ghostscript"),
+            ("debian", "ghostscript"),
+        ],
+    ),
+    (
+        "pdftk",
+        &[
+            ("arch", "pdftk"),
+            ("fedora", "pdftk-java"),
+            ("debian", "pdftk-java"),
+        ],
+    ),
+    (
+        "ocrmypdf",
+        &[("fedora", "ocrmypdf"), ("debian", "ocrmypdf")],
+    ),
+    (
+        "qpdf",
+        &[
+            ("arch", "qpdf"),
+            ("fedora", "qpdf"),
+            ("suse", "qpdf"),
+            ("debian", "qpdf"),
+        ],
+    ),
+    (
+        "lpr",
+        &[
+            ("arch", "cups"),
+            ("fedora", "cups-client"),
+            ("debian", "cups-bsd"),
+        ],
+    ),
+    (
+        "lpstat",
+        &[
+            ("arch", "cups"),
+            ("fedora", "cups-client"),
+            ("debian", "cups-client"),
+        ],
+    ),
+    (
+        "xdg-email",
+        &[
+            ("arch", "xdg-utils"),
+            ("fedora", "xdg-utils"),
+            ("suse", "xdg-utils"),
+            ("debian", "xdg-utils"),
+        ],
+    ),
+    (
+        "blueman-sendto",
+        &[
+            ("arch", "blueman"),
+            ("fedora", "blueman"),
+            ("debian", "blueman"),
+        ],
+    ),
+    (
+        "kdeconnect-cli",
+        &[
+            ("arch", "kdeconnect"),
+            ("fedora", "kde-connect"),
+            ("debian", "kdeconnect"),
+        ],
+    ),
+    (
+        "mediainfo-gui",
+        &[
+            ("arch", "mediainfo-gui"),
+            ("fedora", "mediainfo-gui"),
+            ("debian", "mediainfo-gui"),
+        ],
+    ),
+    (
+        "fc-cache",
+        &[
+            ("arch", "fontconfig"),
+            ("fedora", "fontconfig"),
+            ("suse", "fontconfig"),
+            ("debian", "fontconfig"),
+        ],
+    ),
+    ("unoconv", &[("fedora", "unoconv"), ("debian", "unoconv")]),
+    (
+        "libreoffice",
+        &[
+            ("arch", "libreoffice-fresh"),
+            ("fedora", "libreoffice"),
+            ("debian", "libreoffice"),
         ],
     ),
 ];
@@ -2879,6 +3334,26 @@ fn topdir_trash(top: &Path) -> Result<PathBuf, String> {
 fn owned_dir(p: &Path, uid: u32) -> bool {
     use std::os::unix::fs::MetadataExt;
     fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() && m.uid() == uid)
+}
+
+/// Whether a status message already starts with its own icon (an emoji or a
+/// symbol: ✅ ⚠️ ▶️ ⏹️ 🎨 ⬇️ …). A result icon is not put in front of such a
+/// message: "✅ ⏹️ Stopped: skyrim" read as two outcomes (the owner's check of
+/// 28.11.2026, the same as "✅ ⚠️" fixed for themes before).
+pub fn starts_with_icon(text: &str) -> bool {
+    text.trim_start().chars().next().is_some_and(|c| {
+        matches!(c, '\u{2100}'..='\u{2BFF}' | '\u{1F000}'..='\u{1FAFF}' | '\u{3030}' | '\u{303D}' | '\u{3297}' | '\u{3299}')
+    })
+}
+
+/// `icon` and the message, unless the message already starts with its own icon
+/// ([`starts_with_icon`]); `icon` is written with its space ("✅ ").
+pub fn with_status_icon(icon: &str, msg: &str) -> String {
+    if starts_with_icon(msg) {
+        msg.to_string()
+    } else {
+        format!("{icon}{msg}")
+    }
 }
 
 #[cfg(test)]

@@ -406,7 +406,14 @@ impl qobject::Notify {
                     )
                 }
                 NotifySignal::PlaylistChanged => self.as_mut().playlist_changed(),
-                NotifySignal::PluginChanged => self.as_mut().plugin_changed(),
+                NotifySignal::PluginChanged => {
+                    // The plugin's catalogs may have changed with it (the
+                    // upstream store refreshes on the same event).
+                    crate::plugin_translations::transport::tell(
+                        crate::plugin_translations::transport::Event::PluginsChanged,
+                    );
+                    self.as_mut().plugin_changed()
+                }
                 NotifySignal::PluginUpdateChanged => self.as_mut().plugin_update_changed(),
                 NotifySignal::PluginRestartFailed { plugin_id, error } => self
                     .as_mut()

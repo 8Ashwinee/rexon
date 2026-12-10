@@ -63,6 +63,9 @@ fn main() {
     // of all modes are brought up again by the executor, while nobody would
     // bring up an eternally living empty process.
     install_panic_guard();
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     std::process::exit(run());
 }
 

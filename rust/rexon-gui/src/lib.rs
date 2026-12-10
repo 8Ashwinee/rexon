@@ -166,25 +166,138 @@ pub mod skin {
 
 /// One door to the pop-up status banner for all tabs.
 ///
-/// Fallback fonts of right-to-left scripts for the whole application. Which
-/// families is decided by the core (`qt_app::RTL_FALLBACK_FONTS`); here
-/// there is only the Qt call through `cpp/rexon_gui_factory.cpp` (why not a
-/// cxx bridge is explained there).
+/// Fallback fonts for the whole application: right-to-left scripts and, in a
+/// self-contained copy, the bundled colour emoji font. Which families and
+/// when is decided by the core (`qt_app::RTL_FALLBACK_FONTS`,
+/// `qt_app::bundled_emoji_font`); here there are only the Qt calls through
+/// `cpp/rexon_gui_factory.cpp` (why not a cxx bridge is explained there) and
+/// the fontconfig probe.
 pub mod fonts {
-    use rexon_core::qt_app::RTL_FALLBACK_FONTS;
+    use std::ffi::{c_char, c_int, c_void};
+    use std::path::Path;
+
+    use rexon_core::qt_app::{bundled_emoji_font, RTL_FALLBACK_FONTS};
 
     unsafe extern "C" {
         /// `cpp/rexon_gui_factory.cpp`.
         fn rexon_add_script_fallback_font(script: u8, family: *const u8, len: usize);
+        /// `cpp/rexon_gui_factory.cpp`.
+        fn rexon_add_emoji_fallback_font(path: *const u8, len: usize) -> bool;
     }
 
     /// Install the fallback fonts. Call from the main thread AFTER the Qt
     /// application is created and BEFORE loading QML: the font database needs
     /// the platform, and Qt does not re-lay out already laid out text with a new
     /// fallback font.
-    pub fn install_rtl_fallbacks() {
+    pub fn install_fallbacks() {
         for (script, family) in RTL_FALLBACK_FONTS {
             unsafe { rexon_add_script_fallback_font(script as u8, family.as_ptr(), family.len()) }
+        }
+        let lib_dir = rexon_core::self_locate::own_layout().map(|l| l.lib_dir.as_str());
+        if let Some(path) = bundled_emoji_font(
+            lib_dir,
+            &|p| Path::new(p).is_file(),
+            &system_has_colour_emoji,
+        ) {
+            let ok = unsafe { rexon_add_emoji_fallback_font(path.as_ptr(), path.len()) };
+            if ok {
+                rexon_core::log_info!("fonts", "no colour emoji font in the system, using {path}");
+            } else {
+                rexon_core::log_warn!("fonts", "the bundled emoji font did not load: {path}");
+            }
+        }
+    }
+
+    /// `FcFontSet` of fontconfig's public header (only `nfont` is read).
+    #[repr(C)]
+    #[allow(dead_code)]
+    struct FcFontSet {
+        nfont: c_int,
+        sfont: c_int,
+        fonts: *mut *mut c_void,
+    }
+
+    /// Whether the system's fontconfig knows a colour font that has U+1F600
+    /// (the same request Qt makes for emoji: `color=true`), or `None` when
+    /// fontconfig cannot be asked. Asked BEFORE our font is registered —
+    /// fontconfig lists application fonts too. fontconfig is already in the
+    /// process (Qt's GUI library links it), so its functions are looked up,
+    /// not loaded.
+    fn system_has_colour_emoji() -> Option<bool> {
+        macro_rules! sym {
+            ($name:literal, $ty:ty) => {{
+                // SAFETY: a NUL-terminated name; the address found is a function
+                // of fontconfig's stable C API with exactly this signature.
+                let f = unsafe {
+                    libc::dlsym(libc::RTLD_DEFAULT, concat!($name, "\0").as_ptr().cast())
+                };
+                if f.is_null() {
+                    return None;
+                }
+                unsafe { std::mem::transmute::<*mut c_void, $ty>(f) }
+            }};
+        }
+        type New = unsafe extern "C" fn() -> *mut c_void;
+        type Free = unsafe extern "C" fn(*mut c_void);
+        let pattern_create = sym!("FcPatternCreate", New);
+        let pattern_destroy = sym!("FcPatternDestroy", Free);
+        let pattern_add_bool = sym!(
+            "FcPatternAddBool",
+            unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_int
+        );
+        let pattern_add_charset = sym!(
+            "FcPatternAddCharSet",
+            unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void) -> c_int
+        );
+        let charset_create = sym!("FcCharSetCreate", New);
+        let charset_destroy = sym!("FcCharSetDestroy", Free);
+        let charset_add = sym!(
+            "FcCharSetAddChar",
+            unsafe extern "C" fn(*mut c_void, u32) -> c_int
+        );
+        let objectset_create = sym!("FcObjectSetCreate", New);
+        let objectset_destroy = sym!("FcObjectSetDestroy", Free);
+        let objectset_add = sym!(
+            "FcObjectSetAdd",
+            unsafe extern "C" fn(*mut c_void, *const c_char) -> c_int
+        );
+        let font_list = sym!(
+            "FcFontList",
+            unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut FcFontSet
+        );
+        let fontset_destroy = sym!("FcFontSetDestroy", unsafe extern "C" fn(*mut FcFontSet));
+        // SAFETY: plain fontconfig calls on objects created here; every object
+        // is destroyed once (the pattern copies the charset, so ours is freed).
+        unsafe {
+            let pattern = pattern_create();
+            let charset = charset_create();
+            let objects = objectset_create();
+            if pattern.is_null() || charset.is_null() || objects.is_null() {
+                for (p, free) in [
+                    (pattern, pattern_destroy),
+                    (charset, charset_destroy),
+                    (objects, objectset_destroy),
+                ] {
+                    if !p.is_null() {
+                        free(p);
+                    }
+                }
+                return None;
+            }
+            charset_add(charset, 0x1F600);
+            pattern_add_bool(pattern, c"color".as_ptr(), 1);
+            pattern_add_charset(pattern, c"charset".as_ptr(), charset);
+            charset_destroy(charset);
+            objectset_add(objects, c"family".as_ptr());
+            let set = font_list(std::ptr::null_mut(), pattern, objects);
+            pattern_destroy(pattern);
+            objectset_destroy(objects);
+            if set.is_null() {
+                return None;
+            }
+            let found = (*set).nfont > 0;
+            fontset_destroy(set);
+            Some(found)
         }
     }
 }
@@ -396,6 +509,8 @@ pub mod action_journal;
 /// overview, pictures, installing, applying and removing themes. Before it
 /// the page got `actions` only from Python.
 pub mod animations_actions;
+/// "Application menu" of "Appearance": only the panel's menu button, on every desktop.
+pub mod app_menu_actions;
 pub mod app_widgets_actions;
 pub mod appearance_actions;
 pub mod appearance_page;
@@ -433,6 +548,7 @@ pub mod local_preview_render;
 /// The main window host in Rust: an `ApplicationWindow` instead of a
 /// `QMainWindow`.
 pub mod main_window;
+pub mod mate_applets_actions;
 pub mod mate_panel_actions;
 /// The first-run tutorial for the Rust window; `request_replay` is the door
 /// of the "Take the tutorial again" button.
@@ -492,6 +608,7 @@ pub mod thumbnail_request;
 /// The Rexon system tray icon. NOT a cxx-qt bridge: QML has nothing to do
 /// with it, and this file has no place in `.files()` in build.rs — only the
 /// `cpp/rexon_tray.cpp` shim in `.cpp_files()`.
+pub mod translate_models_actions;
 pub mod tray;
 pub mod user_property_model;
 pub mod wallpaper_actions;
@@ -688,6 +805,60 @@ mod build_manifest {
             "в qml_files() в rust/rexon-gui/build.rs перечислены несуществующие файлы: {}. \
              Уберите строки или верните файлы на место",
             stale.join(", ")
+        );
+    }
+
+    /// Every scroll bar of our QML is `RexonScrollBar`: a bare `ScrollBar {}`,
+    /// the attached `ScrollBar.vertical.policy` of the default bar and a
+    /// `ScrollView` without its own vertical bar all give the Basic style's
+    /// thin grey handle that shows only while scrolling (the install log
+    /// window, 29.11.2026: the owner could not see it at all).
+    #[test]
+    fn every_scroll_bar_is_the_skin_one() {
+        let mut bad = Vec::new();
+        for path in files_in("qml", "qml") {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if name == "RexonScrollBar.qml" {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            let code = |l: &str| l.split("//").next().unwrap_or("").to_string();
+            for (i, l) in lines.iter().enumerate() {
+                let c = code(l);
+                if c.contains("ScrollBar {") && !c.contains("RexonScrollBar {") {
+                    bad.push(format!("{name}:{}: ScrollBar {{}}", i + 1));
+                }
+                if c.contains("ScrollBar.vertical.policy") {
+                    bad.push(format!("{name}:{}: ScrollBar.vertical.policy", i + 1));
+                }
+                if c.trim() == "ScrollView {" {
+                    // The ScrollView's own lines (depth 1) name its vertical bar.
+                    let mut depth = 1i32;
+                    let mut has = false;
+                    for m in &lines[i + 1..] {
+                        let c = code(m);
+                        if depth == 1 && c.trim_start().starts_with("ScrollBar.vertical") {
+                            has = true;
+                        }
+                        depth += c.matches('{').count() as i32 - c.matches('}').count() as i32;
+                        if depth <= 0 {
+                            break;
+                        }
+                    }
+                    if !has {
+                        bad.push(format!(
+                            "{name}:{}: ScrollView without RexonScrollBar",
+                            i + 1
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "a scroll bar not of the skin (use ScrollBar.vertical: RexonScrollBar {{ pal: … }}): {}",
+            bad.join(", ")
         );
     }
 }

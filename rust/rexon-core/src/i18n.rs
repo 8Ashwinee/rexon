@@ -714,7 +714,22 @@ pub fn locale_dirs(env: &dyn Fn(&str) -> Option<String>, exe_dir: Option<&Path>)
     if let Some(exe) = exe_dir {
         dirs.push(exe.join("locale"));
     }
-    dirs.push(PathBuf::from(SYSTEM_LOCALEDIR));
+    // The running copy's own layout (`<lib>/rexon/locale`,
+    // `<prefix>/share/locale`): an AppImage keeps its `.mo` in `$APPDIR/usr/share/locale`,
+    // and the wallpaper host in `bin/` has no `locale` next to it at all.
+    for dir in crate::self_locate::own_layout()
+        .map(|l| l.locale_dirs())
+        .unwrap_or_default()
+    {
+        let dir = PathBuf::from(dir);
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    let system = PathBuf::from(SYSTEM_LOCALEDIR);
+    if !dirs.contains(&system) {
+        dirs.push(system);
+    }
     dirs
 }
 

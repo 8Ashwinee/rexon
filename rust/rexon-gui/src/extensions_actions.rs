@@ -243,30 +243,39 @@ pub fn ask_confirm_labeled(title: &str, text: &str, yes: &str, no: &str) -> bool
     )
 }
 
-/// The theme parts AUR window ([`rexon_core::themes::DepsQuestion`]): the parts
-/// from the AUR as lines, the icons choice (if asked; «Keep mine» is selected —
-/// nothing changes without a click), «Don't ask about the AUR again», and
-/// «Install from AUR» / «Apply without …» / «Cancel». The focus is on «Apply
-/// without …»: an accidental Enter builds nothing. A closed window or one that
-/// did not come up is «Cancel».
+/// A "yes/no" question with folded details: `details` unfold with the button
+/// `details_label` (the commands of a Conky widget as written). The focus is on
+/// "No"; `false` means "No", a closed window, or a window that did not come up.
+pub fn ask_confirm_details(title: &str, text: &str, details_label: &str, details: &str) -> bool {
+    let spec = serde_json::json!({
+        "buttons": [
+            { "label": rexon_core::i18n::tr("Yes"), "accent": true },
+            { "label": rexon_core::i18n::tr("No"), "accent": false },
+        ],
+        "cancel": 1,
+        "focus": 1,
+        "details": { "label": details_label, "text": details },
+    });
+    let raw = qobject::ask_choice_skinned(
+        &QString::from(title),
+        &QString::from(text),
+        &QString::from(&spec.to_string()),
+        &QString::from(&confirm_skin()),
+    )
+    .to_string();
+    let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+    answer.get("button").and_then(serde_json::Value::as_i64) == Some(0)
+}
+
+/// The theme parts window ([`rexon_core::themes::DepsAsk::Confirm`]): what
+/// the theme needs as lines (where each part comes from), the icons choice
+/// (if asked; «Keep mine» is selected — nothing changes without a click),
+/// «Don't ask about the AUR again», and «Install all» / «Cancel». The focus
+/// is on «Cancel»: an accidental Enter builds nothing. A closed window or one
+/// that did not come up is «Cancel» — the theme is not installed or applied.
 pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::themes::DepsAnswer {
     use rexon_core::themes::{DepsAnswer, DepsButton};
-    let spec = serde_json::json!({
-        "lines": q.aur,
-        "choice": q.icons.as_ref().map(|i| serde_json::json!({
-            "label": i.text,
-            "options": [i.yes, i.no],
-            "selected": 1,
-        })),
-        "check": q.remember,
-        "buttons": [
-            { "label": q.install, "accent": true },
-            { "label": q.skip, "accent": false },
-            { "label": q.cancel, "accent": false },
-        ],
-        "cancel": 2,
-        "focus": 1,
-    });
+    let spec = theme_deps_spec(q);
     let raw = qobject::ask_choice_skinned(
         &QString::from(&q.title),
         &QString::from(&q.text),
@@ -276,8 +285,7 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
     .to_string();
     let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
     let button = match answer.get("button").and_then(serde_json::Value::as_i64) {
-        Some(0) => DepsButton::InstallAur,
-        Some(1) => DepsButton::Skip,
+        Some(0) => DepsButton::InstallAll,
         _ => DepsButton::Cancel,
     };
     let icons = q
@@ -294,6 +302,55 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
         icons,
         remember,
     }
+}
+
+/// The `spec` of the theme parts window for `rexon_ext_choose`: button 0 is
+/// «Install all», button 1 «Cancel» (the cancel answer and the focus).
+pub fn theme_deps_spec(q: &rexon_core::themes::DepsQuestion) -> serde_json::Value {
+    serde_json::json!({
+        "lines": q.parts,
+        "choice": q.icons.as_ref().map(|i| serde_json::json!({
+            "label": i.text,
+            "options": [i.yes, i.no],
+            "selected": 1,
+        })),
+        "check": q.remember,
+        "buttons": [
+            { "label": q.install, "accent": true },
+            { "label": q.cancel, "accent": false },
+        ],
+        "cancel": 1,
+        "focus": 1,
+    })
+}
+
+/// A question with several buttons in a Rexon-skinned window: the index of
+/// the pressed button. `default` is accented and focused, and a closed window
+/// (or one that did not come up) answers with it too.
+pub fn ask_buttons(title: &str, text: &str, buttons: &[String], default: usize) -> usize {
+    let spec = serde_json::json!({
+        "buttons": buttons
+            .iter()
+            .enumerate()
+            .map(|(i, b)| serde_json::json!({ "label": b, "accent": i == default }))
+            .collect::<Vec<_>>(),
+        "cancel": default,
+        "focus": default,
+    });
+    let raw = qobject::ask_choice_skinned(
+        &QString::from(title),
+        &QString::from(text),
+        &QString::from(&spec.to_string()),
+        &QString::from(&confirm_skin()),
+    )
+    .to_string();
+    let answer: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+    answer
+        .get("button")
+        .and_then(serde_json::Value::as_u64)
+        .map(|b| b as usize)
+        .filter(|b| *b < buttons.len())
+        .unwrap_or(default)
 }
 
 impl qobject::ExtensionsActions {
@@ -404,6 +461,19 @@ impl qobject::ExtensionsActions {
 
     fn toggle(self: Pin<&mut Self>, ext_id: &QString) -> QString {
         let id = ext_id.to_string();
+        // A package with a Nemo or Caja action: what it runs, before turning it on.
+        for tile in ext_exec::action_tiles_to_enable(&id) {
+            if !ask_action_safety(&tile) {
+                return QString::from(&format!(
+                    "!{}",
+                    rexon_core::conky_safety::action_declined_text(
+                        &rexon_core::animations::SystemIo,
+                        &rexon_core::de_apply::Ctx::live(),
+                        &tile,
+                    )
+                ));
+            }
+        }
         match ext_exec::toggle(&id) {
             Ok(true) => QString::from("on"),
             Ok(false) => QString::from("off"),
@@ -478,4 +548,30 @@ mod tests {
             "неизвестное расширение обязано ответить ошибкой, а не «выключено»: {answer}"
         );
     }
+}
+
+/// The question before turning on a Nemo or Caja action (tile `item_id`), in
+/// the interface thread. `true` — go on: no question was needed or the person
+/// allowed it (and the answer is remembered until the action's files change).
+pub(crate) fn ask_action_safety(item_id: &str) -> bool {
+    use rexon_core::conky_safety as cs;
+    let io = rexon_core::animations::SystemIo;
+    let ctx = rexon_core::de_apply::Ctx::live();
+    let Some(q) = cs::action_enable_ask(&io, &ctx, item_id) else {
+        return true;
+    };
+    let yes = ask_confirm_details(&q.title, &q.text, &cs::details_label(), &q.details);
+    rexon_core::log_info!(
+        "appearance",
+        "action \"{item_id}\": the commands question — {}",
+        if yes { "allowed" } else { "declined" }
+    );
+    if yes && !cs::remember_action(&io, &ctx, item_id) {
+        rexon_core::log_warn!(
+            "appearance",
+            "action permission for \"{item_id}\" not written: {}",
+            cs::action_trust_path(&ctx)
+        );
+    }
+    yes
 }

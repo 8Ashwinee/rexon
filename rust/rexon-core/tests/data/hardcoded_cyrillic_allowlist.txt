@@ -43,7 +43,7 @@ rust/rexon-core/src/conky_procs.rs 2
 rust/rexon-core/src/conky_safety.rs 4
 rust/rexon-core/src/conky_scan.rs 23
 rust/rexon-core/src/conky_sets.rs 26
-rust/rexon-core/src/conky_theme.rs 26
+rust/rexon-core/src/conky_theme.rs 25
 rust/rexon-core/src/constants.rs 9
 rust/rexon-core/src/day_night.rs 1
 rust/rexon-core/src/dde.rs 4
@@ -81,7 +81,7 @@ rust/rexon-core/src/kdecoration.rs 7
 rust/rexon-core/src/keyboard_layout.rs 1
 rust/rexon-core/src/link_policy.rs 2
 rust/rexon-core/src/local_install.rs 37
-rust/rexon-core/src/local_preview.rs 57
+rust/rexon-core/src/local_preview.rs 56
 rust/rexon-core/src/local_preview/metacity.rs 25
 rust/rexon-core/src/manifest_v4.rs 1
 rust/rexon-core/src/mate_panel.rs 16
@@ -136,10 +136,10 @@ rust/rexon-core/src/update_guard.rs 9
 rust/rexon-core/src/upscaler.rs 3
 rust/rexon-core/src/user_props.rs 9
 rust/rexon-core/src/utils.rs 14
-rust/rexon-core/src/wallhaven.rs 7
+rust/rexon-core/src/wallhaven.rs 6
 rust/rexon-core/src/wallpaper.rs 4
 rust/rexon-core/src/wallpaper_audio.rs 39
-rust/rexon-core/src/wallpaper_backend.rs 35
+rust/rexon-core/src/wallpaper_backend.rs 34
 rust/rexon-core/src/wallpaper_engine.rs 113
 rust/rexon-core/src/wallpaper_exec.rs 491
 rust/rexon-core/src/wallpaper_playlist.rs 24
@@ -157,7 +157,7 @@ rust/rexon-core/src/wincursor.rs 8
 rust/rexon-core/src/window_buttons.rs 9
 rust/rexon-core/src/window_menu.rs 14
 rust/rexon-core/src/youtube_wallpaper.rs 10
-rust/rexon-gui/build.rs 10
+rust/rexon-gui/build.rs 9
 rust/rexon-gui/examples/crash_probe.rs 4
 rust/rexon-gui/probe-tab-host/build.rs 1
 rust/rexon-gui/probe-tab-host/src/main.rs 13

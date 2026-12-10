@@ -460,6 +460,7 @@ Rectangle {
 
     ScrollView {
         id: bodyView
+        ScrollBar.vertical: RexonScrollBar { pal: section.pal }
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: head.bottom

@@ -302,6 +302,8 @@ pub const DE_SECTIONS: &[(i64, &str)] = &[
     (916, "cinnamondesklets"),
     (917, "cinnamonext"),
     (918, "nemoactions"),
+    // Caja actions: the same Cinnamon Spices catalog, translated for caja-actions.
+    (930, CAJA_ACTIONS_KEY),
     // Conky is a real KDE Store category ("Conky", 124, over a
     // thousand sets): the section shows its catalog, and a widget is installed
     // with a button, not with commands in a terminal (Wehrwolfmann's request of 10.10.2026).
@@ -408,6 +410,7 @@ fn de_section_name(key: &str) -> String {
         "cinnamondesklets" => trc("appearance section", "Cinnamon Desklets"),
         "cinnamonext" => trc("appearance section", "Cinnamon Extensions"),
         "nemoactions" => trc("appearance section", "Nemo Actions"),
+        CAJA_ACTIONS_KEY => trc("appearance section", "Caja Actions"),
         "conky" => trc("appearance section", "Conky Widgets"),
         other => other.to_string(),
     }
@@ -589,6 +592,11 @@ pub fn sidebar(home: &Path) -> Vec<ThemeCategory> {
     // "MATE panel" is not a theme catalog but ready panel layouts; it sits
     // among the MATE desktop sections.
     .chain(std::iter::once(mate_panel_category()))
+    // "Panel applets" — what goes on the MATE panel, next to its layouts.
+    .chain(std::iter::once(mate_applets_category()))
+    // "Application menu" — only the menu button of the panel, on every desktop
+    // that has one (`app_menu`); next to the panel layouts.
+    .chain(std::iter::once(app_menu_category()))
     // "Animation" — the last "Appearance" section, as in KDE 6.8
     // (`kcm_animations`, weight 40 in the `appearance` category). "Desktop
     // effects" have no row of their own (Wehrwolfmann's decision of
@@ -842,6 +850,9 @@ fn screen_effects_possible(de_id: &str, session: Session) -> bool {
 
 /// The Openbox and labwc frames section key.
 pub const OPENBOX_KEY: &str = "openbox";
+
+/// The "Caja Actions" section of MATE.
+pub const CAJA_ACTIONS_KEY: &str = "cajaactions";
 /// Its number (synthetic, after the settings sections 921–926; 928 —
 /// "Screen effects", created later).
 pub const OPENBOX_SECTION_ID: i64 = 927;
@@ -870,6 +881,49 @@ pub fn mate_panel_category() -> ThemeCategory {
             MATE_PANEL_KEY,
             trc("appearance section", "MATE Panel"),
             "🧰",
+            String::new(),
+            "",
+        )
+    }
+}
+
+/// The "Panel applets" section key.
+pub const MATE_APPLETS_KEY: &str = "mate-applets";
+
+/// The "Panel applets" section of MATE: a curated list of mate-panel applets
+/// with "Add to panel" / "Remove from panel" (`mate_applets`). Like
+/// [`mate_panel_category`] it has no store and its own screen
+/// (`appearance_page::SCREEN_MATE_APPLETS`); the number is synthetic, nothing
+/// depends on it.
+pub fn mate_applets_category() -> ThemeCategory {
+    ThemeCategory {
+        store: CatalogSource::None,
+        ..cat(
+            930,
+            MATE_APPLETS_KEY,
+            trc("appearance section", "Panel Applets"),
+            "🧩",
+            String::new(),
+            "",
+        )
+    }
+}
+
+/// The "Application menu" section key.
+pub const APP_MENU_KEY: &str = "appmenu";
+
+/// The "Application menu" section: choosing only the menu of the panel on every
+/// desktop that has one (`app_menu`). Like [`mate_panel_category`] it has no
+/// store and its own screen (`appearance_page::SCREEN_APP_MENU`); the number is
+/// synthetic, nothing depends on it.
+pub fn app_menu_category() -> ThemeCategory {
+    ThemeCategory {
+        store: CatalogSource::None,
+        ..cat(
+            929,
+            APP_MENU_KEY,
+            trc("appearance section", "Application Menu"),
+            "🚀",
             String::new(),
             "",
         )
@@ -1101,6 +1155,7 @@ pub fn category_kind(key: &str) -> Option<&'static str> {
         "cinnamondesklets" => "cinnamon-desklet",
         "cinnamonext" => "cinnamon-extension",
         "nemoactions" => "nemo-action",
+        CAJA_ACTIONS_KEY => crate::de_apply::CAJA_KIND,
         "conky" => "theme-conky",
         _ => return None,
     })
@@ -1120,9 +1175,15 @@ pub fn category_available(cat_key: &str, de_id: &str) -> bool {
 pub fn category_available_in(cat_key: &str, de_id: &str, session: Session) -> bool {
     // Only MATE has mate-panel layouts; whether the panel itself is on this
     // machine is decided by the window (`mate_panel::is_available`).
-    if cat_key == MATE_PANEL_KEY {
+    if cat_key == MATE_PANEL_KEY || cat_key == MATE_APPLETS_KEY {
         return crate::de_customization::de_from_id(de_id)
             == Some(crate::de_customization::De::Mate);
+    }
+    // A menu to choose exists on the desktops `app_menu` knows; an unknown
+    // desktop — visible, like everything else (the section says what it can).
+    if cat_key == APP_MENU_KEY {
+        return crate::app_menu::desk_of(de_id).is_some()
+            || crate::de_customization::de_from_id(de_id).is_none();
     }
     if is_settings_panel(cat_key) {
         return settings_panel_available(cat_key, de_id, session);
@@ -1498,6 +1559,24 @@ pub fn display_name(cat: &ThemeCategory, de_id: &str) -> String {
         "xfwm4" | "marco" | OPENBOX_KEY if known => trc("appearance section", "Window Borders"),
         MATE_PANEL_KEY if known => trc("appearance section", "Panel Layout"),
         _ => cat.name.clone(),
+    }
+}
+
+/// What the section is for, in plain words — a caption under the title for
+/// sections whose name alone says nothing to a person who came from Windows
+/// (rule #13). `None` — the name is enough.
+pub fn section_purpose(key: &str) -> Option<String> {
+    match key {
+        "nemoactions" => Some(tr(
+            "Extra items in the right-click menu for files and folders in the Nemo file manager (Cinnamon).",
+        )),
+        CAJA_ACTIONS_KEY => Some(tr(
+            "Extra items in the right-click menu for files and folders in the Caja file manager (MATE).",
+        )),
+        MATE_APPLETS_KEY => Some(tr(
+            "Small programs on the MATE panel: clock, weather, volume, system load and more.",
+        )),
+        _ => None,
     }
 }
 

@@ -36,7 +36,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::i18n::{n_, tr, trc, trf};
-use crate::models::ThemeItem;
+use crate::models::{ItemFact, ThemeItem};
 use crate::net::NetError;
 use crate::wallpaper_screens::{orientation_warning, WallpaperOrientation};
 
@@ -71,9 +71,15 @@ pub const CACHE_MAX_ENTRIES: usize = 64;
 pub const TIMEOUT_SECS: u64 = 15;
 /// We do not read an API reply larger than this (a listing page is ~20 KB).
 pub const MAX_RESPONSE_BYTES: usize = 2 << 20;
-/// The full-size file goes into the card gallery only if it is no
-/// larger than this: the gallery downloads frames right when opened.
-pub const GALLERY_FULL_MAX_BYTES: i64 = 8 << 20;
+/// The full-size file goes into the card gallery up to the ceiling of the
+/// shared picture downloader ([`crate::ocs::PREVIEW_MAX_SIZE`]); a larger one
+/// would be refused there anyway, and the gallery then falls back to the
+/// uncropped thumbnail ([`crate::ocs::gallery_frame_candidates`]).
+///
+/// Wallhaven has no medium size: its thumbnails are 300 px wide, and the
+/// earlier 8 MiB ceiling left 5120 × 2880 pictures (16 MiB) with a 300 × 169
+/// frame in the card and in the large view (29.11.2026, `21jelx`).
+pub const GALLERY_FULL_MAX_BYTES: i64 = crate::ocs::PREVIEW_MAX_SIZE;
 
 /// Whether Wallhaven is present in section `section`.
 pub fn has_section(section: &str) -> bool {
@@ -195,6 +201,18 @@ pub fn api_ratios(orientation: WallpaperOrientation) -> &'static str {
         WallpaperOrientation::Landscape => "landscape",
         WallpaperOrientation::Portrait => "portrait",
     }
+}
+
+/// The uncropped thumbnail of a full-size file:
+/// `https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg` →
+/// `https://th.wallhaven.cc/orig/zp/zp2p9g.jpg` (thumbnails are always JPEG).
+/// `None` — not a Wallhaven file address.
+pub fn thumb_for_full(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://w.wallhaven.cc/full/")?;
+    let (dir, file) = rest.split_once('/')?;
+    let id = file.strip_prefix("wallhaven-")?.split('.').next()?;
+    (valid_id(id) && dir.len() == 2 && id.starts_with(dir))
+        .then(|| format!("https://th.wallhaven.cc/orig/{dir}/{id}.jpg"))
 }
 
 /// Whether it looks like a Wallhaven picture id (`94x38z`): Latin letters and digits.
@@ -432,7 +450,7 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     if !original.is_empty() {
         gallery.push(original);
     }
-    if !path.is_empty() && w.file_size > 0 && w.file_size <= GALLERY_FULL_MAX_BYTES {
+    if !path.is_empty() && w.file_size <= GALLERY_FULL_MAX_BYTES {
         gallery.push(path.clone());
     }
     let preview = if large.is_empty() {
@@ -447,7 +465,10 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     ThemeItem {
         id: item_id(&w.id),
         name: tile_name(w),
-        description: description(w),
+        // Wallhaven has no author's text: everything the card says is ours
+        // (facts), and nothing goes to the description translator.
+        description: String::new(),
+        facts: facts(w),
         author,
         license: tr("Belongs to its author — see the page on wallhaven.cc"),
         preview_url: preview,
@@ -463,10 +484,18 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     }
 }
 
-/// Card description: category, tags (they exist only in the details) and
-/// the original source, if the site knows it.
-fn description(w: &Wallpaper) -> String {
-    let mut lines = vec![trf("Category: %1", &[&category_label(&w.category)])];
+/// The card's facts: category, tags (they exist only in the details), the
+/// original source if the site knows it, the page on Wallhaven and the
+/// vertical-picture warning. Our labels in the interface language, the site's
+/// values as they are.
+///
+/// ⭐ Tags are NOT translated (decision of 29.11.2026). They are the site's
+/// search keywords, mostly names ("Son Goku", "Cyberpunk 2077", "Raja
+/// Ampat"); a comma list has no sentence for the engine to work with, the
+/// language detector took such lists for Polish and German, and a translated
+/// tag no longer finds anything in the site's search.
+pub fn facts(w: &Wallpaper) -> Vec<ItemFact> {
+    let mut out = vec![ItemFact::new(tr("Category"), category_label(&w.category))];
     let tags: Vec<&str> = w
         .tags
         .iter()
@@ -474,20 +503,20 @@ fn description(w: &Wallpaper) -> String {
         .filter(|t| !t.is_empty())
         .collect();
     if !tags.is_empty() {
-        lines.push(trf("Tags: %1", &[&tags.join(", ")]));
+        out.push(ItemFact::new(tr("Tags"), tags.join(", ")));
     }
     let source = w.source.trim();
     if source.starts_with("https://") || source.starts_with("http://") {
-        lines.push(trf("Original source: %1", &[&source]));
+        out.push(ItemFact::link(tr("Original source"), source));
     }
-    lines.push(trf("Page on Wallhaven: %1", &[&page_url(&w.id)]));
+    out.push(ItemFact::link(tr("Page on Wallhaven"), page_url(&w.id)));
     // A vertical picture (taller than wide): what happens on a regular
     // monitor — the warning shared by all wallpaper sources. Pictures are
     // set by the desktop, hence the "up to the desktop" variant.
     if let Some(warning) = orientation(w).and_then(|o| orientation_warning(o, false)) {
-        lines.push(warning);
+        out.push(ItemFact::warning(warning));
     }
-    lines.join("\n")
+    out
 }
 
 /// Rating line of the tile: «♥ 328 · 👁 39.4K».
@@ -521,17 +550,6 @@ pub fn catalog_row(item: &ThemeItem, w: &Wallpaper) -> Value {
 //  A Rexon page from server pages
 // ═══════════════════════════════════════════════════════════════════════
 
-/// Which server pages (from one) cover Rexon page number
-/// `page` (from zero) of `size` cards — plus one extra card, to
-/// honestly know whether there is a next one. The server pages by exactly 24 and hides
-/// nothing, so the window is computed at once, without walking from the first page.
-pub fn api_pages_for(page: i64, size: i64) -> (i64, i64) {
-    let size = size.max(1);
-    let start = page.max(0) * size;
-    let end = start + size + 1;
-    (start / API_PAGE_SIZE + 1, (end - 1) / API_PAGE_SIZE + 1)
-}
-
 /// A Rexon page: cards, the total count and whether there is more.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Page {
@@ -540,51 +558,28 @@ pub struct Page {
     pub has_more: bool,
 }
 
-/// Build a Rexon page from server pages; `fetch(n)` is server
-/// page `n` (from one). An error on the first needed page is a page
-/// error; an error on the second just means "we don't know what's next" (by `total`).
+/// Build a Rexon page — the stream cards `range` (the page geometry is
+/// the shared `appearance_page::StoreLayout`) — from server pages of
+/// [`API_PAGE_SIZE`]; `fetch(n)` is server page `n` (from one). The server
+/// pages by exactly 24 and hides nothing, so only the pages covering the
+/// window are asked (`appearance_page::slice_server_pages`). An error on
+/// the first needed page is a page error; an error on a later one just
+/// means "we don't know what's next" (by `total`).
 pub fn assemble_page(
-    page: i64,
-    size: i64,
+    range: std::ops::Range<usize>,
     mut fetch: impl FnMut(i64) -> Result<SearchPage, FetchError>,
 ) -> Result<Page, FetchError> {
-    let size = size.max(1);
-    let (first, last) = api_pages_for(page, size);
-    let skip = (page.max(0) * size - (first - 1) * API_PAGE_SIZE).max(0) as usize;
-    let mut stream: Vec<Wallpaper> = Vec::new();
-    let mut total = 0i64;
-    let mut last_page = i64::MAX;
-    let mut broken = false;
-    for n in first..=last {
-        if n > last_page {
-            break;
-        }
-        match fetch(n) {
-            Ok(p) => {
-                total = total.max(p.total);
-                if p.last_page > 0 {
-                    last_page = p.last_page;
-                }
-                stream.extend(p.items);
-            }
-            Err(e) if n == first => return Err(e),
-            Err(_) => {
-                broken = true;
-                break;
-            }
-        }
-    }
-    let mut items: Vec<Wallpaper> = stream.into_iter().skip(skip).collect();
-    let has_more = if broken {
-        (page.max(0) + 1) * size < total
-    } else {
-        items.len() > size as usize
-    };
-    items.truncate(size as usize);
+    let page = crate::appearance_page::slice_server_pages(range, API_PAGE_SIZE as usize, |k| {
+        let n = k + 1;
+        fetch(n).map(|p| {
+            let next = p.last_page <= 0 || n < p.last_page;
+            (p.items, p.total, next)
+        })
+    })?;
     Ok(Page {
-        items,
-        total,
-        has_more,
+        items: page.items,
+        total: page.total,
+        has_more: page.has_more,
     })
 }
 
@@ -752,13 +747,12 @@ pub fn live_page(
     query: &str,
     sort: &str,
     orientation: Option<WallpaperOrientation>,
-    page: i64,
-    size: i64,
+    range: std::ops::Range<usize>,
     force: bool,
     token: &crate::net::CancelToken,
 ) -> Result<Page, FetchError> {
     let mut get = live_get(token);
-    assemble_page(page, size, |n| {
+    assemble_page(range, |n| {
         // The orientation is part of the address, so the session memory keeps
         // filtered and unfiltered pages apart by itself.
         let url = search_url(query, sort, orientation, n);
@@ -865,11 +859,55 @@ mod tests {
         assert!(w.tags.iter().any(|t| t.name == "clouds"));
         let it = theme_item(&w);
         assert_eq!(it.author, "Artix");
-        assert!(it.description.contains("clouds"));
-        assert!(it.description.contains("https://wallhaven.cc/w/yqkl97"));
-        assert!(it
-            .description
-            .contains("https://www.pixiv.net/en/artworks/150504495"));
+        // Nothing of ours goes into the description (the translator's input).
+        assert_eq!(it.description, "");
+        let value = |label: &str| {
+            it.facts
+                .iter()
+                .find(|f| f.label == tr(label))
+                .map(|f| (f.value.clone(), f.link))
+        };
+        assert!(value("Tags").unwrap().0.contains("clouds"));
+        assert_eq!(
+            value("Page on Wallhaven"),
+            Some(("https://wallhaven.cc/w/yqkl97".to_string(), true))
+        );
+        assert_eq!(
+            value("Original source"),
+            Some((
+                "https://www.pixiv.net/en/artworks/150504495".to_string(),
+                true
+            ))
+        );
+    }
+
+    #[test]
+    fn full_file_falls_back_to_its_thumbnail() {
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg").as_deref(),
+            Some("https://th.wallhaven.cc/orig/zp/zp2p9g.jpg")
+        );
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/21/wallhaven-21jelx.png").as_deref(),
+            Some("https://th.wallhaven.cc/orig/21/21jelx.jpg")
+        );
+        assert_eq!(
+            thumb_for_full("https://th.wallhaven.cc/orig/zp/zp2p9g.jpg"),
+            None
+        );
+        assert_eq!(
+            thumb_for_full("https://w.wallhaven.cc/full/ab/wallhaven-zp2p9g.jpg"),
+            None
+        );
+        assert_eq!(
+            crate::ocs::gallery_frame_candidates(
+                "https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg"
+            ),
+            vec![
+                "https://w.wallhaven.cc/full/zp/wallhaven-zp2p9g.jpg".to_string(),
+                "https://th.wallhaven.cc/orig/zp/zp2p9g.jpg".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -883,19 +921,22 @@ mod tests {
     }
 
     #[test]
-    fn vertical_picture_is_warned_in_description() {
+    fn vertical_picture_is_warned_in_facts() {
         let mut w = Wallpaper {
             id: "abc123".into(),
             dimension_x: 1080,
             dimension_y: 1920,
             ..Wallpaper::default()
         };
-        let tall = description(&w);
+        let tall = facts(&w);
         w.dimension_x = 1920;
         w.dimension_y = 1080;
-        let wide = description(&w);
-        assert_eq!(tall.lines().count(), wide.lines().count() + 1, "{tall}");
-        assert!(tall.lines().last().unwrap().starts_with("⚠️"), "{tall}");
+        let wide = facts(&w);
+        assert_eq!(tall.len(), wide.len() + 1, "{tall:?}");
+        let last = tall.last().unwrap();
+        assert!(last.warn && last.label.is_empty(), "{last:?}");
+        assert!(last.value.starts_with("⚠️"), "{last:?}");
+        assert!(wide.iter().all(|f| !f.warn));
     }
 
     #[test]
@@ -933,7 +974,8 @@ mod tests {
         assert_eq!(it.download_size, 954);
         assert_eq!(it.created, "2026-10-10T04:08:04");
         assert_eq!(it.preview_url, "https://th.wallhaven.cc/lg/yq/yqkl97.jpg");
-        // Gallery: the uncropped thumbnail and the file itself (it is under 8 MiB).
+        // Gallery: the uncropped thumbnail and the file itself (the card shows
+        // the file: the shared gallery rule drops the first picture).
         assert_eq!(
             it.preview_urls,
             vec![
@@ -948,13 +990,18 @@ mod tests {
             crate::ocs::chosen_file_name(&it).as_deref(),
             Some("wallhaven-yqkl97.jpg")
         );
-        // A large file does not go into the gallery.
-        let big = p
-            .items
-            .iter()
-            .find(|w| w.file_size > GALLERY_FULL_MAX_BYTES)
-            .expect("в образце есть большой файл");
-        assert_eq!(theme_item(big).preview_urls.len(), 1);
+        // A 16 MiB 5120 × 2880 file is the card's picture too (it was left
+        // out at 8 MiB, and the card showed the 300 px thumbnail).
+        let mut big = w.clone();
+        big.file_size = 16 << 20;
+        assert_eq!(theme_item(&big).preview_urls.len(), 2);
+        assert_eq!(
+            crate::appearance_page::gallery_urls(&theme_item(&big).preview_urls, ""),
+            vec![w.path.clone()]
+        );
+        // Above the downloader's ceiling — the thumbnail only.
+        big.file_size = crate::ocs::PREVIEW_MAX_SIZE + 1;
+        assert_eq!(theme_item(&big).preview_urls.len(), 1);
         let row = catalog_row(&it, w);
         assert_eq!(row["sitePage"], "https://wallhaven.cc/w/yqkl97");
         assert_eq!(row["siteStats"], "♥ 328 · 👁 39.4K");
@@ -964,14 +1011,6 @@ mod tests {
                 .unwrap();
         assert_eq!(cat.key, "wallpapers");
         assert_eq!(cat.install_dir, "/home/u/.local/share/wallpapers");
-    }
-
-    #[test]
-    fn page_window_math() {
-        assert_eq!(api_pages_for(0, 20), (1, 1));
-        assert_eq!(api_pages_for(0, 24), (1, 2)); // the 25th — "is there more"
-        assert_eq!(api_pages_for(1, 20), (1, 2));
-        assert_eq!(api_pages_for(5, 20), (5, 6)); // cards 100..=120
     }
 
     fn fake_page(n: i64, last: i64) -> SearchPage {
@@ -992,7 +1031,7 @@ mod tests {
     #[test]
     fn assembles_rexon_pages_without_gaps() {
         let mut asked = Vec::new();
-        let p = assemble_page(1, 20, |n| {
+        let p = assemble_page(20..40, |n| {
             asked.push(n);
             Ok(fake_page(n, 10))
         })
@@ -1005,7 +1044,7 @@ mod tests {
         assert_eq!(p.total, 240);
         // End of the listing: the last server page — we do not ask further.
         let mut asked = Vec::new();
-        let p = assemble_page(1, 20, |n| {
+        let p = assemble_page(20..40, |n| {
             asked.push(n);
             Ok(fake_page(n, 1))
         })
@@ -1015,8 +1054,37 @@ mod tests {
         assert!(!p.has_more);
         // The first needed page did not arrive — a page error.
         let e =
-            assemble_page(0, 20, |_| Err(FetchError::RateLimited { wait_secs: 7 })).unwrap_err();
+            assemble_page(0..20, |_| Err(FetchError::RateLimited { wait_secs: 7 })).unwrap_err();
         assert_eq!(e, FetchError::RateLimited { wait_secs: 7 });
+        // Only the pages covering the window: cards 0..20 lie on page 1, and the
+        // 21st (is there more) too — no second request.
+        let mut asked = Vec::new();
+        let p = assemble_page(0..20, |n| {
+            asked.push(n);
+            Ok(fake_page(n, 10))
+        })
+        .unwrap();
+        assert_eq!((asked, p.items.len(), p.has_more), (vec![1], 20, true));
+        // A window ending exactly on a server page boundary: the server's own
+        // "next page" answers "is there more", without asking it.
+        let mut asked = Vec::new();
+        let p = assemble_page(4..24, |n| {
+            asked.push(n);
+            Ok(fake_page(n, 10))
+        })
+        .unwrap();
+        assert_eq!(
+            (asked, p.items[0].id.as_str(), p.has_more),
+            (vec![1], "p1i4", true)
+        );
+        // Cards 100..125 — pages 5 (96..120) and 6.
+        let mut asked = Vec::new();
+        assemble_page(100..125, |n| {
+            asked.push(n);
+            Ok(fake_page(n, 10))
+        })
+        .unwrap();
+        assert_eq!(asked, vec![5, 6]);
     }
 
     #[test]

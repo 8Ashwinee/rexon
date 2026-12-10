@@ -661,6 +661,9 @@ fn set_opt(mpv: *mut mpv::mpv_handle, name: &str, val: &str) {
 }
 
 fn main() {
+    // Before anything else (single-threaded): AppImage facts and an environment
+    // without paths into the mount for every child process (`self_locate`).
+    rexon_core::self_locate::init_process();
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {

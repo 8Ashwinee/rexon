@@ -1276,6 +1276,22 @@ pub const ROWS: &[Row] = &[
                GTK theme.",
     },
     Row {
+        kind: "caja-action",
+        de: De::Mate,
+        applies: Applies::Only(&[De::Mate]),
+        what: "Context menu action for the Caja file manager",
+        dest: ".local/share/file-manager/actions",
+        payload: Payload::Files { ext: ".desktop" },
+        activate: Activate::Auto,
+        refresh: Refresh::Nothing,
+        support: Support::Rxn,
+        setup: Setup::Matrix,
+        note: "Read by the caja-actions extension (the DES-EMA format, Type=Action); \
+               Enabled=false in the file hides the item. Catalog actions are Nemo \
+               actions translated by caja_actions; their code stays in \
+               ~/.local/share/nemo/actions, where it expects to be.",
+    },
+    Row {
         kind: "",
         de: De::Mate,
         applies: Applies::Only(&[De::Mate]),

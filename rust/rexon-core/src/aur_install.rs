@@ -1306,6 +1306,10 @@ pub enum AurFailure {
     DependencyNotInstalled { package: String, names: Vec<String> },
     /// The package database is held by another installation.
     DatabaseLocked,
+    /// A repository package (a dependency) answered 404 from every mirror:
+    /// the local package database is older than the mirrors
+    /// ([`crate::pkg_recovery`]).
+    StaleDatabase,
     /// The disk ran out of space.
     DiskFull,
 }
@@ -1468,6 +1472,15 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
         "не прошли проверку целостности",
     ]) {
         return Some(AurFailure::Checksum);
+    }
+    // The helper's pacman (dependencies from the repositories, the shim's
+    // `AurDeps`) answered 404 from every mirror: a stale database, not a
+    // broken source. Before the generic download check, which would blame
+    // the connection.
+    if crate::pkg_recovery::classify(&lines.join("\n"))
+        == Some(crate::pkg_recovery::PkgFailure::StaleDatabase)
+    {
+        return Some(AurFailure::StaleDatabase);
     }
     if let Some(line) = find(&[
         "Failure while downloading",
@@ -1657,6 +1670,9 @@ pub fn failure_text(cause: &AurFailure) -> String {
             }
         }
         AurFailure::DatabaseLocked => tr("the package database is busy with another installation"),
+        AurFailure::StaleDatabase => {
+            tr("the list of packages on this computer is out of date (the servers already have newer versions)")
+        }
         AurFailure::DiskFull => tr("there isn't enough free disk space"),
     }
 }
@@ -1752,6 +1768,9 @@ pub fn failure_advice(cause: &AurFailure) -> Option<String> {
         AurFailure::Checksum => tr("Press “Retry” — the download may have been damaged."),
         AurFailure::DatabaseLocked => {
             tr("Wait until the other installation finishes and press “Retry”.")
+        }
+        AurFailure::StaleDatabase => {
+            tr("Update the system with your distribution's update tool, then press “Retry”.")
         }
         AurFailure::DiskFull => tr("Free up some disk space and press “Retry”."),
     })

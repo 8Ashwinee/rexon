@@ -1,6 +1,7 @@
 //! The Cinnamon Spices store — the core of the `spices` source for the five Cinnamon
 //! sections of the "Appearance" tab (applets, desklets, extensions, themes,
-//! Nemo actions).
+//! Nemo actions) and the MATE "Caja Actions" section (the same actions,
+//! translated for caja-actions by [`crate::caja_actions`]).
 //!
 //! How the site works (measured 17.10.2026, `https://cinnamon-spices.linuxmint.com`):
 //! * **Index** — five static JSON files (`/json/<type>s.json`), a dictionary
@@ -75,7 +76,8 @@ pub struct SpiceType {
     pub xlet: Option<&'static str>,
 }
 
-/// Five types — one row per section.
+/// The types — one row per section. The Caja actions come from the same
+/// index and archives as the Nemo ones.
 pub const TYPES: &[SpiceType] = &[
     SpiceType {
         key: "applet",
@@ -112,6 +114,13 @@ pub const TYPES: &[SpiceType] = &[
         main_js: None,
         xlet: None,
     },
+    SpiceType {
+        key: "caja-action",
+        section: crate::categories::CAJA_ACTIONS_KEY,
+        json: "actions",
+        main_js: None,
+        xlet: None,
+    },
 ];
 
 impl SpiceType {
@@ -142,6 +151,69 @@ impl SpiceType {
     pub fn is_action(&self) -> bool {
         self.key == "action"
     }
+
+    /// A Nemo action installed for Caja (the archive is the same).
+    pub fn is_caja_action(&self) -> bool {
+        self.key == "caja-action"
+    }
+
+    /// The archive carries `<key>.nemo_action` next to `<key>/`.
+    pub fn has_action_file(&self) -> bool {
+        self.is_action() || self.is_caja_action()
+    }
+}
+
+/// Where the code of an action lies: for Caja too it is the Nemo actions
+/// folder (`~/.local/share/nemo/actions/<key>/`) — the catalog code has that
+/// path written into it. Only Nemo's own `<key>.nemo_action` is not put
+/// there for Caja, so Nemo does not see the action.
+pub fn content_root(env: &SpiceEnv, t: &SpiceType) -> String {
+    match (t.is_caja_action(), type_for_key("action")) {
+        (true, Some(nemo)) => install_root(env, nemo),
+        _ => install_root(env, t),
+    }
+}
+
+/// The other file manager's copy of the same action is installed (it shares
+/// the code folder and the translations): for a Nemo action — the Caja menu
+/// item, for a Caja action — `<key>.nemo_action`.
+pub fn shared_copy_installed(env: &SpiceEnv, t: &SpiceType, key: &str) -> bool {
+    let other = if t.is_action() {
+        type_for_key("caja-action")
+    } else if t.is_caja_action() {
+        type_for_key("action")
+    } else {
+        None
+    };
+    other.is_some_and(|o| installed_marker(env, o, key).is_file())
+}
+
+/// The file whose presence means "installed" for an action type.
+fn installed_marker(env: &SpiceEnv, t: &SpiceType, key: &str) -> std::path::PathBuf {
+    let root = install_root(env, t);
+    let name = if t.is_caja_action() {
+        crate::caja_actions::file_names(key).0
+    } else if t.is_action() {
+        format!("{key}.nemo_action")
+    } else {
+        key.to_string()
+    };
+    Path::new(&snap_join(&root, &name)).to_path_buf()
+}
+
+/// The paths of an installed spice on disk (for a Caja action — its menu
+/// item, the code folder is shared with Nemo).
+pub fn installed_paths(env: &SpiceEnv, t: &SpiceType, key: &str) -> Vec<String> {
+    if t.is_caja_action() {
+        return vec![installed_marker(env, t, key).to_string_lossy().into_owned()];
+    }
+    vec![snap_join(&install_root(env, t), key)]
+}
+
+/// Whether the section offers this catalog entry: the Caja section leaves out
+/// the actions that need Cinnamon or Nemo ([`crate::caja_actions::HIDDEN_KEYS`]).
+pub fn offered(t: &SpiceType, key: &str) -> bool {
+    !(t.is_caja_action() && crate::caja_actions::hidden(key))
 }
 
 /// The type by the "Appearance" section key.
@@ -342,7 +414,8 @@ pub fn localized(s: &Spice, lang_long: &str) -> (String, String) {
 
 /// A storefront page: search (a case-insensitive substring in the name,
 /// the description — original and translated — the key and the author), sorting,
-/// slicing. `(page, how many matched in total)`.
+/// slicing to the storefront works `range` (`appearance_page::StoreLayout`).
+/// `(page, how many matched in total)`.
 ///
 /// Rexon sortings → site data: `new` — `last_edited` descending,
 /// `high` and `down` — `score` descending (the site has no download counts),
@@ -352,8 +425,7 @@ pub fn filter_sort_page(
     list: &[Spice],
     query: &str,
     sort: &str,
-    page: usize,
-    size: usize,
+    range: std::ops::Range<usize>,
     lang: &str,
 ) -> (Vec<Spice>, usize) {
     let q = query.trim().to_lowercase();
@@ -378,14 +450,15 @@ pub fn filter_sort_page(
     match sort {
         "high" | "down" => hits.sort_by(|a, b| b.0.score.cmp(&a.0.score)),
         "alpha" => hits.sort_by_cached_key(|(_, name)| name.to_lowercase()),
+        // "Recently updated" — the site's `last_edited`.
+        "updated" => hits.sort_by(|a, b| b.0.last_edited.cmp(&a.0.last_edited)),
         _ => hits.sort_by(|a, b| b.0.last_edited.cmp(&a.0.last_edited)),
     }
     let total = hits.len();
-    let size = size.max(1);
     let page = hits
         .into_iter()
-        .skip(page.saturating_mul(size))
-        .take(size)
+        .skip(range.start)
+        .take(range.len())
         .map(|(s, _)| s.clone())
         .collect();
     (page, total)
@@ -529,6 +602,12 @@ mod index_tests {
             ),
             ("theme", 909, "theme-cinnamon", ".themes"),
             ("action", 918, "nemo-action", ".local/share/nemo/actions"),
+            (
+                "caja-action",
+                930,
+                "caja-action",
+                ".local/share/file-manager/actions",
+            ),
         ];
         assert_eq!(TYPES.len(), want.len());
         for (key, id, kind, dest) in want {
@@ -713,23 +792,23 @@ mod index_tests {
         let applets = load(type_for_key("applet").unwrap());
         let keys = |v: &[Spice]| v.iter().map(|s| s.key.clone()).collect::<Vec<_>>();
 
-        let (top, total) = filter_sort_page(&applets, "", "high", 0, 2, "en");
+        let (top, total) = filter_sort_page(&applets, "", "high", 0..2, "en");
         assert_eq!(total, 6);
         assert_eq!(top[0].key, "weather@mockturtl");
         assert!(top[0].score >= top[1].score);
         assert_eq!(
-            keys(&filter_sort_page(&applets, "", "down", 0, 10, "en").0),
-            keys(&filter_sort_page(&applets, "", "high", 0, 10, "en").0)
+            keys(&filter_sort_page(&applets, "", "down", 0..10, "en").0),
+            keys(&filter_sort_page(&applets, "", "high", 0..10, "en").0)
         );
 
-        let (new, _) = filter_sort_page(&applets, "", "new", 0, 10, "en");
+        let (new, _) = filter_sort_page(&applets, "", "new", 0..10, "en");
         assert!(new.windows(2).all(|w| w[0].last_edited >= w[1].last_edited));
         assert_eq!(
-            keys(&filter_sort_page(&applets, "", "???", 0, 10, "en").0),
+            keys(&filter_sort_page(&applets, "", "???", 0..10, "en").0),
             keys(&new)
         );
 
-        let (alpha, _) = filter_sort_page(&applets, "", "alpha", 0, 10, "en");
+        let (alpha, _) = filter_sort_page(&applets, "", "alpha", 0..10, "en");
         let names: Vec<String> = alpha.iter().map(|s| s.name.to_lowercase()).collect();
         let mut sorted = names.clone();
         sorted.sort();
@@ -737,7 +816,7 @@ mod index_tests {
 
         // Search: by the original name, by the translation, by the key, by the author.
         assert_eq!(
-            keys(&filter_sort_page(&applets, "WEATHER", "new", 0, 10, "ru").0),
+            keys(&filter_sort_page(&applets, "WEATHER", "new", 0..10, "ru").0),
             ["weather@mockturtl"]
         );
         let w = applets
@@ -746,26 +825,26 @@ mod index_tests {
             .unwrap();
         let ru = localized(w, "ru").0;
         assert_eq!(
-            keys(&filter_sort_page(&applets, &ru, "new", 0, 10, "ru").0),
+            keys(&filter_sort_page(&applets, &ru, "new", 0..10, "ru").0),
             ["weather@mockturtl"]
         );
         assert_eq!(
-            keys(&filter_sort_page(&applets, "mockturtl", "new", 0, 10, "en").0),
+            keys(&filter_sort_page(&applets, "mockturtl", "new", 0..10, "en").0),
             ["weather@mockturtl"]
         );
         assert_eq!(
-            filter_sort_page(&applets, "jvlianodorneles", "new", 0, 10, "en").1,
+            filter_sort_page(&applets, "jvlianodorneles", "new", 0..10, "en").1,
             1
         );
         assert_eq!(
-            filter_sort_page(&applets, "no-such-thing", "new", 0, 10, "en").1,
+            filter_sort_page(&applets, "no-such-thing", "new", 0..10, "en").1,
             0
         );
 
         // Page slicing.
-        let (p1, t) = filter_sort_page(&applets, "", "new", 1, 4, "en");
+        let (p1, t) = filter_sort_page(&applets, "", "new", 4..8, "en");
         assert_eq!((p1.len(), t), (2, 6));
-        assert!(filter_sort_page(&applets, "", "new", 9, 4, "en")
+        assert!(filter_sort_page(&applets, "", "new", 36..40, "en")
             .0
             .is_empty());
     }
@@ -2474,6 +2553,8 @@ pub enum SpiceRefusal {
     NoCinnamonCss,
     /// The action has no `<uuid>.nemo_action`.
     NoActionFile,
+    /// The Nemo action can't become a Caja menu item.
+    NotForCaja(crate::caja_actions::Refusal),
 }
 
 /// "Cinnamon N or newer is needed, but here it is M" — the refusal when installing
@@ -2525,6 +2606,7 @@ impl SpiceRefusal {
             SpiceRefusal::NoMainJs { file } => trf("%1 is damaged: the file %2 is missing.", &[&name, file]),
             SpiceRefusal::NoCinnamonCss => trf("%1 isn't a Cinnamon theme: it has no cinnamon/cinnamon.css.", &[&name]),
             SpiceRefusal::NoActionFile => trf("%1 is damaged: the Nemo action file is missing.", &[&name]),
+            SpiceRefusal::NotForCaja(r) => r.message(name),
         }
     }
 }
@@ -2602,7 +2684,7 @@ pub fn check_layout(
             found: uuid.to_string(),
         });
     }
-    if t.is_action() && !fs.is_file(&snap_join(root, &format!("{key}.nemo_action"))) {
+    if t.has_action_file() && !fs.is_file(&snap_join(root, &format!("{key}.nemo_action"))) {
         return Err(SpiceRefusal::NoActionFile);
     }
 
@@ -2743,6 +2825,9 @@ pub enum SpiceStep {
     CopyTree { from: String, to: String },
     /// Copy a file.
     CopyFile { from: String, to: String },
+    /// Write a text file (a Caja menu item, a script with zenity put in);
+    /// an existing file keeps its permissions.
+    WriteText { path: String, text: String },
     /// Build a `.mo` from a `.po` ([`po_to_mo`]); a failure is a line in the log and
     /// the language is skipped, the installation continues.
     CompilePo { po: String, mo: String },
@@ -2812,6 +2897,10 @@ pub fn plan_install(
     extracted: &str,
     ctx: &InstallContext,
 ) -> Result<Vec<SpiceStep>, SpiceRefusal> {
+    if t.is_caja_action() {
+        return plan_install_caja(env, t, s, fs, extracted, ctx, &CajaMachine::default())
+            .map(|(steps, _)| steps);
+    }
     let key = s.key.as_str();
     let layout = check_layout(fs, extracted, t, key, ctx.cinnamon)?;
     let root = install_root(env, t);
@@ -2873,6 +2962,250 @@ pub fn plan_install(
     Ok(steps)
 }
 
+/// What the machine gives a Caja menu item: the terminal for actions that run
+/// in one and the zenity that stands in for xenity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CajaMachine {
+    /// The terminal command (`org.mate.applications-terminal`: `exec`,
+    /// `exec-arg`).
+    pub terminal: Vec<String>,
+    /// `Some` — there is no xenity here: put zenity of this version instead.
+    pub zenity: Option<crate::caja_actions::Zenity>,
+}
+
+impl Default for CajaMachine {
+    fn default() -> Self {
+        CajaMachine {
+            terminal: vec!["mate-terminal".into(), "-x".into()],
+            zenity: None,
+        }
+    }
+}
+
+impl CajaMachine {
+    /// This computer: the MATE terminal setting and whether xenity is here.
+    pub fn live() -> Self {
+        let get = |key: &str| {
+            run_out(
+                &["gsettings", "get", "org.mate.applications-terminal", key],
+                5.0,
+            )
+            .ok()
+            .and_then(|o| crate::de_apply::parse_gsettings_string(&o))
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+        };
+        let mut m = CajaMachine::default();
+        if let Some(exec) = get("exec") {
+            m.terminal = vec![exec, get("exec-arg").unwrap_or_else(|| "-x".into())];
+        }
+        let path = std::env::var("PATH").ok();
+        if crate::utils::which("xenity", path.as_deref()).is_none() {
+            // No zenity yet means it is installed before the action (its
+            // dependency); the current distributions ship zenity 4.
+            m.zenity = Some(
+                run_out(&["zenity", "--version"], 5.0)
+                    .ok()
+                    .and_then(|v| crate::caja_actions::Zenity::from_version(&v))
+                    .unwrap_or(crate::caja_actions::Zenity::V4),
+            );
+        }
+        m
+    }
+}
+
+/// The programs to install before a Nemo action goes to Caja: the caja-actions
+/// extension itself (without it Caja shows no such items), the missing
+/// `Dependencies`, and for xenity — xenity where the family packages it,
+/// zenity elsewhere. `have` — whether a program is on this machine.
+pub fn caja_missing_programs(
+    entries: &[crate::caja_actions::Entry],
+    scripts: &[(String, String)],
+    family: &str,
+    have: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut want: Vec<String> = Vec::new();
+    let mut add = |p: &str| {
+        if !have(p) && !want.iter().any(|w| w == p) {
+            want.push(p.to_string());
+        }
+    };
+    add(CAJA_ACTIONS_PROGRAM);
+    let deps: Vec<String> = entries
+        .iter()
+        .find(|e| e.key == "Dependencies")
+        .map(|e| e.value.split(';').map(|d| d.trim().to_string()).collect())
+        .unwrap_or_default();
+    for d in deps
+        .iter()
+        .filter(|d| !d.is_empty() && !d.starts_with(['!', '/']))
+    {
+        if d != "xenity" {
+            add(d);
+        }
+    }
+    if crate::caja_actions::uses_xenity(entries, scripts) && !have("xenity") {
+        if crate::conky_safety::program_package("xenity", family).is_some() {
+            add("xenity");
+        } else {
+            add("zenity");
+        }
+    }
+    want
+}
+
+/// The program that says caja-actions is installed.
+pub const CAJA_ACTIONS_PROGRAM: &str = "caja-actions-run";
+
+/// Install what a Nemo action needs in Caja ([`caja_missing_programs`]) without
+/// a question — the protection is the password window — and look at the
+/// machine after that. `Err` — caja-actions itself is still missing: the items
+/// would never show.
+pub fn prepare_caja_live(
+    entries: &[crate::caja_actions::Entry],
+    scripts: &[(String, String)],
+    log: &mut dyn FnMut(&str),
+) -> Result<CajaMachine, String> {
+    let path = std::env::var("PATH").ok();
+    let have = |p: &str| crate::utils::which(p, path.as_deref()).is_some();
+    let (family, installable) = crate::conky_safety::live_family();
+    let missing = caja_missing_programs(entries, scripts, &family, &have);
+    let mut packages: Vec<String> = Vec::new();
+    for p in &missing {
+        match crate::conky_safety::program_package(p, &family) {
+            Some(pkg) if !packages.contains(&pkg) => packages.push(pkg),
+            Some(_) => {}
+            None => log(&format!("no {family} package for {p}")),
+        }
+    }
+    if installable && !packages.is_empty() {
+        log(&format!("installing for Caja: {}", packages.join(" ")));
+        if let Err(e) = crate::conky_safety::install_packages_live(&packages) {
+            log(&format!("packages not installed: {e}"));
+        }
+    }
+    if !have(CAJA_ACTIONS_PROGRAM) {
+        return Err(tr(
+            "Caja shows such items only with the caja-actions extension, and it couldn't be installed.",
+        ));
+    }
+    Ok(CajaMachine::live())
+}
+
+/// The text files of a tree in the snapshot, `(path from dir, text)`, in name
+/// order (empty ones — binaries, unread files — are left out).
+fn snapshot_texts(fs: &FsSnapshot, dir: &str) -> Vec<(String, String)> {
+    fn walk(fs: &FsSnapshot, base: &str, dir: &str, out: &mut Vec<(String, String)>) {
+        let mut names: Vec<String> = fs.scandir(dir).to_vec();
+        names.sort();
+        for n in names {
+            let p = snap_join(dir, &n);
+            if fs.is_dir(&p) {
+                walk(fs, base, &p, out);
+            } else if let Some(text) = fs.read_text(&p).filter(|t| !t.is_empty()) {
+                let rel = p[base.len()..].trim_start_matches('/').to_string();
+                out.push((rel, text.to_string()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(fs, dir, dir, &mut out);
+    out
+}
+
+/// The install plan of a Nemo action for Caja: the code goes where Nemo would
+/// put it, but without `<key>.nemo_action` (Nemo does not show the action), the
+/// menu item translated by [`crate::caja_actions::translate`] goes to
+/// `~/.local/share/file-manager/actions`. A fresh item is written disabled, an
+/// update keeps the person's choice (`ctx.enabled`). The second value — the
+/// item's show check looks at the selection ([`crate::caja_actions::Translation::file_checks`]).
+pub fn plan_install_caja(
+    env: &SpiceEnv,
+    t: &SpiceType,
+    s: &Spice,
+    fs: &FsSnapshot,
+    extracted: &str,
+    ctx: &InstallContext,
+    machine: &CajaMachine,
+) -> Result<(Vec<SpiceStep>, bool), SpiceRefusal> {
+    use crate::caja_actions as ca;
+    let key = s.key.as_str();
+    let layout = check_layout(fs, extracted, t, key, ctx.cinnamon)?;
+    let nemo_text = fs
+        .read_text(&snap_join(extracted, &format!("{key}.nemo_action")))
+        .unwrap_or("");
+    let src = snap_join(extracted, key);
+    let scripts = snapshot_texts(fs, &src);
+    let code_root = content_root(env, t);
+    let dest = snap_join(&code_root, key);
+    let cenv = ca::Env {
+        actions_dir: code_root.clone(),
+        home: env.home.clone(),
+        terminal: machine.terminal.clone(),
+        zenity: machine.zenity,
+    };
+    let enabled = ctx.is_update && ctx.enabled;
+    let tr = ca::translate(key, nemo_text, &scripts, &cenv, enabled)
+        .map_err(SpiceRefusal::NotForCaja)?;
+    let menu_root = install_root(env, t);
+    let mut steps = vec![
+        SpiceStep::MakeDirs {
+            path: code_root.clone(),
+        },
+        SpiceStep::RemoveTree { path: dest.clone() },
+        SpiceStep::CopyTree {
+            from: src.clone(),
+            to: dest.clone(),
+        },
+    ];
+    if let Some(z) = machine.zenity {
+        for (rel, text) in &scripts {
+            if let Some(new) = ca::with_zenity(text, z) {
+                steps.push(SpiceStep::WriteText {
+                    path: snap_join(&dest, rel),
+                    text: new,
+                });
+            }
+        }
+    }
+    steps.push(SpiceStep::WriteLastEdited {
+        meta: snap_join(&dest, "metadata.json"),
+        ts: s.last_edited,
+        create: false,
+    });
+    for po in &layout.po_files {
+        let lang = po_language(po).unwrap_or_default();
+        steps.push(SpiceStep::CompilePo {
+            po: snap_join(&snap_join(&src, "po"), po),
+            mo: snap_join(&locale_dir(env, lang), &format!("{key}.mo")),
+        });
+    }
+    steps.push(SpiceStep::MakeDirs {
+        path: menu_root.clone(),
+    });
+    // An update may drop the background companion: no stale item stays.
+    let (main, companion) = ca::file_names(key);
+    for name in [&main, &companion] {
+        if !tr.files.iter().any(|(n, _)| n == name) {
+            steps.push(SpiceStep::RemoveFile {
+                path: snap_join(&menu_root, name),
+            });
+        }
+    }
+    for (name, text) in &tr.files {
+        steps.push(SpiceStep::WriteText {
+            path: snap_join(&menu_root, name),
+            text: text.clone(),
+        });
+    }
+    steps.push(SpiceStep::Record {
+        content_id: item_id(t, key),
+        provider: PROVIDER_ID.into(),
+        web_url: page_url(t, &s.spices_id),
+    });
+    Ok((steps, tr.file_checks))
+}
+
 /// A tree snapshot from the list of zip entries (`dir/` — directories) with the texts
 /// of the needed files (`metadata.json`, `.nemo_action`); other files are
 /// empty. Parent directories appear by themselves.
@@ -2923,7 +3256,13 @@ pub fn snapshot_from_entries(
 /// files, texts — only for `metadata.json` and `*.nemo_action` (no more than
 /// 1 MB). Links are not followed and count as files.
 pub fn live_snapshot(root: &Path) -> FsSnapshot {
-    fn walk(dir: &Path, dirs: &mut Map<String, Value>, files: &mut Map<String, Value>) {
+    live_snapshot_texts(root, false)
+}
+
+/// [`live_snapshot`]; `all_texts` — read every text file up to 1 MB (an action
+/// for Caja: its scripts are checked and may get zenity put in).
+pub fn live_snapshot_texts(root: &Path, all_texts: bool) -> FsSnapshot {
+    fn walk(dir: &Path, all: bool, dirs: &mut Map<String, Value>, files: &mut Map<String, Value>) {
         let mut names = Vec::new();
         if let Ok(rd) = std::fs::read_dir(dir) {
             for e in rd.flatten() {
@@ -2934,9 +3273,9 @@ pub fn live_snapshot(root: &Path) -> FsSnapshot {
                 };
                 names.push(Value::from(name.clone()));
                 if md.is_dir() {
-                    walk(&path, dirs, files);
+                    walk(&path, all, dirs, files);
                 } else {
-                    let wants = name == "metadata.json" || name.ends_with(".nemo_action");
+                    let wants = all || name == "metadata.json" || name.ends_with(".nemo_action");
                     let text = if wants && md.is_file() && md.len() <= 1 << 20 {
                         std::fs::read_to_string(&path).unwrap_or_default()
                     } else {
@@ -2950,7 +3289,7 @@ pub fn live_snapshot(root: &Path) -> FsSnapshot {
     }
     let mut dirs = Map::new();
     let mut files = Map::new();
-    walk(root, &mut dirs, &mut files);
+    walk(root, all_texts, &mut dirs, &mut files);
     FsSnapshot::from_json(&serde_json::json!({ "dirs": dirs, "files": files }))
 }
 
@@ -3050,12 +3389,33 @@ pub fn plan_uninstall(
     key: &str,
     fs: &FsSnapshot,
 ) -> Result<Vec<SpiceStep>, SpiceRefusal> {
+    plan_uninstall_keeping(env, t, key, fs, shared_copy_installed(env, t, key))
+}
+
+/// [`plan_uninstall`]; `shared` — the other file manager's copy of the action
+/// is installed ([`shared_copy_installed`]): the code folder and the
+/// translations stay for it.
+pub fn plan_uninstall_keeping(
+    env: &SpiceEnv,
+    t: &SpiceType,
+    key: &str,
+    fs: &FsSnapshot,
+    shared: bool,
+) -> Result<Vec<SpiceStep>, SpiceRefusal> {
     use crate::de_customization::{Activate, EntryFmt};
     if !valid_key(key) {
         return Err(SpiceRefusal::InvalidKey);
     }
     let root = install_root(env, t);
     let mut steps = Vec::new();
+    if t.is_caja_action() {
+        let (main, companion) = crate::caja_actions::file_names(key);
+        for name in [main, companion] {
+            steps.push(SpiceStep::RemoveFile {
+                path: snap_join(&root, &name),
+            });
+        }
+    }
     match t.row().map(|r| &r.activate) {
         Some(Activate::GsettingsList {
             schema,
@@ -3090,9 +3450,11 @@ pub fn plan_uninstall(
             path: snap_join(&root, &action_file),
         });
     }
-    steps.push(SpiceStep::RemoveTree {
-        path: snap_join(&root, key),
-    });
+    if !shared {
+        steps.push(SpiceStep::RemoveTree {
+            path: snap_join(&content_root(env, t), key),
+        });
+    }
     if t.is_action() {
         let (schema, list) = crate::de_apply::NEMO_DISABLED;
         steps.push(SpiceStep::GsettingsListDrop {
@@ -3102,7 +3464,7 @@ pub fn plan_uninstall(
             field: None,
         });
     }
-    if !t.is_theme() {
+    if !t.is_theme() && !shared {
         let locales = locale_root(env);
         let mut langs: Vec<String> = fs.scandir(&locales).to_vec();
         langs.sort();
@@ -3213,6 +3575,231 @@ mod plan_tests {
             "backup-this-file@h3nr1ke",
             "powerman@dr.drummie",
         ]
+    }
+
+    /// A Nemo action for Caja: the code where Nemo keeps it but without the
+    /// `.nemo_action`, the menu item disabled in `file-manager/actions`, the
+    /// same `.mo`; an update keeps the person's choice.
+    #[test]
+    fn caja_action_install_plan() {
+        let c = type_for_key("caja-action").unwrap();
+        let tr = tree("backup-this-file@h3nr1ke");
+        let key = "backup-this-file@h3nr1ke";
+        let s = spice(key, Value::from(16));
+        let m = CajaMachine::default();
+        let (steps, guarded) =
+            plan_install_caja(&env(), c, &s, &tr.snap, X, &ctx(false, false), &m).unwrap();
+        assert!(guarded, "the file check is in ShowIfTrue");
+        let code = "/home/u/.local/share/nemo/actions";
+        let menu = "/home/u/.local/share/file-manager/actions";
+        assert_eq!(
+            steps[..3],
+            [
+                SpiceStep::MakeDirs { path: code.into() },
+                SpiceStep::RemoveTree {
+                    path: format!("{code}/{key}")
+                },
+                SpiceStep::CopyTree {
+                    from: format!("{X}/{key}"),
+                    to: format!("{code}/{key}")
+                },
+            ]
+        );
+        assert!(
+            !steps
+                .iter()
+                .any(|st| matches!(st, SpiceStep::CopyFile { .. })),
+            "no .nemo_action"
+        );
+        assert!(!steps
+            .iter()
+            .any(|st| matches!(st, SpiceStep::GsettingsListAdd { .. })));
+        let written: Vec<(String, String)> = steps
+            .iter()
+            .filter_map(|st| match st {
+                SpiceStep::WriteText { path, text } => Some((path.clone(), text.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(written.len(), 1);
+        assert_eq!(written[0].0, format!("{menu}/rexon-{key}.desktop"));
+        assert!(!crate::caja_actions::is_enabled(&written[0].1));
+        assert!(written[0]
+            .1
+            .contains(&format!("{code}/{key}/backup-this-file.sh")));
+        assert!(steps.contains(&SpiceStep::RemoveFile {
+            path: format!("{menu}/rexon-{key}-folder.desktop")
+        }));
+        assert_eq!(
+            steps.last(),
+            Some(&SpiceStep::Record {
+                content_id: format!("spices:caja-action:{key}"),
+                provider: PROVIDER_ID.into(),
+                web_url: "https://cinnamon-spices.linuxmint.com/actions/view/16".into(),
+            })
+        );
+        assert_eq!(
+            po_steps(&steps),
+            po_steps(
+                &plan_install(
+                    &env(),
+                    type_for_key("action").unwrap(),
+                    &s,
+                    &tr.snap,
+                    X,
+                    &ctx(false, false)
+                )
+                .unwrap()
+            )
+        );
+        // An update of an enabled item stays enabled.
+        let (again, _) =
+            plan_install_caja(&env(), c, &s, &tr.snap, X, &ctx(true, true), &m).unwrap();
+        assert!(again.iter().any(|st| matches!(st, SpiceStep::WriteText { text, .. } if crate::caja_actions::is_enabled(text))));
+        // Without xenity the scripts get zenity.
+        let mut texts = Map::new();
+        texts.insert(
+            format!("{key}.nemo_action"),
+            Value::from(
+                "[Nemo Action]\nName=A\nExec=<a/run.sh %F>\nSelection=s\nExtensions=any;\n",
+            ),
+        );
+        texts.insert(
+            format!("{key}/metadata.json"),
+            Value::from(format!("{{\"uuid\": \"{key}\"}}")),
+        );
+        texts.insert(
+            format!("{key}/run.sh"),
+            Value::from("xenity --info --icon-name=a\n"),
+        );
+        let entries: Vec<String> = [
+            format!("{key}.nemo_action"),
+            format!("{key}/metadata.json"),
+            format!("{key}/run.sh"),
+        ]
+        .into();
+        let snap = snapshot_from_entries(X, &entries, &texts);
+        let m = CajaMachine {
+            zenity: Some(crate::caja_actions::Zenity::V4),
+            ..CajaMachine::default()
+        };
+        let (steps, _) =
+            plan_install_caja(&env(), c, &s, &snap, X, &ctx(false, false), &m).unwrap();
+        assert!(steps.contains(&SpiceStep::WriteText {
+            path: format!("{code}/{key}/run.sh"),
+            text: "zenity --info --icon=a\n".into(),
+        }));
+        // A Cinnamon-only action is refused before the first step.
+        texts.insert(
+            format!("{key}.nemo_action"),
+            Value::from(
+                "[Nemo Action]\nName=A\nExec=cinnamon-settings\nSelection=none\nExtensions=any;\n",
+            ),
+        );
+        let snap = snapshot_from_entries(X, &entries, &texts);
+        assert!(matches!(
+            plan_install_caja(&env(), c, &s, &snap, X, &ctx(false, false), &m),
+            Err(SpiceRefusal::NotForCaja(_))
+        ));
+    }
+
+    /// What goes in before a Caja action: caja-actions itself, the missing
+    /// dependencies; xenity on Arch, zenity where xenity isn't packaged.
+    #[test]
+    fn caja_missing_programs_by_family() {
+        let entries = crate::caja_actions::group_entries(
+            "[Nemo Action]\nExec=<a/b.sh %F>\nDependencies=gettext;md5sum;xenity;!foo;/usr/x;\n",
+            crate::caja_actions::NEMO_GROUP,
+        );
+        let none = |_: &str| false;
+        assert_eq!(
+            caja_missing_programs(&entries, &[], "arch", &none),
+            ["caja-actions-run", "gettext", "md5sum", "xenity"]
+        );
+        assert_eq!(
+            caja_missing_programs(&entries, &[], "debian", &none),
+            ["caja-actions-run", "gettext", "md5sum", "zenity"]
+        );
+        let some = |p: &str| matches!(p, "caja-actions-run" | "gettext" | "md5sum" | "xenity");
+        assert!(caja_missing_programs(&entries, &[], "debian", &some).is_empty());
+        // xenity only inside a script still counts.
+        let plain = crate::caja_actions::group_entries(
+            "[Nemo Action]\nExec=x\n",
+            crate::caja_actions::NEMO_GROUP,
+        );
+        let scripts = vec![("a.sh".to_string(), "xenity --info\n".to_string())];
+        let have_caja = |p: &str| p == "caja-actions-run";
+        assert_eq!(
+            caja_missing_programs(&plain, &scripts, "fedora", &have_caja),
+            ["zenity"]
+        );
+        for (prog, fam, pkg) in [
+            ("xenity", "arch", "xenity"),
+            ("zenity", "debian", "zenity"),
+            ("caja-actions-run", "fedora", "caja-actions"),
+            ("pdftoppm", "arch", "poppler"),
+        ] {
+            assert_eq!(
+                crate::conky_safety::program_package(prog, fam).as_deref(),
+                Some(pkg),
+                "{prog}"
+            );
+        }
+        assert_eq!(
+            crate::conky_safety::program_package("xenity", "debian"),
+            None
+        );
+    }
+
+    /// Removing the Caja item leaves the code and translations to an installed
+    /// Nemo copy; without it everything goes.
+    #[test]
+    fn caja_action_uninstall_plan() {
+        let c = type_for_key("caja-action").unwrap();
+        let key = "a@b";
+        let locales = FsSnapshot::from_json(&serde_json::json!({
+            "dirs": {"/home/u/.local/share/locale": ["de"], "/home/u/.local/share/locale/de": ["LC_MESSAGES"],
+                     "/home/u/.local/share/locale/de/LC_MESSAGES": ["a@b.mo"]},
+            "files": {"/home/u/.local/share/locale/de/LC_MESSAGES/a@b.mo": ""}
+        }));
+        let menu = "/home/u/.local/share/file-manager/actions";
+        let code = "/home/u/.local/share/nemo/actions/a@b";
+        let alone = plan_uninstall_keeping(&env(), c, key, &locales, false).unwrap();
+        assert_eq!(
+            alone[..2],
+            [
+                SpiceStep::RemoveFile {
+                    path: format!("{menu}/rexon-a@b.desktop")
+                },
+                SpiceStep::RemoveFile {
+                    path: format!("{menu}/rexon-a@b-folder.desktop")
+                },
+            ]
+        );
+        assert!(alone.contains(&SpiceStep::RemoveTree { path: code.into() }));
+        assert!(alone
+            .iter()
+            .any(|st| matches!(st, SpiceStep::RemoveFile { path } if path.ends_with("a@b.mo"))));
+        assert!(!alone
+            .iter()
+            .any(|st| matches!(st, SpiceStep::GsettingsListDrop { .. })));
+        let shared = plan_uninstall_keeping(&env(), c, key, &locales, true).unwrap();
+        assert!(!shared.contains(&SpiceStep::RemoveTree { path: code.into() }));
+        assert!(!shared
+            .iter()
+            .any(|st| matches!(st, SpiceStep::RemoveFile { path } if path.ends_with(".mo"))));
+        // The Nemo copy keeps the code for Caja the same way.
+        let n = type_for_key("action").unwrap();
+        let nemo = plan_uninstall_keeping(&env(), n, key, &locales, true).unwrap();
+        assert!(nemo.contains(&SpiceStep::RemoveFile {
+            path: "/home/u/.local/share/nemo/actions/a@b.nemo_action".into()
+        }));
+        assert!(!nemo.contains(&SpiceStep::RemoveTree { path: code.into() }));
+        assert!(
+            offered(n, "restart-cinnamon@claudiux") && !offered(c, "restart-cinnamon@claudiux")
+        );
+        assert!(offered(c, key));
+        assert!(offered(c, "zed-launcher@guiopen") && offered(n, "zed-launcher@guiopen"));
     }
 
     #[test]
@@ -3918,6 +4505,13 @@ pub fn execute(
                 guard(to)?;
                 std::fs::copy(from, to).map_err(|e| io(to, e))?;
             }
+            SpiceStep::WriteText { path, text } => {
+                guard(path)?;
+                if let Some(dir) = Path::new(path).parent() {
+                    std::fs::create_dir_all(dir).map_err(|e| io(path, e))?;
+                }
+                std::fs::write(path, text).map_err(|e| io(path, e))?;
+            }
             SpiceStep::CompilePo { po, mo } => {
                 guard(mo)?;
                 let lang = Path::new(po)
@@ -3998,10 +4592,9 @@ pub fn installed_state(env: &SpiceEnv, t: &SpiceType, key: &str) -> Option<Optio
     if !valid_key(key) {
         return None;
     }
-    let root = install_root(env, t);
-    let dir = snap_join(&root, key);
-    let present = if t.is_action() {
-        Path::new(&snap_join(&root, &format!("{key}.nemo_action"))).is_file()
+    let dir = snap_join(&content_root(env, t), key);
+    let present = if t.has_action_file() {
+        installed_marker(env, t, key).is_file()
     } else {
         Path::new(&dir).is_dir()
     };
@@ -4050,6 +4643,9 @@ fn planned_paths(steps: &[SpiceStep]) -> Vec<String> {
         .iter()
         .filter_map(|s| match s {
             SpiceStep::CopyTree { to, .. } | SpiceStep::CopyFile { to, .. } => Some(to.clone()),
+            SpiceStep::WriteText { path, .. } if path.ends_with(crate::caja_actions::FILE_EXT) => {
+                Some(path.clone())
+            }
             _ => None,
         })
         .collect()
@@ -4151,7 +4747,7 @@ pub fn install_archive_in(
             trf("Couldn't unpack the archive of %1: %2", &[&name, &e]),
         );
     }
-    let snap = live_snapshot(&out);
+    let snap = live_snapshot_texts(&out, t.is_caja_action());
     if let Some(sec) = section.filter(|_| t.is_theme()) {
         let dir = snap_join(&out_s, &s.key);
         let has = |rel: &str| {
@@ -4163,25 +4759,66 @@ pub fn install_archive_in(
         }
     }
     let is_update = installed_state(env, t, &s.key).is_some();
-    let enabled = is_update && is_enabled(sys, t, &s.key);
+    let enabled = is_update
+        && if t.is_caja_action() {
+            std::fs::read_to_string(installed_marker(env, t, &s.key))
+                .is_ok_and(|text| crate::caja_actions::is_enabled(&text))
+        } else {
+            is_enabled(sys, t, &s.key)
+        };
     let ctx = InstallContext {
         is_update,
         enabled,
         cinnamon,
     };
-    let steps = match plan_install(env, t, s, &snap, &out_s, &ctx) {
+    let mut guarded = false;
+    let planned = if t.is_caja_action() {
+        let nemo_text = snap
+            .read_text(&snap_join(&out_s, &format!("{}.nemo_action", s.key)))
+            .unwrap_or("")
+            .to_string();
+        let entries =
+            crate::caja_actions::group_entries(&nemo_text, crate::caja_actions::NEMO_GROUP);
+        let scripts = snapshot_texts(&snap, &snap_join(&out_s, &s.key));
+        let machine = match prepare_caja_live(&entries, &scripts, log) {
+            Ok(m) => m,
+            Err(why) => return (false, format!("{name}: {why}")),
+        };
+        plan_install_caja(env, t, s, &snap, &out_s, &ctx, &machine).map(|(st, g)| {
+            guarded = g;
+            st
+        })
+    } else {
+        plan_install(env, t, s, &snap, &out_s, &ctx)
+    };
+    let steps = match planned {
         Ok(st) => st,
-        Err(r) => return (false, r.message(name)),
+        Err(r) => {
+            if let SpiceRefusal::NotForCaja(why) = &r {
+                log(&format!("{} not for Caja: {}", s.key, why.detail()));
+            }
+            return (false, r.message(name));
+        }
     };
     let paths = planned_paths(&steps);
     let work_s = work.to_string_lossy().into_owned();
     let roots = [env.home.as_str(), work_s.as_str()];
     log(&trf("Installing %1…", &[&name]));
     match execute(&steps, &roots, sys, &mut |st| journal(st, &paths), log) {
-        Ok(report) => (
-            true,
-            installed_message(t, name, is_update, &report, enabled),
-        ),
+        Ok(report) => {
+            // A reload is only for Cinnamon xlets.
+            let reloaded = enabled && t.xlet.is_some();
+            if guarded {
+                log(&format!(
+                    "{}: its show check takes the selection (a path with a space fails it until caja-actions#41)",
+                    s.key
+                ));
+            }
+            (
+                true,
+                installed_message(t, name, is_update, &report, reloaded),
+            )
+        }
         Err(e) => (false, trf("Couldn't install %1: %2", &[&name, &e])),
     }
 }
@@ -4323,6 +4960,32 @@ pub fn live_install(
     result
 }
 
+/// Install applet `uuid` from Cinnamon Spices by its key, without enabling it
+/// (the "Application menu" section puts it on the panel itself): the index from
+/// the daily cache (fetched if there is none), then [`live_install`].
+pub fn live_install_applet(uuid: &str) -> Result<(), String> {
+    let t = type_for_key("applet").ok_or_else(|| "no applet type".to_string())?;
+    let refreshed = live_refresh(t, false);
+    let Some(s) = refreshed.spices.iter().find(|s| s.key == uuid) else {
+        return Err(if refreshed.note.is_empty() {
+            trf("Couldn't find %1 in the Cinnamon Spices catalog. Refresh the section and try again.", &[&uuid])
+        } else {
+            refreshed.note
+        });
+    };
+    let item = theme_item(t, s, &crate::i18n::current_language());
+    let (ok, text) = live_install(
+        &item,
+        Box::new(|l: &str| crate::log_info!("spices", "{l}")),
+        None,
+    );
+    if ok {
+        Ok(())
+    } else {
+        Err(text)
+    }
+}
+
 /// Remove a spice by the [`plan_uninstall`] plan through `sys`.
 pub fn uninstall_with(
     env: &SpiceEnv,
@@ -4338,7 +5001,13 @@ pub fn uninstall_with(
         Err(r) => return (false, r.message(name)),
     };
     let log_path = crate::ocs_store::install_log_path_xdg(Some(&env.config), &env.home);
-    let steps = with_journal_removal(&plan, &log_path, &item_id(t, key));
+    let mut steps = with_journal_removal(&plan, &log_path, &item_id(t, key));
+    // The journal recorded the code folder, but the other file manager's copy
+    // of the action still uses it.
+    if shared_copy_installed(env, t, key) {
+        let code = snap_join(&content_root(env, t), key);
+        steps.retain(|st| !matches!(st, SpiceStep::RemoveTree { path } if path.trim_end_matches('/') == code));
+    }
     let roots = [env.home.as_str(), env.config.as_str()];
     let mut journal = |step: &SpiceStep| match step {
         SpiceStep::Forget { content_id } => journal_edit(env, |d| {
@@ -4429,6 +5098,11 @@ pub fn cleanup_after_removal(env: &SpiceEnv, path: &str) {
                 Some(k) => k,
                 None => continue,
             }
+        } else if t.is_caja_action() {
+            match crate::caja_actions::key_of_file(name) {
+                Some(k) => k,
+                None => continue,
+            }
         } else {
             name
         };
@@ -4511,7 +5185,8 @@ pub fn scan_for_danger(dir: &Path) -> bool {
 /// The installed spice directory for the [`scan_for_danger`] check; themes
 /// have no code — `None`.
 pub fn code_dir(env: &SpiceEnv, t: &SpiceType, key: &str) -> Option<String> {
-    (!t.is_theme() && valid_key(key)).then(|| snap_join(&install_root(env, t), key))
+    (!t.is_theme() && !t.is_caja_action() && valid_key(key))
+        .then(|| snap_join(&install_root(env, t), key))
 }
 
 /// The warning line on the card.
@@ -5926,7 +6601,9 @@ pub fn part_missing_message(name: &str, section: &str) -> String {
 /// `de`: the section number in `category_id` — "Apply" will find its path by it
 /// (a GTK theme, xfwm4 frames, Marco frames, the GNOME shell — the shared
 /// apply mechanism), in
-/// the description at the top — the [`part_note`] caveat and the theme contents.
+/// the card's facts — the [`part_note`] caveat and the theme contents. They are
+/// ours and stay out of `description`: that is the author's text, the one the
+/// translator gets ([`crate::models::ThemeItem::facts`]).
 pub fn section_theme_item(
     s: &Spice,
     lang: &str,
@@ -5943,18 +6620,18 @@ pub fn section_theme_item(
         it.category_id = c.id;
     }
     let summary = parts_summary(&has_in(parts));
-    let mut head: Vec<String> = part_note(section, de).into_iter().collect();
+    let mut head: Vec<crate::models::ItemFact> = part_note(section, de)
+        .into_iter()
+        .map(|note| crate::models::ItemFact::new(String::new(), note))
+        .collect();
     if !summary.is_empty() {
-        head.push(trf("Included in the theme: %1.", &[&summary.join(", ")]));
+        head.push(crate::models::ItemFact::new(
+            String::new(),
+            trf("Included in the theme: %1.", &[&summary.join(", ")]),
+        ));
     }
-    if !head.is_empty() {
-        let body = std::mem::take(&mut it.description);
-        it.description = if body.trim().is_empty() {
-            head.join("\n")
-        } else {
-            format!("{}\n\n{body}", head.join("\n"))
-        };
-    }
+    head.append(&mut it.facts);
+    it.facts = head;
     it
 }
 
@@ -6166,20 +6843,20 @@ mod part_tests {
             );
             assert_eq!(part_section_of(&it), Some(section));
             let note = part_note(section, "mate").unwrap();
-            assert!(it.description.starts_with(&note), "{}", it.description);
+            // Ours — in the facts; the author's text alone in the description
+            // (the translator's input).
+            assert_eq!(it.description, "Desc");
+            assert_eq!(it.facts[0].value, note, "{:?}", it.facts);
             assert!(
-                it.description.contains("GTK 3, Metacity/Marco")
-                    && it.description.ends_with("\n\nDesc"),
-                "{}",
-                it.description
+                it.facts[1].value.contains("GTK 3, Metacity/Marco"),
+                "{:?}",
+                it.facts
             );
         }
         // In Cinnamon there is no caveat, the contents stay.
         let it = section_theme_item(&s, "ru_RU", "gtk", "cinnamon", &p["CBlack"]);
-        assert!(
-            it.description.contains("Cinnamon, GTK 2")
-                && !it.description.contains(&part_note("gtk", "kde").unwrap())
-        );
+        assert_eq!(it.facts.len(), 1, "{:?}", it.facts);
+        assert!(it.facts[0].value.contains("Cinnamon, GTK 2"));
         // The Cinnamon section card does not go by contents.
         let t = type_for_key("theme").unwrap();
         assert_eq!(part_section_of(&theme_item(t, &s, "ru_RU")), None);

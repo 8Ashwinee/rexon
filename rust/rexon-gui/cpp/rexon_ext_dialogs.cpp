@@ -393,6 +393,9 @@ QtObject {
     readonly property var choice: spec.choice || null
     readonly property string checkText: spec.check || ""
     readonly property var buttons: spec.buttons || []
+    readonly property string detailsLabel: spec.details ? (spec.details.label || "") : ""
+    readonly property string detailsText: spec.details ? (spec.details.text || "") : ""
+    property bool detailsOpen: false
     readonly property int cancelIndex: spec.cancel !== undefined ? spec.cancel : buttons.length - 1
     readonly property int focusIndex: spec.focus !== undefined ? spec.focus : cancelIndex
 
@@ -449,6 +452,8 @@ QtObject {
                 wrapMode: Text.WordWrap
                 color: root.colText
                 font.pointSize: 11
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Column {
@@ -461,11 +466,81 @@ QtObject {
                         required property var modelData
                         width: parent.width
                         text: "•  " + modelData
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: modelData
                         textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                         color: root.colText
                         font.pointSize: 11
                         font.bold: true
+                    }
+                }
+            }
+
+            // Folded details (the commands of a Conky widget as written): the
+            // text above says what they do in words, the raw lines are for those
+            // who want to read them. Scrolls inside, so the window stays on screen.
+            Column {
+                width: parent.width
+                spacing: 6
+                visible: root.detailsText !== ""
+
+                Rectangle {
+                    id: detailsToggle
+                    width: toggleText.implicitWidth + 20
+                    height: 30
+                    radius: 3
+                    color: toggleHover.hovered ? Qt.lighter(root.colCard, 1.15) : root.colCard
+                    border.color: detailsToggle.activeFocus ? root.colText : root.colBorder
+                    border.width: detailsToggle.activeFocus ? 2 : 1
+                    activeFocusOnTab: parent.visible
+                    Keys.onSpacePressed: root.detailsOpen = !root.detailsOpen
+                    Keys.onReturnPressed: root.detailsOpen = !root.detailsOpen
+                    Keys.onEscapePressed: root.answer(root.cancelIndex)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.detailsLabel
+                    Accessible.onPressAction: root.detailsOpen = !root.detailsOpen
+                    Text {
+                        id: toggleText
+                        anchors.centerIn: parent
+                        text: (root.detailsOpen ? "▾  " : "▸  ") + root.detailsLabel
+                        textFormat: Text.PlainText
+                        color: root.colText
+                    }
+                    HoverHandler { id: toggleHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.detailsOpen = !root.detailsOpen }
+                }
+
+                Rectangle {
+                    visible: root.detailsOpen
+                    width: parent.width
+                    height: Math.min(detailsBody.implicitHeight + 16, 280)
+                    color: root.colCard
+                    border.color: root.colBorder
+                    radius: 3
+                    clip: true
+
+                    Flickable {
+                        id: detailsFlick
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        contentWidth: width
+                        contentHeight: detailsBody.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+
+                        TextEdit {
+                            id: detailsBody
+                            width: detailsFlick.width
+                            text: root.detailsText
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.WrapAnywhere
+                            readOnly: true
+                            selectByMouse: true
+                            color: root.colText
+                            font.family: "monospace"
+                            font.pointSize: 9
+                        }
                     }
                 }
             }
@@ -477,6 +552,8 @@ QtObject {
                 Text {
                     width: parent.width
                     text: root.choice ? root.choice.label : ""
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     color: root.colText
@@ -497,6 +574,14 @@ QtObject {
                         activeFocusOnTab: true
                         Keys.onSpacePressed: root.chosen = opt.index
                         Keys.onEscapePressed: root.answer(root.cancelIndex)
+                        // Drawn controls: published as what they are, or
+                        // assistive technology sees an empty window.
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: opt.modelData
+                        Accessible.checkable: true
+                        Accessible.checked: root.chosen === opt.index
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.chosen = opt.index
                         Rectangle {
                             id: dot
                             x: 10
@@ -540,6 +625,13 @@ QtObject {
                 activeFocusOnTab: visible
                 Keys.onSpacePressed: root.checked = !root.checked
                 Keys.onEscapePressed: root.answer(root.cancelIndex)
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: root.checkText
+                Accessible.checkable: true
+                Accessible.checked: root.checked
+                Accessible.focusable: true
+                Accessible.onPressAction: root.checked = !root.checked
+                Accessible.onToggleAction: root.checked = !root.checked
                 Rectangle {
                     id: tick
                     x: 6
@@ -597,6 +689,10 @@ QtObject {
                         Keys.onEnterPressed: root.answer(btn.at)
                         Keys.onSpacePressed: root.answer(btn.at)
                         Keys.onEscapePressed: root.answer(root.cancelIndex)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: btn.info !== undefined ? btn.info.label : ""
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.answer(btn.at)
 
                         Text {
                             id: label

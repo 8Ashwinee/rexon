@@ -56,6 +56,21 @@ if [ -z "$(ls -A "$WORK" | grep -vx '.git')" ] || \
     git -C "$WORK" checkout -q -f "$PIN"
 fi
 
+# Our patch series on top of the pin (tools/qml_material_patches/NNNN-*.patch,
+# in name order). The tree keeps edits between runs (see `checkout -f` above),
+# so a patch that is already in is recognised by a clean reverse dry run and
+# skipped; one that applies neither way stops the build instead of building
+# the module without it. QML_MATERIAL_PATCHES points elsewhere (the tests use
+# an empty directory: their stand-in tree has nothing to patch).
+for p in "${QML_MATERIAL_PATCHES:-$HERE/qml_material_patches}"/*.patch; do
+    [ -e "$p" ] || continue
+    if patch -d "$WORK" -p1 -R -s -f --dry-run < "$p" >/dev/null 2>&1; then
+        continue
+    fi
+    echo "  patch: $(basename "$p")"
+    patch -d "$WORK" -p1 -s -N --no-backup-if-mismatch < "$p"
+done
+
 # git-lfs pointers → real fonts
 is_lfs_pointer() { head -1 "$1" | grep -q '^version https://git-lfs'; }
 for f in "$WORK"/assets/MaterialSymbolsRounded.*; do
@@ -78,7 +93,7 @@ done
 
 cmake -S "$WORK" -B "$WORK/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_CXX_COMPILER=g++ \
+    -DCMAKE_CXX_COMPILER="${QML_CXX:-g++}" \
     -DQM_BUILD_EXAMPLE=OFF -DQM_BUILD_TESTS=OFF \
     -DQML_MATERIAL_BUILD_TYPE=SHARED \
     -DQT_NO_PRIVATE_MODULE_WARNING=ON \

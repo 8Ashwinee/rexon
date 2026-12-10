@@ -754,6 +754,16 @@ Item {
     /// that the open card belongs to that very removed theme.
     property string removingId: ""
 
+    // A picture smaller than the tile (`page.smallPictureWidth`×`smallPictureHeight`,
+    // the core's `local_preview::keeps_native_size`) stands at its own size, centred,
+    // where it fits: stretching a 64×36 theme thumbnail only blurs it.
+    function keepsNativeSize(img) {
+        const w = img.implicitWidth, h = img.implicitHeight;
+        return w > 0 && h > 0
+            && (w < page.smallPictureWidth || h < page.smallPictureHeight)
+            && w <= img.width && h <= img.height;
+    }
+
     function removeLocal(itemId) {
         root.removingId = itemId;
         if (root.actions && root.actions.removeLocalById)
@@ -771,6 +781,13 @@ Item {
             return false;
         globalApplyDialog.show(JSON.parse(json));
         return true;
+    }
+
+    /// «Complete installation» of a tile installed partially (`partial_install`).
+    function completeInstall(itemId) {
+        page.actionBegin(itemId, "apply");
+        if (root.actions && root.actions.completeInstallById)
+            root.actions.completeInstallById(itemId);
     }
 
     function applyLocal(itemId) {
@@ -1580,6 +1597,7 @@ Item {
             // while the window buttons stay in place.
             ScrollView {
                 id: globalApplyPartsScroll
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 visible: globalApplyDialog.detailed
                 Layout.preferredHeight: Math.min(globalApplyPartsCol.implicitHeight,
@@ -1833,6 +1851,9 @@ Item {
                     id: pkgbuildClose
                     pal: root.pal
                     text: "❌"
+                    Accessible.name: page.statusDismissTooltip
+                    ToolTip.text: page.statusDismissTooltip
+                    ToolTip.visible: hovered
                     onClicked: pkgbuildPopup.close()
                 }
             }
@@ -1846,6 +1867,7 @@ Item {
             }
 
             ScrollView {
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: pkgbuildPopup.text !== ""
@@ -1946,11 +1968,15 @@ Item {
                     id: gnomeErrorClose
                     pal: root.pal
                     text: "❌"
+                    Accessible.name: page.statusDismissTooltip
+                    ToolTip.text: page.statusDismissTooltip
+                    ToolTip.visible: hovered
                     onClicked: gnomeErrorPopup.close()
                 }
             }
 
             ScrollView {
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -2020,6 +2046,8 @@ Item {
         id: zoomPopup
         objectName: "imageViewer"
         pal: root.pal
+        nativeBelowWidth: page.smallPictureWidth
+        nativeBelowHeight: page.smallPictureHeight
     }
 
     // ── Backing ───────────────────────────────────────────────────────────
@@ -2598,11 +2626,20 @@ Item {
             }
 
             // ── Sub-chips and the status line ─────────────────────────────
+            //
+            // The strip takes the height of its content, and the column below gives
+            // way: without its own height in the layout a two-line status line (an
+            // error with a list of missing programs) was drawn over the item page —
+            // its title, picture and "← Back" were covered (the owner's check of
+            // 28.11.2026).
             Flow {
+                id: statusStrip
                 Layout.fillWidth: true
                 Layout.leftMargin: page.headerMarginH
                 Layout.rightMargin: page.headerMarginH
                 Layout.bottomMargin: 4
+                Layout.preferredHeight: implicitHeight
+                Layout.minimumHeight: implicitHeight
                 spacing: 6
 
                 Row {
@@ -2751,6 +2788,14 @@ Item {
                     width: Math.min(implicitWidth, parent.width
                                     - (statusDismiss.visible ? statusDismiss.width + 6 : 0))
                     wrapMode: Text.WordWrap
+                    // A very long line is cut after three lines; the whole text is in
+                    // the tooltip.
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    ToolTip.text: truncated ? text : ""
+                    ToolTip.visible: statusHover.hovered && truncated
+                    ToolTip.delay: 300
+                    HoverHandler { id: statusHover }
                 }
 
                 // ✕ next to an action outcome: the outcome stays over re-reads of the
@@ -3592,6 +3637,7 @@ Item {
                 // explanation is still centred.
                 ScrollView {
                     id: plmView
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     objectName: "plasmaLoginView"
                     anchors.fill: parent
                     visible: page.screen === "plasmalogin"
@@ -3612,6 +3658,7 @@ Item {
                             Layout.bottomMargin: 8
                             visible: page.loginSection && (plmLoginManagerSection.managers.length > 0
                                                            || plmLoginManagerSection.sessionOffer !== null
+                                                           || plmLoginManagerSection.installOffer !== null
                                                            || plmLoginManagerSection.greeter !== null)
                             pal: root.pal
                             sty: page.sectionStyles
@@ -3667,13 +3714,55 @@ Item {
                                     }
                                 }
 
+                                // Store themes need SDDM: the hint and a way there. The
+                                // button is the SDDM row's "Make default" of the block
+                                // above (same confirmation, same checks), or "Install SDDM
+                                // and make it the default…" when SDDM is not installed;
+                                // hidden when SDDM is already the default, and locked with
+                                // the reason where it would not work (rule #13).
                                 RexonText {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 6
                                     text: page.plmStoreHint
                                     color: root.colTextSecondary
                                     font.pointSize: 11
-                                    font.italic: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                // SDDM is not installed: the same place offers "Install SDDM
+                                // and make it the default…" of the block above (its
+                                // `installOffer`: same confirmation, same checks).
+                                RexonButton {
+                                    id: plmSwitchButton
+                                    objectName: "plasmaLoginSwitchToSddm"
+                                    readonly property var row: plmLoginManagerSection.managers.find(
+                                                                   m => m.unit === page.plmSwitchUnit) || null
+                                    readonly property var offer: row === null
+                                                                 && plmLoginManagerSection.installOffer
+                                                                 && plmLoginManagerSection.installOffer.unit === page.plmSwitchUnit
+                                                                 ? plmLoginManagerSection.installOffer : null
+                                    Layout.alignment: Qt.AlignHCenter
+                                    visible: (row !== null && row.active !== true) || offer !== null
+                                    enabled: !plmLoginManagerSection.busy
+                                             && (offer !== null
+                                                 ? offer.canInstall === true
+                                                 : row !== null && plmLoginManagerSection.st.switchable === true
+                                                   && row.canSwitch === true)
+                                    pal: root.pal
+                                    text: offer !== null ? offer.button : page.plmSwitchLabel
+                                    onClicked: offer !== null ? plmLoginManagerSection.askInstall(offer)
+                                                              : plmLoginManagerSection.ask(row)
+                                }
+
+                                RexonText {
+                                    Layout.fillWidth: true
+                                    visible: plmSwitchButton.visible && !plmSwitchButton.enabled && text !== ""
+                                    text: plmSwitchButton.offer
+                                          ? (plmSwitchButton.offer.reason || plmLoginManagerSection.st.note || "")
+                                          : plmSwitchButton.row ? (plmSwitchButton.row.reason || plmLoginManagerSection.st.note || "") : ""
+                                    color: root.colTextSecondary
+                                    font.pointSize: 10
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
                                 }
@@ -3692,6 +3781,50 @@ Item {
                     shown: page.screen === "matepanel"
                     pal: root.pal
                     sty: page.sectionStyles
+                }
+
+                // "Application menu": only the menu button of the panel, on every
+                // desktop that has one (`AppMenuSection`, its own confirmation window).
+                // Built on the first visit: its snapshot reads the panel settings.
+                Loader {
+                    id: appMenuLoader
+                    objectName: "appMenuLoader"
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    visible: page.screen === "appmenu"
+                    active: page.screen === "appmenu" || appMenuLoader.built
+                    property bool built: false
+                    onLoaded: appMenuLoader.built = true
+
+                    sourceComponent: Component {
+                        AppMenuSection {
+                            shown: page.screen === "appmenu"
+                            pal: root.pal
+                            sty: page.sectionStyles
+                        }
+                    }
+                }
+
+                // "Panel applets" (MATE): add and remove mate-panel applets
+                // (`MateAppletsSection`, its own confirmation window). Built on the
+                // first visit: its snapshot reads the panel settings and the icons.
+                Loader {
+                    id: mateAppletsLoader
+                    objectName: "mateAppletsLoader"
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    visible: page.screen === "mateapplets"
+                    active: page.screen === "mateapplets" || mateAppletsLoader.built
+                    property bool built: false
+                    onLoaded: mateAppletsLoader.built = true
+
+                    sourceComponent: Component {
+                        MateAppletsSection {
+                            shown: page.screen === "mateapplets"
+                            pal: root.pal
+                            sty: page.sectionStyles
+                        }
+                    }
                 }
 
                 // Settings sections (animation, title bar buttons, the «⚙️ Settings» view
@@ -3778,10 +3911,17 @@ Item {
                 // and going back takes one button.
                 ScrollView {
                     id: detailView
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     anchors.fill: parent
                     visible: page.screen === "detail"
                     clip: true
                     contentWidth: availableWidth
+
+                    // Another item opens at its top: the page kept the scroll of the
+                    // previous one, and the new item's title, picture and "← Back"
+                    // were above the view (the owner's check of 28.11.2026).
+                    readonly property string shownItem: page.detailItemId
+                    onShownItemChanged: ScrollBar.vertical.position = 0
 
                     ColumnLayout {
                         width: detailView.availableWidth
@@ -3803,10 +3943,20 @@ Item {
 
                         // Item picture. It opens the full-screen view — the gallery overlay
                         // controls arrive in the next slice.
+                        //
+                        // The height is fixed, not only preferred: when the column is
+                        // shorter than its content for a moment (the Conky blocks below
+                        // re-read after "Stop"), a layout shrinks the items that have no
+                        // minimum, and the picture was the only one — it stayed a thin
+                        // strip (the owner's check of 28.11.2026). The width may still
+                        // give way to a narrow window.
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.preferredWidth: page.detailPreviewWidth
+                            Layout.maximumWidth: parent.width - 32
                             Layout.preferredHeight: page.detailPreviewHeight
+                            Layout.minimumHeight: page.detailPreviewHeight
+                            Layout.maximumHeight: page.detailPreviewHeight
                             color: root.colSecondary
                             radius: 4
 
@@ -3817,11 +3967,31 @@ Item {
                                 page.isAnimatedPreview(page.detailPreview)
 
                             Image {
+                                id: detailImage
                                 anchors.fill: parent
                                 source: parent.previewAnimated ? "" : page.detailPreview
-                                fillMode: Image.PreserveAspectFit
+                                // A small picture keeps its size, unless it only stands in
+                                // for the card's own frame still on its way (the core's
+                                // `frame_is_stand_in`): that one fills the frame.
+                                fillMode: root.keepsNativeSize(detailImage)
+                                          && !page.detailPreviewStandIn
+                                          ? Image.Pad : Image.PreserveAspectFit
                                 asynchronous: true
                                 visible: source !== ""
+                            }
+
+                            // The picture as drawn (`paintedWidth` × `paintedHeight`, centred
+                            // like the picture itself): an image named by the card for a
+                            // screen reader and for the accessibility robot, which measures
+                            // the picture's real size on screen (`min_width` of an assert).
+                            Item {
+                                anchors.centerIn: parent
+                                width: detailImage.paintedWidth
+                                height: detailImage.paintedHeight
+                                visible: detailImage.visible
+                                         && detailImage.status === Image.Ready
+                                Accessible.role: Accessible.Graphic
+                                Accessible.name: page.detailName
                             }
 
                             AnimatedImage {
@@ -3964,6 +4134,34 @@ Item {
                             }
                         }
 
+                        // Installed partially (`partial_install`): what is missing, why
+                        // (the author of the theme or package, not Rexon), and «Complete
+                        // installation» once the part can be installed.
+                        ColumnLayout {
+                            objectName: "detailPartial"
+                            visible: page.detailPartial !== ""
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            spacing: 8
+
+                            RexonText {
+                                Layout.fillWidth: true
+                                text: page.detailPartial
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                                color: root.colStar
+                            }
+
+                            RexonButton {
+                                visible: page.detailPartialFix !== ""
+                                pal: root.pal
+                                text: page.detailPartialFix
+                                enabled: !page.actionBusy
+                                onClicked: root.completeInstall(page.detailItemId)
+                            }
+                        }
+
                         // Actions. The set depends on where the item comes from: a local theme
                         // has no store at all.
                         Flow {
@@ -4098,8 +4296,13 @@ Item {
                                     enabled: page.detailUninstallEnabled
                                     text: page.detailUninstallText
                                     onClicked: {
-                                        if (root.actions && root.actions.uninstall)
+                                        if (root.actions && root.actions.uninstall) {
+                                            // A store item: the finished removal restates
+                                            // the card and tile (the core's decision).
+                                            if (!page.detailItemId.startsWith("local:"))
+                                                page.actionBegin(page.detailItemId, "uninstall");
                                             root.actions.uninstall(page.detailItemJson());
+                                        }
                                     }
                                 }
 
@@ -4108,6 +4311,17 @@ Item {
                                 ToolTip.visible: uninstallHover.hovered
                                                  && page.detailUninstallTooltip !== ""
                                 ToolTip.delay: 400
+                            }
+
+                            // A system item has no "Delete" at all: in its place, which package it
+                            // comes with (the core's caption, `theme_removal::system_package_note`).
+                            RexonText {
+                                objectName: "detailSystemNote"
+                                visible: page.detailSystemNote !== ""
+                                height: uninstallButton.implicitHeight
+                                verticalAlignment: Text.AlignVCenter
+                                text: "📦 " + page.detailSystemNote
+                                color: root.colTextSecondary
                             }
 
                             RexonButton {
@@ -4371,8 +4585,11 @@ Item {
                                 }
                             }
 
+                            // "☆ Favourite" — the same as on the tile, for a store item
+                            // and a local one (empty for an AUR package: its tile has none).
                             RexonButton {
-                                visible: page.detailIsLocal
+                                objectName: "detailFavorite"
+                                visible: page.detailFavoriteText !== ""
                                 pal: root.pal
                                 tone: root.toneSecondary
                                 text: page.detailFavoriteText
@@ -4555,21 +4772,29 @@ Item {
 
                             Repeater {
                                 model: detailConky.parts.length > 1 ? detailConky.parts : []
+                                // The button stands right next to its part's name (a
+                                // stretched name pushed it to the far edge of the window),
+                                // and a running part is marked. The file is in the tooltip.
                                 delegate: RowLayout {
                                     id: partRow
                                     required property var modelData
-                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     RexonText {
-                                        Layout.fillWidth: true
-                                        text: partRow.modelData.label
+                                        Layout.maximumWidth: detailConky.width * 0.6
+                                        text: partRow.modelData.title || partRow.modelData.label
                                         color: root.colText
                                         elide: Text.ElideMiddle
-                                        ToolTip.text: partRow.modelData.conf
+                                        ToolTip.text: partRow.modelData.label
                                         ToolTip.visible: partHover.hovered
                                         ToolTip.delay: 600
                                         HoverHandler { id: partHover }
+                                    }
+
+                                    RexonText {
+                                        visible: partRow.modelData.running === true
+                                        text: detailConky.texts.part_running || ""
+                                        color: root.colAccent
                                     }
 
                                     RexonButton {
@@ -4605,6 +4830,54 @@ Item {
                             Connections {
                                 target: page
                                 function onDetailChanged() { detailConky.chosenConf = ""; }
+                            }
+
+                            // The answer about programs of another desktop is asked once
+                            // before the first start; here it can be changed (core:
+                            // `conky_foreign::choice_view`).
+                            RowLayout {
+                                id: conkyForeignRow
+                                objectName: "conkyForeignRow"
+                                property var v: null
+                                function reload() {
+                                    if (!detailConky.visible || !root.actions || !root.actions.conkyForeignChoice) {
+                                        conkyForeignRow.v = null;
+                                        return;
+                                    }
+                                    try {
+                                        conkyForeignRow.v = JSON.parse(root.actions.conkyForeignChoice(page.detailConkyId));
+                                    } catch (e) {
+                                        conkyForeignRow.v = null;
+                                    }
+                                }
+                                visible: conkyForeignRow.v !== null
+                                spacing: 8
+                                Component.onCompleted: reload()
+                                Connections {
+                                    target: detailConky
+                                    function onPartsChanged() { conkyForeignRow.reload(); }
+                                }
+                                RexonText {
+                                    text: conkyForeignRow.v ? conkyForeignRow.v.note : ""
+                                    color: root.colTextSecondary
+                                    wrapMode: Text.WordWrap
+                                    Layout.maximumWidth: detailConky.width * 0.6
+                                }
+                                RexonButton {
+                                    objectName: "conkyForeignChange"
+                                    pal: root.pal
+                                    tone: root.toneSecondary
+                                    enabled: !page.actionBusy
+                                    text: conkyForeignRow.v ? conkyForeignRow.v.button : ""
+                                    ToolTip.text: conkyForeignRow.v ? conkyForeignRow.v.tooltip : ""
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 600
+                                    onClicked: {
+                                        if (root.actions && root.actions.changeConkyForeignChoice)
+                                            root.actions.changeConkyForeignChoice(page.detailConkyId);
+                                        conkyForeignRow.reload();
+                                    }
+                                }
                             }
 
                             // «Start at login»: delay and "only in this environment" (core:
@@ -4670,16 +4943,25 @@ Item {
                                 }
                             }
 
-                            RexonComboBox {
-                                id: conkySettingsPart
-                                objectName: "conkySettingsPart"
+                            // Which part "Widget settings" below are for — only when there is
+                            // more than one; named like the parts above.
+                            RowLayout {
                                 visible: detailConky.parts.length > 1
-                                pal: root.pal
-                                textRole: "label"
-                                valueRole: "conf"
-                                model: detailConky.parts
-                                selectedValue: detailConky.settingsConf
-                                onActivated: detailConky.chosenConf = currentValue
+                                spacing: 8
+                                RexonText {
+                                    text: detailConky.texts.settings_part || ""
+                                    color: root.colTextSecondary
+                                }
+                                RexonComboBox {
+                                    id: conkySettingsPart
+                                    objectName: "conkySettingsPart"
+                                    pal: root.pal
+                                    textRole: "title"
+                                    valueRole: "conf"
+                                    model: detailConky.parts
+                                    selectedValue: detailConky.settingsConf
+                                    onActivated: detailConky.chosenConf = currentValue
+                                }
                             }
 
                             ConkySettings {
@@ -4871,13 +5153,15 @@ Item {
 
                         // Result of the last action — also the line-by-line work log: the
                         // installer writes each of its steps here. The "✅"/"❌" icon is set by the
-                        // core — the markup has no branching of its own.
+                        // core — the markup has no branching of its own. Empty while the
+                        // status line at the top says the same (`detail_status_line`); the
+                        // binding reads `statusText` so it is re-read when the top line changes.
                         RexonText {
                             Layout.fillWidth: true
                             Layout.leftMargin: 16
                             Layout.rightMargin: 16
                             visible: text !== ""
-                            text: page.detailStatus
+                            text: page.statusText !== undefined ? page.detailStatus : ""
                             color: root.colText
                             wrapMode: Text.WordWrap
                         }
@@ -4901,22 +5185,36 @@ Item {
                             onStatus: (text) => page.setStatus(text)
                         }
 
-                        // ── AUR package details ────────────────────────
+                        // A translation model is missing for the description's language
+                        // (`TranslateModelOffer.qml`): the offer to download it.
+                        TranslateModelOffer {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            itemId: page.detailItemId
+                            place: "description"
+                            pal: root.pal
+                            tone: root.toneSecondary
+                        }
+
+                        // ── The card's facts ───────────────────────────
                         //
-                        // The RPC record: maintainers, votes, dates, licence, dependencies,
-                        // conflicts. Labels and the order of rows come from the core
-                        // (`aur::info_facts`).
+                        // Our own label/value rows, never translated: the AUR RPC record
+                        // (maintainers, votes, dates, licence, dependencies), the Wallhaven
+                        // category, tags and links, a Spices caveat. Labels and the order of
+                        // rows come from the core (`aur::info_facts`, `ThemeItem::facts`).
                         ColumnLayout {
-                            objectName: "aurFacts"
+                            objectName: "detailFacts"
                             Layout.fillWidth: true
                             Layout.leftMargin: 16
                             Layout.rightMargin: 16
                             Layout.topMargin: 6
-                            visible: page.detailSource === "aur"
+                            visible: factsRepeater.count > 0
                             spacing: 4
 
                             Repeater {
-                                model: page.detailSource === "aur" ? page.aurFacts : []
+                                id: factsRepeater
+                                model: page.detailFacts
 
                                 delegate: RowLayout {
                                     id: factRow
@@ -5074,6 +5372,17 @@ Item {
                             color: root.colTextSecondary
                         }
 
+                        // The same offer when the comments are in a language without a model.
+                        TranslateModelOffer {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 16
+                            Layout.rightMargin: 16
+                            itemId: page.detailItemId
+                            place: "comments"
+                            pal: root.pal
+                            tone: root.toneSecondary
+                        }
+
                         // The AUR package page was not provided (the site's bot protection, no
                         // network): comments are only on the site.
                         ColumnLayout {
@@ -5208,7 +5517,7 @@ Item {
                     cellHeight: page.cardHeight + page.gridSpacing
                     model: page
 
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
                     // The blocks above the tiles are the header of the grid itself, not
                     // separate rows above it, and they scroll together with the tiles, as in
@@ -5339,6 +5648,7 @@ Item {
                         required property string metaTooltip
                         required property bool metaWarn
                         required property string buttonText
+                        required property string partialFix
                         required property string buttonState
                         required property bool buttonEnabled
                         required property string buttonTooltip
@@ -5448,16 +5758,23 @@ Item {
                                     }
 
                                     Image {
+                                        id: tileImage
                                         anchors.fill: parent
                                         source: cell.preview
                                         fillMode: previewBox.placeholder
                                                   ? Image.PreserveAspectFit
-                                                  : Image.PreserveAspectCrop
+                                                  : root.keepsNativeSize(tileImage)
+                                                    ? Image.Pad
+                                                    : Image.PreserveAspectCrop
                                         asynchronous: true
                                         cache: true
                                         // A sound theme has the "Listen:" row in this place (below): a placeholder
                                         // picture with a bell would cover it.
                                         visible: source !== "" && cell.soundTheme === ""
+                                        // The file arrived but is not a picture: the model takes the
+                                        // item's next picture or puts the section's sign here.
+                                        onStatusChanged: if (status === Image.Error && source !== "")
+                                                             page.tilePreviewBroken(cell.itemId, String(source))
                                     }
 
                                     // A click on the tile is taken by the theme card, so the large view of its
@@ -5772,7 +6089,9 @@ Item {
                                             // A GNOME extension that the shell knows is enabled and disabled by the
                                             // shell itself.
                                             onClicked: {
-                                                if (cell.gnomeUuid !== "")
+                                                if (cell.partialFix !== "")
+                                                    root.completeInstall(cell.itemId);
+                                                else if (cell.gnomeUuid !== "")
                                                     root.gnomeAction(cell.itemId, "toggle");
                                                 else
                                                     root.actOnCard(cell.kind, cell.itemId);

@@ -1,0 +1,406 @@
+#!/usr/bin/env bash
+# Check a built Rexon AppImage away from the developer's screen.
+#
+#   packaging/appimage/check host        [IMAGE]  # this machine, own Xvfb, FUSE
+#   packaging/appimage/check fedora      [IMAGE]  # podman, fedora:latest
+#   packaging/appimage/check tumbleweed  [IMAGE]  # podman, opensuse/tumbleweed
+#   packaging/appimage/check ubuntu-vm   [IMAGE]  # QEMU/KVM, Ubuntu 24.04 cloud image
+#   packaging/appimage/check fedora-minimal [IMAGE] # podman, Fedora without libpulse
+#   packaging/appimage/check licenses    [IMAGE]  # ldd of every ELF -> licenses
+#
+# `licenses` extracts the image (into the check directory, not /tmp) and runs
+# ldd on every ELF: licenses.tsv lists, per binary or plugin, the licenses of
+# all libraries it loads (bundled ones by usr/share/licenses/rexon/bundled/
+# LIBRARIES.tsv), and summary.txt names every ELF that loads a GPL-only
+# library or libmpv. With check/host/libs.txt present (a host run first), the
+# libraries the running window really mapped are classified as well.
+#
+# IMAGE defaults to the newest $CACHE/out/Rexon-*.AppImage. Results go to
+# $CACHE/check/<target>/: window.png (the root window of a private Xvfb),
+# log.txt (the window's output), libs.txt (every library the running window
+# mapped, with its path), foreign-qt.txt (libQt6* NOT from the image — must be
+# empty), system-libs.txt (what came from the system), load-errors.txt and
+# summary.txt. CHECK_TOUR=<section> also runs the window's own --tour of that
+# section (offscreen, screenshots in tour/).
+#
+# Isolation. Nothing is installed on the host. The window runs under `env -i`
+# with only a private HOME, XDG_RUNTIME_DIR and the DISPLAY of its own Xvfb:
+# no WAYLAND_DISPLAY, no session bus, no XAUTHORITY of the developer — it can
+# neither show anything on the developer's screen nor touch their settings,
+# autostart entries or services. A private session bus without service
+# activation is used where dbus-daemon exists (an activating bus would start
+# portals and keyring daemons that crash without a display and outlive the
+# check). A small LD_PRELOAD guard turns fatal signals into a quiet _exit, so
+# a crash on a test system never raises a crash report on the desktop;
+# coredumpctl is checked afterwards anyway. Every process is stopped by PID.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CACHE="${REXON_APPIMAGE_CACHE:-$HOME/build/rexon-appimage}"
+target=${1:?usage: packaging/appimage/check host|fedora|fedora-minimal|tumbleweed|ubuntu-vm|licenses [IMAGE]}
+image=${2:-$(ls -t "$CACHE"/out/Rexon-*.AppImage 2>/dev/null | head -n1)}
+[[ -f $image ]] || { echo "no AppImage: $image" >&2; exit 2; }
+image=$(realpath "$image")
+out="$CACHE/check/$target"
+rm -rf "$out"
+mkdir -p "$out"
+started=$(date '+%Y-%m-%d %H:%M:%S')
+
+wait_for_memory() { # GiB
+  local need=$(( $1 * 1024 * 1024 )) avail
+  while :; do
+    avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+    (( avail >= need )) && return 0
+    echo "waiting: MemAvailable $(( avail / 1024 )) MiB < $1 GiB"
+    sleep 30
+  done
+}
+
+# The crash guard: only base symbol versions of glibc (sigaction, write,
+# _exit @GLIBC_2.2.5), so one build loads on every target. abort() is
+# replaced too: when a program's own SIGABRT handler returns (Rexon's crash
+# logger does), glibc's abort() resets the default action and raises again,
+# and that second signal would reach the core dump handler.
+guard="$CACHE/check/crash-guard.so"
+mkdir -p "$CACHE/check"
+cc -O2 -shared -fPIC -fno-stack-protector -o "$guard" -x c - <<'C'
+#include <signal.h>
+#include <unistd.h>
+static void quiet_exit(int sig) {
+  static const char msg[] = "crash-guard: fatal signal, exiting quietly\n";
+  (void)!write(2, msg, sizeof msg - 1);
+  _exit(128 + sig);
+}
+__attribute__((noreturn)) void abort(void) {
+  static const char msg[] = "crash-guard: abort(), exiting quietly\n";
+  (void)!write(2, msg, sizeof msg - 1);
+  _exit(128 + SIGABRT);
+}
+__attribute__((constructor)) static void install(void) {
+  static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
+  struct sigaction sa = {0};
+  sa.sa_handler = quiet_exit;
+  sigemptyset(&sa.sa_mask);
+  for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++) sigaction(sigs[i], &sa, 0);
+}
+C
+
+# The script that runs on the target (host, container or VM):
+# $1 = the image, $2 = the output directory, $3 = fuse | extract, $4 = the guard.
+read -r -d '' PROBE <<'PROBE' || true
+set -u
+img=$1 out=$2 mode=$3 guard=$4
+work=$(mktemp -d "${TMPDIR:-/tmp}/rexon-check.XXXXXX")
+mkdir -p "$work/home" "$work/run" "$work/tmp"
+chmod 700 "$work/run"
+run=("$img")
+[ "$mode" = extract ] && run=("$img" --appimage-extract-and-run)
+{
+  echo "target: $(. /etc/os-release; echo "$PRETTY_NAME"), glibc $(ldd --version | head -n1 | grep -oE '[0-9.]+$')"
+  echo "start: $mode"
+} > "$out/summary.txt"
+
+cat > "$work/bus.conf" <<BUS
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$work/run</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+BUS
+
+# Our own X server; -displayfd picks a free display number.
+Xvfb -displayfd 5 -screen 0 1600x1000x24 -nolisten tcp 5>"$work/display" >"$out/xvfb.log" 2>&1 &
+xvfb=$!
+for _ in $(seq 1 50); do [ -s "$work/display" ] && break; sleep 0.2; done
+d=":$(cat "$work/display" 2>/dev/null)"
+if [ "$d" = ":" ]; then
+  echo "Xvfb did not start" >> "$out/summary.txt"
+  kill "$xvfb" 2>/dev/null; rm -rf "$work"; exit 1
+fi
+
+clean_env=(env -i PATH="/usr/local/bin:/usr/bin:/bin" HOME="$work/home" TMPDIR="$work/tmp"
+  XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/home/.config"
+  XDG_DATA_HOME="$work/home/.local/share" XDG_CACHE_HOME="$work/home/.cache"
+  LANG=C.UTF-8 DISPLAY="$d" QT_QPA_PLATFORM=xcb GTK_USE_PORTAL=0
+  NO_AT_BRIDGE=1 LD_PRELOAD="$guard" ${PROBE_ENV:-})
+bus=()
+command -v dbus-run-session >/dev/null && bus=(dbus-run-session --config-file="$work/bus.conf" --)
+
+# Every process of this check carries our XDG_RUNTIME_DIR.
+ours() {
+  for p in /proc/[0-9]*; do
+    grep -qzx "XDG_RUNTIME_DIR=$work/run" "$p/environ" 2>/dev/null && echo "${p#/proc/}"
+  done
+}
+find_window() {
+  for p in $(ours); do
+    case "$(readlink "/proc/$p/exe" 2>/dev/null)" in
+      */usr/lib/rexon/rexon-main-window) echo "$p"; return ;;
+    esac
+  done
+}
+
+# 1. The window on its own X server.
+"${clean_env[@]}" "${bus[@]}" "${run[@]}" >"$out/log.txt" 2>&1 &
+app=$!
+win=""
+for _ in $(seq 1 90); do
+  sleep 1
+  win=$(find_window)
+  [ -n "$win" ] && grep -q libQt6Quick "/proc/$win/maps" 2>/dev/null && break
+  kill -0 "$app" 2>/dev/null || break
+done
+if [ -n "$win" ]; then
+  sleep 25
+  echo "window exe: $(readlink "/proc/$win/exe")" >> "$out/summary.txt"
+fi
+if [ -n "$win" ] && [ -r "/proc/$win/maps" ]; then
+  exe=$(readlink "/proc/$win/exe")
+  root=${exe%/usr/lib/rexon/rexon-main-window}
+  awk '$6 ~ /\.so/ {print $6}' "/proc/$win/maps" | sort -u > "$out/libs.txt"
+  grep -F "$root/" "$out/libs.txt" > "$out/image-libs.txt" || true
+  grep -vF "$root/" "$out/libs.txt" > "$out/system-libs.txt" || true
+  grep -E '/libQt6[^/]*$' "$out/system-libs.txt" > "$out/foreign-qt.txt" || true
+  echo "window pid $win: $(grep -c '/libQt6' "$out/image-libs.txt") libQt6* from the image," \
+       "$(wc -l < "$out/foreign-qt.txt") from the system (foreign-qt.txt)" >> "$out/summary.txt"
+else
+  echo "window: NOT RUNNING (app exit: $(kill -0 "$app" 2>/dev/null && echo running || { wait "$app"; echo $?; }))" >> "$out/summary.txt"
+fi
+DISPLAY=$d import -window root "$out/window.png" 2>>"$out/xvfb.log" \
+  || { DISPLAY=$d xwd -root -silent > "$work/root.xwd" && convert "xwd:$work/root.xwd" "$out/window.png"; } 2>>"$out/xvfb.log" || true
+[ -f "$out/window.png" ] && echo "screenshot: window.png" >> "$out/summary.txt"
+stop_ours() {
+  for p in $(ours); do kill "$p" 2>/dev/null; done
+  sleep 3
+  for p in $(ours); do kill -9 "$p" 2>/dev/null; done
+}
+stop_ours
+wait "$app" 2>/dev/null
+
+# 2. Optional: the window's own tour of one section (offscreen).
+if [ -n "${CHECK_TOUR:-}" ]; then
+  "${clean_env[@]}" QT_QPA_PLATFORM=offscreen "${bus[@]}" timeout 900 "${run[@]}" \
+    "--tour=$CHECK_TOUR" --tour-out "$out/tour" --tour-timeout 600 >"$out/tour.log" 2>&1
+  echo "tour $CHECK_TOUR exit: $? ($(ls "$out"/tour/*.png 2>/dev/null | wc -l) screenshots)" >> "$out/summary.txt"
+  stop_ours
+fi
+kill "$xvfb" 2>/dev/null
+
+# 3. Errors loading QML, plugins or libraries; crashes the guard caught.
+grep -hE "is not installed|Cannot load library|Could not load the Qt platform|could not be loaded|module \".*\" .*not|QQmlApplicationEngine failed|failed to load component|error while loading shared|symbol lookup error|not a type|crash-guard" \
+  "$out"/log.txt "$out"/tour.log 2>/dev/null | sort | uniq -c | sort -rn | head -n 40 > "$out/load-errors.txt" || true
+echo "load errors: $(wc -l < "$out/load-errors.txt") distinct lines (load-errors.txt)" >> "$out/summary.txt"
+rm -rf "$work"
+PROBE
+
+case $target in
+  host)
+    bash -c "$PROBE" probe "$image" "$out" fuse "$guard"
+    ;;
+  licenses)
+    root="$out/root"
+    (cd "$out" && "$image" --appimage-extract >/dev/null && mv squashfs-root root)
+    python3 -I - "$root" "$out" "$CACHE/check/host/libs.txt" <<'PY'
+import os, re, subprocess, sys
+root, out, winlibs = sys.argv[1:4]
+tsv = os.path.join(root, 'usr/share/licenses/rexon/bundled/LIBRARIES.tsv')
+lic = {}
+for line in open(tsv).read().splitlines()[1:]:
+    f = line.split('\t')
+    lic[os.path.basename(f[0])] = (f[1], f[4])
+def gpl_only(l):
+    alts = [a.strip() for a in re.split(r'\bOR\b', l.replace('(', ' ').replace(')', ' '))]
+    return not any(not re.search(r'(?<!L)GPL', a) or 'exception' in a.lower() for a in alts)
+def classify(path):
+    b = os.path.basename(path)
+    if path.startswith(root + '/usr/lib/rexon/engine/'):
+        return ('engine', 'see engine')
+    if path.startswith(root + '/'):
+        if b in lic:
+            return lic[b]
+        return ('rexon', 'Rexon (usr/share/licenses/rexon)')
+    return ('system', 'system library')
+rows, report = [], []
+for d, _, files in os.walk(root):
+    for fn in sorted(files):
+        p = os.path.join(d, fn)
+        if os.path.islink(p):
+            continue
+        with open(p, 'rb') as fh:
+            if fh.read(4) != b'\x7fELF':
+                continue
+        r = subprocess.run(['ldd', p], capture_output=True, text=True)
+        libs = set()
+        for line in r.stdout.splitlines():
+            m = re.search(r'=>\s+(/\S+)', line) or re.match(r'\s*(/\S+)', line)
+            if m:
+                libs.add(os.path.realpath(m.group(1)) if not m.group(1).startswith(root) else m.group(1))
+        rel = os.path.relpath(p, root)
+        kinds = {}
+        for l in sorted(libs):
+            pkg, li = classify(l)
+            if pkg in ('system',):
+                continue
+            kinds.setdefault(li, set()).add(pkg)
+        names = {os.path.basename(l) for l in libs}
+        flags = []
+        if any(n.startswith('libmpv') for n in names): flags.append('libmpv')
+        if any(n.startswith('libavcodec') for n in names): flags.append('ffmpeg')
+        if any(n.startswith('libpulse.so') for n in names): flags.append('libpulse')
+        g = sorted({l for l in kinds if gpl_only(l)})
+        if g: flags.append('GPL-ONLY: ' + '; '.join(g))
+        lics = '; '.join('%s [%s]' % (l, ','.join(sorted(p))) for l, p in sorted(kinds.items()))
+        rows.append((rel, ' '.join(flags), lics))
+        if 'not found' in r.stdout:
+            report.append('ldd not found in %s' % rel)
+with open(os.path.join(out, 'licenses.tsv'), 'w') as fh:
+    fh.write('elf\tflags\tlicenses of bundled libraries it loads (ldd)\n')
+    for r in rows: fh.write('\t'.join(r) + '\n')
+with open(os.path.join(out, 'summary.txt'), 'a') as fh:
+    fh.write('ELF files: %d\n' % len(rows))
+    for r in rows:
+        if 'GPL-ONLY' in r[1] or 'libmpv' in r[1]:
+            fh.write('  %s: %s\n' % (r[0], r[1]))
+    for x in report: fh.write(x + '\n')
+    if os.path.exists(winlibs):
+        mapped = [l for l in open(winlibs).read().split() if l]
+        g, mpv = [], []
+        for l in mapped:
+            b = os.path.basename(l)
+            if b.startswith('libmpv'): mpv.append(b)
+            if b in lic and gpl_only(lic[b][1]): g.append(b)
+        fh.write('running window (check/host/libs.txt): %d libraries, libmpv: %s, GPL-only: %s\n'
+                 % (len(mapped), mpv or 'none', g or 'none'))
+PY
+    rm -rf "$root"
+    ;;
+  fedora|tumbleweed|fedora-minimal)
+    post=:
+    if [[ $target == fedora || $target == fedora-minimal ]]; then
+      base=registry.fedoraproject.org/fedora:latest
+      prep='dnf -y -q install --setopt=install_weak_deps=False xorg-x11-server-Xvfb ImageMagick xwd procps-ng
+              file findutils dbus-daemon dbus-tools mesa-libEGL mesa-libGL mesa-dri-drivers libglvnd-opengl
+              fontconfig dejavu-sans-fonts libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image
+              xcb-util-keysyms xcb-util-renderutil alsa-lib dbus-libs libSM libICE
+              pulseaudio-libs libva vulkan-loader libwayland-cursor libwayland-egl >/dev/null'
+      # A minimal installation: no PulseAudio client library at all (the
+      # image brings its own); removed again in case a package pulled it.
+      if [[ $target == fedora-minimal ]]; then
+        prep=${prep/pulseaudio-libs /}
+        post='rpm -qa "pulseaudio-libs*" | xargs -r rpm -e --nodeps
+              echo "libpulse on the system: $(ls /usr/lib64/libpulse* 2>/dev/null | wc -l) files" > /out/pulse.txt'
+      fi
+    else
+      base=registry.opensuse.org/opensuse/tumbleweed:latest
+      prep='zypper -q -n install --no-recommends xorg-x11-server-Xvfb ImageMagick xwd procps file findutils
+              dbus-1-daemon Mesa-libEGL1 Mesa-libGL1 Mesa-dri libglvnd fontconfig dejavu-fonts
+              libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0
+              libasound2 libdbus-1-3 gzip gawk libSM6 libICE6
+              libpulse0 libva2 libva-drm2 libva-x11-2 libvulkan1 libwayland-cursor0 libwayland-egl1 >/dev/null'
+    fi
+    prep=${prep//$'\n'/ }
+    wait_for_memory 6
+    # The packages above are what any desktop installation has (X/GL, fonts,
+    # sound, VA-API, Vulkan): the image takes these from the system, as
+    # out/system-libraries.txt of the build lists. Then the libraries the
+    # image still misses there, then the run.
+    nice -n 19 ionice -c 3 podman run --rm --pull=newer --security-opt label=disable \
+      --memory=8g --cpus=4 \
+      -v "$image:/rexon.AppImage:ro" -v "$guard:/crash-guard.so:ro" -v "$out:/out" "$base" bash -c "
+        set -e
+        $prep
+        $post
+        cd /tmp && /rexon.AppImage --appimage-extract >/dev/null
+        find squashfs-root \\( -path squashfs-root/usr/lib/rexon/engine -o -path squashfs-root/usr/lib/rexon/rexon/kpackage \\) -prune -o -type f -print \\
+          | while read -r f; do file -b \"\$f\" | grep -q '^ELF' || continue
+              ldd \"\$f\" 2>/dev/null | grep 'not found' | sed \"s|^|\$f: |\"; done | sort -u > /out/ldd-not-found.txt
+        rm -rf squashfs-root
+        bash -c \"\$0\" probe /rexon.AppImage /out extract /crash-guard.so
+      " "$PROBE"
+    echo "ldd not found: $(wc -l < "$out/ldd-not-found.txt") (ldd-not-found.txt)" >> "$out/summary.txt"
+    [[ -f $out/pulse.txt ]] && cat "$out/pulse.txt" >> "$out/summary.txt"
+    ;;
+  ubuntu-vm)
+    # Ubuntu 24.04 as it is installed: FUSE through fusermount (libfuse2t64 as
+    # the AppImage docs tell users), AppArmor restricting unprivileged user
+    # namespaces (kernel.apparmor_restrict_unprivileged_userns=1).
+    vm="$CACHE/vm"
+    base_img="$vm/ubuntu-24.04-server-cloudimg-amd64.img"
+    [[ -f $base_img ]] || { echo "missing $base_img (and $vm/SHA256SUMS)" >&2; exit 2; }
+    (cd "$vm" && grep ' \*ubuntu-24.04-server-cloudimg-amd64.img$' SHA256SUMS | sha256sum -c --status -) \
+      || { echo "checksum mismatch: $base_img" >&2; exit 2; }
+    [[ -f $vm/id_ed25519 ]] || ssh-keygen -q -t ed25519 -N '' -C rexon-appimage-vm -f "$vm/id_ed25519"
+    mkdir -p "$vm/seed"
+    printf 'instance-id: rexon-noble-1\nlocal-hostname: rexon-noble\n' > "$vm/seed/meta-data"
+    : > "$vm/seed/vendor-data"
+    cat > "$vm/seed/user-data" <<USERDATA
+#cloud-config
+hostname: rexon-noble
+users:
+  - name: tester
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - $(cat "$vm/id_ed25519.pub")
+package_update: true
+packages: [libfuse2t64, xvfb, imagemagick, x11-utils, x11-apps, dbus-daemon, libegl1, libgl1, libopengl0,
+           libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1,
+           libxcb-render-util0, fontconfig, fonts-dejavu-core, libsm6, libice6,
+           libpulse0, libva2, libva-drm2, libva-x11-2, libvulkan1, libwayland-cursor0, libwayland-egl1]
+USERDATA
+    disk="$vm/run.qcow2"
+    rm -f "$disk"
+    qemu-img create -q -f qcow2 -F qcow2 -b "$base_img" "$disk" 20G
+    port=$(( 22000 + RANDOM % 1000 )) http=$(( 23000 + RANDOM % 1000 ))
+    # NoCloud seed over HTTP from the slirp gateway (no ISO tool needed).
+    python3 -I -m http.server -b 127.0.0.1 -d "$vm/seed" "$http" >"$out/seed-http.log" 2>&1 &
+    seed=$!
+    cleanup() {
+      local q; q=$(cat "$vm/qemu.pid" 2>/dev/null || true)
+      [[ -n $q ]] && kill "$q" 2>/dev/null || true
+      kill "$seed" 2>/dev/null || true
+      rm -f "$disk" "$vm/qemu.pid"
+    }
+    trap cleanup EXIT
+    wait_for_memory 10
+    nice -n 19 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4096 -display none \
+      -serial "file:$out/serial.log" -daemonize -pidfile "$vm/qemu.pid" \
+      -drive "file=$disk,if=virtio" \
+      -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net,netdev=n0 \
+      -smbios "type=1,serial=ds=nocloud;s=http://10.0.2.2:$http/"
+    sshopt=(-q -i "$vm/id_ed25519" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5)
+    ssh_vm() { ssh "${sshopt[@]}" -p "$port" tester@127.0.0.1 "$@"; }
+    for _ in $(seq 1 120); do ssh_vm true 2>/dev/null && break; sleep 5; done
+    ssh_vm 'cloud-init status --wait >/dev/null; cloud-init status --long' > "$out/cloud-init.txt" 2>&1 || true
+    scp "${sshopt[@]}" -P "$port" "$image" tester@127.0.0.1:/home/tester/Rexon.AppImage
+    scp "${sshopt[@]}" -P "$port" "$guard" tester@127.0.0.1:/home/tester/crash-guard.so
+    ssh_vm 'chmod +x ~/Rexon.AppImage; {
+        echo "== FUSE"; ls -l /dev/fuse; command -v fusermount3 fusermount || true
+        dpkg-query -W -f "\${Package} \${Version} \${Status}\n" "*fuse*" 2>/dev/null | grep installed
+        echo "== AppArmor"; sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone 2>&1
+        echo "== runtime"; ~/Rexon.AppImage --appimage-version 2>&1 | head -n1
+        echo "== unprivileged user namespace"
+        unshare -Ur true 2>&1 && echo "unshare -Ur: allowed" || echo "unshare -Ur: denied"
+        echo "== AppArmor denials"; sudo dmesg | grep -i "apparmor=\"DENIED\"" | tail -n 20
+      }' > "$out/fuse-apparmor.txt" 2>&1 || true
+    ssh_vm 'mkdir -p ~/out && bash -s -- ~/Rexon.AppImage ~/out fuse ~/crash-guard.so' <<<"$PROBE" || true
+    ssh_vm 'sudo dmesg | grep -i "apparmor=\"DENIED\"" | tail -n 40' > "$out/apparmor-denials.txt" 2>&1 || true
+    scp -r "${sshopt[@]}" -P "$port" "tester@127.0.0.1:out/*" "$out/" || true
+    ;;
+  *) echo "unknown target: $target" >&2; exit 2 ;;
+esac
+
+# A crash on this machine (host or container) despite the guard?
+if command -v coredumpctl >/dev/null; then
+  coredumpctl list --no-pager --since "$started" > "$out/coredumps.txt" 2>&1 || true
+  grep -q 'No coredumps found' "$out/coredumps.txt" && echo "coredumps on this machine: none" >> "$out/summary.txt" \
+    || echo "coredumps on this machine: SEE coredumps.txt" >> "$out/summary.txt"
+fi
+cat "$out/summary.txt"

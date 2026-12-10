@@ -1,0 +1,72 @@
+[
+{
+"path": "Kvantum",
+"type": "tree",
+"name": "Kvantum"
+},
+{
+"path": "aurorae",
+"type": "tree",
+"name": "aurorae"
+},
+{
+"path": "color-schemes",
+"type": "tree",
+"name": "color-schemes"
+},
+{
+"path": "konsole",
+"type": "tree",
+"name": "konsole"
+},
+{
+"path": "konversation",
+"type": "tree",
+"name": "konversation"
+},
+{
+"path": "plasma",
+"type": "tree",
+"name": "plasma"
+},
+{
+"path": "wallpapers",
+"type": "tree",
+"name": "wallpapers"
+},
+{
+"path": "yakuake",
+"type": "tree",
+"name": "yakuake"
+},
+{
+"path": "AUTHORS",
+"type": "blob",
+"name": "AUTHORS"
+},
+{
+"path": "LICENSE",
+"type": "blob",
+"name": "LICENSE"
+},
+{
+"path": "Makefile",
+"type": "blob",
+"name": "Makefile"
+},
+{
+"path": "README.md",
+"type": "blob",
+"name": "README.md"
+},
+{
+"path": "install.sh",
+"type": "blob",
+"name": "install.sh"
+},
+{
+"path": "preview.png",
+"type": "blob",
+"name": "preview.png"
+}
+]

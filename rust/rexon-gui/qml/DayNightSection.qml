@@ -368,6 +368,9 @@ Rectangle {
                                 objectName: "dayNightPick_" + partRow.modelData.id + "_" + side.modelData
                                 visible: partRow.modelData.file === true
                                 Layout.fillWidth: true
+                                // A file picker stands in for the combo box of the
+                                // other rows: the same form cap (RexonComboBox).
+                                Layout.maximumWidth: 420
                                 pal: section.pal
                                 text: {
                                     const path = partRow.pair[side.modelData] || "";

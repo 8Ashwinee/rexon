@@ -292,6 +292,10 @@ pub mod qobject {
                     READ = plm_open_visible, NOTIFY = screen_changed)]
         #[qproperty(QString, plm_store_hint, cxx_name = "plmStoreHint",
                     READ = plm_store_hint, NOTIFY = screen_changed)]
+        #[qproperty(QString, plm_switch_label, cxx_name = "plmSwitchLabel",
+                    READ = plm_switch_label, NOTIFY = screen_changed)]
+        #[qproperty(QString, plm_switch_unit, cxx_name = "plmSwitchUnit",
+                    READ = plm_switch_unit, CONSTANT)]
         // The login screen section: above the shelf and the panel — the "Login
         // manager" block (the data is the `loginScreenReady` probe).
         #[qproperty(bool, login_section, cxx_name = "loginSection",
@@ -374,6 +378,23 @@ pub mod qobject {
                     READ = detail_preview_width, CONSTANT)]
         #[qproperty(i32, detail_preview_height, cxx_name = "detailPreviewHeight",
                     READ = detail_preview_height, CONSTANT)]
+        /// A picture smaller than this (`local_preview::is_small_picture`) is shown
+        /// at its own size where it fits, not stretched.
+        #[qproperty(i32, small_picture_width, cxx_name = "smallPictureWidth",
+                    READ = small_picture_width, CONSTANT)]
+        #[qproperty(i32, small_picture_height, cxx_name = "smallPictureHeight",
+                    READ = small_picture_height, CONSTANT)]
+        /// The open system item: which package it comes with — in place of
+        /// «Remove» (empty — not a system item, or still asking).
+        #[qproperty(QString, detail_system_note, cxx_name = "detailSystemNote",
+                    READ = detail_system_note, NOTIFY = detail_changed)]
+        /// The open item is installed partially (`partial_install`): the
+        /// explanation (empty — it is complete) and «Complete installation»
+        /// (empty — nothing can be installed now).
+        #[qproperty(QString, detail_partial, cxx_name = "detailPartial",
+                    READ = detail_partial, NOTIFY = detail_changed)]
+        #[qproperty(QString, detail_partial_fix, cxx_name = "detailPartialFix",
+                    READ = detail_partial_fix, NOTIFY = detail_changed)]
         #[qproperty(bool, detail_is_local, cxx_name = "detailIsLocal",
                     READ = detail_is_local, NOTIFY = detail_changed)]
         #[qproperty(QString, detail_name, cxx_name = "detailName",
@@ -443,6 +464,11 @@ pub mod qobject {
                     READ = detail_preview, NOTIFY = detail_frame_changed)]
         #[qproperty(QString, detail_preview_text, cxx_name = "detailPreviewText",
                     READ = detail_preview_text, NOTIFY = detail_frame_changed)]
+        // The frame is the tile's picture standing in for the card's own one that
+        // is still on its way (`appearance_page::frame_is_stand_in`): the page
+        // fits it to the frame instead of showing a small picture at its size.
+        #[qproperty(bool, detail_preview_stand_in, cxx_name = "detailPreviewStandIn",
+                    READ = detail_preview_stand_in, NOTIFY = detail_frame_changed)]
         #[qproperty(QString, detail_item_id, cxx_name = "detailItemId",
                     READ = detail_item_id, NOTIFY = detail_changed)]
         // ── Screenshot gallery ──────────────────────────────────────────
@@ -524,9 +550,11 @@ pub mod qobject {
         // Where the opened item comes from: `store` | `local` | `aur`.
         #[qproperty(QString, detail_source, cxx_name = "detailSource",
                     READ = detail_source, NOTIFY = detail_changed)]
-        // Package information: [{label, value, html, warn}].
-        #[qproperty(QList_QVariant, aur_facts, cxx_name = "aurFacts",
-                    READ = aur_facts, NOTIFY = detail_changed)]
+        // The card's facts: [{label, value, html, warn}] — the AUR passport, or
+        // the item's own lines (`ThemeItem::facts`: Wallhaven category and
+        // tags, a Spices caveat). Ours, never translated.
+        #[qproperty(QList_QVariant, detail_facts, cxx_name = "detailFacts",
+                    READ = detail_facts, NOTIFY = detail_changed)]
         // The package page was not given — the comments are only on the site.
         #[qproperty(bool, comments_blocked, cxx_name = "commentsBlocked",
                     READ = comments_blocked, NOTIFY = comments_changed)]
@@ -968,6 +996,10 @@ pub mod qobject {
         fn plm_open_visible(self: &AppearanceModel) -> bool;
         #[cxx_name = "plmStoreHint"]
         fn plm_store_hint(self: &AppearanceModel) -> QString;
+        #[cxx_name = "plmSwitchLabel"]
+        fn plm_switch_label(self: &AppearanceModel) -> QString;
+        #[cxx_name = "plmSwitchUnit"]
+        fn plm_switch_unit(self: &AppearanceModel) -> QString;
         #[cxx_name = "loginSection"]
         fn login_section(self: &AppearanceModel) -> bool;
         #[cxx_name = "statusText"]
@@ -1035,6 +1067,16 @@ pub mod qobject {
         fn detail_preview_width(self: &AppearanceModel) -> i32;
         #[cxx_name = "detailPreviewHeight"]
         fn detail_preview_height(self: &AppearanceModel) -> i32;
+        #[cxx_name = "smallPictureWidth"]
+        fn small_picture_width(self: &AppearanceModel) -> i32;
+        #[cxx_name = "smallPictureHeight"]
+        fn small_picture_height(self: &AppearanceModel) -> i32;
+        #[cxx_name = "detailSystemNote"]
+        fn detail_system_note(self: &AppearanceModel) -> QString;
+        #[cxx_name = "detailPartial"]
+        fn detail_partial(self: &AppearanceModel) -> QString;
+        #[cxx_name = "detailPartialFix"]
+        fn detail_partial_fix(self: &AppearanceModel) -> QString;
         #[cxx_name = "detailIsLocal"]
         fn detail_is_local(self: &AppearanceModel) -> bool;
         #[cxx_name = "detailName"]
@@ -1088,6 +1130,8 @@ pub mod qobject {
         fn detail_preview(self: &AppearanceModel) -> QString;
         #[cxx_name = "detailPreviewText"]
         fn detail_preview_text(self: &AppearanceModel) -> QString;
+        #[cxx_name = "detailPreviewStandIn"]
+        fn detail_preview_stand_in(self: &AppearanceModel) -> bool;
         #[cxx_name = "detailItemId"]
         fn detail_item_id(self: &AppearanceModel) -> QString;
         #[cxx_name = "galleryCounter"]
@@ -1132,8 +1176,8 @@ pub mod qobject {
         fn install_percent(self: &AppearanceModel) -> i32;
         #[cxx_name = "detailSource"]
         fn detail_source(self: &AppearanceModel) -> QString;
-        #[cxx_name = "aurFacts"]
-        fn aur_facts(self: &AppearanceModel) -> QList_QVariant;
+        #[cxx_name = "detailFacts"]
+        fn detail_facts(self: &AppearanceModel) -> QList_QVariant;
         #[cxx_name = "commentsBlocked"]
         fn comments_blocked(self: &AppearanceModel) -> bool;
         #[cxx_name = "commentsBlockedText"]
@@ -1366,6 +1410,17 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "previewFailed"]
         fn preview_failed(self: Pin<&mut AppearanceModel>, job: &QString, status: &QString);
+
+        /// The tile picture of item `item_id` (the file `source`) arrived but can't
+        /// be shown (not a picture, a broken file): the next picture of the item,
+        /// or the section's sign on the tile.
+        #[qinvokable]
+        #[cxx_name = "tilePreviewBroken"]
+        fn tile_preview_broken(
+            self: Pin<&mut AppearanceModel>,
+            item_id: &QString,
+            source: &QString,
+        );
 
         /// The pause before a repeat is over — return the request to the queue if
         /// the section has not changed since.
@@ -1821,7 +1876,7 @@ const ROLE_BASE: i32 = 256 + 1;
 
 /// Role names in number order — the single source of truth for roleNames,
 /// data() and roleNumber().
-const ROLE_NAMES: [&str; 37] = [
+const ROLE_NAMES: [&str; 38] = [
     // Where the tile comes from: `ocs` (the store), `aur` (a package), `local`
     // (the disk).
     "kind",
@@ -1893,6 +1948,9 @@ const ROLE_NAMES: [&str; 37] = [
     // a password (`ap::aur_mix_badge`), and its tooltip.
     "mixBadge",
     "mixBadgeTooltip",
+    // «Complete installation» on a tile installed partially
+    // (`partial_install`): the button text; empty — the ordinary press.
+    "partialFix",
 ];
 
 const ROLE_PREVIEW: usize = 7;
@@ -1915,6 +1973,9 @@ pub struct RemovalUi {
     pub visible: bool,
     pub enabled: bool,
     pub tooltip: String,
+    /// A system item (`Verdict::System`, the row field `removeSystem`): no
+    /// button, the details panel names its package instead.
+    pub system: bool,
 }
 
 impl RemovalUi {
@@ -1933,6 +1994,10 @@ impl RemovalUi {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string(),
+            system: raw
+                .get("removeSystem")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         })
     }
 }
@@ -2156,7 +2221,8 @@ impl Card {
     fn gallery_urls(&self) -> Vec<String> {
         match self {
             Card::Theme(it) => ap::gallery_urls(&it.preview_urls, &it.preview_url),
-            // An AUR package has no carousel at all: one OpenGraph card.
+            // An AUR package's frames come with its card (`load_aur_detail`): a
+            // wallpaper set's gallery is resolved from its repository there.
             Card::Aur(_) => Vec::new(),
         }
     }
@@ -2287,6 +2353,31 @@ fn drawn_key(id: &str, install_path: &str) -> String {
 /// picture — by number.
 /// The note of a «Global Themes» disk tile from the scan row (`stamp_note` of
 /// the host); `None` — the row has none.
+/// «Installed partially» of a tile (`partial_install::PartialView`, fields
+/// `partialBadge`, `partialText`, `partialFix` of the row).
+#[derive(Debug, Clone, Default)]
+struct PartialUi {
+    badge: String,
+    text: String,
+    /// «Complete installation»; empty — nothing can be installed now.
+    fix: String,
+}
+
+impl PartialUi {
+    fn from_row(raw: &Value) -> Option<PartialUi> {
+        let field = |k: &str| raw.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let badge = field("partialBadge");
+        if badge.is_empty() {
+            return None;
+        }
+        Some(PartialUi {
+            badge,
+            text: field("partialText"),
+            fix: field("partialFix"),
+        })
+    }
+}
+
 fn note_from_row(raw: &Value) -> Option<rexon_core::native_global::CardNote> {
     let line = raw
         .get("noteLine")
@@ -2318,6 +2409,44 @@ fn big_picture_path(path: &str) -> Option<String> {
     std::path::Path::new(&big).is_file().then_some(big)
 }
 
+/// Next to a drawn whole-theme picture: the author's screenshot found for it
+/// (two lines — the tile copy and the full-size copy) or the mark that the
+/// author's page was looked for and not found.
+const AUTHOR_SUFFIX: &str = ".author";
+const AUTHOR_NONE_SUFFIX: &str = ".author-none";
+/// How long "no author's page" holds before the store is asked again.
+const AUTHOR_NONE_TTL_SECS: u64 = 24 * 3600;
+
+/// The author's screenshot remembered next to drawn picture `dest`, when both
+/// files are still on disk.
+fn author_sidecar(dest: &str) -> Option<(String, String)> {
+    let text = std::fs::read_to_string(format!("{dest}{AUTHOR_SUFFIX}")).ok()?;
+    let mut lines = text.lines();
+    let (tile, full) = (lines.next()?.to_string(), lines.next()?.to_string());
+    let on_disk = |p: &str| std::path::Path::new(p).is_file();
+    (on_disk(&tile) && on_disk(&full)).then_some((tile, full))
+}
+
+/// Whether the author's page of `dest` was looked for recently and not found.
+fn author_none_fresh(dest: &str) -> bool {
+    std::fs::metadata(format!("{dest}{AUTHOR_NONE_SUFFIX}"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < AUTHOR_NONE_TTL_SECS)
+}
+
+/// The tile picture, the full-screen picture and the gallery frames of a whole
+/// theme drawn into `dest`: with the author's screenshot — it first, our
+/// desktop second; without — our desktop alone.
+fn native_frames(dest: &str) -> (String, Option<String>, Vec<String>) {
+    let ours = big_picture_path(dest).unwrap_or_else(|| dest.to_string());
+    match author_sidecar(dest) {
+        Some((tile, full)) => (tile, Some(full.clone()), vec![full, ours]),
+        None => (dest.to_string(), big_picture_path(dest), Vec::new()),
+    }
+}
+
 /// Give tile `id` its full-screen picture (the magnifier and the viewer take it).
 fn set_card_big_picture(cards: &mut [Card], id: &str, big: &str) {
     for c in cards.iter_mut() {
@@ -2344,7 +2473,6 @@ fn draw_native_picture(
     big: &str,
 ) -> bool {
     use rexon_core::local_preview as lp;
-    use rexon_core::widget_shot as ws;
     let Some(theme) = theme else {
         let stub = lp::card_picture(
             &lp::SampleInput {
@@ -2356,57 +2484,90 @@ fn draw_native_picture(
         );
         return crate::local_preview_render::render_picture_to_png(&stub, dest);
     };
-    let mut whole = rexon_core::native_global::whole_theme_live(theme, home);
+    let whole = rexon_core::native_global::whole_theme_live(theme, home, de);
     // The variant the programs will have after «Apply» (MATE: by the theme itself).
     let gtk_dark = rexon_core::native_global::picture_dark_live(de, theme, home, gtk_dark);
-    let shot_png = format!("{dest}.shot.png");
+    let (drawn, shot) =
+        draw_whole_picture(whole, &theme.gtk, helper, gtk_dark, glyph, dest, big, false);
+    rexon_core::log_info!(
+        "appearance",
+        "whole theme picture {}: drawn {drawn} (widgets shot: {shot})",
+        theme.key
+    );
+    drawn
+}
+
+/// Draw a whole-theme picture (`local_preview::whole_theme_picture`, a small
+/// desktop screenshot): the file manager and the dialog windows hold real
+/// widgets of GTK theme `gtk_name` (in `whole.gtk_dir`) shot by `helper` in one
+/// run, the tile goes into `dest`, the same frame larger into `big`. With
+/// `require_shot` nothing is drawn when no shot was taken (the tile keeps the
+/// theme's own picture). Returns whether the tile was written and whether a
+/// shot was taken.
+#[allow(clippy::too_many_arguments)]
+fn draw_whole_picture(
+    mut whole: rexon_core::local_preview::WholeTheme,
+    gtk_name: &str,
+    helper: Option<&str>,
+    gtk_dark: bool,
+    glyph: &str,
+    dest: &str,
+    big: &str,
+    require_shot: bool,
+) -> (bool, bool) {
+    use rexon_core::local_preview as lp;
+    use rexon_core::widget_shot as ws;
+    let files_png = format!("{dest}.files.png");
+    let dialog_png = format!("{dest}.shot.png");
     let work = std::path::Path::new(dest)
         .parent()
         .map(|d| d.to_string_lossy().into_owned())
         .unwrap_or_default();
-    // The same GTK shot as a tile of the «GTK Themes» section, only larger.
+    // The same GTK theme as a tile of the «GTK Themes» section.
     let kind = whole
         .gtk_dir
         .as_deref()
-        .and_then(|dir| ws::shot_kind(&format!("local:gtk:{}", theme.gtk), dir, true, gtk_dark));
-    let shot = match (helper, kind) {
+        .and_then(|dir| ws::shot_kind(&format!("local:gtk:{gtk_name}"), dir, true, gtk_dark));
+    let (files, dialog) = match (helper, kind) {
         (Some(helper), Some(kind)) => {
             let req = ws::ShotRequest {
                 kind,
                 palette: Vec::new(),
             };
-            ws::take_shot_sized(helper, &work, &req, &shot_png, lp::WHOLE_SHOT_SIZE)
+            let icons = lp::desk_icons_of(&whole);
+            ws::take_desk_shots(helper, &work, &req, &files_png, &dialog_png, &icons)
         }
-        _ => false,
+        _ => (false, false),
     };
-    if shot {
-        whole.widgets_shot = Some(shot_png.clone());
+    let shot = files || dialog;
+    whole.files_shot = files.then(|| files_png.clone());
+    whole.widgets_shot = dialog.then(|| dialog_png.clone());
+    if !shot && require_shot {
+        return (false, false);
     }
     let picture = lp::whole_theme_picture(&whole, glyph);
     let drawn = crate::local_preview_render::render_picture_to_png(&picture, dest);
     // The full-screen copy only for a real picture: a placeholder has nothing larger.
     if drawn && picture.source == lp::PreviewSource::Sample {
         let _ =
-            crate::local_preview_render::render_scaled_to_png(&picture, big, lp::WHOLE_BIG_SCALE);
+            crate::local_preview_render::render_scaled_to_png(&picture, big, lp::DESK_BIG_SCALE);
     } else {
         let _ = std::fs::remove_file(big);
     }
-    let _ = std::fs::remove_file(&shot_png);
-    rexon_core::log_info!(
-        "appearance",
-        "whole theme picture {}: {} (widgets shot: {shot})",
-        theme.key,
-        if picture.what.is_empty() {
-            "placeholder"
-        } else {
-            picture.what
-        }
-    );
-    drawn
+    let _ = std::fs::remove_file(&files_png);
+    let _ = std::fs::remove_file(&dialog_png);
+    (drawn, shot)
 }
 
 fn tile_picture(previews: &BTreeMap<String, String>, item: &ThemeItem) -> String {
     if !item.preview_local.is_empty() {
+        // A flawed own picture (too small, or the same as another theme's) gives
+        // way to the real picture drawn for it, once there is one.
+        if item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None {
+            if let Some(drawn) = previews.get(&drawn_key(&item.id, &item.install_path)) {
+                return drawn.clone();
+            }
+        }
         return item.preview_local.clone();
     }
     previews
@@ -2432,6 +2593,14 @@ struct PictureJob {
     /// A Qt style, a Kvantum or GTK 3 theme: take a form from real widgets
     /// (`widget_shot::take_shot`).
     widget_shot: Option<rexon_core::widget_shot::ShotRequest>,
+    /// The tile has a flawed own picture: the drawn one replaces it only when it
+    /// is a real picture of the theme (`local_preview::drawn_replaces_own`).
+    flawed: bool,
+    /// A Cinnamon/GNOME Shell theme with a flawed own picture: the window of its
+    /// borders around real widgets of the same directory.
+    whole: Option<rexon_core::local_preview::WholeTheme>,
+    /// A boot splash theme: take a real frame of it (`plymouth_shot`).
+    plymouth: bool,
 }
 
 pub struct AppearanceModelRust {
@@ -2451,10 +2620,20 @@ pub struct AppearanceModelRust {
     cards: Vec<Card>,
     /// Item identifier → path to the ready preview.
     previews: BTreeMap<String, String>,
+    /// Store tiles whose every picture failed to show: they get the section's sign.
+    broken_previews: std::collections::BTreeSet<String>,
     /// Local theme tiles whose picture is being drawn in the background right
     /// now (the tile number): re-entering the section does not order them a
     /// second time.
     drawing: std::collections::HashSet<String>,
+    /// Tiles with a flawed own picture (`ThemeItem::preview_flaw`) whose
+    /// replacement could not be made (the picture key, `drawn_key`): they keep
+    /// the own picture at its own size and are not retried in this session.
+    unsharpened: std::collections::HashSet<String>,
+    /// Ready gallery frames of local tiles that have more than one picture (the
+    /// tile number → files): a whole theme of the desktop with its author's
+    /// screenshot first and our desktop picture second.
+    local_frames: std::collections::HashMap<String, Vec<String>>,
     /// How many times the KDE border settings window was closed (the tile
     /// number): the number is part of the snapshot cache key, so that the tile
     /// shows a new frame rather than the same file from Qt's image cache.
@@ -2485,6 +2664,9 @@ pub struct AppearanceModelRust {
     /// «Global Themes» outside Plasma: tile number → the note under its name
     /// (what a native theme sets, what of a Plasma package carries over).
     notes: BTreeMap<String, rexon_core::native_global::CardNote>,
+    /// Tiles installed partially (`partial_install`): tile number → badge,
+    /// explanation, «Complete installation».
+    partial: BTreeMap<String, PartialUi>,
     /// How many works the section has in total by the store's answer.
     total: i64,
     /// Whether there is anything after the page — for a topped-up store stream
@@ -2492,6 +2674,10 @@ pub struct AppearanceModelRust {
     /// without a stream (AUR, the disk): pages there are cut on the spot and
     /// counted by `total`.
     has_more: Option<bool>,
+    /// How many installed tiles open page 0 above the store (the answer's
+    /// `lead`, `fetch_combined`): with them the store pages are shifted to
+    /// whole rows (`ap::StoreLayout`), and the page counter must know it.
+    lead: usize,
     /// Columns in the grid right now (0 — the grid has not been laid out yet).
     grid_cols: u32,
 
@@ -2558,6 +2744,9 @@ pub struct AppearanceModelRust {
     detail_frame: String,
     /// The label instead of the picture when there is nothing to show.
     detail_frame_text: String,
+    /// The package the open system item comes with: `None` — not asked yet (or
+    /// not a system item), `Some("")` — the package manager could not say.
+    detail_package: Option<String>,
 
     // ── Screenshot gallery ──
     /// Addresses of the carousel frames (the first slot is "the face of the
@@ -2642,7 +2831,10 @@ impl Default for AppearanceModelRust {
             requests: ap::CatalogRequests::new(),
             cards: Vec::new(),
             previews: BTreeMap::new(),
+            broken_previews: std::collections::BTreeSet::new(),
             drawing: Default::default(),
+            unsharpened: Default::default(),
+            local_frames: Default::default(),
             deco_config_gen: BTreeMap::new(),
             preview: ap::PreviewQueue::new(),
             preview_jobs: BTreeMap::new(),
@@ -2653,8 +2845,10 @@ impl Default for AppearanceModelRust {
             site: BTreeMap::new(),
             gnome: BTreeMap::new(),
             notes: BTreeMap::new(),
+            partial: BTreeMap::new(),
             total: 0,
             has_more: None,
+            lead: 0,
             grid_cols: 0,
             aur_helper: false,
             aur_jobs: Vec::new(),
@@ -2679,6 +2873,7 @@ impl Default for AppearanceModelRust {
             install_percent: 0,
             detail_frame: String::new(),
             detail_frame_text: ap::detail_preview_loading(),
+            detail_package: None,
             gallery_src: Vec::new(),
             gallery_loaded: BTreeMap::new(),
             gallery_failed: BTreeSet::new(),
@@ -2716,6 +2911,13 @@ impl AppearanceModelRust {
         } else {
             ap::grid_page_size(self.grid_cols)
         }
+    }
+
+    /// Where the store part of each page lies in the store's stream: the page
+    /// size, the columns and the installed tiles above the store on page 0
+    /// (`ap::StoreLayout`). Without installed tiles it is the plain page size.
+    fn store_layout(&self) -> ap::StoreLayout {
+        ap::StoreLayout::new(self.page_size(), self.grid_cols, self.lead)
     }
 
     /// Section by key.
@@ -2941,7 +3143,9 @@ impl qobject::AppearanceModel {
             // running one: previously they wrote into the session, and with another
             // desktop chosen they talked about someone else's (08.11.2026).
             let available = categories::category_available_in(&cat.key, de, me.view.session)
-                && (cat.key != categories::MATE_PANEL_KEY || mate_panel);
+                && ((cat.key != categories::MATE_PANEL_KEY
+                    && cat.key != categories::MATE_APPLETS_KEY)
+                    || mate_panel);
             let group = categories::category_group(&cat.key, de);
             let opens_group = available && last_group != Some(group);
             if opens_group {
@@ -3302,17 +3506,30 @@ impl qobject::AppearanceModel {
     fn plm_store_hint(&self) -> QString {
         QString::from(&self.plm_panel().store_hint)
     }
+    fn plm_switch_label(&self) -> QString {
+        QString::from(&self.plm_panel().switch_label)
+    }
+    fn plm_switch_unit(&self) -> QString {
+        QString::from(ap::PLASMA_LOGIN_THEMES_UNIT)
+    }
     fn login_section(&self) -> bool {
         let me = self.rust();
         me.screen != "detail" && me.view.is_login_screen()
     }
 
     fn status_text(&self) -> QString {
-        QString::from(&self.rust().status)
+        QString::from(&self.shown_status())
+    }
+
+    /// The status line as shown: on an item page without the catalog counts
+    /// (the core's decision).
+    fn shown_status(&self) -> String {
+        let me = self.rust();
+        ap::status_for_screen(&me.screen, &me.status, me.notice.is_held(), me.action_busy)
     }
 
     fn status_warn(&self) -> bool {
-        rexon_core::qt_settings::status_is_warning(&self.rust().status)
+        rexon_core::qt_settings::status_is_warning(&self.shown_status())
     }
 
     fn status_held(&self) -> bool {
@@ -3322,8 +3539,8 @@ impl qobject::AppearanceModel {
     fn pagination(&self) -> ap::Pagination {
         let me = self.rust();
         match me.has_more {
-            Some(more) => ap::stream_pagination(me.view.page, me.total, more, me.page_size()),
-            None => ap::pagination(me.view.page, me.total, me.cards.len(), me.page_size()),
+            Some(more) => ap::stream_pagination(me.view.page, me.total, more, me.store_layout()),
+            None => ap::pagination(me.view.page, me.total, me.cards.len(), me.store_layout()),
         }
     }
 
@@ -3386,6 +3603,12 @@ impl qobject::AppearanceModel {
     fn theme_role(&self, item: &ThemeItem, name: &str) -> QVariant {
         let local_kind = item.local_kind.clone().unwrap_or_default();
         let local = !local_kind.is_empty();
+        if let Some(v) = self.partial_role(item, &local_kind, name) {
+            return v;
+        }
+        if name == "partialFix" {
+            return qstr("");
+        }
         if let Some(v) = self.spice_role(item, local, name) {
             return v;
         }
@@ -3451,8 +3674,12 @@ impl qobject::AppearanceModel {
                     String::new()
                 },
             ),
-            // A theme has no fallback sign: the original left the picture place empty,
-            // and inventing something of our own here would be making things up.
+            // A theme has no fallback sign while its picture is on the way or shown;
+            // only a picture that can't be shown at all gives way to the section's
+            // sign (an empty grey square read as "still loading").
+            "previewText" if self.rust().broken_previews.contains(&item.id) => {
+                qstr(&ap::broken_preview_sign(&self.rust().home, item))
+            }
             "previewText" => qstr(""),
             // A local theme has no source — the line is empty.
             "metaLine" | "metaTooltip" => qstr(""),
@@ -3517,6 +3744,31 @@ impl qobject::AppearanceModel {
             }
             _ => QVariant::default(),
         }
+    }
+
+    /// Roles of a tile installed partially (`partial_install`): the yellow
+    /// «⚠️ Installed partially» line with the explanation in its tooltip, and
+    /// in place of the green «Active» / «Applied» badge the same yellow badge
+    /// (an action button — «Apply», «Start» — stays); «Complete installation»
+    /// when a missing part has become available. `None` — as for everyone.
+    fn partial_role(&self, item: &ThemeItem, local_kind: &str, name: &str) -> Option<QVariant> {
+        let x = self.rust().partial.get(&item.id)?;
+        Some(match name {
+            "metaLine" => qstr(&x.badge),
+            "metaTooltip" => qstr(&x.text),
+            "metaWarn" => QVariant::from(&true),
+            "partialFix" => qstr(&x.fix),
+            "buttonText" | "buttonState" | "buttonEnabled" => {
+                let base = ap::card_local_button_for(local_kind, &item.id);
+                let btn = ap::partial_card_button(&base, &x.badge, &x.fix)?;
+                match name {
+                    "buttonText" => qstr(&btn.text),
+                    "buttonState" => qstr(btn.state),
+                    _ => QVariant::from(&btn.enabled),
+                }
+            }
+            _ => return None,
+        })
     }
 
     /// The note line of «Global Themes» outside Plasma: the one sent with a disk
@@ -3668,6 +3920,7 @@ impl qobject::AppearanceModel {
         let day = aur_updated_day(pkg.last_modified);
         match name {
             "kind" => qstr("aur"),
+            "partialFix" => qstr(""),
             "itemId" => qstr(&pkg.name),
             "name" => qstr(ap::card_name(&pkg.name)),
             "author" => qstr(ap::card_author(&pkg.maintainer)),
@@ -4125,6 +4378,7 @@ impl qobject::AppearanceModel {
             // counted pages by someone else's answer: "Page 1 / 2" over an empty grid
             // (live check of 15.11.2026, "GTK themes" after "HD Wallpapers").
             me.has_more = None;
+            me.lead = 0;
             // The query belongs to the section that was left: carrying it further
             // means opening the neighbouring section already filtered by a forgotten
             // word. The original on widgets clears both the field and the query
@@ -4381,12 +4635,15 @@ impl qobject::AppearanceModel {
 
     fn set_grid_columns(mut self: Pin<&mut Self>, cols: i32) {
         let cols = cols.max(1) as u32;
-        let old = self.rust().page_size();
+        let old = self.rust().store_layout();
         if self.rust().grid_cols == cols {
             return;
         }
         self.as_mut().rust_mut().grid_cols = cols;
-        let new = self.rust().page_size();
+        // The whole layout, not only the size: with installed tiles above the
+        // store the shift to whole rows changes with the columns even when the
+        // page size stays (four and five columns are both twenty).
+        let new = self.rust().store_layout();
         if new == old {
             return;
         }
@@ -4447,6 +4704,9 @@ impl qobject::AppearanceModel {
             "categoryKey": me.view.category.key,
             "page": me.view.page,
             "pageSize": me.page_size(),
+            // The columns: page 0 of installed + store ends with a whole row
+            // (`ap::StoreLayout`; the installed count is the worker's own).
+            "cols": me.grid_cols,
             "sort": me.view.active_sort(),
             "query": me.view.query,
             "orientation": me.view.active_orientation().map_or("", WallpaperOrientation::key),
@@ -4505,6 +4765,9 @@ impl qobject::AppearanceModel {
                     if let Some(big) = raw.get("previewBig").and_then(Value::as_str) {
                         item.preview_big = big.to_string();
                     }
+                    if let Some(flaw) = raw.get("previewFlaw").and_then(Value::as_str) {
+                        item.preview_flaw = rexon_core::local_preview::PreviewFlaw::from_key(flaw);
+                    }
                     if let Some(ui) = RemovalUi::from_row(raw) {
                         self.as_mut().rust_mut().removal.insert(item.id.clone(), ui);
                     }
@@ -4538,6 +4801,14 @@ impl qobject::AppearanceModel {
                         }
                         None => {
                             self.as_mut().rust_mut().notes.remove(&item.id);
+                        }
+                    }
+                    match PartialUi::from_row(raw) {
+                        Some(x) => {
+                            self.as_mut().rust_mut().partial.insert(item.id.clone(), x);
+                        }
+                        None => {
+                            self.as_mut().rust_mut().partial.remove(&item.id);
                         }
                     }
                     cards.push(Card::Theme(Box::new(item)));
@@ -4607,9 +4878,11 @@ impl qobject::AppearanceModel {
         }
         let total = v.get("total").and_then(Value::as_i64).unwrap_or(0);
         let has_more = v.get("hasMore").and_then(Value::as_bool);
+        let lead = v.get("lead").and_then(Value::as_u64).unwrap_or(0) as usize;
         {
             let mut me = self.as_mut().rust_mut();
             me.has_more = has_more;
+            me.lead = lead;
             // Lock screen cards arrive from other catalogues — the core rewrites their
             // category so that the installer touches exactly the lock component, not
             // the whole theme.
@@ -4788,7 +5061,16 @@ impl qobject::AppearanceModel {
         {
             let mut me = self.as_mut().rust_mut();
             let key = request_key(&me.view);
-            me.notice.hold(&text, &key);
+            // On an item page the message is about that item.
+            let item = if me.screen == "detail" {
+                me.detail
+                    .as_ref()
+                    .map(|it| it.id.clone())
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            me.notice.hold_for(&text, &key, &item);
             me.status = text;
         }
         self.as_mut().status_changed();
@@ -4903,9 +5185,9 @@ impl qobject::AppearanceModel {
         match me.detail.as_ref() {
             // The choice block — only for a store item: a theme from disk and an AUR
             // package have no store files.
-            Some(it) if it.local_kind.is_none() && me.aur_detail.is_none() => {
-                QString::from(&ap::store_file_choices_json(it))
-            }
+            Some(it) if it.local_kind.is_none() && me.aur_detail.is_none() => QString::from(
+                &ap::store_file_choices_json_in(it, &home_dir().to_string_lossy()),
+            ),
             _ => QString::from("[]"),
         }
     }
@@ -5007,6 +5289,44 @@ impl qobject::AppearanceModel {
     }
     fn detail_preview_height(&self) -> i32 {
         ap::DETAIL_PREVIEW_H
+    }
+    fn small_picture_width(&self) -> i32 {
+        rexon_core::local_preview::SMALL_PICTURE_WIDTH as i32
+    }
+    fn small_picture_height(&self) -> i32 {
+        rexon_core::local_preview::SMALL_PICTURE_HEIGHT as i32
+    }
+    fn detail_system_note(&self) -> QString {
+        let me = self.rust();
+        let system = me
+            .detail
+            .as_ref()
+            .filter(|it| it.local_kind.is_some())
+            .and_then(|it| me.removal.get(&it.id))
+            .is_some_and(|r| r.system);
+        match (&me.detail_package, system) {
+            (Some(p), true) => QString::from(&rexon_core::theme_removal::system_package_note(
+                Some(p.as_str()),
+            )),
+            _ => QString::default(),
+        }
+    }
+
+    fn detail_partial_ui(&self) -> Option<&PartialUi> {
+        let me = self.rust();
+        me.detail.as_ref().and_then(|d| me.partial.get(&d.id))
+    }
+
+    fn detail_partial(&self) -> QString {
+        self.detail_partial_ui()
+            .map(|x| QString::from(&format!("{}\n{}", x.badge, x.text)))
+            .unwrap_or_default()
+    }
+
+    fn detail_partial_fix(&self) -> QString {
+        self.detail_partial_ui()
+            .map(|x| QString::from(&x.fix))
+            .unwrap_or_default()
     }
 
     // ── Contents of the opened item ─────────────────────────────────────
@@ -5123,6 +5443,9 @@ impl qobject::AppearanceModel {
         let Some(item) = me.detail.as_ref() else {
             return QString::default();
         };
+        if !ap::description_block_shown(item) {
+            return QString::default();
+        }
         let was_translated = !item.description_translated.is_empty();
         let accent = ui_base::active_skin_colors()
             .get("accent")
@@ -5264,11 +5587,12 @@ impl qobject::AppearanceModel {
 
     fn detail_favorite_text(&self) -> QString {
         let me = self.rust();
-        let on = me
-            .detail
-            .as_ref()
-            .is_some_and(|it| me.favorites.contains(&it.id));
-        QString::from(&ap::favorite_button(on).text)
+        // The same button as on the tile: a theme tile (store or local) has it,
+        // an AUR package tile does not.
+        let Some(it) = me.detail.as_ref().filter(|_| me.aur_detail.is_none()) else {
+            return QString::default();
+        };
+        QString::from(&ap::favorite_button(me.favorites.contains(&it.id)).text)
     }
 
     fn detail_apply_local_enabled(&self) -> bool {
@@ -5413,6 +5737,11 @@ impl qobject::AppearanceModel {
         QString::from(&self.rust().detail_frame_text)
     }
 
+    fn detail_preview_stand_in(&self) -> bool {
+        let me = self.rust();
+        ap::frame_is_stand_in(&me.detail_frame, &me.gallery_loaded, me.gallery_finished)
+    }
+
     fn detail_item_id(&self) -> QString {
         match self.rust().detail.as_ref() {
             Some(it) => QString::from(&it.id),
@@ -5431,7 +5760,10 @@ impl qobject::AppearanceModel {
         self.rust().install_percent as i32
     }
     fn detail_status(&self) -> QString {
-        QString::from(&self.rust().detail_status)
+        QString::from(&ap::detail_status_line(
+            &self.rust().detail_status,
+            &self.shown_status(),
+        ))
     }
 
     fn detail_site_url(&self) -> QString {
@@ -5580,7 +5912,10 @@ impl qobject::AppearanceModel {
         // The tile's ready preview becomes the first frame — otherwise the details
         // panel would for a moment show emptiness where the picture is already on
         // disk.
-        if item.preview_local.is_empty() {
+        // A flawed own picture gives way to the real one drawn for it.
+        if item.preview_local.is_empty()
+            || item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None
+        {
             item.preview_local = tile_picture(&self.rust().previews, &item);
         }
         // For a font tile the "picture" is the font file (the sample is drawn with
@@ -5610,6 +5945,7 @@ impl qobject::AppearanceModel {
             });
             me.detail_show_original = false;
             me.detail_translating = false;
+            me.detail_package = None;
             // The outcome of the previous item does not belong to the new one — we
             // clear it (a defect of the original: the message hung on someone else's
             // panel). The progress bar and the locked buttons — likewise.
@@ -5621,7 +5957,9 @@ impl qobject::AppearanceModel {
             let aur_icon = me
                 .aur_detail
                 .as_ref()
-                .filter(|d| rexon_core::aur::detail_image_sources(&d.pkg.upstream_url).is_empty())
+                .filter(|d| {
+                    rexon_core::aur::detail_picture_sources(&d.pkg, &d.pkg.upstream_url).is_empty()
+                })
                 .map(|d| d.pkg.icon().to_string());
             // A local theme does not go to the store for a picture: if there is no
             // file on disk, there will be no preview at all, and there is no reason to
@@ -5652,8 +5990,24 @@ impl qobject::AppearanceModel {
             if is_aur && !frame.is_empty() {
                 me.gallery_loaded.insert(0, frame.clone());
             }
+            // A local tile with several pictures of its own (the author's screenshot
+            // and our desktop picture): all frames lie on disk, no store is asked.
+            if let Some(frames) = me.local_frames.get(&id).cloned().filter(|f| f.len() > 1) {
+                for (i, path) in frames.iter().enumerate() {
+                    me.gallery_loaded.insert(i as i64, path.clone());
+                }
+                me.gallery_known = frames.len() as i64;
+                me.gallery_finished = true;
+                me.gallery_src = frames.clone();
+                me.detail_frame = frames[0].clone();
+                me.detail_frame_text = String::new();
+            }
             me.detail = Some(Box::new(item));
             me.screen = "detail".to_string();
+            // An outcome about another item does not stand over this one.
+            if me.notice.opened(&id) {
+                me.status = me.notice.under().to_string();
+            }
         }
         self.as_mut().comments_changed();
         self.as_mut().detail_changed();
@@ -5661,10 +6015,48 @@ impl qobject::AppearanceModel {
         self.as_mut().detail_status_changed();
         self.as_mut().install_changed();
         self.as_mut().screen_changed();
+        self.as_mut().status_changed();
         // A local theme lies on disk whole — we do not go to the store for it.
         if !local {
             self.as_mut().detail_wanted(QString::from(&id));
         }
+        // A system item: which package it comes with — the package manager is
+        // asked in the background (up to a second on Arch).
+        let system_path = self
+            .rust()
+            .removal
+            .get(&id)
+            .filter(|r| local && r.system)
+            .and_then(|_| {
+                self.rust()
+                    .detail
+                    .as_ref()
+                    .map(|it| it.install_path.clone())
+            })
+            .filter(|p| !p.is_empty());
+        if let Some(path) = system_path {
+            let handle = self.as_ref().get_ref().qt_thread();
+            let _ = std::thread::Builder::new()
+                .name("rexon-owner-package".into())
+                .spawn(move || {
+                    let package =
+                        rexon_core::theme_removal::live_owner_package(&path).unwrap_or_default();
+                    let _ = handle.queue(move |object| object.detail_package_ready(&id, package));
+                });
+        }
+    }
+
+    /// The package manager answered which package the open system item comes
+    /// with (empty — it could not say).
+    fn detail_package_ready(mut self: Pin<&mut Self>, id: &str, package: String) {
+        {
+            let mut me = self.as_mut().rust_mut();
+            if me.detail.as_ref().is_none_or(|it| it.id != id) {
+                return; // another card is open by now
+            }
+            me.detail_package = Some(package);
+        }
+        self.as_mut().detail_changed();
     }
 
     fn refresh_conky_detail_picture(mut self: Pin<&mut Self>) {
@@ -5702,6 +6094,8 @@ impl qobject::AppearanceModel {
         }
         self.as_mut().detail_changed();
         self.as_mut().screen_changed();
+        // The grid shows its counts again.
+        self.as_mut().status_changed();
     }
 
     fn detail_answer(mut self: Pin<&mut Self>, payload: &QString) {
@@ -5827,6 +6221,10 @@ impl qobject::AppearanceModel {
                 return;
             };
             if source.is_some_and(|s| s != open.description) {
+                rexon_core::log_info!(
+                    "translate",
+                    "description of {id}: the answer is for another text, dropped"
+                );
                 return;
             }
             if let Some(pending) = pending {
@@ -5879,6 +6277,28 @@ impl qobject::AppearanceModel {
                 })
                 // An action without a tile is named by its own number.
                 .unwrap_or_else(|| id.clone())
+        };
+        // An installed item's button applies or starts it: the label says so
+        // (the core's decision).
+        let kind = {
+            let me = self.rust();
+            let item = me
+                .cards
+                .iter()
+                .find_map(|c| match c {
+                    Card::Theme(it) if it.id == id => Some((**it).clone()),
+                    _ => None,
+                })
+                .or_else(|| {
+                    me.detail
+                        .as_ref()
+                        .filter(|it| it.id == id)
+                        .map(|it| (**it).clone())
+                });
+            match item {
+                Some(it) => ap::store_begin_kind(&me.home, &it, &kind).to_string(),
+                None => kind,
+            }
         };
         self.begin_action(&id, &kind, &name);
     }
@@ -5977,7 +6397,9 @@ impl qobject::AppearanceModel {
                 } else {
                     String::new()
                 };
-                me.notice.hold(if outcome { &line } else { "" }, &key);
+                let item = finished.last().map(|j| j.name.clone()).unwrap_or_default();
+                me.notice
+                    .hold_for(if outcome { &line } else { "" }, &key, &item);
                 me.aur_status = line.clone();
                 me.status = line;
                 status_changed = true;
@@ -6039,8 +6461,8 @@ impl qobject::AppearanceModel {
             let me = self.rust();
             (me.action_kind.clone(), me.action_item.clone())
         };
-        if ok && kind == ap::ACTION_INSTALL && !item_id.is_empty() {
-            self.as_mut().mark_action_item_installed(&item_id);
+        if ap::restate_item_after_action(&kind, ok) && !item_id.is_empty() {
+            self.as_mut().mark_action_item_installed(&item_id, &kind);
         }
         {
             let mut me = self.as_mut().rust_mut();
@@ -6056,9 +6478,10 @@ impl qobject::AppearanceModel {
             me.action_kind.clear();
             me.install_percent = 0;
             if !message.is_empty() {
-                // The outcome outlives the re-read that a theme apply asks for.
+                // The outcome outlives the re-read that a theme apply asks for,
+                // and belongs to the item it is about.
                 let key = request_key(&me.view);
-                me.notice.hold(&message, &key);
+                me.notice.hold_for(&message, &key, &item_id);
                 me.status = message;
             }
         }
@@ -6067,12 +6490,12 @@ impl qobject::AppearanceModel {
         self.as_mut().detail_status_changed();
     }
 
-    /// Put the outcome of a successful installation onto the item's tile and
-    /// details panel.
+    /// Put the outcome of a successful action `kind` (installation, applying,
+    /// start/stop, removal) onto the item's tile and details panel.
     ///
-    /// The state is computed by the core (`mark_installed_live`): the journal is
+    /// The state is computed by the core (`restate_live`): the journal is
     /// read once, the map of active themes — only if the kind has "applied".
-    fn mark_action_item_installed(mut self: Pin<&mut Self>, item_id: &str) {
+    fn mark_action_item_installed(mut self: Pin<&mut Self>, item_id: &str, kind: &str) {
         let home = self.rust().home.to_string_lossy().to_string();
         let (row, mut items) = {
             let me = self.rust();
@@ -6093,7 +6516,7 @@ impl qobject::AppearanceModel {
         if items.is_empty() {
             return;
         }
-        ap::mark_installed_live(&home, &mut items, true);
+        ap::restate_live(&home, &mut items, kind, true);
         let (installed, applied) = (items[0].installed, items[0].applied);
         let (card_touched, detail_touched) = {
             let mut me = self.as_mut().rust_mut();
@@ -6203,25 +6626,41 @@ impl qobject::AppearanceModel {
     fn draw_local_placeholders(mut self: Pin<&mut Self>) {
         use rexon_core::local_preview as lp;
         let home = self.rust().home.to_string_lossy().to_string();
-        let wants: Vec<(String, i64, String, String, String)> = {
+        // A tile without its own picture, or with a flawed one (too small, or the
+        // same as another theme's) that the kind can do better than
+        // (`local_preview::wants_replacement`).
+        let wants: Vec<(String, i64, String, String, String, lp::PreviewFlaw)> = {
             let me = self.rust();
             me.cards
                 .iter()
                 .filter_map(|c| match c {
                     Card::Theme(it)
                         if it.local_kind.is_some()
-                            && it.preview_local.is_empty()
                             && !me
                                 .previews
                                 .contains_key(&drawn_key(&it.id, &it.install_path))
                             && !me.drawing.contains(&it.id) =>
                     {
+                        let flaw = if it.preview_local.is_empty() {
+                            lp::PreviewFlaw::None
+                        } else {
+                            let kind =
+                                rexon_core::de_apply::apply_kind_of_local_id(&it.id).unwrap_or("");
+                            let key = drawn_key(&it.id, &it.install_path);
+                            if !lp::wants_replacement(it.preview_flaw, kind)
+                                || me.unsharpened.contains(&key)
+                            {
+                                return None;
+                            }
+                            it.preview_flaw
+                        };
                         Some((
                             it.id.clone(),
                             it.category_id,
                             it.install_path.clone(),
                             it.name.clone(),
                             it.author.clone(),
+                            flaw,
                         ))
                     }
                     _ => None,
@@ -6234,6 +6673,7 @@ impl qobject::AppearanceModel {
         let mut ready: Vec<(String, String)> = Vec::new();
         // Full-screen pictures of ready tiles (tile number → file).
         let mut bigs: Vec<(String, String)> = Vec::new();
+        let mut frames_ready: Vec<(String, Vec<String>)> = Vec::new();
         let mut todo: Vec<PictureJob> = Vec::new();
         // KDE window borders are captured by their modules; what is on the machine
         // — once per batch of tiles.
@@ -6253,13 +6693,39 @@ impl qobject::AppearanceModel {
                 ]
                 .iter()
                 .any(|p| w.0.starts_with(p))
+                    // A theme of the desktop without a good own picture becomes a
+                    // desktop picture with real widgets (`local_preview::desktop_kind`).
+                    || rexon_core::de_apply::apply_kind_of_local_id(&w.0)
+                        .is_some_and(|k| lp::desktop_kind(k, w.5 != lp::PreviewFlaw::None))
             })
             .then(|| rexon_core::widget_shot::ShotSetup::live(&home));
+        // Boot splash themes are shown by the real daemon on an invisible screen
+        // (`plymouth_shot`): what is on the machine — once per batch.
+        let plymouth_shots = wants
+            .iter()
+            .any(|w| w.0.starts_with("local:plymouth:"))
+            .then(rexon_core::plymouth_shot::ShotSetup::live)
+            .flatten();
         let de_now = self.rust().view.de.clone();
-        for (id, category_id, install_path, name, author) in wants {
+        // Flawed own pictures that nothing on this machine can replace (no helper,
+        // no display, no GTK 3 part): they stay as they are.
+        let mut keep_own: Vec<String> = Vec::new();
+        for (id, category_id, install_path, name, author, flaw) in wants {
             let kind = rexon_core::de_apply::apply_kind_of_local_id(&id)
                 .unwrap_or("")
                 .to_string();
+            let flawed = flaw != lp::PreviewFlaw::None;
+            // A theme of the desktop (a Cinnamon/GNOME Shell theme, a GTK theme, window
+            // borders) without a good own picture: a desktop picture in its parts
+            // with real GTK widgets (`local_preview::whole_theme_of_dir`).
+            let whole = lp::desktop_kind(&kind, flawed)
+                .then(|| {
+                    widget_shots
+                        .as_ref()
+                        .filter(|s| s.helper.is_some() && s.gtk_display)?;
+                    lp::whole_theme_of_dir(&kind, &name, &install_path, &de_now)
+                })
+                .flatten();
             let glyph = lp::type_emoji(&author);
             let shot = shots.as_ref().and_then(|s| s.request(&id, &name));
             // A border snapshot also depends on the border size and the KDE colours.
@@ -6289,7 +6755,8 @@ impl qobject::AppearanceModel {
             // not follow the GTK settings of the moment.
             let shot_tag = match widget_shots.as_ref() {
                 Some(s) if id.starts_with(NATIVE_TILE_PREFIX) => format!(
-                    "{shot_tag}\u{0}{}{}\u{0}{}",
+                    "{shot_tag}\u{0}{}\u{0}{}{}\u{0}{}",
+                    lp::DESK_STYLE,
                     rexon_core::widget_shot::style_tag(),
                     s.helper.is_some() && s.gtk_display,
                     if rexon_core::native_global::sets_dark_preference(&de_now) {
@@ -6298,6 +6765,35 @@ impl qobject::AppearanceModel {
                         s.gtk_dark.to_string()
                     }
                 ),
+                _ => shot_tag,
+            };
+            // A snapshot kind with nothing to take the snapshot with: the flawed own
+            // picture stays (a picture "in the theme's colours" is no better).
+            if flawed
+                && lp::replacement_for(&kind) == lp::Replacement::Shot
+                && shot.is_none()
+                && widget_shot.is_none()
+                && whole.is_none()
+            {
+                keep_own.push(drawn_key(&id, &install_path));
+                continue;
+            }
+            // A real splash frame: the key changes with its rules, and a frame taken
+            // replaces the sample drawn before.
+            let plymouth = kind == "plymouth" && plymouth_shots.is_some();
+            let shot_tag = if plymouth {
+                format!("{shot_tag}\u{0}{}", rexon_core::plymouth_shot::SHOT_STYLE)
+            } else {
+                shot_tag
+            };
+            let shot_tag = match (&whole, widget_shots.as_ref()) {
+                (Some(_), Some(s)) => format!(
+                    "{shot_tag}\u{0}whole\u{0}{}\u{0}{}\u{0}{}",
+                    lp::DESK_STYLE,
+                    rexon_core::widget_shot::style_tag(),
+                    s.gtk_dark
+                ),
+                _ if flawed => format!("{shot_tag}\u{0}sharp"),
                 _ => shot_tag,
             };
             // For a colour scheme the scan gives the path without the extension; the
@@ -6324,7 +6820,23 @@ impl qobject::AppearanceModel {
                 ),
                 file_stamp(&stamped),
             );
-            if std::path::Path::new(&dest).is_file() {
+            // A whole theme of a known author family: its author's screenshot is
+            // looked for once (the store cache keeps the answer; "none" — a day).
+            let author_pending = id
+                .strip_prefix(NATIVE_TILE_PREFIX)
+                .is_some_and(|key| rexon_core::native_global::author_family_of_key(key).is_some())
+                && author_sidecar(&dest).is_none()
+                && !author_none_fresh(&dest);
+            if std::path::Path::new(&dest).is_file() && !author_pending {
+                if id.starts_with(NATIVE_TILE_PREFIX) {
+                    let (tile, big, frames) = native_frames(&dest);
+                    if let Some(big) = big {
+                        bigs.push((id.clone(), big));
+                    }
+                    frames_ready.push((id.clone(), frames));
+                    ready.push((drawn_key(&id, &install_path), tile));
+                    continue;
+                }
                 if let Some(big) = big_picture_path(&dest) {
                     bigs.push((id.clone(), big));
                 }
@@ -6338,8 +6850,14 @@ impl qobject::AppearanceModel {
                     dest,
                     shot,
                     widget_shot,
+                    flawed,
+                    whole,
+                    plymouth,
                 });
             }
+        }
+        if !keep_own.is_empty() {
+            self.as_mut().rust_mut().unsharpened.extend(keep_own);
         }
         if !ready.is_empty() {
             {
@@ -6349,6 +6867,9 @@ impl qobject::AppearanceModel {
                 }
                 for (id, big) in &bigs {
                     set_card_big_picture(&mut me.cards, id, big);
+                }
+                for (id, frames) in frames_ready {
+                    me.local_frames.insert(id, frames);
                 }
             }
             // The frames appeared after a model reset — we repaint one role, not the
@@ -6384,6 +6905,9 @@ impl qobject::AppearanceModel {
             .name("rexon-tile-pictures".into())
             .spawn(move || {
                 let icon_themes = lp::icon_theme_dirs(&home, "/usr");
+                // One invisible screen for all splash frames of the batch, brought up
+                // with the first of them; if it did not come up — the samples.
+                let mut plymouth_bench: Option<Option<rexon_core::plymouth_shot::Bench>> = None;
                 // The whole themes of the desktop on disk — once per batch.
                 let natives = todo
                     .iter()
@@ -6398,14 +6922,41 @@ impl qobject::AppearanceModel {
                             job.dest.clone(),
                             format!("{}{BIG_PICTURE_SUFFIX}", job.dest),
                         );
-                        let drawn = draw_native_picture(
-                            theme, &home, &de, helper, gtk_dark, &job.glyph, &dest, &big,
-                        );
+                        // The desktop picture may already be drawn: then only the
+                        // author's screenshot was missing.
+                        let drawn = std::path::Path::new(&dest).is_file()
+                            || draw_native_picture(
+                                theme, &home, &de, helper, gtk_dark, &job.glyph, &dest, &big,
+                            );
+                        if let Some(theme) = theme.filter(|t| {
+                            rexon_core::native_global::author_family(&t.gtk).is_some()
+                                && author_sidecar(&dest).is_none()
+                        }) {
+                            match rexon_core::native_global::author_shot_live(theme, &home) {
+                                Some((tile, full)) => {
+                                    let _ = std::fs::write(
+                                        format!("{dest}{AUTHOR_SUFFIX}"),
+                                        format!("{tile}\n{full}\n"),
+                                    );
+                                    rexon_core::log_info!(
+                                        "appearance",
+                                        "whole theme {}: the author's screenshot {tile}",
+                                        theme.key
+                                    );
+                                }
+                                None => {
+                                    let _ =
+                                        std::fs::write(format!("{dest}{AUTHOR_NONE_SUFFIX}"), "");
+                                }
+                            }
+                        }
+                        let (tile, big, frames) = native_frames(&dest);
                         let key = drawn_key(&job.id, &job.install_path);
                         let id = job.id;
                         if handle
-                            .queue(move |object| {
-                                object.local_picture_ready(&id, &key, drawn.then_some(dest))
+                            .queue(move |mut object| {
+                                object.as_mut().local_frames_ready(&id, big, frames);
+                                object.local_picture_ready(&id, &key, drawn.then_some(tile))
                             })
                             .is_err()
                         {
@@ -6413,6 +6964,84 @@ impl qobject::AppearanceModel {
                         }
                         continue;
                     }
+                    // A flawed own picture of a Cinnamon/GNOME Shell theme: the window of
+                    // its own borders around real widgets — only with the snapshot taken.
+                    if let Some(mut whole) = job.whole {
+                        // The desktop around the theme: the person's own icons, pointer,
+                        // controls (for window borders without their own) and a
+                        // wallpaper of that desktop.
+                        rexon_core::native_global::person_desktop_live(&mut whole, &home);
+                        let gtk_name = whole
+                            .gtk_dir
+                            .as_deref()
+                            .and_then(|d| std::path::Path::new(d).file_name())
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        // A snapshot kind is drawn only with real widgets (a picture "in the
+                        // theme's colours" is no better than its own); a border kind always.
+                        let require_shot = lp::replacement_for(&job.kind) == lp::Replacement::Shot;
+                        let big = format!("{}{BIG_PICTURE_SUFFIX}", job.dest);
+                        let (drawn, _) = draw_whole_picture(
+                            whole,
+                            &gtk_name,
+                            widget_helper.as_deref().filter(|_| gtk_shots),
+                            gtk_dark,
+                            &job.glyph,
+                            &job.dest,
+                            &big,
+                            require_shot,
+                        );
+                        // Not drawn: a tile with another way to a picture (a widget shot,
+                        // a sample of its files) goes on to it, as before the desktop
+                        // pictures; a flawed own picture of a whole-shot kind stays.
+                        if drawn || (job.flawed && job.widget_shot.is_none()) {
+                            let key = drawn_key(&job.id, &job.install_path);
+                            let (id, dest) = (job.id.clone(), job.dest.clone());
+                            if handle
+                                .queue(move |object| {
+                                    object.local_picture_ready(&id, &key, drawn.then_some(dest))
+                                })
+                                .is_err()
+                            {
+                                return;
+                            }
+                            continue;
+                        }
+                    }
+                    // A boot splash theme: a real frame; if it failed — the sample from its
+                    // files, as before.
+                    let plymouth_png = format!("{}.plymouth.png", job.dest);
+                    let plymouth_picture = match plymouth_shots.as_ref().filter(|_| job.plymouth) {
+                        Some(setup) => {
+                            let bench = plymouth_bench.get_or_insert_with(|| {
+                                rexon_core::plymouth_shot::Bench::start()
+                                    .map_err(|e| {
+                                        rexon_core::log_warn!(
+                                            "appearance",
+                                            "plymouth preview screen did not start: {e}"
+                                        )
+                                    })
+                                    .ok()
+                            });
+                            bench.as_ref().and_then(|b| {
+                                use rexon_core::plymouth_shot as ps;
+                                match b.shoot(setup, &job.install_path, &plymouth_png) {
+                                    Ok(ps::Shot::Screen(png)) => Some(ps::screen_picture(&png)),
+                                    Ok(ps::Shot::Text(screen)) => ps::text_picture(&screen),
+                                    Err(e) => {
+                                        rexon_core::log_info!(
+                                            "appearance",
+                                            "plymouth preview of {}: {e}",
+                                            job.install_path
+                                        );
+                                        None
+                                    }
+                                }
+                            })
+                        }
+                        None => None,
+                    };
+                    let plymouth_taken = plymouth_picture.is_some();
                     // A KDE border is drawn by its module in a separate process; if it failed
                     // — the previous picture (a sample from SVG or a placeholder).
                     let shot_png = format!("{}.shot.png", job.dest);
@@ -6421,22 +7050,26 @@ impl qobject::AppearanceModel {
                         .map(|d| d.to_string_lossy().into_owned())
                         .unwrap_or_default();
                     let shot_runner = shots_runner.as_deref();
-                    let shot_taken = match (&job.shot, shot_runner) {
-                        (Some(req), Some(runner)) => {
-                            rexon_core::kdecoration::take_shot(runner, &shot_dir, req, &shot_png)
-                        }
-                        _ => false,
-                    };
+                    let shot_taken = !plymouth_taken
+                        && match (&job.shot, shot_runner) {
+                            (Some(req), Some(runner)) => rexon_core::kdecoration::take_shot(
+                                runner, &shot_dir, req, &shot_png,
+                            ),
+                            _ => false,
+                        };
                     // A Qt style and a GTK theme are captured by the helper with real widgets;
                     // if it failed — a drawn sample by the theme's colours.
                     let widget_taken = !shot_taken
+                        && !plymouth_taken
                         && match (&job.widget_shot, widget_helper.as_deref()) {
                             (Some(req), Some(helper)) => rexon_core::widget_shot::take_shot(
                                 helper, &shot_dir, req, &shot_png,
                             ),
                             _ => false,
                         };
-                    let picture = if shot_taken {
+                    let picture = if let Some(frame) = plymouth_picture {
+                        frame
+                    } else if shot_taken {
                         lp::shot_picture(&shot_png, "рамка окна, нарисованная её модулем")
                     } else if widget_taken {
                         lp::shot_picture(&shot_png, "форма из настоящих виджетов в стиле темы")
@@ -6450,8 +7083,29 @@ impl qobject::AppearanceModel {
                             &job.glyph,
                         )
                     };
-                    let drawn =
-                        crate::local_preview_render::render_picture_to_png(&picture, &job.dest);
+                    // A flawed own picture gives way only to a real picture of the theme
+                    // (`local_preview::drawn_replaces_own`); otherwise nothing is written
+                    // and the tile keeps its own picture at its own size.
+                    let replaces = !job.flawed
+                        || lp::drawn_replaces_own(
+                            &job.kind,
+                            shot_taken || widget_taken,
+                            picture.source,
+                        );
+                    let drawn = replaces
+                        && crate::local_preview_render::render_picture_to_png(&picture, &job.dest);
+                    // The full-screen view gets the splash frame at its own size.
+                    if drawn && plymouth_taken {
+                        let big = format!("{}{BIG_PICTURE_SUFFIX}", job.dest);
+                        if !crate::local_preview_render::render_scaled_to_png(
+                            &picture,
+                            &big,
+                            rexon_core::plymouth_shot::BIG_SCALE,
+                        ) {
+                            let _ = std::fs::remove_file(&big);
+                        }
+                    }
+                    let _ = std::fs::remove_file(&plymouth_png);
                     if shot_taken || widget_taken {
                         let _ = std::fs::remove_file(&shot_png);
                     }
@@ -6478,20 +7132,51 @@ impl qobject::AppearanceModel {
 
     /// The background thread drew the picture of tile `id` (`None` — it
     /// failed).
+    /// The gallery frames and the full-screen picture of a local tile with several
+    /// pictures ([`native_frames`]).
+    fn local_frames_ready(
+        mut self: Pin<&mut Self>,
+        id: &str,
+        big: Option<String>,
+        frames: Vec<String>,
+    ) {
+        let mut me = self.as_mut().rust_mut();
+        if let Some(big) = big {
+            set_card_big_picture(&mut me.cards, id, &big);
+        }
+        me.local_frames.insert(id.to_string(), frames);
+    }
+
     fn local_picture_ready(mut self: Pin<&mut Self>, id: &str, key: &str, path: Option<String>) {
         let row = {
             let mut me = self.as_mut().rust_mut();
             me.drawing.remove(id);
-            let Some(path) = path else { return };
+            let Some(path) = path else {
+                // Consulted for flawed own pictures only: they stay as they are.
+                me.unsharpened.insert(key.to_string());
+                return;
+            };
             me.previews.insert(key.to_string(), path.clone());
             if let Some(big) = big_picture_path(&path) {
                 set_card_big_picture(&mut me.cards, id, &big);
             }
             // The open details panel is waiting for this frame (the border snapshot
-            // after the "Configure…" window).
-            let for_detail =
-                me.detail.as_ref().is_some_and(|it| it.id == id) && me.detail_frame.is_empty();
+            // after the "Configure…" window), or shows the flawed own picture this
+            // frame replaces.
+            let flawed_shown = me.detail.as_ref().is_some_and(|it| {
+                it.preview_flaw != rexon_core::local_preview::PreviewFlaw::None
+                    && me.detail_frame == it.preview_local
+            });
+            let for_detail = me.detail.as_ref().is_some_and(|it| it.id == id)
+                && (me.detail_frame.is_empty() || flawed_shown);
             if for_detail {
+                let big = big_picture_path(&path);
+                if let Some(it) = me.detail.as_mut() {
+                    it.preview_local = path.clone();
+                    if let Some(big) = big {
+                        it.preview_big = big;
+                    }
+                }
                 me.detail_frame = path;
                 me.detail_frame_text = String::new();
             }
@@ -6602,6 +7287,7 @@ impl qobject::AppearanceModel {
             let mut me = self.as_mut().rust_mut();
             me.preview.finished(&req.url, req.low);
             me.preview.succeeded(&req.cid, &req.url, req.low, &path);
+            me.broken_previews.remove(&req.cid);
         }
         self.as_mut().pump_previews();
     }
@@ -6644,6 +7330,45 @@ impl qobject::AppearanceModel {
         }
         let code: Option<u16> = status.parse().ok();
         let verdict = self.as_mut().rust_mut().preview.failed(&req.url, code);
+        // Every picture of a live tile failed: the tile gets its section's sign
+        // instead of staying an empty dark square, and the log says why.
+        if let ap::PreviewRetry::GiveUp { fatal, attempts } = verdict {
+            if !req.low {
+                let what = if status.is_empty() {
+                    "no answer".to_string()
+                } else {
+                    format!("HTTP {status}")
+                };
+                if fatal {
+                    rexon_core::log_info!(
+                        "appearance",
+                        "tile picture of \"{}\" is not on the server ({what}): {}",
+                        req.cid,
+                        req.url
+                    );
+                } else {
+                    rexon_core::log_warn!(
+                        "appearance",
+                        "tile picture of \"{}\" didn't load after {attempts} attempts ({what}): {}",
+                        req.cid,
+                        req.url
+                    );
+                }
+                let row = self.rust().cards.iter().position(|c| c.id() == req.cid);
+                self.as_mut()
+                    .rust_mut()
+                    .broken_previews
+                    .insert(req.cid.clone());
+                if let Some(row) = row {
+                    let index = self.as_ref().index(row as i32, 0, &QModelIndex::default());
+                    self.as_mut().data_changed(
+                        &index,
+                        &index,
+                        &cxx_qt_lib::QVector::<i32>::default(),
+                    );
+                }
+            }
+        }
         if let ap::PreviewRetry::Again { delay_ms, .. } = verdict {
             let (generation, id) = {
                 let mut me = self.as_mut().rust_mut();
@@ -6658,6 +7383,57 @@ impl qobject::AppearanceModel {
                 QString::from(&delay_ms.to_string()),
             );
         }
+        self.as_mut().pump_previews();
+    }
+
+    fn tile_preview_broken(mut self: Pin<&mut Self>, item_id: &QString, source: &QString) {
+        let id = item_id.to_string();
+        let source = source.to_string();
+        let path = source
+            .strip_prefix("file://")
+            .unwrap_or(&source)
+            .to_string();
+        let Some(row) = self.rust().cards.iter().position(|c| c.id() == id) else {
+            return;
+        };
+        let candidates = self.rust().cards[row].preview_candidates();
+        // Which address the broken file came from: the same cache path.
+        let home = self.rust().home.to_string_lossy().to_string();
+        let from = candidates
+            .iter()
+            .find(|u| ap::preview_cache_path(&home, u) == path)
+            .cloned();
+        rexon_core::log_warn!(
+            "appearance",
+            "tile picture of \"{id}\" can't be shown (not an image or broken): {path} from {}",
+            from.as_deref().unwrap_or("?")
+        );
+        // A broken file in the cache would be taken again next time.
+        if path.contains("/ocs_previews/") || from.is_some() {
+            let _ = std::fs::remove_file(&path);
+        }
+        {
+            let mut me = self.as_mut().rust_mut();
+            me.previews.remove(&id);
+        }
+        let next = from
+            .as_deref()
+            .and_then(|u| ap::next_preview_candidate(&candidates, u));
+        match next {
+            Some(url) => {
+                let cached = self.cached_preview(&url);
+                self.as_mut()
+                    .rust_mut()
+                    .preview
+                    .want(&id, &url, false, cached.as_deref(), true);
+            }
+            None => {
+                self.as_mut().rust_mut().broken_previews.insert(id.clone());
+            }
+        }
+        let index = self.as_ref().index(row as i32, 0, &QModelIndex::default());
+        self.as_mut()
+            .data_changed(&index, &index, &cxx_qt_lib::QVector::<i32>::default());
         self.as_mut().pump_previews();
     }
 
@@ -6778,7 +7554,7 @@ impl qobject::AppearanceModel {
                 // Whether there is a next one — by the fact of the stream, if the answer
                 // knows it.
                 let more = me.has_more.unwrap_or_else(|| {
-                    ap::has_page_to_prefetch(me.view.page, me.total, me.page_size())
+                    ap::has_page_to_prefetch(me.view.page, me.total, me.store_layout())
                 });
                 if !more {
                     None
@@ -6790,6 +7566,10 @@ impl qobject::AppearanceModel {
                         "categoryId": me.view.query_category_id(),
                         "page": me.view.page + 1,
                         "pageSize": me.page_size(),
+                        // The same layout as the live request (`ap::StoreLayout`), otherwise
+                        // the warm-up reads other works than "Forward" will.
+                        "cols": me.grid_cols,
+                        "lead": me.lead,
                         "sort": me.view.active_sort(),
                         "query": me.view.query,
                     }))
@@ -6800,7 +7580,7 @@ impl qobject::AppearanceModel {
         // The page size is in the key: at another window width page N holds other
         // works, and the previous warm-up does not cover it.
         let key = format!(
-            "{}:n{}",
+            "{}:n{}:s{}",
             ocs::list_key(
                 body["categoryId"].as_str().unwrap_or_default(),
                 body["page"].as_i64().unwrap_or_default(),
@@ -6808,6 +7588,7 @@ impl qobject::AppearanceModel {
                 body["query"].as_str().unwrap_or_default(),
             ),
             body["pageSize"].as_u64().unwrap_or_default(),
+            self.rust().store_layout().shift,
         );
         if !self.as_mut().rust_mut().requests.claim_page_prefetch(&key) {
             return;
@@ -7924,9 +8705,16 @@ impl qobject::AppearanceModel {
         QString::from(source)
     }
 
-    fn aur_facts(&self) -> QList<QVariant> {
+    fn detail_facts(&self) -> QList<QVariant> {
         let mut out = QList::<QVariant>::default();
-        let Some(d) = self.rust().aur_detail.as_ref() else {
+        let me = self.rust();
+        let Some(d) = me.aur_detail.as_ref() else {
+            // A store or local item: its own fact lines, if any.
+            if let Some(item) = me.detail.as_ref() {
+                for f in &item.facts {
+                    out.append(fact_row(f));
+                }
+            }
             return out;
         };
         // Before the RPC answer — what is known from the tile; if there will be no
@@ -7951,24 +8739,7 @@ impl qobject::AppearanceModel {
             ])));
         }
         for f in rexon_core::aur::info_facts(&info, &d.comaintainers) {
-            let html = if f.link {
-                let url = rexon_core::translator::html_escape(&f.value);
-                // The link colour is in the text itself: the style sheet does not paint a
-                // fragment inside a label (like the translation toggle).
-                let accent = ui_base::active_skin_colors()
-                    .get("accent")
-                    .cloned()
-                    .unwrap_or_default();
-                format!("<a href=\"{url}\" style=\"color:{accent};text-decoration:none\">{url}</a>")
-            } else {
-                String::new()
-            };
-            out.append(QVariant::from(&vmap(vec![
-                ("label", qstr(&f.label)),
-                ("value", qstr(&f.value)),
-                ("html", qstr(&html)),
-                ("warn", QVariant::from(&f.warn)),
-            ])));
+            out.append(fact_row(&f));
         }
         out
     }
@@ -8233,4 +9004,26 @@ fn spawn_detached(argv: &[String]) -> Result<std::process::Child, String> {
         .process_group(0)
         .spawn()
         .map_err(|e| rexon_core::i18n::trf("Couldn't start %1: %2", &[&program, &e]))
+}
+
+/// One row of the card's facts block for the page: `{label, value, html, warn}`.
+fn fact_row(f: &rexon_core::models::ItemFact) -> QVariant {
+    let html = if f.link {
+        let url = rexon_core::translator::html_escape(&f.value);
+        // The link colour is in the text itself: the style sheet does not paint a
+        // fragment inside a label (like the translation toggle).
+        let accent = ui_base::active_skin_colors()
+            .get("accent")
+            .cloned()
+            .unwrap_or_default();
+        format!("<a href=\"{url}\" style=\"color:{accent};text-decoration:none\">{url}</a>")
+    } else {
+        String::new()
+    };
+    QVariant::from(&vmap(vec![
+        ("label", qstr(&f.label)),
+        ("value", qstr(&f.value)),
+        ("html", qstr(&html)),
+        ("warn", QVariant::from(&f.warn)),
+    ]))
 }

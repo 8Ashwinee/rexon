@@ -44,6 +44,8 @@ fn categories_and_sidebar_byte_identical() {
             .filter(|c| {
                 !is_de_section(c.id)
                     && c.key != rexon_core::categories::MATE_PANEL_KEY
+                    && c.key != rexon_core::categories::APP_MENU_KEY
+                    && c.key != rexon_core::categories::MATE_APPLETS_KEY
                     && !rexon_core::categories::is_settings_panel(&c.key)
             })
             .collect::<Vec<_>>()
@@ -72,13 +74,14 @@ fn section_names_in_english() {
 
 /// The number of categories and sidebar entries — as in Python (21 real, 23 in the sidebar)
 /// plus the desktop sections: each both in the table and in the sidebar; plus
-/// «Панель MATE» — only in the sidebar (nothing can be installed into it).
+/// «Панель MATE», «Апплеты панели» and «Меню приложений» — only in the
+/// sidebar (nothing can be installed into them).
 #[test]
 fn counts_match_python() {
     assert_eq!(categories(home()).len(), 21 + DE_SECTIONS.len());
     assert_eq!(
         sidebar(home()).len(),
-        23 + DE_SECTIONS.len() + 1 + rexon_core::categories::SETTINGS_PANELS.len()
+        23 + DE_SECTIONS.len() + 3 + rexon_core::categories::SETTINGS_PANELS.len()
     );
 }
 
@@ -112,6 +115,8 @@ fn de_sections_follow_the_matrix() {
     assert!(shown("marco", "mate") && !shown("marco", "xfce"));
     assert!(shown("gnomeshell", "gnome") && !shown("gnomeshell", "cinnamon"));
     assert!(shown("cinnamontheme", "cinnamon") && shown("nemoactions", "cinnamon"));
+    assert!(shown("cajaactions", "mate") && !shown("cajaactions", "cinnamon"));
+    assert!(!shown("nemoactions", "mate"));
     assert!(shown("lxqttheme", "lxqt") && !shown("lxqttheme", "kde"));
     assert!(
         shown("tabbox", "kde") && shown("kwinscripts", "kde") && !shown("kwinscripts", "gnome")
@@ -255,7 +260,15 @@ fn every_sidebar_section_is_classified() {
         }
         // «Панель MATE» is not a decoration type but mate-panel layouts: where it is
         // visible is decided by its own rule (`category_available`, MATE only).
-        if c.key == rexon_core::categories::MATE_PANEL_KEY {
+        if c.key == rexon_core::categories::MATE_PANEL_KEY
+            || c.key == rexon_core::categories::MATE_APPLETS_KEY
+        {
+            assert!(category_kind(&c.key).is_none());
+            continue;
+        }
+        // «Меню приложений» is the panel's menu button on every desktop that has
+        // one (`app_menu::desk_of`), not a decoration type either.
+        if c.key == rexon_core::categories::APP_MENU_KEY {
             assert!(category_kind(&c.key).is_none());
             continue;
         }
@@ -613,7 +626,15 @@ fn mate_sidebar_is_grouped_by_what_it_changes() {
     // programs is in «GTK-темы → ⚙️ Настройки».
     assert_eq!(
         keys(SidebarGroup::Desktop),
-        ["global", "marco", "mate-panel", "screeneffects"]
+        [
+            "global",
+            "marco",
+            "cajaactions",
+            "mate-panel",
+            "mate-applets",
+            "appmenu",
+            "screeneffects"
+        ]
     );
     assert_eq!(
         keys(SidebarGroup::AllApps),
@@ -832,13 +853,20 @@ fn cinnamon_sections_show_installed_and_spices_store() {
         ("cinnamondesklets", "desklets", 916),
         ("cinnamonext", "extensions", 917),
         ("nemoactions", "actions", 918),
+        ("cajaactions", "actions", 930),
     ] {
         let c = get_category(home(), key).unwrap();
         assert_eq!(c.id, id, "{key}");
         assert_eq!(c.store, CatalogSource::Spices(json.into()), "{key}");
         assert!(!c.local_only() && c.ocs_cats().is_empty(), "{key}");
         assert!(ap::has_installed_grid(key), "{key}");
-        let mut v = CatalogView::new(c.clone(), "cinnamon");
+        // The Caja section lives on MATE, the others on Cinnamon.
+        let de = if key == "cajaactions" {
+            "mate"
+        } else {
+            "cinnamon"
+        };
+        let mut v = CatalogView::new(c.clone(), de);
         assert!(
             v.installed_view() && !v.is_local() && v.spices_mode(),
             "{key}"
@@ -997,6 +1025,34 @@ fn mate_panel_lives_in_the_mate_desktop_group() {
     assert!(targets.iter().all(|(id, _)| id != "920"), "{targets:?}");
 }
 
+/// «Апплеты панели» sits next to the MATE panel layouts: its own screen, no
+/// store, MATE only.
+#[test]
+fn mate_applets_live_in_the_mate_desktop_group() {
+    use rexon_core::appearance_page::{self as ap, CatalogView};
+    use rexon_core::categories::{
+        category_available, category_group, display_name, SidebarGroup, MATE_APPLETS_KEY,
+    };
+    let _lang = i18n_pin::ru();
+    let c = get_category(home(), MATE_APPLETS_KEY).unwrap();
+    assert!(c.local_only() && !ap::has_installed_grid_for(&c));
+    assert!(category_available(MATE_APPLETS_KEY, "mate"));
+    for de in ["kde", "xfce", "gnome", "cinnamon", "nonesuch"] {
+        assert!(!category_available(MATE_APPLETS_KEY, de), "{de}");
+    }
+    assert_eq!(
+        category_group(MATE_APPLETS_KEY, "mate"),
+        SidebarGroup::Desktop
+    );
+    assert_eq!(display_name(&c, "mate"), "Апплеты панели");
+    assert!(categories(home()).iter().all(|c| c.key != MATE_APPLETS_KEY));
+    let v = CatalogView::new(c, "mate");
+    assert_eq!(v.screen(home()), ap::SCREEN_MATE_APPLETS);
+    assert_eq!(v.chrome(), ap::Chrome::default());
+    let targets = ap::prefetch_targets(&v, &sidebar(home()));
+    assert!(targets.iter().all(|(id, _)| id != "930"), "{targets:?}");
+}
+
 // ============================================================================
 // Desktop widgets in every desktop (24.10.2026)
 // ============================================================================
@@ -1126,6 +1182,7 @@ fn settings_panels_stand_where_kde_keeps_them() {
             "tabbox",
             "kwinscripts",
             "kwineffects",
+            "appmenu",
             "animations",
             "screeneffects"
         ]

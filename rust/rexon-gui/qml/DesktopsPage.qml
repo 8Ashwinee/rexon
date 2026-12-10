@@ -394,7 +394,7 @@ Item {
                     currentIndex: -1
                     keyNavigationEnabled: true
 
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
                     // Where we went last time — by this we step over a section header in THE
                     // SAME direction.
@@ -563,7 +563,7 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: RexonScrollBar { pal: root.pal }
 
                 Item {
                     id: middleBody
@@ -827,8 +827,9 @@ Item {
                 // The scroll bar is always visible: its appearance would change the
                 // area's width, and the height of the screenshot frame (16:9) depends on
                 // the width — that gave a jittering loop.
-                ScrollBar.vertical: ScrollBar {
+                ScrollBar.vertical: RexonScrollBar {
                     id: cardScroll
+                    pal: root.pal
                     policy: ScrollBar.AlwaysOn
                 }
 

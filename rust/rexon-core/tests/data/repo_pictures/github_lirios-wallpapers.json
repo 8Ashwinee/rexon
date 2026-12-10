@@ -1,0 +1,92 @@
+{
+"truncated": false,
+"tree": [
+{
+"path": ".gitattributes",
+"type": "blob",
+"size": 209
+},
+{
+"path": ".github",
+"type": "tree"
+},
+{
+"path": ".github/workflows",
+"type": "tree"
+},
+{
+"path": ".github/workflows/build.yml",
+"type": "blob",
+"size": 357
+},
+{
+"path": ".github/workflows/checks.yml",
+"type": "blob",
+"size": 415
+},
+{
+"path": ".github/workflows/copr.yml",
+"type": "blob",
+"size": 315
+},
+{
+"path": ".gitignore",
+"type": "blob",
+"size": 14
+},
+{
+"path": ".tag",
+"type": "blob",
+"size": 12
+},
+{
+"path": "CMakeLists.txt",
+"type": "blob",
+"size": 342
+},
+{
+"path": "LICENSE.CCBYSAv4",
+"type": "blob",
+"size": 18652
+},
+{
+"path": "README.md",
+"type": "blob",
+"size": 1015
+},
+{
+"path": "backgrounds",
+"type": "tree"
+},
+{
+"path": "backgrounds/CMakeLists.txt",
+"type": "blob",
+"size": 195
+},
+{
+"path": "backgrounds/CREDITS.md",
+"type": "blob",
+"size": 967
+},
+{
+"path": "backgrounds/Saint-Raphael_1.jpg",
+"type": "blob",
+"size": 2223406
+},
+{
+"path": "backgrounds/Saint-Raphael_2.jpg",
+"type": "blob",
+"size": 5854921
+},
+{
+"path": "backgrounds/background_02.png",
+"type": "blob",
+"size": 101240
+},
+{
+"path": "backgrounds/material-02-a.png",
+"type": "blob",
+"size": 71027
+}
+]
+}

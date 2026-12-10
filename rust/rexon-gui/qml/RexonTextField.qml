@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import org.rexon.gui 1.0
 
 TextField {
@@ -34,6 +35,13 @@ TextField {
 
     /// Skin palette.
     property var pal: null
+
+    // Form width cap, the same rule as in RexonComboBox: a stretched field
+    // (`Layout.fillWidth`) stops at 420 pixels (~50 characters — a name, a
+    // path start, a search word) instead of running across a 1920 screen.
+    // A narrow window squeezes it as before; a caller's own
+    // `Layout.maximumWidth` wins.
+    Layout.maximumWidth: Layout.fillWidth ? 420 : Number.POSITIVE_INFINITY
 
     // The field is painted by Qt ITSELF with the `Base` palette role, not by
     // the tab's style sheet — so the colour comes ready from the core

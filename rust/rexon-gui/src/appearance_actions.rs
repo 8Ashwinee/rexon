@@ -448,6 +448,13 @@ pub mod qobject {
         #[cxx_name = "applyLocalById"]
         fn apply_local_by_id(self: Pin<&mut AppearanceActions>, item_id: &QString);
 
+        /// «Complete installation» of a tile installed partially
+        /// (`partial_install`): install the parts that became available. The
+        /// outcome is `actionDone`, as for `applyLocalById`.
+        #[qinvokable]
+        #[cxx_name = "completeInstallById"]
+        fn complete_install_by_id(self: Pin<&mut AppearanceActions>, item_id: &QString);
+
         /// The "Apply "X"?" window of a Plasma global theme (a JSON string —
         /// `themes::GlobalQuestion` plus `itemId`). Empty means this tile has no
         /// window: not a global theme, not installed yet or of the old format — the
@@ -583,6 +590,18 @@ pub mod qobject {
             on: bool,
         ) -> bool;
 
+        /// The "programs of another desktop" answer of a Conky widget (JSON
+        /// `conky_foreign::ChoiceView`, `null` — not answered yet).
+        #[qinvokable]
+        #[cxx_name = "conkyForeignChoice"]
+        fn conky_foreign_choice(self: &AppearanceActions, item_id: &QString) -> QString;
+
+        /// Forget that answer and ask the question again now. The outcome comes
+        /// with the `actionDone` signal.
+        #[qinvokable]
+        #[cxx_name = "changeConkyForeignChoice"]
+        fn change_conky_foreign_choice(self: Pin<&mut AppearanceActions>, item_id: &QString);
+
         /// Autostart settings of a Conky widget (JSON `conky_autostart::View`): the
         /// delay, "only here".
         #[qinvokable]
@@ -633,8 +652,8 @@ pub mod qobject {
         #[cxx_name = "conkyStudioEditable"]
         fn conky_studio_editable(self: &AppearanceActions, item_id: &QString) -> bool;
 
-        /// "Edit in Conky Studio": open the theme in it. The outcome comes with the
-        /// `actionDone` signal.
+        /// "Edit in Conky Studio": start it, with the theme's project when this
+        /// Conky Studio opens projects passed to it (1.1.3 or newer). The outcome comes with the `actionDone` signal.
         #[qinvokable]
         #[cxx_name = "editConkyInStudio"]
         fn edit_conky_in_studio(self: Pin<&mut AppearanceActions>, item_id: &QString);
@@ -872,6 +891,14 @@ pub mod qobject {
             greeter: &QString,
         );
 
+        /// "Install SDDM and make it the default" (`unit` — the offer's unit from
+        /// the probe): the package, then the same "Make default" with all its
+        /// checks, both through the window's privilege session. In a worker
+        /// thread; the answer is `loginManagerSwitched`, then a fresh probe.
+        #[qinvokable]
+        #[cxx_name = "installLoginManager"]
+        fn install_login_manager(self: Pin<&mut AppearanceActions>, unit: &QString);
+
         /// "Make Plasma (Wayland) the default session": the login screen itself
         /// opens or offers the X11 session `x11` (from the core's table
         /// `system_plan::X11_SESSION_SUCCESSORS`) — move only the session key to its
@@ -896,6 +923,16 @@ pub mod qobject {
         /// Transfer this desktop's look to the SDDM or Plasma Login Manager login
         /// screen (`reset` — "Reset"), like "Apply Plasma settings" of the KDE
         /// modules. The answer is `loginLookDone`, followed by a fresh probe.
+        /// Plasma Login Manager, after the question about parts of the look
+        /// installed only for this user (`plmLookParts` of the probe):
+        /// `install` — "Install for All Users" through the privilege session,
+        /// then the sync (not installed — nothing is synced); otherwise
+        /// "Continue Without Them" — the sync without their keys. The answer is
+        /// `loginLookDone`, followed by a fresh probe.
+        #[qinvokable]
+        #[cxx_name = "applyLoginLookParts"]
+        fn apply_login_look_parts(self: Pin<&mut AppearanceActions>, install: bool);
+
         #[qinvokable]
         #[cxx_name = "applyLoginLook"]
         fn apply_login_look(self: Pin<&mut AppearanceActions>, reset: bool);
@@ -1002,6 +1039,7 @@ use rexon_core::installed_scan::{self as scan, LiveScan};
 use rexon_core::models::ThemeItem;
 use rexon_core::net::{CancelToken, UreqNet};
 use rexon_core::ocs::{LiveOcsIo, OcsClient};
+use rexon_core::repo_pictures as rp;
 use rexon_core::session_splash::{self as ss, Splash};
 use rexon_core::settings::SettingsManager;
 use rexon_core::shell_palette as palette;
@@ -1256,9 +1294,10 @@ impl qobject::AppearanceActions {
         }
         // At login the widget will start without Rexon — check it now by the same
         // path as "▶️ Start": permission for the commands (the question is in the
-        // window's thread), then the programs "all or nothing" (installation in
-        // the background, without a question). If it is not ready, autostart is not
-        // enabled, and it is said why; the toggle is re-read by `actionDone`.
+        // window's thread), then the programs (installation in the background,
+        // without a question; what is still missing is a warning). Without the
+        // permission autostart is not enabled, and it is said why; the toggle is
+        // re-read by `actionDone`.
         if ask_conky_safety(&name, None) == Some(false) {
             self.as_mut().action_done(
                 QString::from(&rexon_core::conky_safety::declined_text(&name)),
@@ -1266,6 +1305,7 @@ impl qobject::AppearanceActions {
             );
             return rexon_core::de_apply::conky_autostart(&io, &ctx, &name);
         }
+        ask_conky_foreign(&name);
         let state = self.as_ref().get_ref().rust().state.clone();
         let handle = self.as_mut().qt_thread();
         let widget = name.clone();
@@ -1292,6 +1332,43 @@ impl qobject::AppearanceActions {
             finish_action(&state, &handle, ap::action_result_status(ok, &msg), ok);
         });
         rexon_core::de_apply::conky_autostart(&io, &ctx, &name)
+    }
+
+    fn conky_foreign_choice(&self, item_id: &QString) -> QString {
+        let name = ap::local_theme_name(&item_id.to_string(), "");
+        let v = rexon_core::conky_foreign::choice_view(
+            &rexon_core::animations::SystemIo,
+            &rexon_core::de_apply::Ctx::live(),
+            &name,
+        );
+        QString::from(&serde_json::to_string(&v).unwrap_or_else(|_| "null".into()))
+    }
+
+    fn change_conky_foreign_choice(mut self: Pin<&mut Self>, item_id: &QString) {
+        use rexon_core::conky_foreign as cf;
+        let name = ap::local_theme_name(&item_id.to_string(), "");
+        let io = rexon_core::animations::SystemIo;
+        let ctx = rexon_core::de_apply::Ctx::live();
+        let before = cf::choice(&io, &ctx, &name);
+        if !cf::set_choice(&io, &ctx, &name, None) {
+            rexon_core::log_warn!(
+                "appearance",
+                "Conky widget \"{name}\": the answer wasn't forgotten: {}",
+                cf::choices_path(&ctx)
+            );
+        }
+        // The same window as before the first start; it remembers the new answer.
+        ask_conky_foreign(&name);
+        if cf::choice(&io, &ctx, &name).is_none() {
+            // Nothing to ask about any more (the programs got installed) — keep
+            // the old answer rather than lose it.
+            if let Some(b) = before {
+                cf::set_choice(&io, &ctx, &name, Some(b));
+            }
+        }
+        let title = rexon_core::conky_scan::widget_display_title(&io, &ctx, &name);
+        self.as_mut()
+            .action_done(QString::from(&cf::changed_text(&title)), true);
     }
 
     fn conky_autostart_options(&self, item_id: &QString) -> QString {
@@ -1346,26 +1423,24 @@ impl qobject::AppearanceActions {
         let io = rexon_core::animations::SystemIo;
         let ctx = rexon_core::de_apply::Ctx::live();
         let conf = conf.to_string();
-        // "All or nothing", as for the tile: a part without the needed programs
-        // does not start. Packages are not installed from here (the part's button
-        // works in the interface thread) — the tile's "Start" will install them.
+        // A part without the needed programs starts anyway (the owner's decision
+        // of 28.11.2026), with a warning. Packages are not installed from here
+        // (the part's button works in the interface thread) — the tile's
+        // "Start" installs them.
         let starting = !rexon_core::conky_procs::running_confs(&io, &ctx)
             .iter()
             .any(|c| *c == conf);
         let (family, installable) = rexon_core::conky_safety::live_family();
         let h = rexon_core::conky_safety::health(&io, &ctx, &name, &family);
         if starting {
-            if let Some(text) = rexon_core::conky_safety::part_refusal(&name, &h, installable) {
-                self.as_mut().action_done(
-                    QString::from(&ap::action_result_status(false, &text)),
-                    false,
-                );
-                return self.conky_parts(item_id);
-            }
+            ask_conky_foreign(&name);
         }
         let (ok, mut msg) = rexon_core::conky_procs::press_part(&io, &ctx, &name, &conf);
         if ok && starting {
-            if let Some(n) = rexon_core::conky_safety::files_note(&h) {
+            let notes = rexon_core::conky_safety::part_warning(&name, &h, installable)
+                .into_iter()
+                .chain(rexon_core::conky_safety::files_note(&h));
+            for n in notes {
                 msg = format!("{msg} {n}");
             }
         }
@@ -1395,12 +1470,11 @@ impl qobject::AppearanceActions {
 
     fn conky_studio_editable(&self, item_id: &QString) -> bool {
         let name = ap::local_theme_name(&item_id.to_string(), "");
-        rexon_core::conky_theme::studio_edit_argv(
+        rexon_core::conky_theme::studio_editable(
             &rexon_core::animations::SystemIo,
             &rexon_core::de_apply::Ctx::live(),
             &name,
         )
-        .is_some()
     }
 
     fn edit_conky_in_studio(mut self: Pin<&mut Self>, item_id: &QString) {
@@ -1562,10 +1636,10 @@ impl qobject::AppearanceActions {
         // background work; "No" means the set is not applied at all (half a set is
         // worse than none).
         let trusted = match question {
-            Some((title, text)) => {
-                if !crate::extensions_actions::ask_confirm(
-                    &QString::from(&title),
-                    &QString::from(&text),
+            Some(q) => {
+                let label = rexon_core::conky_safety::details_label();
+                if !crate::extensions_actions::ask_confirm_details(
+                    &q.title, &q.text, &label, &q.details,
                 ) {
                     return;
                 }
@@ -1972,7 +2046,8 @@ impl qobject::AppearanceActions {
         // The core asks only about what it does not have, but the picture may have
         // arrived through a neighbouring request for the same address.
         let dest = ap::preview_cache_path(&home(), &url);
-        if std::path::Path::new(&dest).is_file() {
+        let cache_dir = rexon_core::appearance_cache::preview_dir(&home());
+        if std::path::Path::new(&dest).is_file() && usable_preview(&dest, &cache_dir) {
             self.as_mut()
                 .preview_done(QString::from(&job), QString::from(&dest));
             return;
@@ -2241,7 +2316,23 @@ impl qobject::AppearanceActions {
                     conky_note = Some(de_apply::conky_install_failed(&why));
                 }
             }
-            let (mut msg, ok) = install_theme(&handle, item, apply_after, &file_name);
+            let (mut msg, ok) = match install_theme(&handle, item, apply_after, &file_name) {
+                Installed::Done(msg, ok) => (msg, ok),
+                // The theme needs parts that are missing: the questions live in
+                // the interface thread, the rest goes on from there. (Such a
+                // theme is a GTK or whole desktop theme: no splash slot, no Conky.)
+                Installed::NeedsParts {
+                    item,
+                    name,
+                    msg,
+                    apply_after,
+                } => {
+                    post(&handle, move |object| {
+                        object.settle_theme_parts(item, name, msg, apply_after);
+                    });
+                    return;
+                }
+            };
             finish_splash_slot(keep_video, &note, ok, &mut msg);
             if let Some(line) = conky_note {
                 msg = format!("{msg}. ⚠️ {line}");
@@ -2531,7 +2622,50 @@ impl qobject::AppearanceActions {
             return;
         };
         let name = ap::local_theme_name(&item.id, &item.name);
+        // A Nemo or Caja menu item runs commands with the person's rights:
+        // before turning one on, show what it runs (`conky_safety::action_enable_ask`).
+        if !crate::extensions_actions::ask_action_safety(&item.id) {
+            let msg = rexon_core::conky_safety::action_declined_text(
+                &rexon_core::animations::SystemIo,
+                &de_apply::Ctx::live(),
+                &item.id,
+            );
+            self.as_mut()
+                .action_done(QString::from(&ap::action_result_status(false, &msg)), false);
+            return;
+        }
         self.apply_item(item, name);
+    }
+
+    fn complete_install_by_id(mut self: Pin<&mut Self>, item_id: &QString) {
+        let id = item_id.to_string();
+        // A Conky widget: its missing programs by the same path as «Start»
+        // (`conky_safety::live_prepare_start`), without starting or stopping it.
+        if let Some(name) = id.strip_prefix("local:conky:").map(str::to_string) {
+            let state = self.as_ref().get_ref().rust().state.clone();
+            let handle = self.as_mut().qt_thread();
+            std::thread::spawn(move || {
+                use rexon_core::conky_safety as cs;
+                let (msg, ok) = match cs::live_prepare_start(
+                    std::slice::from_ref(&name),
+                    cs::Retry::Tile,
+                )
+                .pop()
+                {
+                    Some(Err(text)) => (text, false),
+                    Some(Ok(Some(note))) => (note, true),
+                    _ => (
+                        rexon_core::partial_install::widget_completed_text(&name),
+                        true,
+                    ),
+                };
+                finish_action(&state, &handle, msg, ok);
+            });
+            return;
+        }
+        // A theme: «Apply» installs everything it needs that is available now,
+        // all or nothing ([`LiveInstaller::prepare_theme_deps`]).
+        self.apply_local_by_id(item_id);
     }
 
     fn global_apply_question(&self, item_id: &QString) -> QString {
@@ -2670,40 +2804,19 @@ impl qobject::AppearanceActions {
             }
             ss::SplashSlotPlan::Apply { keep_video, note } => (keep_video, note),
         };
-        // The theme is designed for its own icons: ask once whether to enable them
-        // (decision 3a; the answer is remembered for the theme). "Keep mine" — the
-        // theme is applied entirely except for the icons. A part only the AUR has
-        // (decision 27.11.2026): ONE window — what comes from the AUR, «Install
-        // from AUR» / «Apply without …» / «Cancel», with the icons question inside.
-        let probe = LiveInstaller::new("", Box::new(|_: &str| {}));
-        let (icons_choice, aur_choice) = match probe.theme_deps_ask(&item, &name) {
-            rexon_core::themes::DepsAsk::Nothing => (None, None),
-            rexon_core::themes::DepsAsk::Icons(q) => {
-                let yes = crate::extensions_actions::ask_confirm_labeled(
-                    &q.title, &q.text, &q.yes, &q.no,
-                );
-                rexon_core::theme_watch::remember_icons_choice(&name, yes);
-                (Some(yes), None)
+        // What the theme needs (its cursor, its icons): the questions before
+        // the background work, all or nothing (decision 29.11.2026,
+        // [`ask_theme_parts`]). «Cancel» or a refusal — the theme is not applied.
+        let (icons_choice, aur_choice) = match ask_theme_parts(&item, &name) {
+            Ok(choices) => choices,
+            Err(None) => {
+                self.as_mut().action_done(QString::default(), false);
+                return;
             }
-            rexon_core::themes::DepsAsk::Aur(q) => {
-                let answer = crate::extensions_actions::ask_theme_deps(&q);
-                let Some(aur) = answer.aur() else {
-                    rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — cancelled");
-                    self.as_mut().action_done(QString::default(), false);
-                    return;
-                };
-                if let Some(yes) = answer.icons {
-                    rexon_core::theme_watch::remember_icons_choice(&name, yes);
-                }
-                if let Some(keep) = answer.to_remember() {
-                    if let Err(e) =
-                        rexon_core::appearance_installer::remember_aur_answer(Some(keep))
-                    {
-                        rexon_core::log_warn!("theme", "the AUR answer wasn't saved: {e}");
-                    }
-                }
-                rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — {:?}", answer);
-                (answer.icons, Some(aur))
+            Err(Some(why)) => {
+                let text = rexon_core::themes::theme_not_applied(&name, &why);
+                self.as_mut().action_done(QString::from(&text), false);
+                return;
             }
         };
         // A Conky widget without the program itself: it is installed without a
@@ -2719,9 +2832,13 @@ impl qobject::AppearanceActions {
             );
             return;
         }
+        // Programs of another desktop: the person's choice, asked once.
+        if de_apply::is_conky_item(&item) && conky_will_start(&name) {
+            ask_conky_foreign(&name);
+        }
         // What the widget lacks: programs with a package in the repositories are
         // installed without a question (the protection is the polkit password
-        // window); for what cannot be installed, the widget does not start.
+        // window); what cannot be installed is a warning, the widget starts anyway.
         let check_programs = de_apply::is_conky_item(&item) && conky_will_start(&name);
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
@@ -2731,11 +2848,11 @@ impl qobject::AppearanceActions {
                     return;
                 }
             }
-            // "All or nothing": missing programs from the repositories are installed
-            // by themselves (the protection is the password window); if they did not
-            // install or Rexon cannot install them, the widget does not start, and the
-            // outcome says what to do. A shared path with "Apply" of a set
-            // (`conky_safety::prepare_start`).
+            // Missing programs from the repositories are installed by themselves
+            // (the protection is the password window); what did not install or
+            // cannot be installed is a warning next to the outcome, and the widget
+            // starts anyway (the owner's decision of 28.11.2026). A shared path
+            // with "Apply" of a set (`conky_safety::prepare_start`).
             let mut files_note = None;
             if check_programs {
                 use rexon_core::conky_safety as cs;
@@ -2758,10 +2875,13 @@ impl qobject::AppearanceActions {
             // A theme comes with its own cursor (and icons, if it was chosen to
             // enable them), but they are missing: from the official repositories
             // they are installed without a question (the protection is the password
-            // window), from the AUR — by the answer of the window above. What did
-            // not install is left out: the theme is applied without it, and the
-            // outcome says what is missing.
-            installer.prepare_theme_deps(&item, &name);
+            // window), from the AUR — by the answer of the window above. All or
+            // nothing: what did not install stops the theme, nothing is applied.
+            if let Err(why) = installer.prepare_theme_deps(&item, &name) {
+                let text = rexon_core::themes::theme_not_applied(&name, &why);
+                finish_action(&state, &handle, text, false);
+                return;
+            }
             rexon_core::log_info!(
                 "theme",
                 "applying \"{name}\" (id {}, kind {:?})",
@@ -2777,6 +2897,51 @@ impl qobject::AppearanceActions {
                 }
             }
             finish_action(&state, &handle, msg, ok);
+        });
+    }
+
+    /// A store theme is unpacked, and what it needs is missing (interface
+    /// thread): ask ([`ask_theme_parts`]), install it all, and only then report
+    /// the theme as installed (and apply it if asked). «Cancel», a refusal or a
+    /// failed installation — the theme's files are removed again
+    /// ([`roll_back_install`]): either everything works or nothing changes.
+    fn settle_theme_parts(
+        mut self: Pin<&mut Self>,
+        item: ThemeItem,
+        name: String,
+        msg: String,
+        apply_after: bool,
+    ) {
+        let state = self.as_ref().get_ref().rust().state.clone();
+        let handle = self.as_mut().qt_thread();
+        let (icons_choice, aur_choice) = match ask_theme_parts(&item, &name) {
+            Ok(choices) => choices,
+            Err(why) => {
+                let text = match why {
+                    None => rexon_core::themes::theme_install_cancelled(&name),
+                    Some(why) => rexon_core::themes::theme_not_installed(&name, &why),
+                };
+                roll_back_install(state, handle, item, text);
+                return;
+            }
+        };
+        std::thread::spawn(move || {
+            let mut installer = LiveInstaller::new("", log_sink(&handle));
+            if icons_choice.is_some() {
+                installer.set_icons_choice(icons_choice);
+            }
+            installer.set_aur_choice(aur_choice);
+            if let Err(why) = installer.prepare_theme_deps(&item, &name) {
+                let text = rexon_core::themes::theme_not_installed(&name, &why);
+                roll_back_install(state, handle, item, text);
+                return;
+            }
+            let msg = if apply_after {
+                apply_installed(&mut installer, &item, &name, msg)
+            } else {
+                msg
+            };
+            finish_action(&state, &handle, msg, true);
         });
     }
 
@@ -2820,6 +2985,8 @@ impl qobject::AppearanceActions {
                 &QString::from(&title),
                 &QString::from(&text),
             ) {
+                // The page already marked the removal as started: unlock it.
+                self.as_mut().action_done(QString::default(), false);
                 return;
             }
         }
@@ -2943,6 +3110,11 @@ impl qobject::AppearanceActions {
             Verdict::Blocked { reason } => {
                 self.as_mut().action_done(QString::from(&reason), false);
             }
+            // There is no button for it; a stale click still gets the answer.
+            system @ Verdict::System { .. } => {
+                self.as_mut()
+                    .action_done(QString::from(&system.tooltip()), false);
+            }
             Verdict::Hidden => {}
         }
     }
@@ -3047,11 +3219,31 @@ impl qobject::AppearanceActions {
         QString::from(&last)
     }
 
-    fn make_default_login_manager(mut self: Pin<&mut Self>, unit: &QString, greeter: &QString) {
+    fn make_default_login_manager(self: Pin<&mut Self>, unit: &QString, greeter: &QString) {
+        let (unit, greeter) = (unit.to_string(), greeter.to_string());
+        self.change_login_manager(unit.clone(), move || {
+            let greeter = (!greeter.trim().is_empty()).then_some(greeter.trim());
+            rexon_core::system_exec::live().switch_login_manager(&unit, greeter)
+        });
+    }
+
+    fn install_login_manager(self: Pin<&mut Self>, unit: &QString) {
+        let unit = unit.to_string();
+        self.change_login_manager(unit.clone(), move || {
+            rexon_core::system_exec::live().install_and_switch_login_manager(&unit)
+        });
+    }
+
+    /// One login screen change at a time in a worker thread: `work` gives
+    /// `(done, text)`; the answer is `loginManagerSwitched`, then a fresh probe.
+    fn change_login_manager(
+        mut self: Pin<&mut Self>,
+        unit: String,
+        work: impl FnOnce() -> (bool, String) + Send + 'static,
+    ) {
         use std::sync::atomic::Ordering;
         let handle = self.as_mut().qt_thread();
         let state = self.rust().state.clone();
-        let (unit, greeter) = (unit.to_string(), greeter.to_string());
         if state.login_switching.swap(true, Ordering::SeqCst) {
             let msg = rexon_core::system_plan::login_manager_switch_failed(&rexon_core::i18n::tr(
                 "the previous change isn't finished yet",
@@ -3064,8 +3256,7 @@ impl qobject::AppearanceActions {
             return;
         }
         std::thread::spawn(move || {
-            let greeter = (!greeter.trim().is_empty()).then_some(greeter.trim());
-            let (ok, msg) = rexon_core::system_exec::live().switch_login_manager(&unit, greeter);
+            let (ok, msg) = work();
             let first = msg.lines().next().unwrap_or("");
             if ok {
                 rexon_core::log_info!("login", "login screen {unit}: made the default — {first}");
@@ -3170,6 +3361,16 @@ impl qobject::AppearanceActions {
             let de = greeter_desktop(&state);
             let look = system_plan::desktop_greeter_look_live(&de);
             system_plan::sddm_look_live(Some(&look))
+        });
+    }
+
+    fn apply_login_look_parts(mut self: Pin<&mut Self>, install: bool) {
+        let state = self.rust().state.clone();
+        self.as_mut().run_login_look(move || {
+            if !system_plan::is_plasma_login(&ainst::active_login_manager()) {
+                return Err(rexon_core::i18n::tr("Couldn't change the login screen."));
+            }
+            rexon_core::plasma_login::look_parts_live(&greeter_desktop(&state), install)
         });
     }
 
@@ -3392,27 +3593,45 @@ fn fetch_kind(state: &Arc<State>, req: &Value, token: &CancelToken, kind: &str) 
 /// first store page), under them the section's store page — in one answer.
 /// If the store did not answer (no network), its error goes to the status
 /// line, and the installed ones are still visible.
+///
+/// The installed ones are counted on EVERY page (the disk scan is cached,
+/// `scan_local`): page 0 gives the store only what completes their last
+/// row, and the later pages start where it ended (`ap::StoreLayout`), so
+/// the store needs their number on each page. The count goes back as
+/// `lead` for the window's page counter.
 fn fetch_combined(state: &Arc<State>, req: &Value, token: &CancelToken) -> String {
-    let store: Value = serde_json::from_str(&fetch_kind(state, req, token, s(req, "storeKind")))
-        .unwrap_or_else(|_| json!({}));
+    let first_page = num(req, "page") == 0;
+    let local: Value = serde_json::from_str(&scan_local(state, req)).unwrap_or_else(|_| json!({}));
+    let mut items: Vec<Value> = local
+        .get("items")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut gnome = Map::new();
+    if s(req, "categoryKey") == gext::SECTION_KEY {
+        // What only the shell knows joins the installed tiles — it counts too.
+        stamp_gnome_installed(state, req, &mut items, &mut gnome);
+    }
+    let lead = items.len();
+    let mut store_req = req.clone();
+    if let Some(m) = store_req.as_object_mut() {
+        m.insert("lead".to_string(), Value::from(lead));
+    }
+    let store: Value =
+        serde_json::from_str(&fetch_kind(state, &store_req, token, s(req, "storeKind")))
+            .unwrap_or_else(|_| json!({}));
     let mut answer = match store {
         Value::Object(m) => m,
         _ => Map::new(),
     };
     answer.insert("key".to_string(), Value::from(s(req, "key")));
-    if num(req, "page") == 0 {
-        let local: Value =
-            serde_json::from_str(&scan_local(state, req)).unwrap_or_else(|_| json!({}));
-        let mut items: Vec<Value> = local
-            .get("items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+    answer.insert("lead".to_string(), Value::from(lead));
+    if first_page {
         if cs::type_for_section(s(req, "categoryKey")).is_some() {
             mark_spice_danger(&mut items);
         }
         if s(req, "categoryKey") == gext::SECTION_KEY {
-            stamp_gnome_installed(state, req, &mut items, &mut answer);
+            answer.extend(gnome);
             // The showcase snapshot — with the same installed items (the showcase page
             // already came above, the picture is only from the preview cache, without
             // the network).
@@ -3512,11 +3731,10 @@ fn store_page_checked<IO: rexon_core::ocs::OcsIo>(
     ap::StreamPage<rexon_core::ocs::OcsContent>,
     Option<rexon_core::ocs::StoreFailure>,
 ) {
-    let size = page_size(req).clamp(1, i64::from(u32::MAX)) as u32;
     let mut failure = None;
     // A server page is always `PAGE_SIZE`: the store cache key does not know
     // the size, and the Rexon page (whole grid rows) is cut from the stream.
-    let page = ap::stream_page(num(req, "page"), size, ap::PAGE_SIZE, |k| {
+    let page = ap::stream_page(num(req, "page"), store_layout(req), ap::PAGE_SIZE, |k| {
         let (mut chunk, total) = match client.search_checked(
             s(req, "categoryId"),
             k,
@@ -3566,9 +3784,13 @@ fn fetch_aur(state: &Arc<State>, req: &Value, _token: &CancelToken) -> String {
         }
     };
     // The RPC has no pages — it gives the whole list; we cut it ourselves.
-    let size = page_size(req).max(1) as usize;
-    let page = num(req, "page").max(0) as usize;
-    let chunk: Vec<AurPackage> = pkgs.iter().skip(page * size).take(size).cloned().collect();
+    let range = store_layout(req).range(num(req, "page"));
+    let chunk: Vec<AurPackage> = pkgs
+        .iter()
+        .skip(range.start)
+        .take(range.len())
+        .cloned()
+        .collect();
     remember_packages(state, &chunk);
     answer.insert(
         "packages".to_string(),
@@ -3600,6 +3822,7 @@ fn fetch_spices(state: &Arc<State>, req: &Value) -> String {
     };
     let force = req.get("force").and_then(Value::as_bool).unwrap_or(false);
     let mut refresh = cs::live_refresh(t, force);
+    refresh.spices.retain(|sp| cs::offered(t, &sp.key));
     let parts = part.map(|_| cs::live_refresh_parts(force));
     if let (Some(sec), Some(p)) = (part, parts.as_ref()) {
         refresh.spices = cs::themes_for_section(&refresh.spices, &p.parts, sec);
@@ -3612,14 +3835,12 @@ fn fetch_spices(state: &Arc<State>, req: &Value) -> String {
         }
     }
     let lang = rexon_core::i18n::current_language();
-    let size = page_size(req).max(1) as usize;
-    let page = num(req, "page").max(0) as usize;
+    let range = store_layout(req).range(num(req, "page"));
     let (chunk, total) = cs::filter_sort_page(
         &refresh.spices,
         s(req, "query"),
         s(req, "sort"),
-        page,
-        size,
+        range,
         &lang,
     );
     let env = cs::SpiceEnv::live();
@@ -3678,15 +3899,14 @@ fn fetch_wallhaven(state: &Arc<State>, req: &Value, token: &CancelToken) -> Stri
     let mut answer = Map::new();
     answer.insert("key".to_string(), Value::from(s(req, "key")));
     let force = req.get("force").and_then(Value::as_bool).unwrap_or(false);
-    let size = page_size(req).max(1);
+    let range = store_layout(req).range(num(req, "page"));
     let orientation =
         rexon_core::wallpaper_screens::WallpaperOrientation::from_key(s(req, "orientation"));
     let page = match wh::live_page(
         s(req, "query"),
         s(req, "sort"),
         orientation,
-        num(req, "page"),
-        size,
+        range,
         force,
         token,
     ) {
@@ -3843,11 +4063,15 @@ fn fetch_ego(state: &Arc<State>, req: &Value, token: &CancelToken) -> String {
     } else {
         None
     };
-    let size = page_size(req).max(1);
+    // API pages of the Rexon page size: without installed tiles above the
+    // store a page is exactly one API page.
+    let layout = store_layout(req);
+    let range = layout.range(num(req, "page"));
+    let size = i64::from(layout.size);
     let page = match ego::live_page(
         s(req, "query"),
         s(req, "sort"),
-        num(req, "page"),
+        range,
         size,
         filter,
         force,
@@ -4061,12 +4285,10 @@ fn scan_local(state: &Arc<State>, req: &Value) -> String {
             None => match scan_disk(state, &which, &de) {
                 Some(list) => {
                     let mut list = ap::local_items_for_de(list, std::path::Path::new(&home()), &de);
-                    // Small subdirectory thumbnails (120×35) do not cover the whole tile: the
-                    // window will assemble a frame for such a tile.
-                    rexon_core::local_preview::drop_small_thumbnails(&mut list);
-                    // A GTK theme without its own icons and cursor — say it on the tile.
-                    let deps = LiveInstaller::new("", Box::new(|_: &str| {}));
-                    scan::stamp_missing_deps(&mut list, &|name| deps.theme_deps_plan(name));
+                    // Own pictures smaller than the tile or shared by several themes: the
+                    // window takes a real picture of such a theme and shows the own one at
+                    // its own size meanwhile.
+                    rexon_core::local_preview::mark_flawed_previews(&mut list);
                     if let Ok(mut cache) = state.scan_cache.lock() {
                         cache.insert(cache_key.clone(), list.clone());
                     }
@@ -4170,12 +4392,23 @@ fn local_rows(items: &[ThemeItem], which: &str, de: &str) -> Vec<Value> {
     } else {
         (Vec::new(), Default::default())
     };
-    items
+    // Installed partially (a part exists nowhere, a widget program is
+    // missing): recomputed on every opening of a section and kept next to
+    // the installed journal (`partial_install`, one mechanism for all kinds).
+    let mut partial_updates: Vec<(String, Vec<rexon_core::partial_install::MissingPart>)> =
+        Vec::new();
+    let rows = items
         .iter()
         .map(|it| {
             let mut row = local_row(it, which);
             if it.id.starts_with("local:") {
                 stamp_removal(&mut row, &removal.verdict(it));
+            }
+            if let Some((parts, view)) = rexon_core::partial_install::live_tile_view(&it.id) {
+                if let Some(v) = &view {
+                    stamp_partial(&mut row, v);
+                }
+                partial_updates.push((it.id.clone(), parts));
             }
             // «Global Themes» outside Plasma: what a native theme sets, and what of a
             // Plasma package carries over here (`native_global`).
@@ -4188,7 +4421,19 @@ fn local_rows(items: &[ThemeItem], which: &str, de: &str) -> Vec<Value> {
             }
             row
         })
-        .collect()
+        .collect();
+    rexon_core::partial_install::live_save(&partial_updates);
+    rows
+}
+
+/// The «Installed partially» fields of a tile row: `partialBadge`,
+/// `partialText`, `partialFix` (the page reads them, `PartialUi`).
+fn stamp_partial(row: &mut Value, v: &rexon_core::partial_install::PartialView) {
+    if let Some(map) = row.as_object_mut() {
+        map.insert("partialBadge".to_string(), Value::from(v.badge.clone()));
+        map.insert("partialText".to_string(), Value::from(v.text.clone()));
+        map.insert("partialFix".to_string(), Value::from(v.fix.clone()));
+    }
 }
 
 /// The note fields of a tile row: `noteLine`, `noteTooltip`, `noteWarn` (the
@@ -4208,6 +4453,10 @@ fn stamp_removal(row: &mut Value, verdict: &Verdict) {
         map.insert("removeVisible".to_string(), Value::from(verdict.visible()));
         map.insert("removeEnabled".to_string(), Value::from(verdict.enabled()));
         map.insert("removeTooltip".to_string(), Value::from(verdict.tooltip()));
+        map.insert(
+            "removeSystem".to_string(),
+            Value::from(matches!(verdict, Verdict::System { .. })),
+        );
     }
 }
 
@@ -4235,6 +4484,13 @@ fn local_row(item: &ThemeItem, which: &str) -> Value {
             map.insert(
                 "previewBig".to_string(),
                 Value::from(item.preview_big.clone()),
+            );
+        }
+        // …and what is wrong with the own picture (`local_preview::PreviewFlaw`).
+        if item.preview_flaw != rexon_core::local_preview::PreviewFlaw::None {
+            map.insert(
+                "previewFlaw".to_string(),
+                Value::from(item.preview_flaw.key()),
             );
         }
     }
@@ -4475,6 +4731,11 @@ const TRANSLATING_NOTE_DELAY: std::time::Duration = std::time::Duration::from_mi
 /// not flicker.
 fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &ThemeItem) {
     if item.description.trim().is_empty() || !still_open(state, &item.id) {
+        rexon_core::log_info!(
+            "translate",
+            "description of {}: not translated (empty or the card was closed)",
+            item.id
+        );
         return;
     }
     let locale = rexon_core::translator::interface_locale();
@@ -4519,6 +4780,18 @@ fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &Them
     let Ok(mut note) = note.lock() else { return };
     note.finished = true;
     let translated = done.was_translated && still_open(state, &item.id);
+    rexon_core::log_info!(
+        "translate",
+        "description of {}: {}",
+        item.id,
+        if translated {
+            "translated"
+        } else if done.was_translated {
+            "translated, but the card was closed"
+        } else {
+            "left as is (already in the reader's language, not prose, or no model)"
+        }
+    );
     if translated {
         post_description(
             handle,
@@ -4529,6 +4802,17 @@ fn translate_detail_description(state: &Arc<State>, handle: &Handle, item: &Them
         post_description(
             handle,
             json!({ "itemId": item.id, "source": item.description, "pending": false }),
+        );
+    }
+    if !done.was_translated && still_open(state, &item.id) {
+        // Maybe only a downloadable model is missing: offer it and translate
+        // again once it is in place.
+        let (state, handle, again) = (state.clone(), handle.clone(), item.clone());
+        crate::translate_models_actions::untranslated(
+            &item.id,
+            "description",
+            &[markup.as_str()],
+            move || translate_detail_description(&state, &handle, &again),
         );
     }
 }
@@ -4646,6 +4930,25 @@ fn translate_comment_page(
         .filter(|(_, tr)| tr.was_translated)
         .map(|(c, tr)| json!({ "text": c, "translated": tr.text }))
         .collect();
+    // Comments left as they were may need only a downloadable model: offer
+    // it and run this pass again once it is in place.
+    let left: Vec<&str> = comments
+        .iter()
+        .zip(done.iter())
+        .filter(|(_, tr)| !tr.was_translated)
+        .map(|(c, _)| c.as_str())
+        .collect();
+    if !left.is_empty() {
+        let (st, h, id_again, again) = (
+            state.clone(),
+            handle.clone(),
+            id.to_string(),
+            comments.to_vec(),
+        );
+        crate::translate_models_actions::untranslated(id, "comments", &left, move || {
+            translate_comment_page(&st, &h, &id_again, page, view, &again)
+        });
+    }
     if rows.is_empty() {
         return;
     }
@@ -4661,10 +4964,19 @@ fn translate_comment_page(
 /// the panel.
 fn emit_frame(handle: &Handle, client: &mut OcsClient<LiveOcsIo>, index: &str, url: &str) -> bool {
     let preview_dir = rexon_core::appearance_cache::preview_dir(&home());
-    match client
-        .get_preview_image(url)
-        .filter(|p| usable_preview(p, &preview_dir))
-    {
+    // The full-size original first, pling's scaled copy if there is none (the core's list).
+    // A cached file found cut short is removed by `usable_preview`; the second
+    // look downloads it again instead of giving the frame up.
+    let found = rexon_core::ocs::gallery_frame_candidates(url)
+        .into_iter()
+        .find_map(|u| {
+            (0..2).find_map(|_| {
+                client
+                    .get_preview_image(&u)
+                    .filter(|p| usable_preview(p, &preview_dir))
+            })
+        });
+    match found {
         Some(local) => {
             let (index, local) = (index.to_string(), local);
             post(handle, move |mut object| {
@@ -4739,8 +5051,13 @@ fn ask_conky_safety(name: &str, part: Option<&str>) -> Option<bool> {
     // Repairing the paths edits the widget's files — before the fingerprint,
     // not after.
     de_apply::conky_prepare(&ctx, name);
-    let (title, text) = cs::start_question(&io, &ctx, name)?;
-    let yes = crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&text));
+    let q = cs::start_ask(&io, &ctx, name)?;
+    let yes = crate::extensions_actions::ask_confirm_details(
+        &q.title,
+        &q.text,
+        &cs::details_label(),
+        &q.details,
+    );
     if yes && !cs::remember(&io, &ctx, name) {
         rexon_core::log_warn!(
             "appearance",
@@ -4749,6 +5066,46 @@ fn ask_conky_safety(name: &str, part: Option<&str>) -> Option<bool> {
         );
     }
     Some(yes)
+}
+
+/// The question about programs of another desktop in a Conky widget
+/// (`conky_foreign`: Nautilus and Geary in a GNOME widget on MATE) — before
+/// the start, in the interface thread, once per widget: the answer is
+/// remembered. A closed window takes the recommended answer (this desktop's
+/// programs). The widget starts with any answer.
+fn ask_conky_foreign(name: &str) {
+    use rexon_core::conky_foreign as cf;
+    let io = rexon_core::animations::SystemIo;
+    let ctx = de_apply::Ctx::live();
+    if cf::choice(&io, &ctx, name).is_some() {
+        return;
+    }
+    let foreign = cf::missing_foreign(&io, &ctx, name);
+    if foreign.is_empty() {
+        return;
+    }
+    let (title, text, buttons) = cf::question(
+        &rexon_core::conky_scan::widget_title(name),
+        &foreign,
+        &ctx.de,
+    );
+    // The first button is the recommended one; a closed window means it too.
+    let choice = match crate::extensions_actions::ask_buttons(&title, &text, &buttons, 0) {
+        1 => cf::Choice::Install,
+        2 => cf::Choice::AsIs,
+        _ => cf::Choice::Native,
+    };
+    rexon_core::log_info!(
+        "appearance",
+        "Conky widget \"{name}\": programs of another desktop — {choice:?}"
+    );
+    if !cf::set_choice(&io, &ctx, name, Some(choice)) {
+        rexon_core::log_warn!(
+            "appearance",
+            "Conky widget \"{name}\": the answer wasn't saved: {}",
+            cf::choices_path(&ctx)
+        );
+    }
 }
 
 /// Whether the button will start the Conky widget (rather than stop a
@@ -4776,7 +5133,7 @@ fn install_theme(
     item: ThemeItem,
     apply_after: bool,
     file_name: &str,
-) -> (String, bool) {
+) -> Installed {
     let mut item = item;
     // Grid tiles and cache entries arrive WITHOUT the file list, and an old
     // cache may have kept an external link instead of an archive: we refresh
@@ -4802,7 +5159,7 @@ fn install_theme(
         }
     });
     let Some(work) = mkdtemp("rexon-dl-") else {
-        return (ap::install_download_failed(), false);
+        return Installed::Done(ap::install_download_failed(), false);
     };
     let dest = format!("{work}/{name}");
 
@@ -4829,7 +5186,7 @@ fn install_theme(
     let downloaded = client.download(&item, &dest, file_index, true);
     if !downloaded {
         let _ = std::fs::remove_dir_all(&work);
-        return (ap::install_download_failed(), false);
+        return Installed::Done(ap::install_download_failed(), false);
     }
     post(handle, |mut object| {
         object.as_mut().install_progress(100);
@@ -4837,22 +5194,125 @@ fn install_theme(
 
     let logger = log_sink(handle);
     let mut installer = LiveInstaller::new("", logger);
-    let outcome = if apply_after {
-        let (ok, mut msg) = installer.install_and_apply(&item, &dest);
-        if ok {
-            add_shell_palette_note(&item, &mut msg);
-        }
-        (ok, msg)
-    } else {
-        let (ok, msg, _names) = installer.install(&item, &dest);
-        (ok, msg)
-    };
+    let (ok, msg, names) = installer.install(&item, &dest);
     // Warning: a fix during the port: the temporary directory of the download
     // is ALWAYS removed. In Python it stayed in `/tmp` after every installation
     // (`mkdtemp` without cleanup), and over a session the directory filled up
     // with theme archives of a dozen megabytes each.
     let _ = std::fs::remove_dir_all(&work);
-    (outcome.1, outcome.0)
+    if !ok {
+        return Installed::Done(msg, false);
+    }
+    let Some(first) = names.first().cloned() else {
+        return Installed::Done(msg, true);
+    };
+    // The theme needs its cursor or icons, and they are missing: they are
+    // installed together with the theme, all or nothing (decision 29.11.2026)
+    // — not later, on «Apply» or by the session guard.
+    if installer.theme_parts_pending(&item, &first) {
+        return Installed::NeedsParts {
+            item,
+            name: first,
+            msg,
+            apply_after,
+        };
+    }
+    if !apply_after {
+        return Installed::Done(msg, true);
+    }
+    Installed::Done(apply_installed(&mut installer, &item, &first, msg), true)
+}
+
+/// «Apply» right after installing: the message of the installation with the
+/// outcome of applying (the former `install_and_apply`).
+fn apply_installed(
+    installer: &mut LiveInstaller,
+    item: &ThemeItem,
+    name: &str,
+    install_msg: String,
+) -> String {
+    let (applied, apply_msg) = installer.apply(item, name);
+    if applied {
+        let mut msg = format!(
+            "{}. {apply_msg}",
+            rexon_core::utils::with_status_icon("✅ ", &install_msg)
+        );
+        add_shell_palette_note(item, &mut msg);
+        msg
+    } else {
+        format!("{install_msg}. ⚠️ {apply_msg}")
+    }
+}
+
+/// The outcome of [`install_theme`].
+enum Installed {
+    /// `(message, success)`.
+    Done(String, bool),
+    /// The theme is unpacked, but what it needs is missing: the interface
+    /// thread asks and installs it, or removes the theme again
+    /// ([`qobject::AppearanceActions::settle_theme_parts`]).
+    NeedsParts {
+        item: ThemeItem,
+        name: String,
+        msg: String,
+        apply_after: bool,
+    },
+}
+
+/// The questions before installing or applying theme `name` (interface
+/// thread; decision 29.11.2026 — all or nothing): the theme parts window when
+/// something only the AUR has is needed («Install all» / «Cancel», the icons
+/// question inside), only the icons question, or nothing. `Ok((icons choice,
+/// AUR consent))`; `Err(None)` — «Cancel»; `Err(Some(reason))` — the theme
+/// can't be installed whole (an AUR part and no builder).
+fn ask_theme_parts(
+    item: &ThemeItem,
+    name: &str,
+) -> Result<(Option<bool>, Option<bool>), Option<String>> {
+    let probe = LiveInstaller::new("", Box::new(|_: &str| {}));
+    match probe.theme_deps_ask(item, name) {
+        rexon_core::themes::DepsAsk::Nothing => Ok((None, None)),
+        rexon_core::themes::DepsAsk::Icons(q) => {
+            let yes =
+                crate::extensions_actions::ask_confirm_labeled(&q.title, &q.text, &q.yes, &q.no);
+            rexon_core::theme_watch::remember_icons_choice(name, yes);
+            Ok((Some(yes), None))
+        }
+        rexon_core::themes::DepsAsk::Refuse(why) => {
+            rexon_core::log_info!("theme", "\"{name}\": can't be installed whole: {why}");
+            Err(Some(why))
+        }
+        rexon_core::themes::DepsAsk::Confirm(q) => {
+            let answer = crate::extensions_actions::ask_theme_deps(&q);
+            let Some(aur) = answer.aur() else {
+                rexon_core::log_info!("theme", "\"{name}\": the theme parts window — cancelled");
+                return Err(None);
+            };
+            if let Some(yes) = answer.icons {
+                rexon_core::theme_watch::remember_icons_choice(name, yes);
+            }
+            if let Some(keep) = answer.to_remember() {
+                if let Err(e) = rexon_core::appearance_installer::remember_aur_answer(Some(keep)) {
+                    rexon_core::log_warn!("theme", "the AUR answer wasn't saved: {e}");
+                }
+            }
+            rexon_core::log_info!("theme", "\"{name}\": the theme parts window — {:?}", answer);
+            Ok((answer.icons, Some(aur)))
+        }
+    }
+}
+
+/// Remove a just installed store theme again (its parts were declined or
+/// failed) and say why: the theme doesn't stay half installed.
+fn roll_back_install(state: Arc<State>, handle: Handle, item: ThemeItem, text: String) {
+    std::thread::spawn(move || {
+        let mut installer = LiveInstaller::new("", log_sink(&handle));
+        let (removed, why) = installer.uninstall(&item.id);
+        if !removed {
+            rexon_core::log_warn!("theme", "\"{}\" not rolled back: {why}", item.name);
+        }
+        finish_action(&state, &handle, text, false);
+    });
 }
 
 // ============================================================================
@@ -5333,6 +5793,13 @@ fn probe_login_screen_into(state: &Arc<State>, handle: &Handle) {
         if let (Some(obj), Ok(v)) = (answer.as_object_mut(), serde_json::to_value(&greeter)) {
             obj.insert("plmGreeter".into(), v);
         }
+        // Parts of the look installed only for this user: PLM sees only system
+        // copies (KDE bug 515174) — the question before "Apply Plasma Settings".
+        if let Some(parts) = rexon_core::plasma_login::look_parts_view_live(&de) {
+            if let (Some(obj), Ok(v)) = (answer.as_object_mut(), serde_json::to_value(&parts)) {
+                obj.insert("plmLookParts".into(), v);
+            }
+        }
     }
     if unit == "sddm" {
         let de = greeter_desktop(state);
@@ -5705,12 +6172,35 @@ pub(crate) fn usable_preview(path: &str, cache_dir: &str) -> bool {
     if !ours {
         return true;
     }
+    use std::io::{Seek, SeekFrom};
     let mut head = [0u8; 64];
-    let n = std::fs::File::open(path)
-        .and_then(|mut f| f.read(&mut head))
-        .unwrap_or(0);
+    let mut tail = vec![0u8; ap::IMAGE_TAIL_BYTES];
+    let (n, t, len) = match std::fs::File::open(path) {
+        Ok(mut f) => {
+            let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+            let n = f.read(&mut head).unwrap_or(0);
+            let from = len.saturating_sub(tail.len() as u64);
+            let t = f
+                .seek(SeekFrom::Start(from))
+                .and_then(|_| f.read(&mut tail))
+                .unwrap_or(0);
+            (n, t, len)
+        }
+        Err(_) => (0, 0, 0),
+    };
     // A font file is a fit "picture" too: the font tile draws a sample with it.
-    if ap::looks_like_image(&head[..n])
+    // A picture cut short (cached before the download checked its length) is
+    // removed: the next request downloads it again.
+    // A JPEG whose tail shows no end mark may carry a trailer after it (a
+    // motion photo's video): then the file's structure decides.
+    let whole = |head: &[u8]| {
+        ap::image_looks_complete(head, &tail[..t], len)
+            || (ap::is_jpeg_header(head)
+                && std::fs::File::open(path)
+                    .map(ap::jpeg_reaches_end_mark)
+                    .unwrap_or(false))
+    };
+    if (ap::looks_like_image(&head[..n]) && whole(&head[..n]))
         || (ap::is_font_file(path) && ap::looks_like_font(&head[..n]))
     {
         return true;
@@ -5777,6 +6267,21 @@ fn page_size(v: &Value) -> i64 {
     v.get("pageSize")
         .and_then(Value::as_i64)
         .unwrap_or(i64::from(ap::PAGE_SIZE))
+}
+
+/// Where this request's store page lies in the store's stream
+/// (`ap::StoreLayout`): the page size, the grid columns (`cols`) and how
+/// many installed tiles open page 0 (`lead`, put by [`fetch_combined`] and
+/// by the window's warm-up). Every store source cuts its page by it.
+fn store_layout(v: &Value) -> ap::StoreLayout {
+    let size = page_size(v).clamp(1, i64::from(u32::MAX)) as u32;
+    let cols = v
+        .get("cols")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+        .min(u64::from(u32::MAX)) as u32;
+    let lead = v.get("lead").and_then(Value::as_u64).unwrap_or(0) as usize;
+    ap::StoreLayout::new(size, cols, lead)
 }
 
 // ============================================================================
@@ -5847,27 +6352,40 @@ impl qobject::AppearanceActions {
             }
 
             // Pictures: the project address from the passport, without it — from the
-            // tile.
+            // tile. The tile record knows the section (a wallpaper set shows its
+            // wallpapers), the passport knows the package base (`.SRCINFO`).
             let upstream = info
                 .as_ref()
                 .map(|i| i.url.clone())
                 .or_else(|| tile.as_ref().map(|p| p.upstream_url.clone()))
                 .unwrap_or_default();
-            let sources = aur::detail_image_sources(&upstream);
+            let mut card = tile
+                .clone()
+                .or_else(|| info.as_ref().map(|i| i.as_package()))
+                .unwrap_or_else(|| AurPackage {
+                    name: name.clone(),
+                    ..AurPackage::default()
+                });
+            if let Some(i) = info.as_ref().filter(|i| !i.package_base.is_empty()) {
+                card.package_base = i.package_base.clone();
+            }
+            let sources = aur::detail_picture_sources(&card, &upstream);
             if !sources.is_empty() {
                 let io = LiveOcsIo::new(&home());
                 let preview_dir = io.preview_dir();
                 let mut client = OcsClient::new(io, &preview_dir);
                 let mut got = 0usize;
-                for src in &sources {
-                    if !still_open(&state, &name) {
-                        return;
-                    }
-                    let Some(url) = aur_image_url(&state, src) else {
-                        continue;
-                    };
-                    if emit_frame(&handle, &mut client, &got.to_string(), &url) {
-                        got += 1;
+                'sources: for src in &sources {
+                    for url in aur_image_urls(&state, src, rp::Purpose::Details) {
+                        if !still_open(&state, &name) {
+                            return;
+                        }
+                        if got >= rp::MAX_GALLERY {
+                            break 'sources;
+                        }
+                        if emit_frame(&handle, &mut client, &got.to_string(), &url) {
+                            got += 1;
+                        }
                     }
                 }
                 let count = got.to_string();
@@ -6097,6 +6615,13 @@ fn aur_page_cached(state: &Arc<State>, name: &str, page: i64) -> Option<aur::Aur
 /// A direct address of a card picture: the README and `og:image` markers are
 /// resolved (once per session), an ordinary address is taken as is.
 fn aur_image_url(state: &Arc<State>, src: &str) -> Option<String> {
+    // A wallpaper set's repository, the `.SRCINFO` sources, a store product: the
+    // tile takes the first of the pictures (the core puts a light one first).
+    if rp::is_marker(src) {
+        return aur_image_urls(state, src, rp::Purpose::Tile)
+            .into_iter()
+            .next();
+    }
     let is_marker = src.starts_with(aur::README_PREVIEW_SCHEME)
         || src.starts_with(aur::OG_IMAGE_SCHEME)
         || src.starts_with(aur::GOOGLE_FONT_SCHEME);
@@ -6125,9 +6650,82 @@ fn aur_image_url(state: &Arc<State>, src: &str) -> Option<String> {
     found
 }
 
+/// All pictures of a card picture source, in display order.
+///
+/// * `repo-pictures:` / `aur-source:` — the core (`repo_pictures::resolve`):
+///   the hosting's file tree, the `.SRCINFO` through the AUR site's page
+///   queue, the day-long cache on disk and the GitHub budget;
+/// * `ocs-item:` — the screenshots of the KDE Store product, through the store
+///   client and its cache (the details of the item are kept for a day);
+/// * anything else — one address ([`aur_image_url`]).
+fn aur_image_urls(state: &Arc<State>, src: &str, purpose: rp::Purpose) -> Vec<String> {
+    if let Some(id) = src.strip_prefix(rp::OCS_ITEM_SCHEME) {
+        let io = LiveOcsIo::new(&home());
+        let preview_dir = io.preview_dir();
+        let mut client = OcsClient::new(io, &preview_dir);
+        let Some(found) = client.get_item_cached(id, rexon_core::ocs::DETAIL_TTL_SECS) else {
+            return Vec::new();
+        };
+        let mut urls = found.item.preview_urls.clone();
+        if urls.is_empty() {
+            urls.push(found.item.preview_url.clone());
+        }
+        // The tile shows the store's own scaled copy; the gallery frame asks for the
+        // original first (`emit_frame`).
+        return urls.into_iter().filter(|u| !u.is_empty()).collect();
+    }
+    if rp::is_marker(src) {
+        let mut aur_net = UreqNet::new();
+        let mut github = UreqNet::new().with_headers(rexon_core::aur_trust::github_api_headers());
+        let mut forge = UreqNet::new();
+        let mut pause = aur_site_turn;
+        let mut f = rp::Fetchers {
+            aur: &mut aur_net,
+            github: &mut github,
+            forge: &mut forge,
+            pause: &mut pause,
+        };
+        return rp::resolve(
+            &mut f,
+            &rp::cache_path(&home()),
+            src,
+            rp::now_secs(),
+            purpose,
+        );
+    }
+    aur_image_url(state, src).into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cached JPEG with a long trailer after its end mark (a motion photo)
+    /// is kept and shown; a JPEG cut before its end mark is removed.
+    #[test]
+    fn preview_with_a_trailer_is_kept_and_a_cut_one_removed() {
+        let dir = std::env::temp_dir().join(format!("rexon-preview-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.to_string_lossy().into_owned();
+        // SOI, a JFIF segment, a scan header, scan data with a stuffed FF, EOI.
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        jpeg.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 1, 1, 0, 0, 0x3F, 0]);
+        jpeg.extend_from_slice(&[0x12, 0xFF, 0x00, 0x34, 0x56]);
+        let body_end = jpeg.len();
+        jpeg.extend_from_slice(&[0xFF, 0xD9]);
+        let mut motion = jpeg.clone();
+        motion.extend(std::iter::repeat_n(0x5Au8, 100 * 1024));
+        let kept = dir.join("motion.jpg").to_string_lossy().into_owned();
+        std::fs::write(&kept, &motion).unwrap();
+        assert!(usable_preview(&kept, &cache));
+        assert!(std::path::Path::new(&kept).exists());
+        let cut = dir.join("cut.jpg").to_string_lossy().into_owned();
+        std::fs::write(&cut, &jpeg[..body_end]).unwrap();
+        assert!(!usable_preview(&cut, &cache));
+        assert!(!std::path::Path::new(&cut).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The contract with the page: the catalogue answer MUST have a request key.
     /// The core compares it with the current one (`requests.answer`) and

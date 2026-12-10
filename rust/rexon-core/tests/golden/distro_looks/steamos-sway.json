@@ -2,7 +2,7 @@
   "confirm": {
     "Ask": {
       "title": "Apply “Like SteamOS”?",
-      "text": "The look <b>Like SteamOS</b> will be applied to your desktop.<br><br>What will change: colours, GTK theme, icons, cursors.<br><br>Covered by the other parts: global theme — in Plasma it is one package of the parts listed here; on this desktop Rexon applies them one by one<br><br>Partly: colours — Qt programs pick it up after you log in again<br><br>Rexon will install the programs it needs: qt6ct, breeze-icons, breeze-cursors. Your system will ask for your password.<br><br>Won't be applied: desktop shell theme — Sway has no shell theme of its own. If you use Noctalia or DankMaterialShell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look<br><br>Won't be applied: desktop behaviour — it changes only things Plasma has: the Plasma splash screen after login — Sway has none of them<br><br>You can put everything back at any time with the “Put Back as It Was” button.",
+      "text": "The look <b>Like SteamOS</b> will be applied to your desktop.<br><br>What will change: colours, GTK theme, icons, cursors.<br><br>Covered by the other parts: global theme — in Plasma it is one package of the parts listed here; on this desktop Rexon applies them one by one<br><br>Partly: colours — Qt programs pick it up after you log in again<br><br>Rexon will install the programs it needs: qt6ct, breeze-icons, breeze-cursors. Your system will ask for your password.<br><br>Won't be applied: desktop shell theme — Sway has no shell theme of its own. If you use Noctalia or Dux Shell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look<br><br>Won't be applied: desktop behaviour — it changes only things Plasma has: the Plasma splash screen after login — Sway has none of them<br><br>You can put everything back at any time with the “Put Back as It Was” button.",
       "yes_text": "Apply",
       "no_text": "Cancel",
       "choices": [
@@ -81,7 +81,7 @@
     "skipped": [
       {
         "kind": "shell-theme",
-        "reason": "Sway has no shell theme of its own. If you use Noctalia or DankMaterialShell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look"
+        "reason": "Sway has no shell theme of its own. If you use Noctalia or Dux Shell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look"
       },
       {
         "kind": "behaviour",
@@ -173,7 +173,7 @@
     "gsettings get org.gnome.desktop.interface gtk-theme"
   ],
   "missing": [],
-  "message": "“Like SteamOS” applied.\nSkipped: desktop shell theme — Sway has no shell theme of its own. If you use Noctalia or DankMaterialShell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look\nSkipped: desktop behaviour — it changes only things Plasma has: the Plasma splash screen after login — Sway has none of them\nSkipped: game mode — not chosen",
+  "message": "“Like SteamOS” applied.\nSkipped: desktop shell theme — Sway has no shell theme of its own. If you use Noctalia or Dux Shell, press “Pass Palette to Shell” in Color Schemes after applying: they take the colours of this look\nSkipped: desktop behaviour — it changes only things Plasma has: the Plasma splash screen after login — Sway has none of them\nSkipped: game mode — not chosen",
   "installed": [
     "qt6ct",
     "breeze-icons",

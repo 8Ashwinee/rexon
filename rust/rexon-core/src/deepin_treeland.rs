@@ -500,9 +500,8 @@ fn install_variant(
     let mut outcome =
         crate::system_de_exec::install_de_packages_live(sink, cancel, DE_ID, current_de);
     if outcome.ok {
-        outcome.message = format!("{}\n\n{}", outcome.message, install_result_text())
-            .trim()
-            .to_string();
+        outcome.message =
+            crate::de_progress::join_result_message(&outcome.message, &install_result_text());
     }
     outcome
 }

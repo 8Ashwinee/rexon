@@ -910,6 +910,21 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             desktops: self.installed_dm_sensitive_desktops(),
             autologin_notes: self.autologin_notes(&list),
         };
+        let mut facts = facts;
+        // SDDM is not installed: what "Install SDDM and make it the default"
+        // does to autologin (its settings files need no package to be planned).
+        if !list.iter().any(|m| m.unit == LOGIN_INSTALL_UNIT) {
+            if let Some(old) = list.iter().find(|m| m.active) {
+                let t = self.autologin_transfer(&old.unit, LOGIN_INSTALL_UNIT);
+                if let Some(n) =
+                    crate::dm_autologin::transfer_note(&plan_label(LOGIN_INSTALL_UNIT), &t)
+                {
+                    facts
+                        .autologin_notes
+                        .push((LOGIN_INSTALL_UNIT.to_string(), n));
+                }
+            }
+        }
         login_screen_view(&list, &backend, &facts)
     }
 
@@ -1103,6 +1118,105 @@ impl<'a, IO: SystemIo + ?Sized> SystemExec<'a, IO> {
             }
         }
         (ok, message)
+    }
+
+    /// "Install SDDM and make it the default": `(done, text for the person)`.
+    ///
+    /// The same checks as [`Self::switch_login_manager`] BEFORE the password
+    /// (mechanism, immutability, helper), then the package from the
+    /// [`plan::SDDM_PKG_FOR_FAMILY`] table through the window's privilege session
+    /// (the login screen table of the helper, [`PkgSource::DisplayManager`]) and
+    /// right after it the ordinary "Make default" with all its checks against
+    /// the now installed SDDM. Both steps go through one privilege session, so
+    /// the password is asked once; without the session — the package helper,
+    /// whose polkit action keeps the confirmed password for a few minutes. All
+    /// or nothing: if the package does not install, nothing is switched. SDDM
+    /// already installed — only "Make default".
+    ///
+    /// [`PkgSource::DisplayManager`]: crate::privilege::op::PkgSource::DisplayManager
+    pub fn install_and_switch_login_manager(&self, unit: &str) -> (bool, String) {
+        let unit = unit.trim();
+        if unit != LOGIN_INSTALL_UNIT {
+            return (
+                false,
+                plan::login_manager_switch_failed(&login_manager_cant_switch_reason()),
+            );
+        }
+        let backend = self.dm_switch_backend();
+        if let Some(note) = plan::login_manager_unsupported_note(&backend, None) {
+            return (false, note);
+        }
+        if self.distro_immutable() {
+            return (false, login_manager_immutable_note());
+        }
+        if !self.pkg_helper_available() {
+            return (false, plan::login_manager_needs_helper());
+        }
+        if self
+            .login_managers()
+            .iter()
+            .any(|m| m.unit == unit && m.present)
+        {
+            return self.switch_login_manager(unit, None);
+        }
+        let family = self.family();
+        let label = plan_label(unit);
+        let Some(package) = login_install_package(family) else {
+            return (
+                false,
+                plan::login_manager_switch_failed(&crate::i18n::trf(
+                    "Rexon doesn't know how %1 is packaged on this system.",
+                    &[&label],
+                )),
+            );
+        };
+        let packages = vec![package.clone()];
+        let op = crate::privilege::op::PrivOp::PkgInstall {
+            family,
+            packages: packages.clone(),
+            source: crate::privilege::op::PkgSource::DisplayManager,
+        };
+        let out = match self.io.run_priv(&op, &[], None) {
+            Some(out) => out,
+            None => match plan::privileged_pkg_cmd(family, "install", &packages, true) {
+                Some(argv) => self.io.run(&argv, Some(3600), false),
+                None => return (false, plan::login_manager_needs_helper()),
+            },
+        };
+        let rc = if out.stderr.contains("Not authorized") {
+            Some(126)
+        } else {
+            out.rc()
+        };
+        if rc != Some(0) {
+            let why = match rc {
+                Some(126) | Some(127) => crate::appearance_installer::password_not_confirmed(),
+                _ => out
+                    .stderr
+                    .lines()
+                    .chain(out.stdout.lines())
+                    .map(str::trim)
+                    .rfind(|l| !l.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| crate::i18n::tr("the package manager reported an error")),
+            };
+            crate::log_warn!("login", "{package}: not installed — {why}");
+            return (false, login_install_failed(&label, &why));
+        }
+        crate::log_info!("login", "{package}: installed, making {unit} the default");
+        let (ok, message) = self.switch_login_manager(unit, None);
+        if ok {
+            (true, message)
+        } else {
+            (
+                false,
+                format!(
+                    "{} {message}",
+                    // TRANSLATORS: %1 is a login screen name (SDDM).
+                    crate::i18n::trf("%1 is installed.", &[&label])
+                ),
+            )
+        }
     }
 
     /// Port of `_display_manager_present`: an HONEST answer to "is there a login
@@ -2250,6 +2364,49 @@ pub struct LoginScreenView {
     /// minor things. Empty means it suits all desktops. Other rows have the same
     /// in their `warnings` (what happens if they are made the default).
     pub compat: Vec<String>,
+    /// "Install SDDM and make it the default": shown when SDDM is not
+    /// installed at all ([`login_install_offer`]); `None` — it is installed.
+    pub install_offer: Option<LoginInstallOffer>,
+}
+
+/// The login screen the section offers to install when it is missing: store
+/// themes are for it ([`crate::appearance_page::PLASMA_LOGIN_THEMES_UNIT`]).
+pub const LOGIN_INSTALL_UNIT: &str = "sddm";
+
+/// The "Install SDDM and make it the default" row of the section.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginInstallOffer {
+    pub unit: String,
+    /// Name for the person (SDDM).
+    pub label: String,
+    /// The package of this family ([`plan::SDDM_PKG_FOR_FAMILY`]); empty — unknown.
+    pub package: String,
+    /// "Not installed" next to the name.
+    pub state: String,
+    /// The button.
+    pub button: String,
+    /// The button works: switching is supported here and the package is known.
+    pub can_install: bool,
+    /// Why the button is locked, when the reason is not the whole section's
+    /// (that one is in [`LoginScreenView::note`]); empty — no own reason.
+    pub reason: String,
+    pub confirm_title: String,
+    /// Confirmation text: what gets installed, then the same text as "Make
+    /// default" (compatibility with desktops, autologin) — BEFORE the password.
+    pub confirm: String,
+    /// "Yes" of the confirmation.
+    pub yes: String,
+    /// The status line while it works.
+    pub progress: String,
+}
+
+/// The SDDM package of the family (`None` — the table does not know it).
+pub fn login_install_package(family: PkgFamily) -> Option<String> {
+    plan::SDDM_PKG_FOR_FAMILY
+        .iter()
+        .find(|(f, _)| *f == family.as_str())
+        .map(|(_, p)| p.to_string())
 }
 
 /// Observations for [`login_screen_view`], gathered by the glue code, read only.
@@ -2306,6 +2463,11 @@ pub fn login_manager_missing_reason() -> String {
 /// default (no readiness checks: Ly, LXDM, slim…).
 pub fn login_manager_cant_switch_reason() -> String {
     crate::i18n::tr("Rexon can't make this login screen the default yet.")
+}
+
+/// "Install SDDM and make it the default": the package did not install.
+pub fn login_install_failed(label: &str, why: &str) -> String {
+    crate::i18n::trf("Couldn't install %1: %2", &[&label, &why])
 }
 
 /// Refusal: the selected one is already the default.
@@ -2480,7 +2642,74 @@ pub fn login_screen_view(
             .unwrap_or_default()
             .to_string(),
         compat,
+        install_offer: login_install_offer(list, backend, facts, switchable, old, &now_issues),
     }
+}
+
+/// Name of a login screen by its unit for texts (an unknown one: the unit).
+fn plan_label(unit: &str) -> String {
+    plan::login_manager_spec(unit).map_or_else(|| unit.to_string(), |s| s.label.to_string())
+}
+
+/// The "Install SDDM and make it the default" row: only when SDDM is not in
+/// the list at all. Locked where switching would not work anyway (the whole
+/// section's `note`: immutable system, no helper, not systemd) or where Rexon
+/// does not know the package; the confirmation repeats what "Make default"
+/// says (compatibility, autologin, how to revert) — BEFORE the password.
+fn login_install_offer(
+    list: &[plan::LoginManagerInfo],
+    backend: &plan::DmSwitchBackend,
+    facts: &LoginScreenFacts,
+    switchable: bool,
+    old: Option<&str>,
+    now_issues: &[plan::DmCompatIssue],
+) -> Option<LoginInstallOffer> {
+    let unit = LOGIN_INSTALL_UNIT;
+    if list.iter().any(|m| m.unit == unit) {
+        return None;
+    }
+    let label = plan_label(unit);
+    let package = login_install_package(facts.family);
+    let reason = match (&package, switchable) {
+        (None, true) => crate::i18n::trf(
+            // TRANSLATORS: %1 is a login screen name (SDDM).
+            "Rexon doesn't know how %1 is packaged on this system.",
+            &[&label],
+        ),
+        _ => String::new(),
+    };
+    let package = package.unwrap_or_default();
+    let mut parts = vec![crate::i18n::trf(
+        // TRANSLATORS: %1 is a package name, %2 a login screen name (SDDM).
+        "Rexon installs the %1 package first, then makes %2 the login screen.",
+        &[&package, &label],
+    )];
+    parts.push(with_autologin_note(
+        plan::login_manager_switch_confirm(old, unit, None, backend),
+        unit,
+        facts,
+    ));
+    parts.extend(
+        plan::dm_compat_issues(unit, &facts.desktops)
+            .into_iter()
+            .filter(|i| !now_issues.iter().any(|n| n.de_id == i.de_id))
+            .map(|i| i.text),
+    );
+    Some(LoginInstallOffer {
+        unit: unit.to_string(),
+        state: crate::i18n::trc("login manager", "Not installed"),
+        // TRANSLATORS: %1 is a login screen name (SDDM).
+        button: crate::i18n::trf("Install %1 and Make It Default…", &[&label]),
+        can_install: switchable && !package.is_empty(),
+        reason,
+        // TRANSLATORS: %1 is a login screen name (SDDM).
+        confirm_title: crate::i18n::trf("Install %1 and make it the login screen?", &[&label]),
+        confirm: parts.join("\n\n"),
+        yes: crate::i18n::tr("Install and Make Default"),
+        progress: crate::i18n::trf("Installing %1…", &[&label]),
+        label,
+        package,
+    })
 }
 
 /// Executor on top of the live machine: what the product uses.

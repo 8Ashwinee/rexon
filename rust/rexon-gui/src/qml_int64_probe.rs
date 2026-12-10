@@ -442,7 +442,33 @@ const CASES: &[Case] = &[
     readonly property string probeWhy: "I18n.revision=" + W.I18n.revision
         + " PluginTranslations.revision=" + W.PluginTranslations.revision
 "#,
-    },    // waywallen 0.5.0: hidden libraries of `WallpaperListQuery`. The numbers are
+    },
+    // The details panel's «Size» row: `m_list.data.sizeOf(root.wp)` with the
+    // wallpaper map the panel holds (a JS object from `wallpaperGetQuery`).
+    // 0 hides the row — the owner saw no «Size» at all in the tab
+    // (04.12.2026) while waywallen's own window showed «2,8 МиБ».
+    Case {
+        name: "WallpaperListQuery.data.sizeOf(wallpaper map) — the Size row",
+        body: r#"
+    property QtObject query: W.WallpaperListQuery {}
+    property string why: "not called"
+    property bool probeOk: false
+    readonly property string probeWhy: why
+    Component.onCompleted: probeOk = run()
+    function run() {
+        let size;
+        try {
+            size = query.data.sizeOf({ id_proto: "52", size: 2907912, wpType: "scene" });
+        } catch (e) {
+            why = "sizeOf threw: " + e;
+            return false;
+        }
+        why = "sizeOf=" + size;
+        return size === 2907912;
+    }
+"#,
+    },
+    // waywallen 0.5.0: hidden libraries of `WallpaperListQuery`. The numbers are
     // a list of double numbers (a 64-bit integer is not exposed to QML): the
     // page calls `Array.from(hiddenLibraryIds)`, `.includes(library.id)` and
     // `.length`, and the eye icon calls `toggleLibraryHidden(id)`.

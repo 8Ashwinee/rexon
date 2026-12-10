@@ -222,10 +222,12 @@ Item {
     function syncPreview() {
         root.windowExposed = root.hostWindow ? page.windowExposed(root.hostWindow) : true;
         page.setPreviewShown(root.previewAllowed());
+        page.setHeroInView(root.heroInView());
         page.previewTick();
     }
 
-    /// Whether anyone is looking at the large card right now.
+    /// Whether anyone is looking at the startup movie sub-tab right now (the
+    /// large card or the showcase under it).
     ///
     /// Warning: on Wayland a minimized window CANNOT be detected through
     /// `visibility`: the xdg-shell protocol does not tell the client about the
@@ -233,7 +235,7 @@ Item {
     /// `Window.Windowed` under KWin. So an honest indicator from the core —
     /// `windowExposed` — is added to the visibility check. On X11 both work.
     function previewAllowed() {
-        if (!root.visible || !heroBox.visible)
+        if (!root.visible)
             return false;
         // The large view is open — the card under it is not visible, and there
         // must not be two copies of the same clip at once.
@@ -244,7 +246,14 @@ Item {
                     || win.visibility === Window.Minimized
                     || win.visibility === Window.Hidden))
             return false;
-        if (!root.windowExposed)
+        return root.windowExposed;
+    }
+
+    /// Whether the large card itself is in view. Only its own preview depends
+    /// on it: a hovered showcase card plays in itself (the core's
+    /// `preview_place`).
+    function heroInView() {
+        if (!heroBox.visible)
             return false;
         // The card was scrolled past the strip's edge — nobody can look at it.
         // The original could not do this at all and kept playing the clip of a
@@ -298,6 +307,52 @@ Item {
             }
         }
         viewer.show(items, at);
+    }
+
+    /// Scroll the startup movie strip so that a card that got the focus
+    /// (Tab, arrows, gamepad) is fully in view.
+    function revealCard(item) {
+        const flick = splashScroll.contentItem as Flickable;
+        if (!item || !flick || item.focusReason === Qt.ActiveWindowFocusReason)
+            return;
+        const top = item.mapToItem(flick.contentItem, 0, 0).y;
+        const bottom = top + item.height;
+        const maxY = Math.max(0, flick.contentHeight - flick.height);
+        if (top < flick.contentY)
+            flick.contentY = Math.max(0, top - 12);
+        else if (bottom > flick.contentY + flick.height)
+            flick.contentY = Math.min(maxY, bottom - flick.height + 12);
+    }
+
+    // The live clip inside a hovered/focused showcase card. Like the large
+    // card's player: no audio output at all, looped, the still frame under it
+    // until the first frame, a clip the player cannot read is not retried.
+    Component {
+        id: tilePlayer
+
+        Item {
+            VideoOutput {
+                id: tileOut
+                anchors.fill: parent
+                fillMode: VideoOutput.PreserveAspectFit
+                visible: tileMedia.playbackState === MediaPlayer.PlayingState
+            }
+            MediaPlayer {
+                id: tileMedia
+                source: page.tilePreviewSource
+                videoOutput: tileOut
+                loops: MediaPlayer.Infinite
+                onMediaStatusChanged: {
+                    if (tileMedia.mediaStatus === MediaPlayer.LoadedMedia
+                            || tileMedia.mediaStatus === MediaPlayer.BufferedMedia)
+                        tileMedia.play();
+                }
+                onErrorOccurred: (err, msg) => {
+                    console.warn("REXON-STEAM tile preview does not play: " + err + " " + msg);
+                    page.markPreviewBroken();
+                }
+            }
+        }
     }
 
     function openBackgroundViewer(id) {
@@ -483,6 +538,7 @@ Item {
     // the strip it would ride along with the content and slide past the edge.
     ScrollView {
         id: pageScroll
+        ScrollBar.vertical: RexonScrollBar { pal: root.pal }
         // The name is for test bench runs: the strip is fetched with
         // `root.findChild(QObject, "pageScroll")` and scrolled in order to capture
         // what is beyond the window edge, as a human does by hand. Test benches
@@ -640,6 +696,7 @@ Item {
                 // ══ "🎬 Video splash" section ═════════════════════════════════
                 ScrollView {
                     id: splashScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 
@@ -1079,7 +1136,11 @@ Item {
                                     deleteGlyph: card.deletable ? page.svDeleteGlyph : ""
                                     deleteTooltip: page.svDeleteTooltip
 
+                                    // Under the cursor or with the focus (a gamepad's hover) —
+                                    // the card plays its own clip after the core's settle delay.
                                     onHoverMoved: hovered => root.hoverLater(hovered ? card.path : "")
+                                    onActiveFocusChanged: if (activeFocus)
+                                        root.revealCard(card)
                                     onChosen: {
                                         if (root.actions)
                                             root.actions.select(card.path);
@@ -1088,6 +1149,17 @@ Item {
                                     onZoomed: root.openMovieViewer(card.path)
                                     onStarToggled: root.toggleStar(card.path)
                                     onDeleteRequested: root.askDelete(card.path)
+
+                                    // The clip plays inside the card while it is hovered or
+                                    // focused. Only that one card builds a player — the others
+                                    // never load their clip; leaving the card destroys it, and
+                                    // the still frame under it is visible again.
+                                    Loader {
+                                        anchors.fill: parent
+                                        active: page.tilePreviewPath !== ""
+                                                && page.tilePreviewPath === card.path
+                                        sourceComponent: tilePlayer
+                                    }
                                 }
                             }
                             Item { Layout.fillHeight: true }
@@ -1098,6 +1170,7 @@ Item {
                 // ══ "🖼 Steam backgrounds" section ════════════════════════════
                 ScrollView {
                     id: bgScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     // The name is for the window scenario (scrolling a long background grid).
                     objectName: "bgScroll"
                     clip: true
@@ -1418,6 +1491,7 @@ Item {
                 // and the list of profile backgrounds.
                 ScrollView {
                     id: showcaseScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 
@@ -1437,6 +1511,7 @@ Item {
                 // component with its own actions object (`SteamScreensaverSection.qml`).
                 ScrollView {
                     id: screensaverScroll
+                    ScrollBar.vertical: RexonScrollBar { pal: root.pal }
                     clip: true
                     contentWidth: availableWidth
 

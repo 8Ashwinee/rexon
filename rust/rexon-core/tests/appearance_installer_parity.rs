@@ -1103,11 +1103,11 @@ fn english_messages() {
     );
 }
 
-/// The «Install» button of the session guard notification (`theme_watch`) goes
-/// through `apply_dep_items` too: an AUR build there needs the same consent as
-/// «Apply» — the AUR window's answer or its remembered one — otherwise
-/// «Don't ask about the AUR again» + «Apply without …» would not hold. Without
-/// consent only the official repositories.
+/// The «Install all» button of the session guard notification (`theme_watch`)
+/// goes through `apply_dep_items` too: an AUR build there needs the same
+/// consent as «Apply» — the theme parts window's answer, the button under a
+/// text that names the AUR, or the remembered answer. Without consent only
+/// the official repositories.
 #[test]
 fn apply_dep_items_builds_from_the_aur_only_with_consent() {
     const SRC: &str = include_str!("../src/appearance_installer.rs");

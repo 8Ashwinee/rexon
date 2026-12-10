@@ -29,6 +29,8 @@ use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::sync::{Condvar, Mutex, OnceLock};
 
 /// Base URL of the OCS API (matches `API_BASE`).
 pub const API_BASE: &str = "https://api.opendesktop.org/ocs/v1";
@@ -1055,6 +1057,36 @@ pub fn safe_url(url: &str) -> String {
 /// superset of `\d+`, so the greedy `\d+` needs no backtracking, and a linear
 /// parse is enough: after `\d+ x \d+` go to the next `/` and check that `/img/`
 /// follows.
+/// The pling CDN resizer segment of every store preview (all 5919 cached
+/// previews on 29.11.2026 had exactly this one).
+pub const PLING_SCALED_SEGMENT: &str = "/cache/770x540-4";
+
+/// The addresses to try for a gallery frame, in order: the full-size original
+/// first, then pling's scaled-down copy. Some items have no full-size
+/// originals on the server at all (404 for every `/img/…`, Izar [ II ],
+/// OCS 1833103, 29.11.2026) while the 770×540 copies are there; without the
+/// fallback the card said «the screenshot did not load». A non-pling address
+/// or one that is already scaled is tried as is.
+pub fn gallery_frame_candidates(url: &str) -> Vec<String> {
+    let mut out = vec![url.to_string()];
+    const HOST: &str = "://images.pling.com/img/";
+    if let Some(at) = url.find(HOST) {
+        let split = at + "://images.pling.com".len();
+        out.push(format!(
+            "{}{}{}",
+            &url[..split],
+            PLING_SCALED_SEGMENT,
+            &url[split..]
+        ));
+    }
+    // A Wallhaven file too large for the downloader (or gone): its uncropped
+    // thumbnail is still a picture of it.
+    if let Some(thumb) = crate::wallhaven::thumb_for_full(url) {
+        out.push(thumb);
+    }
+    out
+}
+
 pub fn full_preview_url(url: &str) -> String {
     const CACHE: &str = "/cache/";
     let b = url.as_bytes();
@@ -1098,6 +1130,13 @@ pub fn full_preview_url(url: &str) -> String {
 /// An unknown value (including an empty one) → `"new"`, like `dict.get` with a
 /// default.
 pub fn sort_mode(sort: &str) -> &'static str {
+    // "Recently updated" (the site's "Latest" tab): the API key is `update`,
+    // by the item's last change. Checked on the live API 29.11.2026: category
+    // 124 starts with Mimod (made 17.10.2025, changed 28.11.2026), as on the site;
+    // an unknown `sortmode` is silently answered as `new`.
+    if sort == "updated" {
+        return "update";
+    }
     SORT_MODES
         .iter()
         .copied()
@@ -1312,6 +1351,42 @@ fn download_failed<IO: NetIo + ?Sized>(io: &mut IO, url: &str, dest: &str, e: &N
     false
 }
 
+/// The process-wide list of picture files being downloaded right now
+/// ([`OcsClient::get_preview_image`]).
+fn previews_in_flight() -> &'static (Mutex<HashSet<String>>, Condvar) {
+    static IN_FLIGHT: OnceLock<(Mutex<HashSet<String>>, Condvar)> = OnceLock::new();
+    IN_FLIGHT.get_or_init(|| (Mutex::new(HashSet::new()), Condvar::new()))
+}
+
+/// The turn to download one picture file: taken — waits while another thread
+/// downloads the same file; dropped — lets the next one in.
+pub struct PreviewTurn {
+    dest: String,
+}
+
+impl PreviewTurn {
+    pub fn take(dest: &str) -> Self {
+        let (lock, wake) = previews_in_flight();
+        let mut busy = lock.lock().unwrap_or_else(|e| e.into_inner());
+        while busy.contains(dest) {
+            busy = wake.wait(busy).unwrap_or_else(|e| e.into_inner());
+        }
+        busy.insert(dest.to_string());
+        PreviewTurn {
+            dest: dest.to_string(),
+        }
+    }
+}
+
+impl Drop for PreviewTurn {
+    fn drop(&mut self) {
+        let (lock, wake) = previews_in_flight();
+        let mut busy = lock.lock().unwrap_or_else(|e| e.into_inner());
+        busy.remove(&self.dest);
+        wake.notify_all();
+    }
+}
+
 /// Download `url` into `dest` — port of `_http_download`.
 ///
 /// `on_progress` — whether there is a progress callback (in Python this is
@@ -1415,9 +1490,27 @@ fn download_once<IO: NetIo + ?Sized>(
             io.progress(done, total);
         }
     }
+    // The body ended before the size the server announced: the connection
+    // broke and the reader only saw "no more data". Such a file is a picture
+    // with a grey bottom or a broken archive — a network failure (repeated by
+    // `with_retry`), not a success.
+    if let Some(e) = short_body(done, total) {
+        io.close_file();
+        io.close();
+        return Err(e);
+    }
+    io.commit_file();
     io.close_file();
     io.close();
     Ok(true)
+}
+
+/// A body of `done` bytes when the server announced `total` (0 — not
+/// announced): `Some` — it is shorter, a network failure.
+pub fn short_body(done: i64, total: i64) -> Option<NetError> {
+    (total > 0 && done < total).then(|| NetError::Transport {
+        detail: format!("<urlopen error incomplete body: {done} of {total} bytes>"),
+    })
 }
 
 /// An item from the cache: `comment_count` does not go through SQLite (there is
@@ -1653,11 +1746,16 @@ impl<IO: OcsIo> OcsClient<IO> {
         if url.is_empty() {
             return None;
         }
+        let dest = format!("{}/{}", self.preview_dir, preview_cache_name(url));
+        // One download of a file at a time in the whole process: the tile, the
+        // card's own gallery pass and a frame the page asks for again may want
+        // the same picture at once. The second one waits and takes the file the
+        // first one put in place (the cache is asked after the turn).
+        let _turn = PreviewTurn::take(&dest);
         // `if local:` — an empty string also means a cache miss in Python.
         if let Some(local) = self.io.cache_get_preview(url).filter(|p| !p.is_empty()) {
             return Some(local);
         }
-        let dest = format!("{}/{}", self.preview_dir, preview_cache_name(url));
         if http_download(
             &mut self.io,
             url,
@@ -1788,6 +1886,9 @@ impl NetIo for LiveOcsIo {
     }
     fn write(&mut self, chunk: &[u8]) -> Result<(), NetError> {
         self.net.write(chunk)
+    }
+    fn commit_file(&mut self) {
+        self.net.commit_file();
     }
     fn close_file(&mut self) {
         self.net.close_file();

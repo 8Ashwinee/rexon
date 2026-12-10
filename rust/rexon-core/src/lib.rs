@@ -8,6 +8,7 @@ pub mod accent;
 pub mod aeroshell;
 pub mod animations;
 pub mod app;
+pub mod app_menu;
 /// Icons in menus and on buttons, toolbar labels — in every environment.
 pub mod app_widgets;
 pub mod appdefaults;
@@ -27,6 +28,7 @@ pub mod axon_library;
 pub mod axon_prepare;
 pub mod axon_window;
 pub mod backup;
+pub mod caja_actions;
 pub mod categories;
 pub mod cinnamon_spices;
 // Entry point: command-line routes on the live machine, the Qt message log,
@@ -40,10 +42,14 @@ pub mod compositor_autostart;
 pub mod conky_autostart;
 /// Palette of colors found in a Conky widget: replacing them everywhere and reverting.
 pub mod conky_colors;
+/// Programs of another desktop in a Conky widget: stand-ins, installing or running as is.
+pub mod conky_foreign;
 pub mod conky_layout;
 pub mod conky_log;
 /// Conky widget settings on top of the author's file (the `rexon.conf` overlay).
 pub mod conky_overlay;
+/// Conky widgets shipped as an install package: set up without running the author's script.
+pub mod conky_package;
 pub mod conky_preview;
 pub mod conky_procs;
 /// Dangerous Conky widget directives: a question before the first run, approval by file fingerprint.
@@ -63,6 +69,7 @@ pub mod de_progress;
 pub mod deepin_treeland;
 pub mod defaults;
 pub mod desktop_shell;
+pub mod desktop_stand;
 pub mod distro_compat;
 pub mod distro_looks;
 pub mod dm_autologin;
@@ -99,6 +106,8 @@ pub mod installed_scan;
 pub mod installer;
 /// The executor that installs Rexon into the system (port of `install_to_system`).
 pub mod installer_exec;
+/// Rules of a progress journal for a person (raw output, counter runs, counts, plurals).
+pub mod journal_lint;
 /// Built-in KDE window decorations (Breeze, Oxygen, Aurorae QML themes).
 pub mod kdecoration;
 /// Keyboard layout in the configs of tiling desktops and Wayfire.
@@ -111,6 +120,7 @@ pub mod local_preview;
 pub mod login_rescue;
 pub mod main_window_tour;
 pub mod manifest_v4;
+pub mod mate_applets;
 pub mod mate_panel;
 pub mod models;
 pub mod native_global;
@@ -119,9 +129,12 @@ pub mod notifications_slot;
 pub mod ocs;
 pub mod ocs_store;
 pub mod onboarding;
+pub mod partial_install;
+pub mod pkg_recovery;
 pub mod plasma_login;
 pub mod plugin_journal;
 pub mod plugin_l10n;
+pub mod plymouth_shot;
 pub mod privilege;
 pub mod proto;
 pub mod qml_modules;
@@ -134,6 +147,8 @@ pub mod qt_settings;
 pub mod qt_steam;
 pub mod remote_l10n;
 pub mod renderer_watch;
+/// Real pictures of an AUR package from its source repository (hosting APIs, the pick, the cache).
+pub mod repo_pictures;
 /// An Arch package waiting to be rebuilt against a new library: the sign and the build from official sources.
 pub mod repo_rebuild;
 pub mod rexon_bridge;
@@ -147,6 +162,8 @@ pub mod screensaver_bridge;
 /// Each desktop keeps its own screen saver: foreign launchers hidden, the session checked.
 pub mod screensaver_guard;
 pub mod screenshots;
+/// Where this Rexon lies (one rule from its own binary) and the AppImage runtime environment.
+pub mod self_locate;
 /// Guard before a Plasma session: logging in without AeroThemePlasma when it has drifted from Plasma.
 pub mod session_guard;
 pub mod session_splash;
@@ -181,6 +198,9 @@ pub mod themes;
 pub mod translator;
 /// Live machine translation: the engine, model lookup and the "text → translation" pairing.
 pub mod translator_engine;
+pub mod translator_glossary;
+/// Translation models downloaded on request: embedded manifest, verified atomic download.
+pub mod translator_models;
 /// The Rexon icon in the system tray and autostart on login.
 pub mod tray;
 pub mod ui_base;
@@ -190,6 +210,7 @@ pub mod update_guard;
 pub mod upscaler;
 pub mod user_props;
 pub mod utils;
+pub mod visual_compare;
 pub mod wallhaven;
 pub mod wallpaper;
 pub mod wallpaper_audio;

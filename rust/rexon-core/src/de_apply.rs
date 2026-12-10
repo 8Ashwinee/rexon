@@ -80,6 +80,12 @@ pub const CONKY_KIND: &str = "theme-conky";
 pub const NEMO_KIND: &str = "nemo-action";
 pub const NEMO_DISABLED: (&str, &str) = ("org.nemo.plugins", "disabled-actions");
 
+/// The Caja actions type: caja-actions menu items (`Type=Action` files);
+/// a disabled one says `Enabled=false` in its own file. The background menu
+/// companion of an item is switched together with it
+/// ([`crate::caja_actions::COMPANION_KEY`]).
+pub const CAJA_KIND: &str = "caja-action";
+
 /// The Marco (MATE) window frame type.
 pub const MARCO_KIND: &str = "theme-marco";
 
@@ -110,7 +116,7 @@ pub fn mode(kind: &str) -> Option<Mode> {
         Activate::KwinPlugin | Activate::GnomeExtension | Activate::GsettingsList { .. } => {
             Some(Mode::Addon(row))
         }
-        Activate::Auto if kind == NEMO_KIND => Some(Mode::Addon(row)),
+        Activate::Auto if kind == NEMO_KIND || kind == CAJA_KIND => Some(Mode::Addon(row)),
         _ => None,
     }
 }
@@ -442,6 +448,22 @@ pub fn rc_theme_steps(
 
 /// Enabled objects of an add-on (directory/file names as on disk).
 pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<String> {
+    if kind == CAJA_KIND {
+        // Only the home folder: a system file can't be switched from here.
+        let dir = row.dest_path(&ctx.home);
+        return io
+            .list_dir(&dir)
+            .into_iter()
+            .filter(|f| f.ends_with(crate::caja_actions::FILE_EXT))
+            .filter(|f| {
+                io.read(&format!("{dir}/{f}")).is_some_and(|t| {
+                    crate::caja_actions::is_action(&t)
+                        && !crate::caja_actions::is_companion(&t)
+                        && crate::caja_actions::is_enabled(&t)
+                })
+            })
+            .collect();
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         let (ok, out) = io.run(&argv(&["gsettings", "get", schema, key]));
@@ -457,7 +479,15 @@ pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<
         let mut out = Vec::new();
         for dir in object_dirs(ctx, row) {
             for f in io.list_dir(&dir) {
-                if f.ends_with(suffix) && !disabled.contains(&f) && !out.contains(&f) {
+                if !f.ends_with(suffix) || disabled.contains(&f) || out.contains(&f) {
+                    continue;
+                }
+                // `Active=false` in the file itself: Nemo ignores the action, so
+                // it is not "enabled" whatever the disabled list says.
+                let inactive = io
+                    .read(&format!("{dir}/{f}"))
+                    .is_some_and(|t| crate::installed_scan::nemo_action_info(&t, "").inactive);
+                if !inactive {
                     out.push(f);
                 }
             }
@@ -869,6 +899,9 @@ pub fn enable_steps(
     kind: &str,
     name: &str,
 ) -> Vec<crate::ext_manager::ExtStep> {
+    if kind == CAJA_KIND {
+        return caja_switch_steps(io, ctx, name, true);
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         return vec![sh(dec::gsettings_list_remove_script(
@@ -896,6 +929,9 @@ pub fn disable_steps(
     kind: &str,
     name: &str,
 ) -> Vec<crate::ext_manager::ExtStep> {
+    if kind == CAJA_KIND {
+        return caja_switch_steps(io, ctx, name, false);
+    }
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         return vec![sh(dec::gsettings_list_add_script(
@@ -911,6 +947,39 @@ pub fn disable_steps(
     with_ext_env(io, ctx, |env| {
         crate::ext_manager::de_disable_steps(env, kind, name)
     })
+}
+
+/// `Enabled=` rewritten in the caja action `name` (a file of the home
+/// actions folder) and in its background menu companion, if there is one.
+fn caja_switch_steps(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+    on: bool,
+) -> Vec<crate::ext_manager::ExtStep> {
+    use crate::caja_actions as ca;
+    let Some(row) = dec::row(CAJA_KIND) else {
+        return Vec::new();
+    };
+    let dir = row.dest_path(&ctx.home);
+    let mut files = vec![name.to_string()];
+    if let Some(key) = ca::key_of_file(name) {
+        let companion = ca::file_names(key).1;
+        if companion != name {
+            files.push(companion);
+        }
+    }
+    files
+        .into_iter()
+        .filter_map(|f| {
+            let path = format!("{dir}/{f}");
+            let text = io.read(&path)?;
+            ca::is_action(&text).then(|| crate::ext_manager::ExtStep::WriteFile {
+                path,
+                content: ca::with_enabled(&text, on),
+            })
+        })
+        .collect()
 }
 
 fn sh(script: String) -> crate::ext_manager::ExtStep {
@@ -1326,8 +1395,10 @@ pub fn conky_launch_of_cmdline(cmdline: &str) -> Option<String> {
     None
 }
 
-/// conky processes: `(pid, settings file)`.
-fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
+/// conky processes of this session ([`crate::conky_procs::same_session`]):
+/// `(pid, settings file)`.
+pub(crate) fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
+    let own = crate::conky_procs::own_session(io);
     let mut out = Vec::new();
     for pid in io.list_dir("/proc") {
         if !pid.chars().all(|c| c.is_ascii_digit()) {
@@ -1342,7 +1413,11 @@ fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
         {
             continue;
         }
-        if let Some(conf) = conky_conf_of_cmdline(&cmd) {
+        let Some(conf) = conky_conf_of_cmdline(&cmd) else {
+            continue;
+        };
+        // Another session's conky (the live desktop seen from a test stand).
+        if crate::conky_procs::in_session(io, own.as_ref(), &pid) {
             out.push((pid, conf));
         }
     }
@@ -1669,7 +1744,26 @@ fn conky_start(io: &dyn LookIo, ctx: &Ctx, id: &str) -> (bool, String) {
     }
     // Start from the widget folder, errors go to the log; if it did not
     // start, the reason in conky's words (`conky_procs::start_conf`).
-    crate::conky_procs::start_conf(io, ctx, &crate::conky_scan::widget_title(id), &conf)
+    let (ok, mut msg) =
+        crate::conky_procs::start_conf(io, ctx, &crate::conky_scan::widget_title(id), &conf);
+    // An install package: what Rexon did not do of its script and what the
+    // widget needs (`conky_package`); a failure caused by unfilled blanks is
+    // explained in plain words.
+    if !crate::conky_scan::is_found_name(id) {
+        let dir = format!("{}/{id}", conky_root(ctx));
+        let extra: Vec<String> = if ok {
+            crate::conky_package::start_notes(io, ctx, &dir)
+        } else {
+            crate::conky_package::failure_hint(io, &dir, &msg)
+                .into_iter()
+                .collect()
+        };
+        for note in extra {
+            msg.push(' ');
+            msg.push_str(&note);
+        }
+    }
+    (ok, msg)
 }
 
 /// Preparing a widget for start: paths under `~/.conky/<Name>/` are
@@ -1686,7 +1780,11 @@ pub fn conky_prepare(ctx: &Ctx, id: &str) {
     }
     let io = crate::animations::SystemIo;
     let trusted = crate::conky_safety::trusted_as_is(&io, ctx, id);
-    let changed = conky_repair_paths(&ctx.home, &format!("{}/{id}", conky_root(ctx)));
+    let dir = format!("{}/{id}", conky_root(ctx));
+    // An install package first: its blanks and install paths point into the
+    // widget folder, then the generic path repair finds them in place.
+    let mut changed = crate::conky_package::prepare(&ctx.home, &dir);
+    changed.extend(conky_repair_paths(&ctx.home, &dir));
     if trusted && !changed.is_empty() {
         crate::conky_safety::remember(&io, ctx, id);
     }
@@ -2045,7 +2143,7 @@ pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
         || old_session
         || wrong_path
     {
-        if let Some(conf) = conky_conf(io, ctx, id) {
+        if let Some(conf) = conky_autostart_conf(io, ctx, id, Some(&text)) {
             let opts = crate::conky_autostart::options_of(&text);
             io.write(
                 &path,
@@ -2054,6 +2152,29 @@ pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
         }
     }
     true
+}
+
+/// The file the autostart of widget `id` starts: the one the existing entry
+/// `entry` already names (changing the delay or rewriting an old entry keeps
+/// the person's choice), otherwise the file the card works with — the running
+/// one if any ([`crate::conky_procs::card_conf`]). A theme folder with several
+/// files would otherwise get the first file by name at login, not the one on
+/// the desktop.
+pub(crate) fn conky_autostart_conf(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    id: &str,
+    entry: Option<&str>,
+) -> Option<String> {
+    let named = entry.and_then(|text| {
+        let exec = text.lines().find_map(|l| l.strip_prefix("Exec="))?;
+        let argv = crate::compositor_autostart::exec_argv(exec)?;
+        let confs = crate::conky_scan::widget_confs(io, ctx, id, conky_conf(io, ctx, id));
+        argv.into_iter()
+            .map(|a| crate::conky_overlay::original_of_launch(&a).unwrap_or(a))
+            .find(|a| confs.contains(a))
+    });
+    named.or_else(|| crate::conky_procs::card_conf(io, ctx, id))
 }
 
 /// The "Start at login" toggle. `(success, message)`. A new entry gets the
@@ -2095,7 +2216,8 @@ pub fn set_conky_autostart_options(
     opts: &crate::conky_autostart::Options,
 ) -> (bool, String) {
     let path = conky_autostart_path(ctx, id);
-    let Some(conf) = conky_conf(io, ctx, id) else {
+    let entry = io.read(&path);
+    let Some(conf) = conky_autostart_conf(io, ctx, id, entry.as_deref()) else {
         return (
             false,
             tr("This Conky widget has no settings file (conky.conf) — there's nothing to start."),
@@ -2103,7 +2225,14 @@ pub fn set_conky_autostart_options(
     };
     // At login the widget will start without Rexon, so the paths are repaired in advance.
     conky_prepare(ctx, id);
-    let built = conky_autostart_built(io, ctx, id, &conf, opts);
+    let mut built = conky_autostart_built(io, ctx, id, &conf, opts);
+    // Programs of another desktop at login: the stand-ins first in `PATH`.
+    // A theme whose script stops every conky: the guard first in `PATH` too.
+    let dirs = crate::conky_foreign::launch_dirs(io, ctx, id);
+    if !dirs.is_empty() {
+        built.desktop =
+            crate::conky_foreign::autostart_with_path(&built.desktop, ctx, &dirs.join(":"));
+    }
     if !io.write(&path, &built.desktop) {
         return (false, trf("Couldn't change autostart of “%1”", &[&id]));
     }
@@ -2667,8 +2796,14 @@ mod tests {
                     "/proc/43/cmdline" => {
                         Some("conky\0-c\0/h/.config/conky/other/conky.conf\0".into())
                     }
+                    "/proc/42/environ" | "/proc/43/environ" => {
+                        Some(crate::conky_procs::TEST_ENVIRON.into())
+                    }
                     _ => None,
                 }
+            }
+            fn own_environ(&self) -> Option<Vec<u8>> {
+                Some(crate::conky_procs::TEST_ENVIRON.as_bytes().to_vec())
             }
             fn write(&self, _p: &str, _t: &str) -> bool {
                 true
@@ -3009,6 +3144,59 @@ mod tests {
             ..wl
         };
         assert_eq!(refresh_note(&unseen, row, &x11, "x@y"), None);
+    }
+
+    /// A Caja action is switched in its own file (`Enabled=`), together with its
+    /// background menu companion; the companion has no state of its own.
+    #[test]
+    fn caja_actions_switch_in_their_files() {
+        use crate::caja_actions as ca;
+        let home = std::env::temp_dir().join(format!("rexon-caja-switch-{}", std::process::id()));
+        let dir = home.join(".local/share/file-manager/actions");
+        std::fs::create_dir_all(&dir).unwrap();
+        let env = ca::Env {
+            actions_dir: home
+                .join(".local/share/nemo/actions")
+                .to_string_lossy()
+                .into_owned(),
+            home: home.to_string_lossy().into_owned(),
+            terminal: vec!["mate-terminal".into(), "-x".into()],
+            zenity: None,
+        };
+        let t = ca::translate(
+            "v@x",
+            "[Nemo Action]\nName=V\nExec=codium %P\nSelection=any\nExtensions=dir;\n",
+            &[],
+            &env,
+            false,
+        )
+        .unwrap();
+        for (name, text) in &t.files {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        let io = crate::animations::SystemIo;
+        let ctx = Ctx {
+            home: env.home.clone(),
+            xdg_config_home: None,
+            wayland: false,
+            de: "mate".into(),
+        };
+        let row = dec::row(CAJA_KIND).unwrap();
+        assert!(matches!(mode(CAJA_KIND), Some(Mode::Addon(_))));
+        assert!(enabled_addons(&io, &ctx, CAJA_KIND, row).is_empty());
+        let main = "rexon-v@x.desktop";
+        set_addon(&io, &ctx, CAJA_KIND, main, true).unwrap();
+        assert_eq!(enabled_addons(&io, &ctx, CAJA_KIND, row), [main]);
+        for (name, _) in &t.files {
+            let text = std::fs::read_to_string(dir.join(name)).unwrap();
+            assert!(ca::is_enabled(&text), "{name}");
+        }
+        set_addon(&io, &ctx, CAJA_KIND, main, false).unwrap();
+        assert!(enabled_addons(&io, &ctx, CAJA_KIND, row).is_empty());
+        let companion = std::fs::read_to_string(dir.join("rexon-v@x-folder.desktop")).unwrap();
+        assert!(!ca::is_enabled(&companion));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     /// In a GNOME session "Active" and the button direction come from the

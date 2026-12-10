@@ -1,0 +1,905 @@
+# The 65 Cinnamon Spices actions (archives of 29.11.2026), compacted:
+# comments, blank lines and translations other than [de] dropped; from the
+# code files only the lines that mention xenity, nemo or cinnamon.
+
+### backup-this-file@h3nr1ke
+[Nemo Action]
+Name=Backup this file
+Name[de]=Backup dieser Datei erstellen
+Comment=Backup the selected file by creating a copy and appending the suffix .bkp
+Exec=<backup-this-file@h3nr1ke/backup-this-file.sh "%F">
+Conditions=exec <backup-this-file@h3nr1ke/check.sh "%F">;
+Icon-Name=edit-copy-symbolic
+Selection=notnone
+Extensions=any;
+Dependencies=gettext;bash;
+Separator=" "
+
+### calculate-md5sum@schorschii
+[Nemo Action]
+Name=Calculate md5sum
+Name[de]=MD5-Prüfsumme berechnen
+Comment=Calculate the md5sum of the selected files
+Comment[de]=Berechnet die MD5-Prüfsumme der ausgewählten Datei(en)
+Exec=<calculate-md5sum@schorschii/calculate-md5sum@schorschii.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=notnone
+Extensions=nodirs;
+Dependencies=gettext;md5sum;xenity;
+@@ calculate-md5sum@schorschii.sh
+  /usr/bin/xenity --title="${TITLE}" --text-info --no-wrap --font=Monospace <<< ${HASH}
+) | /usr/bin/xenity --title=MD5SUM --text="${BUSY}" --progress --auto-close --no-cancel --pulsate
+
+### calculate-sha256sum@rcalixte
+[Nemo Action]
+Name=Calculate sha256sum
+Name[de]=SHA256-Prüfsumme berechnen
+Comment=Calculate the sha256sum for the file(s)
+Exec=<calculate-sha256sum@rcalixte/calculate-sha256sum@rcalixte.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=notnone
+Extensions=nodirs;
+Dependencies=gettext;sha256sum;xenity;
+@@ calculate-sha256sum@rcalixte.sh
+  /usr/bin/xenity --title="${TITLE}" --info --text="${HASH}" --no-wrap
+) | /usr/bin/xenity --title="${BUSY}: ${BASENAME%% }..." --progress --auto-close --no-cancel --pulsate
+
+### calculate-sha512sum@rcalixte
+[Nemo Action]
+Name=Calculate sha512sum
+Name[de]=SHA512-Prüfsumme berechnen
+Comment=Calculate the sha512sum for the file(s)
+Exec=<calculate-sha512sum@rcalixte/calculate-sha512sum@rcalixte.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=notnone
+Extensions=nodirs;
+Dependencies=gettext;sha512sum;xenity;
+@@ calculate-sha512sum@rcalixte.sh
+  /usr/bin/xenity --title="${TITLE}" --info --text="${HASH}" --no-wrap
+) | /usr/bin/xenity --title="${BUSY}: ${BASENAME%% }..." --progress --auto-close --no-cancel --pulsate
+
+### check-with-virustotal@stilktf
+[Nemo Action]
+Name=Check with VirusTotal
+Comment=Checks file hash with VirusTotal
+Exec=<check-with-virustotal@stilktf/check-with-virustotal@stilktf.sh %F>
+Icon-Name=security-low-symbolic
+Selection=notnone
+Extensions=nodirs
+Dependencies=curl;sha256sum;xenity;python3
+@@ check-with-virustotal@stilktf.sh
+        /usr/bin/xenity --title="${HASH}" --text="${NOT_FOUND}" --info
+
+### cinnamon-system-settings@100savage
+[Nemo Action]
+Name=System Settings
+Name[de]=Systemeinstellungen
+Exec=cinnamon-settings
+Icon-Name=applications-system-symbolic
+Selection=None
+Extensions=any;
+Conditions=dbus org.Cinnamon;desktop;
+
+### cinnamon-take-screenshot@duracell80
+[Nemo Action]
+Name=Take Screenshot
+Name[de]=Einen Screenshot machen
+Icon-Name=folder-pictures-symbolic
+Exec=<cinnamon-take-screenshot@duracell80/cinnamon-take-screenshot.sh>
+Selection=none
+Extensions=any;
+Conditions=desktop;
+Dependencies=gnome-screenshot;xenity
+@@ cinnamon-take-screenshot.sh
+TEXTDOMAIN="cinnamon-take-screenshot@duracell80"
+# XENITY DOESN'T SEEM TO WORK WITHOUT THIS WHEN NOT USING ENGLISH
+# END XENITY
+    xenity --error --icon-name=security-high-symbolic --text="$SCREENSHOT_APP_NOT_AVAILABLE";
+
+### clone-git-repo@anaximeno
+[Nemo Action]
+Name=Clone a git repository
+Comment=Clone a git repository into the current folder.
+Icon-Name=emblem-shared-symbolic
+Dependencies=git;python3;bash;
+Exec=<clone-git-repo@anaximeno/action.py "%P">
+Conditions=exec <clone-git-repo@anaximeno/check.sh "%P">;
+Extensions=any;
+Selection=none
+Separator=" "
+@@ action.py
+                tmp_store_path, f"clone-git-repo@nemo-action:clone-{os.getpid()}.txt"
+@@ aui.py
+"""Action UI - Basic GTK Based UI Toolkit for Nemo Actions.
+ICON_LOCATION = os.path.join(HOME, ".local/share/nemo/actions/%s/icon.png")
+@@ utils.py
+NEMO_DEBUG = os.environ.get("NEMO_DEBUG", "")
+DEBUG = "Actions" in NEMO_DEBUG if NEMO_DEBUG else False
+
+### compile-run-gcc@anticitizn
+[Nemo Action]
+Name=Compile & Run | GCC
+Name[de]=Kompilieren & Ausführen | GCC
+Comment=Compile a single or multiple files using GCC and run in a terminal
+Comment[de]=Kompiliert eine oder mehrere Dateien mit GCC und führt sie in einem Terminal aus
+Exec=<compile-run-gcc@anticitizn/compile-run-gcc@anticitizn.sh %F>
+Icon-Name=application-x-executable-symbolic
+Selection=notnone
+Extensions=c;h;
+Terminal=true
+Dependencies=gcc;
+
+### convert-image-format@el-amine-404
+[Nemo Action]
+Active=true
+Name=Convert image(s) to another format
+Name[de]=Konvertiere Bild(er) in ein anderes Format
+Comment=Convert %F to another format
+Comment[de]=Konvertiere %F in ein anderes Format
+Exec=<convert-image-format@el-amine-404/convert-image-format.sh %F>
+Icon-Name=image
+Selection=notnone
+Mimetypes=image/*;application/pdf;
+Quote=double
+Dependencies=xenity;convert;file;xargs;pdftoppm;
+@@ convert-image-format.sh
+_ERR_XENITY_REQUIRED=$"The program 'xenity' is required."
+ERR_XENITY_REQUIRED="$(/usr/bin/gettext "$_ERR_XENITY_REQUIRED")"
+    if ! command -v xenity &> /dev/null; then
+            /usr/bin/notify-send "$ERROR__TITLE" "$ERR_XENITY_REQUIRED" -u critical
+            /usr/bin/xenity --error --text="${ERR_MISSING_DEP} $cmd"
+    /usr/bin/xenity --list --radiolist \
+    /usr/bin/xenity --forms \
+    /usr/bin/xenity --forms \
+    OUTPUT_FILE=$(/usr/bin/xenity --file-selection --save --confirm-overwrite \
+    ) | /usr/bin/xenity --progress --title="$PROGRESS_TITLE" --pulsate --auto-close
+    OUTPUT_FILE=$(/usr/bin/xenity --file-selection --save --confirm-overwrite \
+    ) | /usr/bin/xenity --progress --title="$PROGRESS_TITLE" --pulsate --auto-close
+        if /usr/bin/xenity --question --text="$GIF__MERGE_PROMPT"; then
+        if /usr/bin/xenity --question \
+) | /usr/bin/xenity --progress \
+    /usr/bin/xenity --text-info \
+    /usr/bin/xenity --warning \
+
+### convert-to-pdf@ScarletEmanu
+[Nemo Action]
+Name=Convert to PDF
+Name[de]=In PDF-Dokument umwandeln
+Comment=Builds a copy of the file in the portable document format
+Comment[de]=Erstellt eine PDF-Kopie des Dokuments
+Exec=unoconv "%F"
+Icon-Name=application-pdf
+Selection=s
+Extensions=doc;docx;odt;txt;
+Dependencies=unoconv;
+
+### convert-to-pdf@pzim-devdata
+[Nemo Action]
+Name=Convert to PDF
+Name[de]=In PDF umwandeln
+Comment=Convert documents and images to PDF using LibreOffice
+Comment[de]=Dokumente und Bilder mit LibreOffice in PDF umwandeln
+Exec=sh -c 'cd "$(dirname "$1")" && libreoffice --headless --convert-to pdf "$1"' -- %F
+Selection=s
+Icon-Name=application-pdf
+Mimetypes=application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.spreadsheet-template;application/vnd.oasis.opendocument.presentation;application/vnd.oasis.opendocument.presentation-template;application/vnd.oasis.opendocument.graphics;application/vnd.oasis.opendocument.graphics-template;application/vnd.oasis.opendocument.formula;application/msword;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/rtf;text/plain;text/html;text/csv;image/jpeg;image/png;image/gif;image/bmp;image/tiff;image/svg+xml;image/webp;image/x-ms-bmp;image/x-pcx;image/x-targa;image/x-portable-bitmap;image/x-portable-graymap;image/x-portable-pixmap;application/postscript;image/x-wmf;image/x-emf;
+Dependencies=libreoffice;
+
+### copy-name-to-clipboard@torchipeppo
+[Nemo Action]
+Name=Copy name to clipboard
+Comment=Copy the name of the selected item to the clipboard
+Exec=sh -c 'echo -n "%f" | xclip -selection clipboard'
+Selection=s
+Extensions=any;
+Icon-Name=edit-copy
+Dependencies=xclip;
+
+### copy-path-to-clipboard@claudiux
+[Nemo Action]
+Name=Copy path to clipboard
+Name[de]=Pfad in die Zwischenablage kopieren
+Comment=Copy the full path of the selected item to the clipboard
+Comment[de]=Kopiert den vollen Pfad der ausgewählten Datei in die Zwischenablage
+Exec=/usr/bin/env bash -c '$HOME/.local/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh %F %U'
+Selection=notnone
+Extensions=any
+Quote=double
+EscapeSpaces=true
+Icon-Name=edit-copy
+Dependencies=xclip;
+
+### create-desktop-shortcut@anaximeno
+[Nemo Action]
+Name=Create a desktop shortcut
+Name[de]=Desktopverknüpfung erstellen
+Comment=Create a shortcut of the selected items on the Desktop folder
+Comment[de]=Eine Verknüpfung der ausgewählten Elemente im Desktop-Ordner erstellen
+Icon-Name=emblem-symbolic-link
+Dependencies=python3;bash;
+Exec=<create-desktop-shortcut@anaximeno/action.py "%F">
+Conditions=exec <create-desktop-shortcut@anaximeno/check.sh "%P">;
+Extensions=any;
+Selection=notnone
+Separator=" "
+@@ aui.py
+"""Action UI - Basic GTK Based UI Toolkit for Nemo Actions.
+ICON_LOCATION = os.path.join(HOME, ".local/share/nemo/actions/%s/icon.png")
+@@ helpers.py
+DEBUG = os.environ.get("NEMO_DEBUG") == "Actions"
+
+### davinci-audio-adjustment@schorschii
+[Nemo Action]
+Name=DaVinci audio adjustment
+Name[de]=DaVinci Audioanpassung
+Comment=Adjusts the audio track for use in DaVinci Resolve Studio
+Comment[de]=Passt die Audiospur für die Verwendung in DaVinci Resolve Studio an
+Icon-Name=audio-speakers-symbolic
+Quote=double
+Exec=<davinci-audio-adjustment@schorschii/davinci-audio.sh %F>
+Mimetypes=video/*;
+Selection=notnone
+Dependencies=ffmpeg;xenity
+@@ davinci-audio.sh
+if xenity --question --text="Do you want to overwrite the original file(s)?"; then
+		| xenity --progress --text "Please wait...\n$filePath" --auto-close --pulsate --auto-kill --no-cancel
+
+### download-subtitles@kavalanche
+[Nemo Action]
+Name=Download subtitles
+Comment=Download subtitles for selected video file(s) with qnapi
+Exec=qnapi %F
+Icon-Name=qnapi
+Selection=notnone
+Extensions=avi;mpg;mpeg;mkv;mp4;mov
+Dependencies=qnapi
+EscapeSpaces=true
+
+### file-shredder@czmisacz
+[Nemo Action]
+Name=Shred files
+Name[de]=Dateien sicher löschen
+Comment=Securely delete selected files, making them challenging to recover
+Comment[de]=Lösche Dateien sicher, sodass sie nur schwer wiederhergestellt werden können
+Icon-Name=folder-templates-symbolic
+Dependencies=shred;bash;xenity;
+Exec=<file-shredder@czmisacz/action.sh "%F">
+Conditions=exec <file-shredder@czmisacz/check.sh "%F">;
+Extensions=any;
+Selection=notnone
+Separator=" "
+@@ action.sh
+# Xenity dialog to confirm before starting the script
+xenity --question --icon-name=dialog-warning --text="<big>$ARE_YOU_SURE_STR</big>\n\n$SHRED_STR" || exit
+            xenity --error --text="$error_message"
+
+### gnome-system-monitor@100savage
+[Nemo Action]
+Name=GNOME System Monitor
+Exec=gnome-system-monitor
+Icon-Name=org.gnome.SystemMonitor-symbolic
+Selection=None
+Extensions=any;
+Conditions=desktop;
+
+### ide-launcher-advanced@adrianopaonessa
+[Nemo Action]
+Name=Open directory with Advanced IDE Launcher
+Comment=Open the IDE in current directory
+Icon-Name=notepad
+Exec=<ide-launcher-advanced@adrianopaonessa/launcher.sh %P>
+Conditions=exec <ide-launcher-advanced@adrianopaonessa/path-checker.sh "%P">;
+Selection=None
+Extensions=any;
+Terminal=true
+@@ path-checker.sh
+    # THEN: We exit with err. code 1, so that Nemo action will receive err. condition
+
+### image-compressor@schorschii
+[Nemo Action]
+Name=Compress images
+Name[de]=Bilder komprimieren
+Comment=Compresses the selected images and saves it with suffix '_converted' (e.g. for sending them via email)
+Icon-Name=imagemagick
+Exec=<image-compressor@schorschii/compress-images.py %F>
+Mimetypes=image/*;
+Selection=notnone
+Dependencies=python3;
+
+### install-fonts@anaximeno
+[Nemo Action]
+Name=Install fonts
+Comment=Install selected fonts to your system account.
+Icon-Name=fonts-symbolic
+Dependencies=python3;fc-cache;
+Exec=<install-fonts@anaximeno/action.py %F>
+Mimetypes=font/ttf;font/otf;
+Selection=notnone
+Quote=double
+@@ action.py
+NEMO_DEBUG = os.environ.get("NEMO_DEBUG", "")
+    if DEBUG == "1" or "Actions" in NEMO_DEBUG:
+@@ aui.py
+"""Action UI - Basic GTK Based UI Toolkit for Nemo Actions.
+ICON_LOCATION = os.path.join(HOME, ".local/share/nemo/actions/%s/icon.png")
+
+### link-target-to-tab@mdpenguin
+[Nemo Action]
+Name=Show Link Target in New Tab
+Comment=Opens the path to the target of a symlink in a new tab
+Icon-Name=emblem-symbolic-link
+Conditions=exec <link-target-to-tab@mdpenguin/check_file.sh %F>;
+Selection=s
+Extensions=any;
+Exec=<link-target-to-tab@mdpenguin/link-target-to-tab.sh "%F">
+@@ link-target-to-tab.sh
+# remove backslashes passed in by Nemo so parentheses handled correctly and find link target path
+# open link target path in new tab of active Nemo window
+nemo "$target_path" -t --existing-window
+
+### make-file-conceal@RutarAndriy
+[Nemo Action]
+Name=Make file conceal
+Comment=Make file %f conceal
+Exec=<make-file-conceal@RutarAndriy/make-file-conceal.sh %P '%f'>
+Icon-Name=view-conceal-symbolic
+Conditions=exec <make-file-conceal@RutarAndriy/is-reveal.sh %P '%f'>;
+Selection=s
+Extensions=any;
+
+### make-file-executable@RutarAndriy
+[Nemo Action]
+Name=Make file executable
+Comment=Make file %N executable
+Exec=chmod +x %F
+Icon-Name=system-run-symbolic
+Conditions=exec test ! -x %F
+Selection=s
+Mimetypes=application/x-executable;text/x-shellscript;application/zip;
+Dependencies=test;chmod;
+
+### make-file-reveal@RutarAndriy
+[Nemo Action]
+Name=Make file reveal
+Comment=Make file %f reveal
+Exec=<make-file-reveal@RutarAndriy/make-file-reveal.sh %P '%f'>
+Icon-Name=view-reveal-symbolic
+Conditions=exec <make-file-reveal@RutarAndriy/is-conceal.sh %P '%f'>
+Selection=s
+Extensions=any;
+
+### make-file-unexecutable@RutarAndriy
+[Nemo Action]
+Name=Make file unexecutable
+Comment=Make file %N unexecutable
+Exec=chmod -x %F
+Icon-Name=action-unavailable-symbolic
+Conditions=exec test -x %F
+Selection=s
+Mimetypes=application/x-executable;text/x-shellscript;application/zip;
+Dependencies=test;
+
+### mediainfo-gui@pzim-devdata
+[Nemo Action]
+Active=true
+Name=Display Media Information
+Name[de]=Medieninformationen anzeigen
+Comment=Display detailed media information (codec, bitrate, resolution, metadata) using MediaInfo GUI
+Comment[de]=Detaillierte Medieninformationen anzeigen (Codec, Bitrate, Auflösung, Metadaten) mit MediaInfo GUI
+Exec=mediainfo-gui %F
+Selection=s
+Mimetypes=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/x-ms-wmv;video/quicktime;video/mpeg;video/x-flv;video/3gpp;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/ac3;audio/x-ac3;audio/vnd.dolby.dd-raw;audio/x-dts;audio/flac;audio/ogg;audio/opus;audio/x-vorbis+ogg;audio/x-ape;audio/x-wav;audio/x-wavpack;audio/x-aiff;audio/x-ms-wma;audio/x-pn-realaudio;audio/x-tta;audio/amr;audio/x-speex;audio/x-musepack;image/jpeg;image/png;image/tiff;image/gif;image/webp;image/heif;image/heic;image/bmp;image/x-canon-cr2;image/x-adobe-dng;image/x-exr;image/x-tga;image/vnd.adobe.photoshop;application/x-subrip;text/x-ssa;text/x-ass;application/x-sami;application/ttml+xml;
+Dependencies=mediainfo-gui;
+Icon-Name=applications-multimedia-symbolic
+Quote=double
+
+### move-into-a-new-folder@anaximeno
+[Nemo Action]
+Name=Move into a new folder
+Name[de]=In neuen Ordner verschieben
+Comment=Move selected files, folders, and other items inside a new directory
+Comment[de]=Ausgewählte Dateien, Ordner und andere Elemente in ein neues Verzeichnis verschieben
+Exec=<move-into-a-new-folder@anaximeno/action.py "%P" "%F">
+Conditions=exec <move-into-a-new-folder@anaximeno/check.sh "%P">;
+Icon-Name=folder-new-symbolic
+Selection=notnone
+Extensions=any;
+Dependencies=gettext;python3;bash;
+Separator=" "
+@@ aui.py
+"""Action UI - Basic GTK Based UI Toolkit for Nemo Actions.
+ICON_LOCATION = os.path.join(HOME, ".local/share/nemo/actions/%s/icon.png")
+
+### msg-convert@schorschii
+[Nemo Action]
+Name=Convert to .eml
+Name[de]=In .eml konvertieren
+Comment=Convert .msg file to .eml
+Comment[de]=Konvertiert .msg-Dateien in .eml
+Icon-Name=gtk-convert
+Exec=bash -c 'cd %P && msgconvert %F'
+Quote=double
+Selection=NotNone
+Extensions=msg;
+Dependencies=msgconvert
+
+### open-in-intellij-idea@el-amine-404
+[Nemo Action]
+Active=true
+Name=Open in IntelliJ IDEA
+Comment=Open IntelliJ IDEA in the current directory
+Exec=idea %P
+Conditions=exec <open-in-intellij-idea@el-amine-404/examine.sh "%P">;
+Icon-Name=idea
+Selection=None
+Extensions=any;
+@@ examine.sh
+    # THEN: We exit with err. code 1, so that Nemo action will receive err. condition
+
+### open-in-remote-terminal@mamolinux
+[Nemo Action]
+Name=Open in Remote Terminal
+Comment=Open a remote terminal in the active remote folder
+Icon-Name=utilities-terminal-symbolic
+Exec=<open-in-remote-terminal@mamolinux/remote_terminal.py %F>
+Selection=any
+Extensions=dir;
+Dependencies=ssh;
+UriScheme=sftp
+@@ remote_terminal.py
+            dialog_cmd = ['xenity --entry --text="%(username)s" --title="%(title)s"' % dialog_args]
+
+### paste-into-file@anaximeno
+[Nemo Action]
+Name=Paste into file
+Name[de]=In Datei einfügen
+Comment=Paste clipboard content into a file.
+Comment[de]=Inhalt der Zwischenablage in Datei einfügen.
+Icon-Name=edit-paste-symbolic
+Dependencies=python3;
+Exec=<paste-into-file@anaximeno/action.py "%P" "%F">
+Conditions=exec <paste-into-file@anaximeno/check.py "%P" "%F">;
+Mimetypes=text/plain;
+Selection=any
+Separator=" "
+@@ action.py
+    # NOTE: For some reason nemo is sending the directory as
+@@ aui.py
+"""Action UI - Basic GTK Based UI Toolkit for Nemo Actions.
+ICON_LOCATION = os.path.join(HOME, ".local/share/nemo/actions/%s/icon.png")
+
+### pdf-compressor@schorschii
+[Nemo Action]
+Name=Compress PDF(s)
+Name[de]=PDF(s) komprimieren
+Comment=Compresses the selected PDF files and saves it with suffix '.compressed' (e.g. to send it via email)
+Icon-Name=add-files-to-archive
+Exec=<pdf-compressor@schorschii/compress-pdf.sh %F>
+Mimetypes=application/pdf;
+Selection=notnone
+Dependencies=gs
+@@ compress-pdf.sh
+	   | xenity --text "$file" \
+
+### pdf-cut@ernemir
+[Nemo Action]
+Name=PDF Cut
+Comment=Cut a range of pages from a PDF file
+Exec=<"pdf-cut@ernemir/pdf-cut.sh" %F>
+Icon-Name=edit-cut-symbolic
+Quote=double
+Selection=s
+Extensions=pdf;
+Dependencies=xenity;gs;
+@@ pdf-cut.sh
+data=$(xenity --forms \
+            xenity --error --text "$RANGE_ERROR"
+        xenity --error --text "$NUMBER_ERROR"
+
+### pdf-merger@ScarletEmanu
+[Nemo Action]
+Name=PDF Merger
+Name[de]=In ein PDF-Dokument zusammensetzen
+Comment=Merge several PDF-Documents into one
+Comment[de]=Setzt mehrere PDF-Dokumente zu einem Dokument zusammen
+Exec=<"pdf-merger@ScarletEmanu/pdf-merger.sh" %F>
+Icon-Name=application-pdf
+Quote=double
+Selection=m
+Extensions=pdf;
+Dependencies=xenity;pdftk;
+@@ pdf-merger.sh
+if ! OUTPUTNAME=$(xenity --entry \
+
+### pdf-ocr@schorschii
+[Nemo Action]
+Name=OCR PDF(s)
+Name[de]=OCR PDF(s)
+Comment=Execute OCR on the selected PDF files to add text information on embedded images, saves result as '.ocr.pdf'
+Icon-Name=add-files-to-archive
+Exec=<pdf-ocr@schorschii/ocr-pdf.sh %F>
+Mimetypes=application/pdf;
+Selection=notnone
+Dependencies=ocrmypdf;xenity
+@@ ocr-pdf.sh
+  /usr/bin/xenity --title="PDF OCR" --text-info --no-wrap --font=Monospace <<< $OUTPUT
+) | /usr/bin/xenity --title="PDF OCR" --text="..." --progress --auto-close --no-cancel --percentage=0
+
+### pdf-rotate@goebbe
+[Nemo Action]
+Name=Rotate PDF(s)
+Comment=Rotate PDF(s) clockwise by 90 degrees
+Icon-Name=object-rotate-right-symbolic
+Exec=<pdf-rotate@goebbe/pdf-rotate.sh %F>
+Mimetypes=application/pdf;
+Separator="\n"
+Selection=notnone
+Dependencies=qpdf;
+@@ pdf-rotate.sh
+# Rotate the selected pdf-file(s) 90 degrees clockwise from the right-click context menu in Nemo file manager.
+# Place this action in ~/.local/share/nemo/actions/...
+# Restart Nemo once.
+
+### pdf-truncate-batch-print@goebbe
+[Nemo Action]
+Name=Truncate and batch-print PDF(s)
+Comment=Cut PDF(s) pages at the start and from the end and batch-print them
+Icon-Name=document-print-symbolic
+Exec=<pdf-truncate-batch-print@goebbe/pdf-truncate-batch-print.sh %F>
+Mimetypes=application/pdf;
+Separator="\n"
+Selection=notnone
+Dependencies=xenity;lpr;lpstat;pdfinfo;
+@@ pdf-truncate-batch-print.sh
+# Required packages on Debian based distributions: cups poppler-utils xenity
+# sudo apt install cups poppler-utils xenity
+# After installation this file should be in .local/share/nemo/actions/pdf-truncate-batch-print.sh
+## Text strings for xenity dialogs (translation friendly)
+    xenity --forms --title="$TITLE" \
+  xenity --error --text="The number of pages have to be zero or positive integers"; exit 1
+    xenity --list --title="$TITLE" \
+    xenity --question --title="$TITLE" \
+
+### peazip-add-to-archive@xszabo3
+[Nemo Action]
+Active=true
+Name=Add to archive
+Comment=Add files and folders to archive with PeaZip
+Icon-Name=peazip_add
+Exec=flatpak run io.github.peazip.PeaZip -add2archive %F
+Selection=notnone
+Extensions=any
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-add-to-archive@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### peazip-extract-here@BlancoBv
+[Nemo Action]
+Name=Extract here with peazip
+Comment= Add peazip extract here to contextual menu 
+Exec= peazip -ext2folder %F
+Icon-Name=peazip
+Selection=s
+Extensions=rar;zip;7z;tar;
+Dependencies=peazip;
+
+### peazip-flatpak-convert@xszabo3
+[Nemo Action]
+Active=true
+Name=Convert
+Comment=Convert files with PeaZip
+Exec=flatpak run io.github.peazip.PeaZip -add2convert %F
+Icon-Name=peazip_convert
+Selection=s
+Extensions=any
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-flatpak-convert@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### peazip-flatpak-extract-here@xszabo3
+[Nemo Action]
+Active=true
+Name=Extract here
+Comment=Extract archives here with PeaZip
+Exec=flatpak run io.github.peazip.PeaZip -ext2here %F
+Icon-Name=peazip_extract
+Selection=s
+Mimetypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-flatpak-extract-here@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### peazip-flatpak-extract-to-folder@xszabo3
+[Nemo Action]
+Active=true
+Name=Extract here (in new folder)
+Comment=Extract archive here (in new folder) with PeaZip
+Exec=flatpak run io.github.peazip.PeaZip -ext2folder %F
+Icon-Name=peazip_extract
+Selection=s
+Mimetypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-flatpak-extract-to-folder@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### peazip-flatpak-extract@xszabo3
+[Nemo Action]
+Active=true
+Name=Extract...
+Comment=Extract archives with PeaZip
+Exec=flatpak run io.github.peazip.PeaZip -ext2main %F
+Icon-Name=peazip_extract
+Selection=s
+Mimetypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-flatpak-extract@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### peazip-flatpak-open-as-archive@xszabo3
+[Nemo Action]
+Active=true
+Name=Open as archive
+Comment=Open as archive in PeaZip
+Exec=flatpak run io.github.peazip.PeaZip -ext2browse %F
+Icon-Name=peazip_app
+Selection=s
+Mimetypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+@@ license note.txt
+The original 3 files (add_to_archive.nemo_action, extract_here.nemo_action, extract_to.nemo_action) are released under MIT by badmotorfinger.
+Reference: https://github.com/badmotorfinger/nemo-peazip-context-menu/
+The file peazip-flatpak-open-as-archive@xszabo3.nemo_action.in is modified and licensed under GPLv3.
+
+### quick-desktop-entry@yfabrik
+[Nemo Action]
+Name=quick launcher
+Comment=make a launcher for %f
+Exec=<quick-desktop-entry@yfabrik/gen-desktop-entry@yfabrik.sh %F %P>
+Icon-Name=folder
+Selection=s
+Extensions=any
+Dependencies=xenity;
+@@ gen-desktop-entry@yfabrik.sh
+####xenity
+	xenity --list \
+	"choose a directory") xenity --file-selection --directory ;;
+
+### reload-all-desklets@rcalixte
+[Nemo Action]
+Name=Reload All Desklets
+Exec=<reload-all-desklets@rcalixte/reload-all-desklets@rcalixte.py>
+Icon-Name=mail-send-receive-symbolic
+Selection=None
+Extensions=any;
+Conditions=dbus org.Cinnamon;desktop;
+Dependencies=cinnamon-dbus-command;
+@@ reload-all-desklets@rcalixte.py
+SETTINGS: str = 'org.cinnamon'
+            subprocess.run(['/usr/bin/cinnamon-dbus-command', 'ReloadXlet',
+            subprocess.run(['/usr/bin/cinnamon-dbus-command', 'ReloadXlet',
+
+### restart-cinnamon@claudiux
+[Nemo Action]
+Name=Restart Cinnamon
+Name[de]=Cinnamon neu starten
+Exec=cinnamon -r
+Icon-Name=view-refresh-symbolic
+Selection=None
+Extensions=any;
+Conditions=dbus org.Cinnamon;desktop;
+
+### run-in-terminal@alextpedro
+[Nemo Action]
+Name=Run in Terminal
+Comment=Run a file in the Terminal
+Dependencies=bash;
+Exec=<run-in-terminal@alextpedro/run_term.sh "%F">
+Conditions=exec <run-in-terminal@alextpedro/check.sh "%F">
+Icon-Name=terminal
+Selection=s
+Extensions=sh
+@@ run_term.sh
+TRM=$(gsettings get org.cinnamon.desktop.default-applications.terminal exec | tr -d \')
+
+### search-path-to-tab@mdpenguin
+[Nemo Action]
+Name=Show in New Tab
+Comment=Opens the path of selected file from Nemo search in a new tab
+Icon-Name=xapp-go-history-next-symbolic
+Conditions=exec <search-path-to-tab@mdpenguin/check_path.sh %p>;
+Selection=s
+Extensions=any;
+Exec=nemo %F -t --existing-window
+@@ check_path.sh
+# exit without error if path is a Nemo search
+
+### send-as-attachment@rcalixte
+[Nemo Action]
+Name=Send as Attachment
+Name[de]=Als Anhang versenden
+Comment=Attach to a new e-mail
+Comment[de]=An eine neue E-Mail anhängen
+Exec=<send-as-attachment@rcalixte/send-as-attachment@rcalixte.py %F>
+Icon-Name=mail-attachment-symbolic
+Selection=notnone
+Extensions=nodirs;
+Dependencies=xdg-email;
+
+### send-to-printer@rcalixte
+[Nemo Action]
+Name=Print file(s)
+Name[de]=Datei(en) drucken
+Comment=Print via the default printer
+Comment[de]=Auf dem Standarddrucker drucken
+Exec=/usr/bin/lpr %F
+Icon-Name=printer-symbolic
+Selection=notnone
+Dependencies=lpr;
+Mimetypes=application/msword;text/spreadsheet;application/vnd.oasis.opendocument.presentation;application/mspowerpoint;application/pdf;application/postscript;application/rtf;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.wordprocessingml.document;image/bmp;image/jpeg;image/png;text/markdown;text/plain;text/richtext;text/rtf;
+
+### send-to-telegram@chmodmasx
+[Nemo Action]
+Name=Send to Telegram
+Comment=Send files to Telegram from the context menu
+Exec=<send-to-telegram@chmodmasx/send-to-telegram.sh %F>
+Icon-Name=telegram-desktop
+Selection=notnone
+Quote=double
+Extensions=nodirs
+@@ send-to-telegram.sh
+    xenity --question \
+        manual_path=$(xenity --file-selection --title="Seleccioná el ejecutable de Telegram")
+            xenity --error --title="Error" --text="El archivo seleccionado no es un ejecutable válido."
+        xenity --error --title="Telegram no encontrado" --text="No se pudo ejecutar Telegram."
+
+### send-via-bluetooth@asgharalitaj
+[Nemo Action]
+Name=Send via Bluetooth
+Comment=Send via Bluetooth: %F
+Exec=blueman-sendto %F
+Icon-Name=bluetooth
+Selection=notnone
+Extensions=nodirs;
+Quote=double
+Dependencies=blueman-sendto;
+
+### send-with-kdeconnect@rcalixte
+[Nemo Action]
+Name=Send with KDE Connect
+Name[de]=Mit KDE Connect senden
+Comment=Send file(s) to a paired device
+Comment[de]=Datei(en) zu einem verbundenen Gerät senden
+Exec=<send-with-kdeconnect@rcalixte/send-with-kdeconnect@rcalixte.sh %F>
+Icon-Name=kdeconnect
+Selection=notnone
+Extensions=nodirs;
+Dependencies=gettext;kdeconnect-cli;xenity;
+@@ send-with-kdeconnect@rcalixte.sh
+[[ ${#DEVICEMAP[@]} -eq 0 ]] && /usr/bin/xenity --error --text="${NODEVICES}" && exit 1
+SELECTION=$(/usr/bin/xenity --list --title "${TITLE}" --column "${COLUMN}" --text "${TEXT}:" "${!DEVICEMAP[@]}")
+
+### simplyconvertfile@thigschuch
+[Nemo Action]
+Name=Simply Convert File
+Comment=Converts a file to a different format
+Icon-Name=gtk-convert
+Extensions=7z;aac;ac3;aiff;alac;avi;avif;bmp;caf;cr2;csv;deb;dmg;doc;docx;epub;flac;gif;heic;heif;htm;html;ico;iso;jpeg;jpg;json;m4a;m4v;md;mka;mkv;mobi;mov;mp3;mp4;mpeg;mpg;mts;odp;ods;odt;ogg;opus;pdf;png;ppt;pptx;rar;raw;rpm;rtf;svg;tar;tar.bz2;tar.gz;tar.lzma;tar.lzo;tar.xz;tgz;tif;tiff;ts;txt;wav;webm;webp;wma;wmv;xls;xlsx;xml;yaml;yml;zip;
+Selection=notnone
+Exec=simplyconvertfile %F
+Dependencies=simplyconvertfile;
+
+### verify-md5sum@schorschii
+[Nemo Action]
+Name=Verify md5sum
+Name[de]=MD5-Prüfsumme überprüfen
+Comment=Provide a md5sum hash to verify with this file
+Comment[de]=Geben Sie eine MD5-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Exec=<verify-md5sum@schorschii/verify-md5sum@schorschii.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=s
+Extensions=nodirs;
+Dependencies=gettext;md5sum;xenity;
+@@ verify-md5sum@schorschii.sh
+input_hash=$(/usr/bin/xenity --entry --title="${TITLE}" --text="${PROMPT}" --width=520 | /usr/bin/tr -d '[:space:]')
+[[ ${#input_hash} -ne 32 ]] && /usr/bin/xenity --error --text "${INVALID_HASH}" && exit 1
+    /usr/bin/xenity --info --title="${TITLE}" --text="${SUCCESS}:\n\n${HASH}" --no-wrap
+    /usr/bin/xenity --error --title="${TITLE}" --text="${FAILURE}.\n\n${REMOTE}:\n${input_hash}\n\n${LOCAL}:\n${HASH}" --no-wrap
+) | /usr/bin/xenity --progress --title="${BUSY} ${FILENAME}..." --auto-close --no-cancel --pulsate
+
+### verify-sha256sum@rcalixte
+[Nemo Action]
+Name=Verify sha256sum
+Name[de]=SHA256-Prüfsumme überprüfen
+Comment=Provide a sha256sum hash to verify with this file
+Comment[de]=Geben Sie eine SHA256-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Exec=<verify-sha256sum@rcalixte/verify-sha256sum@rcalixte.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=s
+Extensions=nodirs;
+Dependencies=gettext;sha256sum;xenity;
+@@ verify-sha256sum@rcalixte.sh
+input_hash=$(/usr/bin/xenity --entry --title="${TITLE}" --text="${PROMPT}" --width=520 | /usr/bin/tr -d '[:space:]')
+[[ ${#input_hash} -ne 64 ]] && /usr/bin/xenity --error --text "${INVALID_HASH}" && exit 1
+    /usr/bin/xenity --info --title="${TITLE}" --text="${SUCCESS}:\n\n${HASH}" --no-wrap
+    /usr/bin/xenity --error --title="${TITLE}" --text="${FAILURE}.\n\n${REMOTE}:\n${input_hash_lowered}\n\n${LOCAL}:\n${HASH}" --no-wrap
+) | /usr/bin/xenity --progress --title="${BUSY} ${FILENAME}..." --auto-close --no-cancel --pulsate
+
+### verify-sha512sum@rcalixte
+[Nemo Action]
+Name=Verify sha512sum
+Name[de]=SHA512-Prüfsumme überprüfen
+Comment=Provide a sha512sum hash to verify with this file
+Comment[de]=Geben Sie eine SHA512-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Exec=<verify-sha512sum@rcalixte/verify-sha512sum@rcalixte.sh %F>
+Icon-Name=checkbox-checked-symbolic
+Selection=s
+Extensions=nodirs;
+Dependencies=gettext;sha512sum;xenity;
+@@ verify-sha512sum@rcalixte.sh
+input_hash=$(/usr/bin/xenity --entry --title="${TITLE}" --text="${PROMPT}" --width=520 | /usr/bin/tr -d '[:space:]')
+[[ ${#input_hash} -ne 128 ]] && /usr/bin/xenity --error --text "${INVALID_HASH}" && exit 1
+    /usr/bin/xenity --info --title="${TITLE}" --text="${SUCCESS}:\n\n${HASH}" --no-wrap
+    /usr/bin/xenity --error --title="${TITLE}" --text="${FAILURE}.\n\n${REMOTE}:\n${input_hash_lowered}\n\n${LOCAL}:\n${HASH}" --no-wrap
+) | /usr/bin/xenity --progress --title="${BUSY} ${FILENAME}..." --auto-close --no-cancel --pulsate
+
+### vscode-launcher@vajdao
+[Nemo Action]
+Name=Open in Visual Studio Code
+Name[de]=In Visual Studio Code öffnen
+Comment=Open Visual Studio Code in current directory
+Comment[de]=Öffne Visual Studio Code im aktuellen Ordner.
+Icon-Name=visual-studio-code
+Exec=code %P
+Conditions=exec <vscode-launcher@vajdao/examine.sh "%P">;
+Selection=None
+Extensions=any;
+@@ examine.sh
+    # THEN: We exit with err. code 1, so that Nemo action will receive err. condition
+
+### vscodium@trymeouteh
+[Nemo Action]
+Name=Open in VSCodium
+Comment=Open VSCodium in the selected folder
+Exec=codium %P
+Icon-Name=vscodium
+Selection=Any
+Extensions=dir;
+
+### webp-to-png@tomunek
+[Nemo Action]
+Name=Convert to PNG / MP4
+Comment=Convert selected file to PNG / MP4
+Exec=<webp-to-png@tomunek/webp-to-png@tomunek.sh %F>
+Icon-Name=document-properties-symbolic
+Selection=s
+Extensions=webp;webm;
+Dependencies=ffmpeg;
+
+### xkill@eson57
+[Nemo Action]
+Name=XKill
+Exec=<xkill@eson57/xkill@eson57.sh>
+Icon-Name=application-exit-symbolic
+Selection=none
+Extensions=any;
+Conditions=desktop;
+Dependencies=xenity;
+@@ xkill@eson57.sh
+KILLDONE=~/.local/share/nemo/actions/xkill@eson57/.killdone
+xenity --info --title="XKill" --text="${TEXT}"
+
+### zed-launcher@guiopen
+[Nemo Action]
+Name=Open in Zed
+Comment=Open the current directory in Zed
+Icon-Name=mintinstall-programming-symbolic
+Exec=zed %P
+Conditions=exec <zed-launcher@guiopen/examine.sh "%P">;
+Selection=None
+Extensions=any;
+@@ examine.sh
+    # THEN: We exit with err. code 1, so that Nemo action will receive err. condition

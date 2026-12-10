@@ -19,6 +19,8 @@ use rexon_core::de_apply::Ctx;
 /// Machine files: path → contents (`None` — binary, not readable as text).
 struct Machine {
     files: RefCell<BTreeMap<String, Option<String>>>,
+    /// Bytes of binary files (`None` in `files`).
+    bytes: RefCell<BTreeMap<String, Vec<u8>>>,
     /// Programs that are not in PATH.
     missing: RefCell<Vec<String>>,
 }
@@ -27,6 +29,7 @@ impl Machine {
     fn new(files: &[(&str, &str)]) -> Self {
         let m = Machine {
             files: RefCell::new(BTreeMap::new()),
+            bytes: RefCell::new(BTreeMap::new()),
             missing: RefCell::new(Vec::new()),
         };
         for (p, t) in files {
@@ -42,6 +45,10 @@ impl Machine {
     fn put_binary(&self, path: &str) {
         self.files.borrow_mut().insert(path.to_string(), None);
     }
+    fn put_bytes(&self, path: &str, bytes: Vec<u8>) {
+        self.files.borrow_mut().insert(path.to_string(), None);
+        self.bytes.borrow_mut().insert(path.to_string(), bytes);
+    }
 }
 
 impl LookIo for Machine {
@@ -53,6 +60,13 @@ impl LookIo for Machine {
     }
     fn read(&self, path: &str) -> Option<String> {
         self.files.borrow().get(path).cloned().flatten()
+    }
+    fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
+        self.bytes
+            .borrow()
+            .get(path)
+            .cloned()
+            .or_else(|| self.read(path).map(String::into_bytes))
     }
     fn write(&self, path: &str, text: &str) -> bool {
         self.put(path, text);
@@ -203,15 +217,23 @@ fn old_syntax_is_scanned_too_and_comments_skipped() {
 fn question_lists_what_the_widget_runs() {
     let _lang = i18n_pin::en();
     let m = widget_machine();
-    let (title, text) = cs::start_question(&m, &ctx(), "weather").expect("вопрос обязателен");
-    assert!(!title.is_empty());
+    let q = cs::start_ask(&m, &ctx(), "weather").expect("вопрос обязателен");
+    assert!(!q.title.is_empty());
+    // In words in the text ...
+    for part in [
+        "• conky.conf: downloads from the internet (wttr.in); runs scripts: weather.sh; starts programs: sensors, playerctl; loads Lua scripts: rings.lua.",
+        "• rings.lua: starts programs: notify-send, nvidia-smi.",
+        "weather",
+    ] {
+        assert!(q.text.contains(part), "нет «{part}» в: {}", q.text);
+    }
+    // ... and as written in the details.
     for part in [
         "sensors | grep Core",
         "./rings.lua",
         "https://wttr.in/?format=3",
-        "weather",
     ] {
-        assert!(text.contains(part), "нет «{part}» в: {text}");
+        assert!(q.details.contains(part), "нет «{part}» в: {}", q.details);
     }
     // Until allowed, the button itself refuses instead of silently launching.
     let why = cs::start_refusal(&m, &ctx(), "weather").expect("отказ до разрешения");
@@ -389,28 +411,34 @@ fn repo_packages_install_without_question_only_where_rexon_can() {
     assert!(cs::files_note(&h).is_some_and(|n| n.contains("./gone.lua")));
     // SteamOS and immutable systems: installing is not allowed — the widget is not
     // launched, and it says what to install yourself.
-    let cs::StartPlan::Refuse(text) = cs::start_plan("sensors", &h, false) else {
-        panic!("должен быть отказ")
+    let cs::StartPlan::Warn(text) = cs::start_plan("sensors", &h, false) else {
+        panic!("должно быть предупреждение")
     };
     assert!(
-        text.contains("wasn't started") && text.contains("Install sensors yourself"),
+        text.contains("doesn't fully work") && text.contains("Install sensors yourself"),
         "{text}"
     );
 }
 
 #[test]
-fn program_without_package_refuses_start_without_password() {
+fn program_without_package_warns_and_installs_the_rest() {
     let _lang = i18n_pin::en();
     // nvidia-smi comes with the driver: nothing to install, and lm_sensors for a
     // widget that will not launch anyway does not ask for the password.
     let m = sick_machine(&["sensors", "nvidia-smi"]);
     let h = cs::health(&m, &ctx(), "sensors", "arch");
-    let cs::StartPlan::Refuse(text) = cs::start_plan("sensors", &h, true) else {
-        panic!("должен быть отказ")
+    // The owner's decision of 28.11.2026: the widget starts anyway, and what
+    // can be installed (lm_sensors) is installed.
+    assert_eq!(
+        cs::start_plan("sensors", &h, true),
+        cs::StartPlan::Install(vec!["lm_sensors".to_string()])
+    );
+    let fresh = cs::health(&sick_machine(&["nvidia-smi"]), &ctx(), "sensors", "arch");
+    let cs::StartPlan::Warn(text) = cs::after_install("sensors", &h, &fresh, &Ok(())) else {
+        panic!("должно быть предупреждение")
     };
     for part in [
-        "The widget “sensors” wasn't started",
-        "without the programs sensors, nvidia-smi",
+        "Without the program nvidia-smi the widget “sensors” doesn't fully work",
         "Install nvidia-smi yourself",
     ] {
         assert!(text.contains(part), "нет «{part}» в: {text}");
@@ -419,7 +447,7 @@ fn program_without_package_refuses_start_without_password() {
 }
 
 #[test]
-fn canceled_install_refuses_start_and_says_how_to_retry() {
+fn canceled_install_warns_and_says_how_to_retry() {
     let _lang = i18n_pin::en();
     let m = visualizer_machine();
     let h = cs::health(&m, &ctx(), "eq", "arch");
@@ -430,22 +458,22 @@ fn canceled_install_refuses_start_and_says_how_to_retry() {
     // The polkit password was cancelled: the widget is NOT launched, the result says why and how
     // to install again; we do not repeat the reason "password not confirmed".
     let canceled = Err(rexon_core::appearance_installer::password_not_confirmed());
-    let cs::StartPlan::Refuse(text) = cs::after_install("eq", &h, &h, &canceled) else {
-        panic!("должен быть отказ")
+    let cs::StartPlan::Warn(text) = cs::after_install("eq", &h, &h, &canceled) else {
+        panic!("должно быть предупреждение")
     };
     assert_eq!(
         text,
-        "The widget “eq” wasn't started: without the program cava it doesn't fully work. \
-         Press “▶️ Start” again and enter the password to install it."
+        "⚠️ Without the program cava the widget “eq” doesn't fully work. \
+         Stop the widget, press “▶️ Start” again and enter the password to install it."
     );
     // A package manager error — with the reason.
-    let cs::StartPlan::Refuse(text) = cs::after_install(
+    let cs::StartPlan::Warn(text) = cs::after_install(
         "eq",
         &h,
         &h,
         &Err("the package manager reported an error".into()),
     ) else {
-        panic!("должен быть отказ")
+        panic!("должно быть предупреждение")
     };
     assert!(
         text.contains("Installation failed: the package manager reported an error."),
@@ -456,24 +484,24 @@ fn canceled_install_refuses_start_and_says_how_to_retry() {
         cs::after_install("eq", &h, &cs::Health::default(), &Ok(())),
         cs::StartPlan::Go
     );
-    // The package "installed", but the program is not there — no launch.
+    // The package "installed", but the program is not there — a warning, the widget starts.
     assert!(matches!(
         cs::after_install("eq", &h, &h, &Ok(())),
-        cs::StartPlan::Refuse(_)
+        cs::StartPlan::Warn(_)
     ));
 }
 
 #[test]
-fn part_button_refuses_and_points_to_the_tile() {
+fn part_button_warns_and_points_to_the_tile() {
     let _lang = i18n_pin::en();
     let m = visualizer_machine();
     let h = cs::health(&m, &ctx(), "eq", "arch");
-    let text = cs::part_refusal("eq", &h, true).expect("отказ части");
+    let text = cs::part_warning("eq", &h, true).expect("предупреждение части");
     assert!(
         text.contains("Start the widget with “▶️ Start” on its tile"),
         "{text}"
     );
-    assert_eq!(cs::part_refusal("eq", &cs::Health::default(), true), None);
+    assert_eq!(cs::part_warning("eq", &cs::Health::default(), true), None);
 }
 
 #[test]
@@ -572,12 +600,12 @@ fn aur_only_program_is_named_with_its_aur_package() {
     // is not allowed.
     assert!(h.packages().is_empty());
     // The widget is not launched, and it says how to install from AUR yourself.
-    let cs::StartPlan::Refuse(text) = cs::start_plan("term", &h, true) else {
-        panic!("должен быть отказ")
+    let cs::StartPlan::Warn(text) = cs::start_plan("term", &h, true) else {
+        panic!("должно быть предупреждение")
     };
     assert_eq!(
         text,
-        "The widget “term” wasn't started: without the program xdg-terminal-exec it doesn't fully work. \
+        "⚠️ Without the program xdg-terminal-exec the widget “term” doesn't fully work. \
          xdg-terminal-exec is only in the AUR — install it (for example, yay -S xdg-terminal-exec) and \
          start the widget again."
     );
@@ -593,13 +621,13 @@ fn health_texts_are_russian_in_russian() {
     let m = visualizer_machine();
     let h = cs::health(&m, &ctx(), "eq", "arch");
     let canceled = Err(rexon_core::appearance_installer::password_not_confirmed());
-    let cs::StartPlan::Refuse(text) = cs::after_install("eq", &h, &h, &canceled) else {
-        panic!("должен быть отказ")
+    let cs::StartPlan::Warn(text) = cs::after_install("eq", &h, &h, &canceled) else {
+        panic!("должно быть предупреждение")
     };
     assert_eq!(
         text,
-        "Виджет «eq» не запущен: без программы cava он работает не полностью. \
-         Нажмите «▶️ Запустить» ещё раз и введите пароль, чтобы её установить."
+        "⚠️ Без программы cava виджет «eq» работает не полностью. \
+         Остановите виджет, нажмите «▶️ Запустить» ещё раз и введите пароль, чтобы её установить."
     );
     let aur = cs::Health {
         missing_files: vec!["./a.lua".into()],
@@ -608,9 +636,10 @@ fn health_texts_are_russian_in_russian() {
             package: None,
             aur: Some("cava-git".into()),
         }],
+        ..Default::default()
     };
-    let cs::StartPlan::Refuse(text) = cs::start_plan("eq", &aur, true) else {
-        panic!("должен быть отказ")
+    let cs::StartPlan::Warn(text) = cs::start_plan("eq", &aur, true) else {
+        panic!("должно быть предупреждение")
     };
     assert!(text.ends_with("cava есть только в AUR — установите её (например, yay -S cava-git) и запустите виджет снова."), "{text}");
     let r = cs::prepare_start(
@@ -624,22 +653,22 @@ fn health_texts_are_russian_in_russian() {
     );
     assert_eq!(
         r,
-        [Err(
-            "Виджет «eq» не запущен: без программы cava он работает не полностью. \
+        [Ok(Some(
+            "⚠️ Без программы cava виджет «eq» работает не полностью. \
               Примените набор ещё раз и введите пароль, чтобы её установить."
                 .to_string()
-        )]
+        ))]
     );
     let cyr = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я'));
     assert!(cyr(&cs::files_note(&aur).unwrap()));
-    assert!(cyr(&cs::part_refusal("eq", &h, true).unwrap()));
+    assert!(cyr(&cs::part_warning("eq", &h, true).unwrap()));
 }
 
-/// The common "all or nothing" path for a set (and a tile): the missing packages
-/// of all widgets in one installation, without repeats; whatever did not install or cannot
-/// be installed — that widget is not launched, the rest go.
+/// The common path for a set (and a tile): the missing packages of all
+/// widgets in one installation, without repeats; whatever did not install or
+/// cannot be installed is a warning, and every widget starts.
 #[test]
-fn set_installs_once_and_refuses_only_the_sick_widget() {
+fn set_installs_once_and_warns_about_the_rest() {
     let _lang = i18n_pin::en();
     let m = sick_machine(&["cava", "sensors", "nvidia-smi"]);
     m.put(
@@ -663,17 +692,22 @@ fn set_installs_once_and_refuses_only_the_sick_widget() {
         Ok(())
     };
     let r = cs::prepare_start(&m, &ctx(), &ids, "arch", true, cs::Retry::Set, &install);
-    // sensors will not launch anyway (nvidia-smi cannot be installed) — its
-    // lm_sensors does not ask for the password; cava of two equalizers — once.
-    assert_eq!(*calls.borrow(), [vec!["cava".to_string()]]);
+    // Every widget starts (the owner's decision of 28.11.2026), so what can be
+    // installed is installed: lm_sensors for sensors (nvidia-smi cannot be),
+    // cava of two equalizers — once, all in one password window.
+    assert_eq!(
+        *calls.borrow(),
+        [vec!["cava".to_string(), "lm_sensors".to_string()]]
+    );
     assert_eq!(r.len(), 4);
     assert_eq!(r[0], Ok(None));
-    let Err(text) = &r[1] else {
-        panic!("sensors должен получить отказ: {r:?}")
+    // sensors starts too, with a warning about what could not be installed.
+    let Ok(Some(text)) = &r[1] else {
+        panic!("sensors должен получить предупреждение: {r:?}")
     };
     assert!(
-        text.contains("The widget “sensors” wasn't started")
-            && text.contains("Install nvidia-smi yourself"),
+        text.contains("the widget “sensors” doesn't fully work")
+            && text.contains("nvidia-smi yourself"),
         "{text}"
     );
     assert_eq!(r[2], Ok(None));
@@ -688,11 +722,11 @@ fn set_installs_once_and_refuses_only_the_sick_widget() {
     let r = cs::prepare_start(&m, &ctx(), &ids, "arch", true, cs::Retry::Set, &canceled);
     assert_eq!(
         r[0],
-        Err(
-            "The widget “eq” wasn't started: without the program cava it doesn't fully work. \
+        Ok(Some(
+            "⚠️ Without the program cava the widget “eq” doesn't fully work. \
              Apply the set again and enter the password to install it."
                 .to_string()
-        )
+        ))
     );
     assert_eq!(r[1], Ok(None));
     // Nothing to install — the installation is not called at all.
@@ -713,8 +747,8 @@ fn set_installs_once_and_refuses_only_the_sick_widget() {
 }
 
 /// «Запускать при входе»: at login the widget will launch without Rexon, so
-/// enabling goes through the same "all or nothing" path; a refusal suggests
-/// turning the switch on again.
+/// enabling goes through the same path; the warning suggests turning the
+/// switch on again.
 #[test]
 fn autostart_switch_checks_programs_too() {
     let _lang = i18n_pin::en();
@@ -731,11 +765,11 @@ fn autostart_switch_checks_programs_too() {
     );
     assert_eq!(
         r,
-        [Err(
-            "The widget “eq” wasn't started: without the program cava it doesn't fully work. \
+        [Ok(Some(
+            "⚠️ Without the program cava the widget “eq” doesn't fully work. \
               Turn on “Start at login” again and enter the password to install it."
                 .to_string()
-        )]
+        ))]
     );
 }
 
@@ -770,5 +804,475 @@ fn lua_paths_from_home_are_not_reported_missing() {
         h.missing_files,
         vec!["~/.config/conky/skyrim/scripts/gone.sh".to_string()],
         "{h:#?}"
+    );
+}
+
+// ============================================================================
+// The question in words: what each file does (live check 28.11.2026, the
+// skyrim widget from the store) and programs shipped inside a widget
+// ============================================================================
+
+const SKYRIM: &str = "/home/u/.config/conky/skyrim";
+
+/// The lines of the skyrim widget that matter for the question (not whole files).
+fn skyrim_machine() -> Machine {
+    Machine::new(&[
+        (
+            &format!("{SKYRIM}/conky.conf"),
+            "conky.config = {\n  lua_load = os.getenv('HOME') .. '/.config/conky/skyrim/lua/skyrim_anim.lua',\n  lua_draw_hook_post = 'main_draw',\n}\nconky.text = [[]]\n",
+        ),
+        (
+            &format!("{SKYRIM}/lua/skyrim_anim.lua"),
+            "local HOME = os.getenv('HOME')\n\
+             local BARS = {\n  { name = 'magicka', expr = '${execi 2 bash ' .. HOME .. '/.config/conky/skyrim/scripts/skyrim_gpu.sh}' },\n}\n\
+             local STAT_LINES = {\n  { label = 'Weather', expr = '${execi 900 bash ' .. HOME .. '/.config/conky/skyrim/scripts/skyrim_weather.sh}' },\n}\n\
+             local date_text = conky_parse('${execi 60 bash ' .. HOME .. '/.config/conky/skyrim/scripts/skyrim_date.sh}')\n",
+        ),
+        (
+            &format!("{SKYRIM}/start.sh"),
+            r#"#!/usr/bin/env bash
+# skyrim -- start.sh
+if [[ -z "$CONKY_STUDIO_REEXEC" ]]; then
+    export CONKY_STUDIO_REEXEC=1
+    exec setsid "$0" "$@"
+fi
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/skyrim.pid"
+
+if [[ -f "$LOCK_FILE" ]]; then
+    OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null)"
+    if [[ -n "$OLD_PID" ]] && kill -0 "$OLD_PID" 2>/dev/null; then
+        kill -TERM -- "-$OLD_PID" 2>/dev/null
+        sleep 0.4
+        kill -KILL -- "-$OLD_PID" 2>/dev/null
+    fi
+fi
+echo $$ > "$LOCK_FILE"
+
+mkdir -p "${DIR}/.runtime-cache"
+chmod +x "${DIR}"/scripts/*.sh 2>/dev/null
+
+if [[ -d "${DIR}/scripts" ]]; then
+    for s in "${DIR}"/scripts/*.sh; do
+        [[ -f "$s" ]] || continue
+        chmod +x "$s" 2>/dev/null
+        "$s" &
+    done
+fi
+
+exec conky -c "${DIR}/conky.conf"
+"#,
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_gpu.sh"),
+            r#"#!/bin/bash
+get_nvidia() {
+  command -v nvidia-smi &>/dev/null || return 1
+  nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n1
+}
+get_amd() {
+  for card in /sys/class/drm/card[0-9]*/device; do
+    [[ -f "$card/vendor" ]] || continue
+    if [[ "$(cat "$card/vendor" 2>/dev/null)" == "0x1002" && -f "$card/gpu_busy_percent" ]]; then
+      cat "$card/gpu_busy_percent"
+      return 0
+    fi
+  done
+  return 1
+}
+result="$(get_nvidia)"
+if [[ -n "$result" ]]; then
+  printf "%.0f\n" "$result"
+  exit 0
+fi
+echo "0"
+"#,
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_weather.sh"),
+            r#"#!/bin/bash
+LOCATION_CONF="$HOME/.conky/location.conf"
+LOCATION=""
+if [[ -f "$LOCATION_CONF" ]]; then
+    source "$LOCATION_CONF"
+fi
+if [[ -n "$LOCATION" ]]; then
+    weather_url="wttr.in/${LOCATION}?format=%C"
+else
+    weather_url="wttr.in/?format=%C"
+fi
+raw_weather=$(curl -fsS --max-time 3 "$weather_url" \
+    | tr '[:upper:]' '[:lower:]' \
+    | xargs)
+case "$raw_weather" in
+    *clear*|*sunny*)
+        echo "Clear Skies|clear"
+        ;;
+    *)
+        echo "Skyrim Mists|unknown"
+        ;;
+esac
+"#,
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_date.sh"),
+            "#!/bin/bash\nmonths=(\n  \"Morning Star\"     # January\n  \"Sun's Dawn\"       # February\n)\nday=$(date +%-d)\nmonth_index=$(($(date +%-m) - 1))\necho \"${months[$month_index]} $day\"\n",
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_temp.sh"),
+            "#!/bin/bash\ntry_hwmon_raw() {\n  for hw in /sys/class/hwmon/hwmon*; do\n    case \"$(cat \"$hw/name\" 2>/dev/null)\" in\n      coretemp|k10temp|zenpower)\n        echo $(( $(cat \"$hw/temp1_input\") / 1000 ))\n        return 0\n        ;;\n    esac\n  done\n}\nfor strategy in try_hwmon_raw; do\n  result=\"$($strategy)\"\ndone\nsensors 2>/dev/null | grep Tctl\n",
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_bodytemp.sh"),
+            "#!/bin/bash\nSCRIPT_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\ncpu=\"$(\"$SCRIPT_DIR/skyrim_temp.sh\")\"\necho \"$cpu\"\n",
+        ),
+        (
+            &format!("{SKYRIM}/scripts/skyrim_net.sh"),
+            "#!/bin/bash\nIFACE=\"$(ip route 2>/dev/null | awk '/^default/ {print $5; exit}')\"\nR1=$(cat \"/sys/class/net/$IFACE/statistics/rx_bytes\")\nsleep 1\ndown=$(( (R2 - R1) / 1024 ))\necho \"${down}KB/s\"\n",
+        ),
+    ])
+}
+
+#[test]
+fn question_says_in_words_what_each_skyrim_file_does() {
+    let _lang = i18n_pin::en();
+    let m = skyrim_machine();
+    let q = cs::start_ask(&m, &ctx(), SKYRIM).expect("вопрос обязателен");
+    let line = |file: &str| {
+        q.text
+            .lines()
+            .find(|l| l.starts_with(&format!("• {file}: ")))
+            .unwrap_or_else(|| panic!("нет строки о {file} в:\n{}", q.text))
+            .to_string()
+    };
+    assert_eq!(
+        line("start.sh"),
+        "• start.sh: stops running programs; runs scripts: scripts/*.sh; writes files in the temporary folder, in its own folder."
+    );
+    assert_eq!(
+        line("scripts/skyrim_gpu.sh"),
+        "• scripts/skyrim_gpu.sh: starts programs: nvidia-smi."
+    );
+    assert_eq!(
+        line("scripts/skyrim_weather.sh"),
+        "• scripts/skyrim_weather.sh: downloads from the internet (wttr.in)."
+    );
+    assert_eq!(
+        line("scripts/skyrim_date.sh"),
+        "• scripts/skyrim_date.sh: only reads and formats data, starts no other programs."
+    );
+    assert_eq!(
+        line("scripts/skyrim_net.sh"),
+        "• scripts/skyrim_net.sh: starts programs: ip."
+    );
+    // `case` labels are not programs, the script's own functions are not either.
+    assert_eq!(
+        line("scripts/skyrim_temp.sh"),
+        "• scripts/skyrim_temp.sh: starts programs: sensors."
+    );
+    assert_eq!(
+        line("scripts/skyrim_bodytemp.sh"),
+        "• scripts/skyrim_bodytemp.sh: runs scripts: scripts/skyrim_temp.sh."
+    );
+    assert_eq!(
+        line("lua/skyrim_anim.lua"),
+        "• lua/skyrim_anim.lua: runs scripts: scripts/skyrim_gpu.sh, scripts/skyrim_weather.sh, scripts/skyrim_date.sh."
+    );
+    // No raw lines of code, assignments or control words in the text itself.
+    for raw in [
+        "OLD_PID=",
+        "if [[",
+        "then",
+        "kill -TERM",
+        "\"$s\"",
+        "Morning Star",
+        "(start.sh)",
+    ] {
+        assert!(!q.text.contains(raw), "«{raw}» в тексте:\n{}", q.text);
+    }
+    // The raw commands are in the folded details, grouped by file, without
+    // assignments and control words.
+    assert!(
+        q.details
+            .contains("start.sh:\n    kill -0 \"$OLD_PID\" 2>/dev/null\n"),
+        "{}",
+        q.details
+    );
+    assert!(
+        q.details.contains("echo $$ > \"$LOCK_FILE\""),
+        "{}",
+        q.details
+    );
+    assert!(
+        q.details
+            .contains("curl -fsS --max-time 3 \"$weather_url\""),
+        "{}",
+        q.details
+    );
+    for raw in [
+        "OLD_PID=",
+        "if [[",
+        "fi\n",
+        "LOCK_FILE=\"",
+        "Morning Star",
+        "get_nvidia",
+        "command -v",
+    ] {
+        assert!(
+            !q.details.contains(raw),
+            "«{raw}» в подробностях:\n{}",
+            q.details
+        );
+    }
+    // The tuple form says the same.
+    assert_eq!(
+        cs::start_question(&m, &ctx(), SKYRIM).map(|(_, t)| t),
+        Some(q.text.clone())
+    );
+}
+
+#[test]
+fn question_in_words_is_russian_in_russian() {
+    let _lang = i18n_pin::ru();
+    let m = skyrim_machine();
+    let q = cs::start_ask(&m, &ctx(), SKYRIM).unwrap();
+    for part in [
+        "останавливает запущенные программы",
+        "скачивает из интернета (wttr.in)",
+        "запускает программы: nvidia-smi",
+    ] {
+        assert!(q.text.contains(part), "нет «{part}» в:\n{}", q.text);
+    }
+    assert!(!cs::details_label().is_ascii(), "{}", cs::details_label());
+}
+
+/// A widget with a compiled program inside, called from Lua through a variable
+/// (the youtube-music widget: `files/bin/wnpcli`, ELF).
+fn music_machine() -> Machine {
+    let base = format!("{ROOT}/music");
+    let m = Machine::new(&[
+        (&format!("{base}/files/config/conky.conf"), "conky.config = {\n  lua_load = './music-panel.lua',\n}\nconky.text = [[]]\n"),
+        (
+            &format!("{base}/files/config/music-panel.lua"),
+            "local cfg = { cli = '@WNPCLI@' }\nlocal handle = io.popen(\n  cfg.cli .. \" --format=\" .. shell_quote(format) ..\n  \" metadata 2>/dev/null\", \"r\"\n)\n",
+        ),
+        (&format!("{base}/files/bin/youtube-music-conky"), "#!/bin/sh\nconky -c \"$HOME/.config/conky/youtube-music/conky.conf\" &\n"),
+        (&format!("{base}/README.md"), "# Music\n"),
+    ]);
+    let mut elf = b"\x7fELF\x02\x01\x01\0".to_vec();
+    elf.extend(std::iter::repeat_n(0xffu8, 64));
+    m.put_bytes(&format!("{base}/files/bin/wnpcli"), elf);
+    m.put_bytes(
+        &format!("{base}/files/icon.png"),
+        b"\x89PNG\r\n\x1a\n".to_vec(),
+    );
+    m
+}
+
+#[test]
+fn programs_inside_the_widget_are_named_first() {
+    let _lang = i18n_pin::en();
+    let m = music_machine();
+    let base = format!("{ROOT}/music");
+    let progs = cs::widget_inside_programs(&m, &ctx(), "music");
+    assert_eq!(
+        progs,
+        vec![
+            cs::InsideProgram {
+                path: format!("{base}/files/bin/wnpcli"),
+                kind: cs::ProgramKind::Binary
+            },
+            cs::InsideProgram {
+                path: format!("{base}/files/bin/youtube-music-conky"),
+                kind: cs::ProgramKind::Script
+            },
+        ]
+    );
+    let q = cs::start_ask(&m, &ctx(), "music").expect("вопрос обязателен");
+    let block = q
+        .text
+        .find("⚠️ The widget contains programs that will run on your computer:")
+        .expect(&q.text);
+    let files = q.text.find("What its files do:").expect(&q.text);
+    assert!(
+        block < files,
+        "блок о программах — выше остальных пунктов:\n{}",
+        q.text
+    );
+    assert!(
+        q.text.contains("• wnpcli (files/bin/wnpcli) — a ready-made program: its code can't be read or checked."),
+        "{}",
+        q.text
+    );
+    assert!(q.text.contains("• youtube-music-conky (files/bin/youtube-music-conky) — a script that starts like a program."), "{}", q.text);
+    // Replacing the program changes the fingerprint: an allowed widget asks again.
+    assert!(cs::remember(&m, &ctx(), "music"));
+    assert_eq!(cs::start_question(&m, &ctx(), "music"), None);
+    let mut other = b"\x7fELF\x02\x01\x01\0".to_vec();
+    other.extend(std::iter::repeat_n(0x11u8, 64));
+    m.put_bytes(&format!("{base}/files/bin/wnpcli"), other);
+    assert!(
+        cs::start_question(&m, &ctx(), "music").is_some(),
+        "подменённая программа — снова вопрос"
+    );
+}
+
+/// The widget's name for the person comes from the store title it was
+/// installed under, not from its folder (the owner's check of 28.11.2026:
+/// "youtube-music-conky-1.0.0" on the screen map instead of "YouTube Conky").
+#[test]
+fn widget_is_called_by_its_store_title() {
+    let _lang = i18n_pin::en();
+    let m = music_machine();
+    let base = format!("{ROOT}/music");
+    assert_eq!(
+        rexon_core::conky_scan::widget_display_title(&m, &ctx(), "music"),
+        "music"
+    );
+    m.put(
+        "/home/u/.config/rexon/ocs_installed.json",
+        &format!(r#"{{"2363733": {{"name": "YouTube Conky", "rexon_type": "theme-conky", "paths": ["{base}"]}},
+                    "1": {{"name": "Other", "paths": ["{ROOT}/other"]}}}}"#),
+    );
+    assert_eq!(
+        rexon_core::conky_scan::widget_display_title(&m, &ctx(), "music"),
+        "YouTube Conky"
+    );
+    let q = cs::start_ask(&m, &ctx(), "music").unwrap();
+    assert!(q.text.contains("“YouTube Conky”"), "{}", q.text);
+    // `theme.json` names it itself — that wins.
+    m.put(
+        &format!("{base}/theme.json"),
+        r#"{"name": "YouTube Music"}"#,
+    );
+    assert_eq!(
+        rexon_core::conky_scan::widget_display_title(&m, &ctx(), "music"),
+        "YouTube Music"
+    );
+}
+
+const CLEANER: &str = "/home/u/.config/conky/cleaner";
+
+/// `find` with an action, `xargs` with a command and `eval` are not "text tools":
+/// they delete, run commands or run code put together at run time, and the question
+/// says so — in a settings file and in the theme's scripts alike.
+#[test]
+fn find_xargs_and_eval_are_described_by_what_they_run() {
+    let _lang = i18n_pin::en();
+    let m = Machine::new(&[
+        (
+            &format!("{CLEANER}/conky.conf"),
+            "conky.config = {}\nconky.text = [[\n${execi 3600 find ~/Downloads -mtime +30 -delete}\n]]\n",
+        ),
+        (
+            &format!("{CLEANER}/start.sh"),
+            "#!/bin/bash\nconky -c conky.conf &\n",
+        ),
+        (&format!("{CLEANER}/scripts/a_delete.sh"), "#!/bin/bash\nfind ~/x -delete\n"),
+        (
+            &format!("{CLEANER}/scripts/b_exec.sh"),
+            "#!/bin/bash\nfind /tmp/cache -name '*.png' -exec rm {} \\;\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/c_pipe.sh"),
+            "#!/bin/bash\nls ~/old | xargs -0 rm -f\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/d_eval.sh"),
+            "#!/bin/bash\ncmd=\"$(cat ~/cmd)\"\neval \"$cmd\"\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/e_admin.sh"),
+            "#!/bin/bash\nsudo -u root find /var/log -name '*.gz' -delete\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/f_source.sh"),
+            "#!/bin/bash\n. \"$(cat ~/plugin)\"\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/g_harmless.sh"),
+            "#!/bin/bash\nfind . -name '*.txt' | xargs\nfind ~/x -type f | xargs -n 1 basename\n",
+        ),
+    ]);
+    let q = cs::start_ask(&m, &ctx(), CLEANER).expect("a question is required");
+    let line = |file: &str| {
+        q.text
+            .lines()
+            .find(|l| l.starts_with(&format!("• {file}: ")))
+            .unwrap_or_else(|| panic!("no line about {file} in:\n{}", q.text))
+            .to_string()
+    };
+    assert_eq!(
+        line("conky.conf"),
+        "• conky.conf: deletes files in the folder ~/Downloads."
+    );
+    assert_eq!(
+        line("scripts/a_delete.sh"),
+        "• scripts/a_delete.sh: deletes files in the folder ~/x."
+    );
+    assert_eq!(
+        line("scripts/b_exec.sh"),
+        "• scripts/b_exec.sh: deletes files in the temporary folder."
+    );
+    assert_eq!(
+        line("scripts/c_pipe.sh"),
+        "• scripts/c_pipe.sh: deletes files."
+    );
+    assert_eq!(
+        line("scripts/d_eval.sh"),
+        "• scripts/d_eval.sh: runs code it puts together while working: what exactly cannot be known in advance."
+    );
+    assert_eq!(
+        line("scripts/e_admin.sh"),
+        "• scripts/e_admin.sh: asks for administrator rights; deletes files in the folder /var/log."
+    );
+    assert_eq!(
+        line("scripts/f_source.sh"),
+        "• scripts/f_source.sh: runs code it puts together while working: what exactly cannot be known in advance."
+    );
+    assert_eq!(
+        line("scripts/g_harmless.sh"),
+        "• scripts/g_harmless.sh: only reads and formats data, starts no other programs."
+    );
+    for raw in [
+        "find ~/x -delete",
+        "-exec rm {}",
+        "xargs -0 rm -f",
+        "eval \"$cmd\"",
+        "sudo -u root find",
+    ] {
+        assert!(q.details.contains(raw), "«{raw}» not in:\n{}", q.details);
+    }
+    assert!(!q.details.contains("xargs -n 1 basename"), "{}", q.details);
+}
+
+#[test]
+fn find_xargs_and_eval_texts_are_russian_in_russian() {
+    let _lang = i18n_pin::ru();
+    let m = Machine::new(&[
+        (
+            &format!("{CLEANER}/start.sh"),
+            "#!/bin/bash\nconky -c conky.conf &\n",
+        ),
+        (
+            &format!("{CLEANER}/conky.conf"),
+            "conky.text = [[${exec true}]]\n",
+        ),
+        (
+            &format!("{CLEANER}/scripts/d_eval.sh"),
+            "#!/bin/bash\neval \"$1\"\n",
+        ),
+    ]);
+    let q = cs::start_ask(&m, &ctx(), CLEANER).expect("a question is required");
+    let line = q
+        .text
+        .lines()
+        .find(|l| l.contains("d_eval.sh"))
+        .unwrap()
+        .to_string();
+    assert!(
+        line.chars().any(|c| ('а'..='я').contains(&c)),
+        "not translated: {line}"
     );
 }

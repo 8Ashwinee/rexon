@@ -14,6 +14,12 @@
 //! `tests/local_preview_parity.rs`. Color components outside 0..=255 are dropped
 //! entirely: an entry with garbage is skipped rather than drawn as a black strip.
 
+mod desktop;
+pub use desktop::{
+    desk_icons_of, desktop_picture, dialog_shot_size, files_shot_size, pick_wallpaper,
+    wallpaper_candidates_live, wallpaper_live, DeskLayout, DESK_BIG_SCALE, DESK_HEIGHT, DESK_STYLE,
+    DESK_WIDTH, FILES_CLIENT as DESK_FILES_CLIENT,
+};
 mod metacity;
 pub use metacity::{marco_failure, marco_theme_problem, MarcoProblem};
 mod scheme;
@@ -259,7 +265,7 @@ pub enum ShadeDirection {
 
 /// A mark of the kind of drawn pictures: it is part of the cache key, so that
 /// frames drawn by previous rules are not served instead of the current ones.
-pub const PICTURE_STYLE: &str = "v6";
+pub const PICTURE_STYLE: &str = "v7";
 
 /// Where the tile picture came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -368,6 +374,11 @@ pub const PREVIEW_RULES: &[PreviewRule] = &[
     rule("cinnamondesklets", "значок пакета", package_icon_sample),
     rule("cinnamonext", "значок пакета", package_icon_sample),
     rule("nemoactions", "значок действия", package_icon_sample),
+    rule(
+        crate::categories::CAJA_ACTIONS_KEY,
+        "action icon",
+        package_icon_sample,
+    ),
 ];
 
 /// A ready tile picture: the source and the drawing operations.
@@ -392,17 +403,14 @@ pub struct CardPicture {
 /// kind's placeholder with glyph `glyph`.
 pub fn card_picture(input: &SampleInput, glyph: &str) -> CardPicture {
     let mut ops = vec![backdrop()];
-    // The theme's own thumbnails (the window frame and GTK widgets) are more
-    // honest than a drawn sample — but at their own size, fitted in, not
-    // stretched over the tile.
-    let sampled = thumbnails_sample(input)
-        .map(|sample| ("миниатюры темы", sample))
-        .or_else(|| {
-            PREVIEW_RULES
-                .iter()
-                .find(|r| r.kind == input.kind)
-                .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)))
-        });
+    // The theme's own subdirectory thumbnails are not composed here any more:
+    // stretched twice on the tile and four times in the details they were a
+    // blur. A theme that has them keeps them as its own picture
+    // ([`mark_flawed_previews`]).
+    let sampled = PREVIEW_RULES
+        .iter()
+        .find(|r| r.kind == input.kind)
+        .and_then(|r| (r.sample)(input).map(|sample| (r.what, sample)));
     let (source, what) = match sampled {
         Some((what, sample)) => {
             ops.extend(sample);
@@ -430,105 +438,224 @@ pub fn card_picture(input: &SampleInput, glyph: &str) -> CardPicture {
     }
 }
 
-// ── small theme thumbnails ────────────────────────────────────────────────
+// ── own pictures that are too small or shared ─────────────────────────────
 //
-// GTK and frame themes put tiny `thumbnail.png` files into subdirectories:
-// B00merang has 120×35 (a button and checkboxes) and 100×32 (a window title
-// bar), Dracula 133×32. Stretched "over the whole tile with cropping" they
-// turned into a huge blurry "tton" and a check mark. Such thumbnails are no
-// good as the whole tile picture: a frame is assembled from them — the window
-// title bar above the widgets, each in its own proportions and no larger than
-// twice its size, on the shared background.
+// mate-themes ships a 64×36 `cinnamon/thumbnail.png` for Menta and the
+// Submarine themes: the tile, the details (600×340) and the full-screen view
+// stretched it into a blur. Materia ships one and the same 847×388 picture
+// for all six of its variants, so the variants could not be told apart.
+// Such an own picture is "flawed" ([`PreviewFlaw`]): the window replaces it
+// with a real picture of the theme — a snapshot by the helper where the kind
+// has one, a sample drawn from the theme's own files where it does not
+// ([`replacement_for`]). Until the replacement is ready, or when there is
+// none, the own picture is shown at its own size, centred, never stretched
+// ([`keeps_native_size`]).
 
-/// A thumbnail smaller than this in width or height is "small": it cannot cover
-/// the whole tile (the tile is [`PREVIEW_WIDTH`]×[`PREVIEW_HEIGHT`]).
-pub const SMALL_THUMB_WIDTH: f64 = 200.0;
-/// See [`SMALL_THUMB_WIDTH`].
-pub const SMALL_THUMB_HEIGHT: f64 = 100.0;
-/// By how many times at most a small thumbnail is enlarged: beyond that it blurs
-/// into mush.
-pub const SMALL_THUMB_MAX_SCALE: f64 = 2.0;
+/// An own picture narrower than the tile (or lower than it) is "small": even
+/// the tile, the smallest place a picture is shown in, would have to stretch it,
+/// and the details panel ([`crate::appearance_page::DETAIL_PREVIEW_W`], twice
+/// the tile) and the full-screen view would blur it further.
+pub const SMALL_PICTURE_WIDTH: f64 = PREVIEW_WIDTH as f64;
+/// See [`SMALL_PICTURE_WIDTH`].
+pub const SMALL_PICTURE_HEIGHT: f64 = PREVIEW_HEIGHT as f64;
+/// Files larger than this are not read for the "shared picture" check: theme
+/// pictures are a few hundred kilobytes, a bigger file is not a thumbnail.
+const SHARED_CHECK_MAX_BYTES: u64 = 16 << 20;
 
-/// Window frame thumbnails in the theme's subdirectories — in order of preference.
-const FRAME_THUMBS: &[&str] = &["metacity-1/thumbnail.png", "xfwm4/thumbnail.png"];
-/// Widget thumbnails (buttons, checkboxes, a panel) — in order of preference.
-const WIDGET_THUMBS: &[&str] = &[
-    "gtk-3.0/thumbnail.png",
-    "gtk-3.20/thumbnail.png",
-    "gtk-4.0/thumbnail.png",
-    "gtk-2.0/thumbnail.png",
-    "cinnamon/thumbnail.png",
-    "gnome-shell/thumbnail.png",
-];
-/// Theme kinds whose tile is assembled from subdirectory thumbnails.
-const THUMB_KINDS: &[&str] = &["gtk", "marco", "xfwm4", "cinnamontheme", "gnomeshell"];
-
-/// Whether a theme subdirectory's thumbnail (`…/<subdir>/thumbnail.png`) is small.
-pub fn is_small_thumbnail(path: &str) -> bool {
-    path.ends_with("/thumbnail.png")
-        && image_size(std::path::Path::new(path))
-            .is_some_and(|(w, h)| w < SMALL_THUMB_WIDTH || h < SMALL_THUMB_HEIGHT)
+/// Whether a picture of `w`×`h` pixels is small ([`SMALL_PICTURE_WIDTH`]).
+pub fn is_small_picture(w: f64, h: f64) -> bool {
+    w < SMALL_PICTURE_WIDTH || h < SMALL_PICTURE_HEIGHT
 }
 
-/// Remove small thumbnails from local tiles: for such a tile the window will
-/// assemble a frame from the thumbnails ([`card_picture`]) rather than stretch a
-/// single one over the whole size.
-pub fn drop_small_thumbnails(items: &mut [crate::models::ThemeItem]) {
-    for it in items.iter_mut() {
-        // A local tile — by the `local:…` id: the scan does not set the kind
-        // (`local_kind`) for all, the window adds it later.
-        if it.id.starts_with("local:") && is_small_thumbnail(&it.preview_local) {
-            it.preview_local.clear();
+/// What is wrong with a tile's own picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum PreviewFlaw {
+    /// Nothing: the picture is shown as it is.
+    #[default]
+    None,
+    /// Smaller than the tile ([`is_small_picture`]).
+    Small,
+    /// The very same file contents as the picture of another theme on disk.
+    Shared,
+}
+
+impl PreviewFlaw {
+    /// The word the flaw travels under between the tab's threads.
+    pub fn key(self) -> &'static str {
+        match self {
+            PreviewFlaw::None => "",
+            PreviewFlaw::Small => "small",
+            PreviewFlaw::Shared => "shared",
+        }
+    }
+    /// Back from [`PreviewFlaw::key`]; anything else — no flaw.
+    pub fn from_key(key: &str) -> Self {
+        match key {
+            "small" => PreviewFlaw::Small,
+            "shared" => PreviewFlaw::Shared,
+            _ => PreviewFlaw::None,
         }
     }
 }
 
-/// A frame from the theme's thumbnails: the window frame on top, widgets below
-/// it. `None` — there are no thumbnails or the theme kind is not the right one.
-fn thumbnails_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
-    if !THUMB_KINDS.contains(&input.kind) {
-        return None;
+/// The flaw of a picture of size `size` (`None` — unreadable) that `shared`
+/// with another theme. Small wins: a small picture is replaced even where a
+/// shared big one is kept.
+pub fn preview_flaw(size: Option<(f64, f64)>, shared: bool) -> PreviewFlaw {
+    match size {
+        Some((w, h)) if is_small_picture(w, h) => PreviewFlaw::Small,
+        _ if shared => PreviewFlaw::Shared,
+        _ => PreviewFlaw::None,
     }
-    let dir = std::path::Path::new(input.install_path);
-    let first = |list: &[&str]| {
-        list.iter().map(|rel| dir.join(rel)).find_map(|p| {
-            let size = image_size(&p)?;
-            Some((p.to_string_lossy().into_owned(), size))
-        })
+}
+
+/// Mark the flawed own pictures of local tiles ([`crate::models::ThemeItem::preview_flaw`]).
+/// "Shared" means: the same contents under two or more different paths in this
+/// list (one theme shown in two sections keeps one path — that is not two
+/// themes with one picture). Only files of equal length are read and compared.
+pub fn mark_flawed_previews(items: &mut [crate::models::ThemeItem]) {
+    use std::collections::{HashMap, HashSet};
+    let local =
+        |it: &crate::models::ThemeItem| it.id.starts_with("local:") && !it.preview_local.is_empty();
+    let paths: HashSet<String> = items
+        .iter()
+        .filter(|it| local(it))
+        .map(|it| it.preview_local.clone())
+        .collect();
+    let mut by_len: HashMap<u64, Vec<String>> = HashMap::new();
+    for p in paths {
+        if let Ok(meta) = std::fs::metadata(&p) {
+            if meta.is_file() && meta.len() > 0 && meta.len() <= SHARED_CHECK_MAX_BYTES {
+                by_len.entry(meta.len()).or_default().push(p);
+            }
+        }
+    }
+    let mut shared: HashSet<String> = HashSet::new();
+    for group in by_len.into_values().filter(|g| g.len() > 1) {
+        let mut by_bytes: HashMap<Vec<u8>, Vec<String>> = HashMap::new();
+        for p in group {
+            if let Ok(bytes) = std::fs::read(&p) {
+                by_bytes.entry(bytes).or_default().push(p);
+            }
+        }
+        shared.extend(by_bytes.into_values().filter(|g| g.len() > 1).flatten());
+    }
+    for it in items.iter_mut().filter(|it| local(it)) {
+        let size = image_size(std::path::Path::new(&it.preview_local));
+        it.preview_flaw = preview_flaw(size, shared.contains(&it.preview_local));
+    }
+}
+
+/// How the window gets a better picture of a theme kind than a flawed own one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replacement {
+    /// A snapshot taken by a helper: a Qt style, a Kvantum or GTK 3 theme
+    /// (`widget_shot`), a KDE window border (`kdecoration`), and a Cinnamon or
+    /// GNOME Shell theme — a window of the theme's own borders around real
+    /// GTK widgets of the same theme directory ([`whole_theme_of_dir`]); the
+    /// helper cannot draw a desktop shell, the window from the same package is
+    /// what the theme looks like in programs.
+    Shot,
+    /// A sample drawn from the theme's own files ([`PREVIEW_RULES`]): window
+    /// borders drawn by the theme's own commands, icons, cursors…
+    Sample,
+    /// Nothing better: the own picture stays, at its own size.
+    Keep,
+}
+
+/// Theme kinds whose own picture gives way to a whole-theme window
+/// ([`whole_theme_of_dir`]) with a snapshot of real widgets.
+pub const WHOLE_SHOT_KINDS: &[&str] = &["cinnamontheme", "gnomeshell"];
+
+/// Theme kinds whose sample ([`PREVIEW_RULES`]) is drawn from what the theme
+/// itself looks like. The package-icon samples (applets, extensions, KWin
+/// scripts, Nemo actions) are not: a screenshot, even a small one, says more
+/// than an icon.
+pub const SAMPLE_REPLACES_KINDS: &[&str] = &[
+    "colors", "cursor", "icons", "plasma", "marco", "xfwm4", "openbox", "sddm", "plymouth",
+];
+
+/// See [`Replacement`].
+pub fn replacement_for(kind: &str) -> Replacement {
+    match kind {
+        "gtk" | "kvantum" | "widgetstyle" | "aurorae" => Replacement::Shot,
+        k if WHOLE_SHOT_KINDS.contains(&k) => Replacement::Shot,
+        k if SAMPLE_REPLACES_KINDS.contains(&k) => Replacement::Sample,
+        _ => Replacement::Keep,
+    }
+}
+
+/// Whether the window should try to replace an own picture with `flaw` of a
+/// theme of `kind`.
+pub fn wants_replacement(flaw: PreviewFlaw, kind: &str) -> bool {
+    flaw != PreviewFlaw::None && replacement_for(kind) != Replacement::Keep
+}
+
+/// Whether a drawn picture replaces the flawed own one: a snapshot kind only
+/// with a snapshot actually taken (a picture "in the theme's colours" instead of
+/// the theme's own is no better), a sample kind only with a real sample, never
+/// with the kind's placeholder.
+pub fn drawn_replaces_own(kind: &str, shot_taken: bool, drawn: PreviewSource) -> bool {
+    match replacement_for(kind) {
+        Replacement::Shot => shot_taken,
+        Replacement::Sample => drawn == PreviewSource::Sample,
+        Replacement::Keep => false,
+    }
+}
+
+/// Whether a picture of natural size `pic` is shown at that size, centred, in
+/// a box of `bx` instead of being fitted: a small picture
+/// ([`is_small_picture`]) that fits into the box. Stretching only blurs it.
+pub fn keeps_native_size(pic: (f64, f64), bx: (f64, f64)) -> bool {
+    pic.0 > 0.0 && pic.1 > 0.0 && is_small_picture(pic.0, pic.1) && pic.0 <= bx.0 && pic.1 <= bx.1
+}
+
+/// Theme kinds that, without a good own picture, are shown as a desktop picture
+/// ([`whole_theme_picture`]) of their parts: a Cinnamon or GNOME Shell theme
+/// only instead of a flawed own picture (most have a good one), a GTK theme and
+/// window borders whenever the tile is drawn.
+pub fn desktop_kind(kind: &str, flawed: bool) -> bool {
+    match kind {
+        k if WHOLE_SHOT_KINDS.contains(&k) => flawed,
+        "gtk" | "marco" | "xfwm4" => true,
+        _ => false,
+    }
+}
+
+/// A whole-theme picture ([`whole_theme_picture`]) of one theme directory of
+/// kind `kind`: its GTK 3 part for the widgets, its `metacity-1` / `xfwm4` part
+/// for the borders, its shell stylesheet for the panel, on the desktop of the
+/// kind ([`DeskLayout::for_kind`]) or of `de_id`. `None` — nothing of the kind
+/// to show: no GTK 3 part (a controls or shell theme), no border part (window
+/// borders).
+pub fn whole_theme_of_dir(kind: &str, name: &str, dir: &str, de_id: &str) -> Option<WholeTheme> {
+    let path = std::path::Path::new(dir);
+    let gtk3 = crate::widget_shot::has_gtk3(path);
+    let metacity = path.join("metacity-1").is_dir();
+    let xfwm4 = path.join("xfwm4").is_dir();
+    let usable = match kind {
+        "marco" => metacity,
+        "xfwm4" => xfwm4,
+        _ => gtk3,
     };
-    let pictures: Vec<(String, (f64, f64))> = [first(FRAME_THUMBS), first(WIDGET_THUMBS)]
-        .into_iter()
-        .flatten()
-        .collect();
-    if pictures.is_empty() {
+    if !usable {
         return None;
     }
-    const MARGIN: f64 = 20.0;
-    const GAP: f64 = 12.0;
-    let room_w = PREVIEW_WIDTH as f64 - 2.0 * MARGIN;
-    let room_h = (PREVIEW_HEIGHT as f64 - 2.0 * MARGIN - GAP * (pictures.len() as f64 - 1.0))
-        / pictures.len() as f64;
-    let sized: Vec<(String, f64, f64)> = pictures
-        .into_iter()
-        .map(|(path, (w, h))| {
-            let k = SMALL_THUMB_MAX_SCALE.min(room_w / w).min(room_h / h);
-            (path, w * k, h * k)
-        })
-        .collect();
-    let total: f64 =
-        sized.iter().map(|(_, _, h)| h).sum::<f64>() + GAP * (sized.len() as f64 - 1.0);
-    let mut y = (PREVIEW_HEIGHT as f64 - total) / 2.0;
-    let mut ops = Vec::new();
-    for (path, w, h) in sized {
-        let x = (PREVIEW_WIDTH as f64 - w) / 2.0;
-        ops.push(DrawOp::Image {
-            rect: (x.round(), y.round(), w.round(), h.round()),
-            path,
-            cover: false,
-        });
-        y += h + GAP;
-    }
-    Some(ops)
+    let layout = DeskLayout::for_kind(kind).unwrap_or_else(|| DeskLayout::for_desktop(de_id));
+    let shell_css = ["cinnamon/cinnamon.css", "gnome-shell/gnome-shell.css"]
+        .iter()
+        .map(|rel| path.join(rel))
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned());
+    Some(WholeTheme {
+        name: name.to_string(),
+        gtk_dir: gtk3.then(|| dir.to_string()),
+        borders_dir: metacity.then(|| dir.to_string()),
+        xfwm4_dir: xfwm4.then(|| dir.to_string()),
+        shell_css,
+        layout,
+        ..WholeTheme::default()
+    })
 }
 
 /// The shared background of drawn pictures.
@@ -1075,9 +1202,60 @@ fn frame_number(stem: &str) -> Option<(&str, u32)> {
     Some((series.trim_end_matches(['-', '_']), number.parse().ok()?))
 }
 
+/// Pictures of a Plymouth theme's password prompt and progress bar
+/// (`box.png`, `entry.png`, `lock.png`…): parts of a dialog, never the splash
+/// itself. Taken for the main image they gave the grey 290×78 password box
+/// as the sample of Script and Solar.
+pub const PLYMOUTH_PROMPT_PARTS: &[&str] = &[
+    "box",
+    "bullet",
+    "entry",
+    "lock",
+    "capslock",
+    "keyboard",
+    "keymap-render",
+    "progress_bar",
+    "progress-bar",
+    "progress_box",
+    "progress-box",
+];
+
+/// Whether `stem` (a file name without `.png`) is a prompt or progress part
+/// ([`PLYMOUTH_PROMPT_PARTS`]).
+pub fn plymouth_prompt_part(stem: &str) -> bool {
+    PLYMOUTH_PROMPT_PARTS
+        .iter()
+        .any(|p| stem.eq_ignore_ascii_case(p))
+}
+
+/// The background gradient a script theme sets
+/// (`Window.SetBackgroundTopColor(r, g, b)` and `…BottomColor`, components
+/// 0–1): `(top, bottom)`; a missing one repeats the other.
+pub fn plymouth_script_background(script: &str) -> Option<((u8, u8, u8), (u8, u8, u8))> {
+    let color = |call: &str| {
+        let at = script.find(call)? + call.len();
+        let rest = script[at..].trim_start().strip_prefix('(')?;
+        let args = &rest[..rest.find(')')?];
+        let v: Vec<f64> = args
+            .split(',')
+            .map(|a| a.trim().parse::<f64>().ok())
+            .collect::<Option<_>>()?;
+        let c = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+        (v.len() == 3).then(|| (c(v[0]), c(v[1]), c(v[2])))
+    };
+    let top = color("Window.SetBackgroundTopColor");
+    let bottom = color("Window.SetBackgroundBottomColor");
+    match (top, bottom) {
+        (Some(t), Some(b)) => Some((t, b)),
+        (Some(c), None) | (None, Some(c)) => Some((c, c)),
+        (None, None) => None,
+    }
+}
+
 /// A Plymouth boot splash: a background in its color and the main image — the
 /// emblem (`watermark`, `logo`), and if there is none — a frame of the longest
-/// animation.
+/// animation; pictures of the password prompt and the progress bar
+/// ([`PLYMOUTH_PROMPT_PARTS`]) never stand for the splash.
 fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
     let conf = dir
@@ -1094,6 +1272,7 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| n.to_ascii_lowercase().ends_with(".png"))
+        .filter(|n| !plymouth_prompt_part(&n[..n.len() - 4]))
         .collect();
     names.sort();
     let stem = |n: &str| n[..n.len() - 4].to_string();
@@ -1138,7 +1317,13 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
                 .find(|n| Some(*n) != background.as_ref())
                 .cloned()
         });
-    if main.is_none() && background.is_none() {
+    // A script theme paints its background from the script.
+    let scripted = (module == "script")
+        .then(|| ini_value(&conf, module, "ScriptFile"))
+        .flatten()
+        .and_then(|f| read_text(std::path::Path::new(f)))
+        .and_then(|text| plymouth_script_background(&text));
+    if main.is_none() && background.is_none() && scripted.is_none() {
         return None;
     }
     let hex = |key: &str| {
@@ -1146,7 +1331,8 @@ fn plymouth_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
             .and_then(|v| css_color(&format!("#{}", v.trim_start_matches("0x"))))
             .unwrap_or((0, 0, 0))
     };
-    let (start, end) = (hex("BackgroundStartColor"), hex("BackgroundEndColor"));
+    let (start, end) =
+        scripted.unwrap_or_else(|| (hex("BackgroundStartColor"), hex("BackgroundEndColor")));
     let full = (0.0, 0.0, PREVIEW_WIDTH as f64, PREVIEW_HEIGHT as f64);
     let half = PREVIEW_HEIGHT as f64 / 2.0;
     let path = |n: String| images.join(n).to_string_lossy().into_owned();
@@ -1274,9 +1460,20 @@ struct FramePart {
     height: f64,
 }
 
-/// Part `name` of the active window in the theme directory; `None` — no image.
-fn xfwm4_part(dir: &std::path::Path, name: &str) -> Option<FramePart> {
-    let file = |ext: &str| Some(dir.join(format!("{name}-active.{ext}"))).filter(|p| p.is_file());
+/// Part `name` of an active or inactive window in the theme directory (`None`
+/// — no image); an inactive part the theme does not have is taken from the
+/// active window.
+fn xfwm4_part_state(dir: &std::path::Path, name: &str, active: bool) -> Option<FramePart> {
+    if !active {
+        if let Some(p) = xfwm4_part_named(dir, name, "inactive") {
+            return Some(p);
+        }
+    }
+    xfwm4_part_named(dir, name, "active")
+}
+
+fn xfwm4_part_named(dir: &std::path::Path, name: &str, state: &str) -> Option<FramePart> {
+    let file = |ext: &str| Some(dir.join(format!("{name}-{state}.{ext}"))).filter(|p| p.is_file());
     let base = file("xpm");
     let over = ["png", "svg"].iter().find_map(|ext| file(ext));
     // The part's size is set by its bitmap, and without it — by the overlay.
@@ -1345,7 +1542,62 @@ const XFWM4_DEFAULT_LAYOUT: &str = "O|SHMC";
 /// buttons from its own images, at their real size.
 fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path).join("xfwm4");
-    let part = |name: &str| xfwm4_part(&dir, name);
+    let rect = (30.0, 16.0, 240.0, 138.0);
+    let (frame, client) = xfwm4_frame(&dir, rect, true, None)?;
+    let (x, y, w, h) = rect;
+    let mut ops = vec![
+        // The window's shadow and contents: neutral, a frame theme has none of its own.
+        DrawOp::Fill {
+            rect: (x + 3.0, y + 4.0, w, h),
+            color: (0, 0, 0, 70),
+        },
+        DrawOp::Fill {
+            rect: (x, client.1, w, y + h - client.1),
+            color: (236, 236, 236, 255),
+        },
+    ];
+    for (line_y, line_w) in [(18.0, 120.0), (34.0, 86.0), (50.0, 104.0)] {
+        ops.push(DrawOp::Fill {
+            rect: (client.0 + 14.0, client.1 + line_y, line_w, 6.0),
+            color: (120, 120, 120, 200),
+        });
+    }
+    ops.extend(frame);
+    Some(ops)
+}
+
+/// The sizes of an xfwm4 frame around the window contents: the title bar
+/// height, the left and right sides and the bottom. `None` — the theme has no
+/// title bar images.
+pub(crate) fn xfwm4_borders(dir: &std::path::Path, active: bool) -> Option<(f64, f64, f64, f64)> {
+    let part = |name: &str| xfwm4_part_state(dir, name, active);
+    let title_h = (1..=5)
+        .filter_map(|n| part(&format!("title-{n}")))
+        .map(|p| p.height)
+        .fold(0.0, f64::max);
+    if title_h < 1.0 {
+        return None;
+    }
+    let width = |n: &str| part(n).map(|p| p.width).unwrap_or(0.0);
+    let height = |n: &str| part(n).map(|p| p.height).unwrap_or(0.0);
+    let bottom = height("bottom")
+        .max(height("bottom-left"))
+        .max(height("bottom-right"));
+    Some((title_h, width("left"), width("right"), bottom))
+}
+
+/// The frame of the xfwm4 theme in `dir` (its `xfwm4` subdirectory) on outer
+/// rectangle `rect`, for an active or an inactive window: the operations and
+/// the place of the window contents. With `title` (text, pixel size) the
+/// window title is written in the theme's title color; without it — a strip
+/// of that color stands for it. `None` — the theme has no title bar images.
+pub(crate) fn xfwm4_frame(
+    dir: &std::path::Path,
+    rect: Rect,
+    active: bool,
+    title: Option<(&str, i64)>,
+) -> Option<(Vec<DrawOp>, Rect)> {
+    let part = |name: &str| xfwm4_part_state(dir, name, active);
     let rc = read_text(&dir.join("themerc")).unwrap_or_default();
     let number = |key: &str| {
         themerc_value(&rc, key)
@@ -1364,7 +1616,7 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     if title_h < 1.0 {
         return None;
     }
-    let (x, y, w, h) = (30.0, 16.0, 240.0, 138.0);
+    let (x, y, w, h) = rect;
     let title_h = title_h.min(h / 2.0);
     let (left, right, bottom) = (part("left"), part("right"), part("bottom"));
     let (bottom_left, bottom_right) = (part("bottom-left"), part("bottom-right"));
@@ -1375,31 +1627,25 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let bottom_h = height_of(&bottom)
         .max(height_of(&bottom_left))
         .max(height_of(&bottom_right));
+    let client = (
+        x + left_w,
+        y + title_h,
+        (w - left_w - right_w).max(0.0),
+        (h - title_h - bottom_h).max(0.0),
+    );
 
-    let mut ops = vec![
-        // The window's shadow and contents: neutral, a frame theme has none of its own.
-        DrawOp::Fill {
-            rect: (x + 3.0, y + 4.0, w, h),
-            color: (0, 0, 0, 70),
-        },
-        DrawOp::Fill {
-            rect: (x, y + title_h, w, h - title_h),
-            color: (236, 236, 236, 255),
-        },
-    ];
-    for (line_y, line_w) in [(18.0, 120.0), (34.0, 86.0), (50.0, 104.0)] {
-        ops.push(DrawOp::Fill {
-            rect: (x + left_w + 14.0, y + title_h + line_y, line_w, 6.0),
-            color: (120, 120, 120, 200),
-        });
-    }
+    let mut ops = Vec::new();
     // The title bar: the corners, five parts between them. The first and the
     // fifth stretch as tiles to the middle, the third lies under the window
     // title, the second and fourth are transitions to it.
     let (corner_l, corner_r) = (width_of(&top_left), width_of(&top_right));
     let (span_x, span_w) = (x + corner_l, w - corner_l - corner_r);
     let (t2, t4) = (width_of(&titles[1]), width_of(&titles[3]));
-    let text_w = (span_w - t2 - t4).clamp(0.0, 84.0);
+    let want_text = match title {
+        Some((text, px)) => (text.chars().count() as f64 * px as f64 * 0.6 + 16.0).min(260.0),
+        None => 84.0,
+    };
+    let text_w = (span_w - t2 - t4).clamp(0.0, want_text);
     let text_x = span_x + ((span_w - text_w) / 2.0).round();
     if let Some(p) = titles[0].as_ref().or(titles[2].as_ref()) {
         part_tiled(
@@ -1470,10 +1716,34 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     if let Some(p) = &bottom_right {
         part_at(&mut ops, p, x + w - br_w, y + h - p.height.min(bottom_h));
     }
-    // The window title — as a strip of the title text color, if the theme
-    // named it as a number (rather than a GTK theme color name).
-    if let Some(ink) = themerc_value(&rc, "active_text_color").and_then(css_color) {
-        if text_w >= 40.0 {
+    // The window title in the theme's title color, when it names one as a
+    // number (rather than a GTK theme color name).
+    let key = if active {
+        "active_text_color"
+    } else {
+        "inactive_text_color"
+    };
+    let ink = themerc_value(&rc, key)
+        .and_then(css_color)
+        .or_else(|| themerc_value(&rc, "active_text_color").and_then(css_color));
+    match (title, ink) {
+        (Some((text, px)), ink) => {
+            let ink = ink.unwrap_or(if active {
+                (60, 60, 60)
+            } else {
+                (130, 130, 130)
+            });
+            if text_w >= 24.0 {
+                ops.push(DrawOp::Label {
+                    rect: (text_x, y, text_w, title_h),
+                    text: text.to_string(),
+                    pixel_size: px,
+                    bold: true,
+                    color: (ink.0, ink.1, ink.2, 255),
+                });
+            }
+        }
+        (None, Some(ink)) if text_w >= 40.0 => {
             ops.push(DrawOp::Fill {
                 rect: (
                     text_x + (text_w - 60.0) / 2.0,
@@ -1484,6 +1754,7 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
                 color: (ink.0, ink.1, ink.2, 220),
             });
         }
+        _ => {}
     }
     // Buttons: before the layout's bar — left to right, after it — right to left.
     let layout = themerc_value(&rc, "button_layout")
@@ -1522,7 +1793,7 @@ fn xfwm4_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
         );
         at -= spacing;
     }
-    Some(ops)
+    Some((ops, client))
 }
 
 // ── Openbox and labwc frames ──────────────────────────────────────────────
@@ -2288,6 +2559,10 @@ pub fn icon_theme_dirs(home: &str, usr_root: &str) -> Vec<String> {
     out
 }
 
+/// The shared icon of a Nemo action that names none (freedesktop
+/// `system-run`, present in Adwaita, Breeze and the other common themes).
+const NEMO_ACTION_FALLBACK_ICON: &str = "system-run-symbolic";
+
 /// A package (a window switcher, a KWin effect and script, an extension, an
 /// applet) or a Nemo action: its icon is the `icon.png` file in the package or an
 /// icon named by the metadata (`metadata.json`, `metadata.desktop`, for an action
@@ -2295,6 +2570,12 @@ pub fn icon_theme_dirs(home: &str, usr_root: &str) -> Vec<String> {
 fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
     let dir = std::path::Path::new(input.install_path);
     let own = dir.join("icon.png");
+    let find_icon = |name: &str| {
+        input.icon_themes.iter().find_map(|theme| {
+            let theme = std::path::Path::new(theme);
+            icon_file(theme, &icon_dirs(theme, 96), name)
+        })
+    };
     let named = || -> Option<String> {
         let from_json = read_text(&dir.join("metadata.json")).and_then(|t| {
             let data: serde_json::Value = serde_json::from_str(&t).ok()?;
@@ -2309,23 +2590,32 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
                 ini_value(&text, "Desktop Entry", "Icon").map(str::to_string)
             })
             .or_else(|| {
-                // A Nemo action is a single file: the metadata lies in it.
+                // A Nemo or Caja action is a single file: the metadata lies in it.
                 let text = read_text(dir)?;
-                ini_value(&text, "Nemo Action", "Icon-Name").map(str::to_string)
+                ini_value(&text, "Nemo Action", "Icon-Name")
+                    .or_else(|| ini_value(&text, crate::caja_actions::CAJA_GROUP, "Icon"))
+                    .map(str::to_string)
             })
             .filter(|n| !n.is_empty())?;
         if name.starts_with('/') {
             return std::path::Path::new(&name).is_file().then_some(name);
         }
-        input.icon_themes.iter().find_map(|theme| {
-            let theme = std::path::Path::new(theme);
-            icon_file(theme, &icon_dirs(theme, 96), &name)
-        })
+        find_icon(&name)
+    };
+    // A Nemo action without an icon of its own (or naming one no theme has)
+    // gets one shared "run an action" icon rather than the bare type emoji.
+    let nemo_fallback = || {
+        let p = input.install_path;
+        let caja =
+            p.ends_with(crate::caja_actions::FILE_EXT) && p.contains("/file-manager/actions/");
+        (p.ends_with(crate::installed_scan::NEMO_ACTION_EXT) || caja)
+            .then(|| find_icon(NEMO_ACTION_FALLBACK_ICON))
+            .flatten()
     };
     let path = if own.is_file() {
         own.to_string_lossy().into_owned()
     } else {
-        named()?
+        named().or_else(nemo_fallback)?
     };
     let mut ops = Vec::new();
     // A monochrome icon (`…-symbolic`) is drawn dark on transparent: it cannot be
@@ -2350,34 +2640,18 @@ fn package_icon_sample(input: &SampleInput) -> Option<Vec<DrawOp>> {
 
 // ── a whole theme of the desktop (MATE metatheme, Cinnamon style) ─────────
 //
-// A metatheme ships no picture of its own: MATE builds its thumbnail itself
-// (`theme-thumbnail.c` of mate-control-center: the Marco frame of the theme
-// around real GTK widgets in its controls theme, and the folder icon of its
-// icon set in the corner). The tile does the same from the theme's parts: the
-// window in the frame of its window border theme, inside it the snapshot of
-// real widgets of its controls theme (or the window colors when there is no
-// snapshot), the icons of its icon set beside it and its pointer on top.
+// A metatheme ships no picture of its own. The tile used to copy MATE's own
+// thumbnail (one window with widgets and a few icons beside it), which looked
+// poor next to the authors' desktop screenshots of Plasma themes; now it is a
+// small desktop screenshot assembled from the theme's parts (`desktop.rs`).
+// The constants below size the widget form shot of the dialog window.
 
-/// The frame of a whole-theme picture in logical points; the full-screen view
-/// gets the same frame drawn [`WHOLE_BIG_SCALE`] times larger.
-pub const WHOLE_WIDTH: i64 = 600;
-/// See [`WHOLE_WIDTH`].
-pub const WHOLE_HEIGHT: i64 = 340;
-/// How many times larger the full-screen picture is drawn.
-pub const WHOLE_BIG_SCALE: f64 = 2.0;
-/// The window contents: exactly the size of the widget form of a shot
+/// The dialog window contents: exactly the size of the widget form of a shot
 /// ([`crate::widget_shot::FORM_WIDTH`]), so the widgets stand at their own size.
 pub const WHOLE_CLIENT: (f64, f64) = (
     crate::widget_shot::FORM_WIDTH as f64,
     crate::widget_shot::FORM_HEIGHT as f64,
 );
-/// The size of the widget shot for a whole theme in screen pixels: the window
-/// contents of the full-screen picture.
-pub const WHOLE_SHOT_SIZE: (i32, i32) = (
-    (WHOLE_CLIENT.0 * WHOLE_BIG_SCALE) as i32,
-    (WHOLE_CLIENT.1 * WHOLE_BIG_SCALE) as i32,
-);
-
 /// What a whole-theme picture is drawn from: the directories of its parts on
 /// disk (`None` — the part is not named or not installed).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -2392,21 +2666,21 @@ pub struct WholeTheme {
     pub icon_dirs: Vec<String>,
     /// The pointer theme directory (with `cursors`).
     pub cursor_dir: Option<String>,
-    /// A snapshot of real widgets in the controls theme
-    /// ([`WHOLE_SHOT_SIZE`]), when one was taken.
+    /// A snapshot of real widgets in the controls theme for the dialog window
+    /// ([`dialog_shot_size`]), when one was taken.
     pub widgets_shot: Option<String>,
+    /// A snapshot of the file manager window contents in the controls theme
+    /// ([`files_shot_size`]), when one was taken.
+    pub files_shot: Option<String>,
+    /// Which desktop the picture shows.
+    pub layout: DeskLayout,
+    /// The wallpaper file.
+    pub wallpaper: Option<String>,
+    /// The shell stylesheet (Cinnamon, GNOME Shell) the panel colors come from.
+    pub shell_css: Option<String>,
+    /// A theme directory with an `xfwm4` part (XFCE window borders).
+    pub xfwm4_dir: Option<String>,
 }
-
-/// Icons beside the window: the folder (the names MATE looks up for its
-/// thumbnail), the home folder, the trash; the first name found of each.
-const WHOLE_ICON_NAMES: &[&[&str]] = &[
-    &["x-directory-normal", "folder", "inode-directory"],
-    &["user-home", "folder-home"],
-    &["user-trash", "user-trash-full"],
-];
-const WHOLE_ICON_SIZE: f64 = 56.0;
-/// The pointer size looked for in the theme files.
-const WHOLE_POINTER_NOMINAL: u32 = 32;
 
 /// The file of icon `names` (the first one found) in the set and the sets it
 /// inherits from, in the given order.
@@ -2418,158 +2692,16 @@ fn whole_icon(sets: &[String], names: &[&str], want: i64) -> Option<String> {
     })
 }
 
-/// The picture of a whole theme ([`WHOLE_WIDTH`]×[`WHOLE_HEIGHT`]). It is a
-/// placeholder only when there is neither a controls theme nor anything else to
-/// draw.
+/// The picture of a whole theme: a small desktop screenshot
+/// ([`desktop_picture`]). It is a placeholder only when there is neither a
+/// controls theme nor anything else to draw.
 pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
-    let (w, h) = (WHOLE_WIDTH as f64, WHOLE_HEIGHT as f64);
-    let mut ops = vec![backdrop_sized(w, h)];
-    let gtk = theme
-        .gtk_dir
-        .as_deref()
-        .map(|d| metacity::GtkColors::of_theme(std::path::Path::new(d)))
-        .unwrap_or_else(metacity::GtkColors::fallback);
-    let p = gtk.palette;
-    let solid = |c: Rgb| (c.0, c.1, c.2, 255u8);
-    const MARGIN: f64 = 24.0;
-    // The frame of the theme's own window borders, or a plain one in the
-    // controls colors when it can't be drawn.
-    let framed = theme.borders_dir.as_deref().and_then(|d| {
-        // A title bar too tall for the picture — the plain frame.
-        let probe = metacity::window_frame(
-            std::path::Path::new(d),
-            &gtk,
-            &theme.name,
-            (0.0, 0.0),
-            WHOLE_CLIENT,
-        )?;
-        let outer_h = probe.1 .1 + WHOLE_CLIENT.1 + 12.0;
-        let y = ((h - outer_h) / 2.0).round().max(6.0);
-        metacity::window_frame(
-            std::path::Path::new(d),
-            &gtk,
-            &theme.name,
-            (MARGIN, y),
-            WHOLE_CLIENT,
-        )
-    });
-    let drew_frame = framed.is_some();
-    let client = match framed {
-        Some((frame, client)) => {
-            ops.extend(frame);
-            client
-        }
-        None => {
-            const TITLE: f64 = 28.0;
-            let y = ((h - WHOLE_CLIENT.1 - TITLE) / 2.0).round();
-            let outer = (MARGIN, y, WHOLE_CLIENT.0, WHOLE_CLIENT.1 + TITLE);
-            ops.push(DrawOp::Fill {
-                rect: (outer.0 + 3.0, outer.1 + 4.0, outer.2, outer.3),
-                color: (0, 0, 0, 70),
-            });
-            ops.push(DrawOp::Clip {
-                rect: outer,
-                radii: [6.0, 6.0, 0.0, 0.0],
-            });
-            ops.push(DrawOp::Fill {
-                rect: (outer.0, outer.1, outer.2, TITLE),
-                color: solid(p.titlebar),
-            });
-            ops.push(DrawOp::Label {
-                rect: (outer.0 + 12.0, outer.1, outer.2 - 24.0, TITLE),
-                text: theme.name.clone(),
-                pixel_size: 13,
-                bold: true,
-                color: solid(p.text),
-            });
-            ops.push(DrawOp::Unclip);
-            (outer.0, outer.1 + TITLE, WHOLE_CLIENT.0, WHOLE_CLIENT.1)
-        }
-    };
-    // The window contents: the real widgets, or a form in the theme colors.
-    ops.push(DrawOp::Fill {
-        rect: client,
-        color: solid(p.window),
-    });
-    match &theme.widgets_shot {
-        Some(shot) => ops.push(DrawOp::Image {
-            rect: client,
-            path: shot.clone(),
-            cover: false,
-        }),
-        None => {
-            let (x, y, cw, _) = client;
-            let ink = mix(p.window, p.text, 0.55);
-            ops.push(DrawOp::Fill {
-                rect: (x + 20.0, y + 20.0, 110.0, 30.0),
-                color: solid(p.button),
-            });
-            ops.push(DrawOp::Fill {
-                rect: (x + 40.0, y + 33.0, 70.0, 5.0),
-                color: solid(p.text),
-            });
-            ops.push(DrawOp::Fill {
-                rect: (x + 20.0, y + 66.0, cw - 40.0, 150.0),
-                color: solid(p.view),
-            });
-            ops.push(DrawOp::Fill {
-                rect: (x + 20.0, y + 96.0, cw - 40.0, 26.0),
-                color: solid(p.selection),
-            });
-            for (i, line_w) in [160.0, 120.0, 190.0, 140.0, 100.0].iter().enumerate() {
-                let line_y = y + 76.0 + i as f64 * 28.0;
-                let color = if i == 1 {
-                    solid(p.selection_text)
-                } else {
-                    (ink.0, ink.1, ink.2, 255)
-                };
-                ops.push(DrawOp::Fill {
-                    rect: (x + 34.0, line_y + 6.0, *line_w, 6.0),
-                    color,
-                });
-            }
-        }
-    }
-    // The icons of its set in a column to the right of the window.
-    let column_x = client.0 + client.2 + (w - client.0 - client.2 - WHOLE_ICON_SIZE) / 2.0;
-    let icons: Vec<String> = WHOLE_ICON_NAMES
-        .iter()
-        .filter_map(|names| whole_icon(&theme.icon_dirs, names, 96))
-        .collect();
-    let step = h / (icons.len().max(1) as f64);
-    for (i, path) in icons.iter().enumerate() {
-        let y = step * i as f64 + (step - WHOLE_ICON_SIZE) / 2.0;
-        ops.push(DrawOp::Image {
-            rect: (
-                column_x.round(),
-                y.round(),
-                WHOLE_ICON_SIZE,
-                WHOLE_ICON_SIZE,
-            ),
-            path: path.clone(),
-            cover: false,
-        });
-    }
-    // Its pointer over the window, as if the mouse were there.
-    let pointer = theme.cursor_dir.as_deref().and_then(|d| {
-        let cursors = std::path::Path::new(d).join("cursors");
-        ["left_ptr", "default", "arrow"].iter().find_map(|n| {
-            let data = std::fs::read(cursors.join(n)).ok()?;
-            xcursor_first_frame(&data, WHOLE_POINTER_NOMINAL)
-        })
-    });
-    let drew_pointer = pointer.is_some();
-    if let Some((pw, ph, rgba)) = pointer {
-        let at = (client.0 + client.2 * 0.62, client.1 + client.3 * 0.58);
-        ops.push(DrawOp::Pixels {
-            x: at.0.round(),
-            y: at.1.round(),
-            width: pw,
-            height: ph,
-            rgba,
-        });
-    }
-    let has_anything = theme.gtk_dir.is_some() || drew_frame || !icons.is_empty() || drew_pointer;
+    let has_anything = theme.gtk_dir.is_some()
+        || theme.borders_dir.is_some()
+        || theme.xfwm4_dir.is_some()
+        || !theme.icon_dirs.is_empty()
+        || theme.cursor_dir.is_some()
+        || theme.shell_css.is_some();
     if !has_anything {
         let mut stub = card_picture(
             &SampleInput {
@@ -2582,18 +2714,7 @@ pub fn whole_theme_picture(theme: &WholeTheme, glyph: &str) -> CardPicture {
         stub.what = "";
         return stub;
     }
-    CardPicture {
-        source: PreviewSource::Sample,
-        what: if theme.widgets_shot.is_some() {
-            "theme window with real widgets"
-        } else {
-            "theme window in its colors"
-        },
-        width: WHOLE_WIDTH,
-        height: WHOLE_HEIGHT,
-        base: BASE_BACKGROUND,
-        ops,
-    }
+    desktop_picture(theme)
 }
 
 // ── cursor theme sample ───────────────────────────────────────────────────
@@ -3251,6 +3372,76 @@ mod card_picture_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    #[test]
+    fn plymouth_sample_never_shows_the_password_box() {
+        let root = tmp("plymouth-prompt");
+        // Solar: the dialog parts and the star — the star is the splash.
+        let solar = root.join("solar");
+        put(
+            &solar.join("solar.plymouth"),
+            "[Plymouth Theme]\nModuleName=space-flares\n",
+        );
+        for n in ["box", "bullet", "entry", "lock", "progress_bar", "star"] {
+            put(&solar.join(format!("{n}.png")), "");
+        }
+        let DrawOp::Image { path, .. } = picture("plymouth", &solar).ops.last().unwrap().clone()
+        else {
+            panic!("solar sample")
+        };
+        assert!(path.ends_with("/star.png"), "{path}");
+        // Script: only dialog and progress parts — the background from its
+        // script, no picture at all rather than the grey box.
+        let script = root.join("script");
+        let file = script.join("script.script");
+        put(
+            &script.join("script.plymouth"),
+            &format!(
+                "[Plymouth Theme]\nModuleName=script\n\n[script]\nScriptFile={}\n",
+                file.display()
+            ),
+        );
+        put(
+            &file,
+            "Window.SetBackgroundTopColor(0.234, 0.43, 0.705);\nWindow.SetBackgroundBottomColor (0.16, 0.25, 0.44);\n",
+        );
+        for n in [
+            "box",
+            "bullet",
+            "entry",
+            "lock",
+            "progress_bar",
+            "progress_box",
+        ] {
+            put(&script.join(format!("{n}.png")), "");
+        }
+        let got = picture("plymouth", &script);
+        assert_eq!(got.source, PreviewSource::Sample);
+        assert!(
+            !got.ops.iter().any(|o| matches!(o, DrawOp::Image { .. })),
+            "{:?}",
+            got.ops
+        );
+        assert!(got.ops.contains(&DrawOp::Fill {
+            rect: (0.0, 0.0, 300.0, 85.0),
+            color: (60, 110, 180, 255)
+        }));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn script_background_is_read_from_its_calls() {
+        assert_eq!(
+            plymouth_script_background("Window.SetBackgroundTopColor(1, 0, 0.5);"),
+            Some(((255, 0, 128), (255, 0, 128)))
+        );
+        assert_eq!(plymouth_script_background("logo = Image(\"x\");"), None);
+        assert_eq!(
+            plymouth_script_background("Window.SetBackgroundTopColor(a, b, c);"),
+            None
+        );
+        assert!(plymouth_prompt_part("Box") && !plymouth_prompt_part("star"));
+    }
+
     /// A bitmap XPM image of a given size (one color).
     fn xpm(width: u32, height: u32) -> String {
         let row = format!("\"{}\",\n", ".".repeat(width as usize));
@@ -3511,6 +3702,20 @@ mod card_picture_tests {
             PreviewSource::Placeholder,
             "значок не назван"
         );
+        // With the shared "run" icon in the theme, an action without an icon of
+        // its own — or naming one no theme has — gets it instead of the emoji.
+        put(&theme.join("scalable/actions/system-run-symbolic.svg"), "");
+        put(
+            &root.join("ghost.nemo_action"),
+            "[Nemo Action]\nName=Ghost\nIcon-Name=no-such-icon\n",
+        );
+        for file in ["bare.nemo_action", "ghost.nemo_action"] {
+            let got = of(file);
+            assert!(
+                matches!(got.ops.last(), Some(DrawOp::Image { path, .. }) if path.ends_with("/system-run-symbolic.svg")),
+                "{file}"
+            );
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

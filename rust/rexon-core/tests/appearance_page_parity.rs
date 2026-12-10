@@ -105,6 +105,8 @@ fn sorts_match_the_original() {
         sorts,
         [
             ("🆕 Новые", "new"),
+            // The owner's decision of 29.11.2026: the site's "Latest" tab.
+            ("🔄 Недавно обновлённые", "updated"),
             ("⬇️ Скачивания", "down"),
             ("⭐ Рейтинг", "high"),
             ("🔤 Алфавит", "alpha"),
@@ -687,6 +689,72 @@ fn install_outcome_marks_installed_and_applied_only_by_fact() {
     let mut active = ap::LazyActiveMap::new(active_icons);
     ap::mark_installed_from_log_file(&home, &path, &mut items, true, &mut active);
     assert!(items[0].installed && !items[0].applied);
+
+    // A removal: the item left the log — no longer installed or applied (the
+    // card of a removed store widget kept «Start» and «Remove», 29.11.2026).
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        installed: true,
+        applied: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        true,
+        &mut active,
+    );
+    assert!(!items[0].installed && !items[0].applied);
+    // A removal that left the record (something stayed): still installed.
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        installed: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        true,
+        &mut active,
+    );
+    assert!(items[0].installed);
+    // A failed removal: the former state stays.
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        installed: true,
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_UNINSTALL,
+        false,
+        &mut active,
+    );
+    assert!(items[0].installed);
+    // Other kinds: as after an installation.
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        ..Default::default()
+    }];
+    let mut active = ap::LazyActiveMap::new(active_icons);
+    ap::restate_from_log_file(
+        &home,
+        &path,
+        &mut items,
+        ap::ACTION_SWITCH,
+        true,
+        &mut active,
+    );
+    assert!(items[0].installed);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -884,6 +952,42 @@ fn switching_category_throws_away_delayed_retries() {
     assert_eq!(q.queued(), 1);
 }
 
+/// Leaving a section while pictures are in flight must not cost slots: the
+/// host forgets the cancelled requests, so their answers never come back as
+/// `finished`. On 29.11.2026 a session that switched sections for a few hours
+/// ran out of all `ap::PREVIEW_MAX_INFLIGHT` slots and no store showed a picture.
+#[test]
+fn cancelled_downloads_give_their_slots_back() {
+    let _lang = i18n_pin::ru();
+    let mut q = PreviewQueue::new();
+    for round in 0..10 {
+        for i in 0..ap::PREVIEW_MAX_INFLIGHT + 2 {
+            q.want(
+                &format!("c{round}-{i}"),
+                &format!("u{round}-{i}"),
+                i % 2 == 0,
+                None,
+                true,
+            );
+        }
+        assert!(!q.pump().is_empty(), "round {round}: nothing started");
+        // The person went to another section before any answer arrived.
+        q.cancel_all();
+        assert_eq!(q.inflight(), 0, "round {round}: slots leaked");
+        assert_eq!(
+            q.low_inflight(),
+            0,
+            "round {round}: background slots leaked"
+        );
+    }
+    q.want("live", "u-live", false, None, true);
+    assert_eq!(
+        q.pump().len(),
+        1,
+        "a live tile must start after many section changes"
+    );
+}
+
 #[test]
 fn deduplication_is_released_when_the_answer_arrives() {
     let _lang = i18n_pin::ru();
@@ -970,14 +1074,22 @@ fn razer_axon_is_a_wallpaper_source_only_when_axon_is_found() {
             "{other}"
         );
     }
-    let chip = ap::source_chips_in("wallpapers", true)
-        .into_iter()
-        .last()
-        .unwrap();
+    // Chip order (Wehrwolfmann, 30.11.2026): KDE Store, the section's own
+    // stores (Wallhaven, Razer Axon), then AUR and All.
+    let chips = ap::source_chips_in("wallpapers", true);
+    let order: Vec<&str> = chips.iter().map(|c| c.key).collect();
     assert_eq!(
-        (chip.key, chip.label.as_str()),
-        (ap::SOURCE_AXON, "Razer Axon")
+        order,
+        [
+            ap::SOURCE_OCS,
+            ap::SOURCE_WALLHAVEN,
+            ap::SOURCE_AXON,
+            ap::SOURCE_AUR,
+            ap::SOURCE_BOTH
+        ]
     );
+    let chip = chips.iter().find(|c| c.key == ap::SOURCE_AXON).unwrap();
+    assert_eq!(chip.label.as_str(), "Razer Axon");
     assert!(!chip.tooltip.is_empty());
     assert!(ap::source_chips_for("wallpapers")
         .iter()
@@ -1422,6 +1534,178 @@ fn whole_row_pages_are_cut_from_fixed_server_pages() {
     }
     let stream: usize = lens.iter().sum();
     assert_eq!(seen, (0..stream).collect::<Vec<_>>());
+}
+
+/// Installed tiles above the store (`CatalogView::installed_view`): page 0
+/// is installed + store, and it must end with a whole row. Live 28.11.2026,
+/// "Conky widgets", five columns: 3 installed + 20 store = 23 tiles, the
+/// grid ended with a row of three. Page 0 gives the store `size − N mod
+/// cols` works; the later pages are `size` works each, from exactly where
+/// page 0 ended.
+#[test]
+fn installed_and_store_page_zero_is_whole_rows() {
+    let plain = ap::StoreLayout::from(ap::grid_page_size(5));
+    // The old cut: the store page is 20 regardless of the installed three.
+    assert_eq!((3 + plain.range(0).len()) % 5, 3);
+    let layout = ap::StoreLayout::new(ap::grid_page_size(5), 5, 3);
+    assert_eq!(layout.range(0), 0..17);
+    assert_eq!(layout.range(1), 17..37);
+    assert_eq!(layout.range(2), 37..57);
+    assert_eq!(ap::StoreLayout::new(20, 5, 0), plain);
+    assert_eq!(ap::StoreLayout::new(20, 5, 10), plain);
+    // Not laid out yet (no columns): no shift.
+    assert_eq!(ap::StoreLayout::new(20, 0, 3), plain);
+}
+
+/// The whole matrix on a store with holes (18, 20 × 14, 18 of totalitems
+/// 318): page 0 is whole rows, the later pages full, the stream read in
+/// order without repeats or gaps, the last page at its end.
+#[test]
+fn installed_and_store_pages_cover_the_stream_in_whole_rows() {
+    let mut lens = vec![18];
+    lens.extend([20; 14]);
+    lens.push(18);
+    let visible: usize = lens.iter().sum();
+    for cols in [1u32, 4, 5, 9] {
+        let size = ap::grid_page_size(cols);
+        for installed in [0usize, 3, 5, 7, 23] {
+            let layout = ap::StoreLayout::new(size, cols, installed);
+            let mut store = FakeStore::new(&lens, 318);
+            let mut seen = Vec::new();
+            let mut page = 0;
+            loop {
+                let p = ap::stream_page(page, layout, ap::PAGE_SIZE, |k| store.fetch(k));
+                let tiles = p.items.len() + if page == 0 { installed } else { 0 };
+                if p.has_more {
+                    assert_eq!(
+                        tiles % cols as usize,
+                        0,
+                        "{cols} колонок, {installed} установлено: стр. {page} — {tiles}"
+                    );
+                    assert!(
+                        tiles >= size as usize,
+                        "{cols}/{installed}: стр. {page} меньше страницы"
+                    );
+                    assert_eq!(p.items.len(), layout.range(page).len());
+                }
+                seen.extend(p.items);
+                if !p.has_more {
+                    break;
+                }
+                page += 1;
+            }
+            assert_eq!(seen, (0..visible).collect::<Vec<_>>(), "{cols}/{installed}");
+            // The label promised no fewer pages than there turned out to be.
+            assert!(page < layout.pages(318), "{cols}/{installed}: {page}");
+            assert_eq!(layout.page_of(visible - 1), page, "{cols}/{installed}");
+        }
+    }
+}
+
+/// The page counter and "Forward" count the shifted stream: 40 works with
+/// 3 installed and five columns are 17 + 20 + 3 — three pages, not two.
+#[test]
+fn installed_and_store_pagination_counts_the_shift() {
+    let _lang = i18n_pin::ru();
+    let layout = ap::StoreLayout::new(20, 5, 3);
+    assert_eq!(layout.pages(40), 3);
+    assert_eq!(ap::StoreLayout::from(20).pages(40), 2);
+    assert_eq!(ap::pagination(0, 40, 20, layout).label, "Страница 1 / 3");
+    assert!(ap::pagination(1, 40, 20, layout).next_enabled);
+    assert!(!ap::pagination(2, 40, 3, layout).next_enabled);
+    assert_eq!(
+        ap::stream_pagination(0, 40, true, layout).label,
+        "Страница 1 / 3"
+    );
+    assert!(ap::has_page_to_prefetch(1, 40, layout));
+    assert!(!ap::has_page_to_prefetch(2, 40, layout));
+    // Up to the row: 37 works still fit two pages.
+    assert_eq!(layout.pages(37), 2);
+    assert_eq!(layout.pages(0), 1);
+}
+
+/// A column change with installed tiles: the first store work of the former
+/// page stays on the new one, whatever the shift was and becomes.
+#[test]
+fn page_after_resize_with_installed_keeps_the_first_store_work() {
+    for installed in [0usize, 3, 5, 7, 23] {
+        for old_cols in [1u32, 4, 5, 9] {
+            for new_cols in [1u32, 4, 5, 9] {
+                let old = ap::StoreLayout::new(ap::grid_page_size(old_cols), old_cols, installed);
+                let new = ap::StoreLayout::new(ap::grid_page_size(new_cols), new_cols, installed);
+                for page in 0..6i64 {
+                    let first = old.range(page).start;
+                    let moved = ap::page_after_resize(page, old, new);
+                    assert!(
+                        new.range(moved).contains(&first),
+                        "{installed}: {old_cols}→{new_cols}, стр. {page}"
+                    );
+                }
+            }
+        }
+    }
+    // Four columns to five with five installed: the page size is 20 both times,
+    // but the shift goes 1 → 0, and page 1 (from work 19) becomes page 0, where
+    // work 19 now lies — a size comparison alone would miss this change.
+    let four = ap::StoreLayout::new(20, 4, 5);
+    let five = ap::StoreLayout::new(20, 5, 5);
+    assert_eq!((four.shift, five.shift), (1, 0));
+    assert_eq!(ap::page_after_resize(1, four, five), 0);
+}
+
+/// Sources with fixed server pages (Wallhaven by 24, extensions.gnome.org by
+/// the page size): the shifted windows straddle server pages, without
+/// repeats or gaps, and the end of the stream is by the server's word.
+#[test]
+fn fixed_server_pages_serve_shifted_windows() {
+    let total = 101usize;
+    for server in [20usize, 24, 27] {
+        for cols in [1u32, 4, 5, 9] {
+            for installed in [0usize, 3, 5, 7, 23] {
+                let layout = ap::StoreLayout::new(ap::grid_page_size(cols), cols, installed);
+                let mut seen = Vec::new();
+                let mut page = 0;
+                loop {
+                    let p = ap::slice_server_pages(layout.range(page), server, |k| {
+                        let start = (k as usize * server).min(total);
+                        let end = (start + server).min(total);
+                        Ok::<_, ()>(((start..end).collect::<Vec<_>>(), total as i64, end < total))
+                    })
+                    .unwrap();
+                    if p.has_more {
+                        assert_eq!(p.items.len(), layout.range(page).len());
+                    }
+                    seen.extend(p.items);
+                    if !p.has_more {
+                        break;
+                    }
+                    page += 1;
+                }
+                assert_eq!(
+                    seen,
+                    (0..total).collect::<Vec<_>>(),
+                    "{server}/{cols}/{installed}"
+                );
+                assert_eq!(
+                    page + 1,
+                    layout.pages(total as i64),
+                    "{server}/{cols}/{installed}"
+                );
+            }
+        }
+    }
+    // A later server page failed: the page is what came, "Forward" by the total.
+    let p = ap::slice_server_pages(17..37, 20, |k| {
+        if k == 0 {
+            Ok(((0..20).collect::<Vec<usize>>(), 100, true))
+        } else {
+            Err(())
+        }
+    })
+    .unwrap();
+    assert_eq!((p.items, p.has_more), ((17..20).collect::<Vec<_>>(), true));
+    // The first needed one failed — the page's error.
+    assert!(ap::slice_server_pages(17..37, 20, |_| Err::<(Vec<usize>, i64, bool), _>(7)).is_err());
 }
 
 #[test]
@@ -3593,8 +3877,10 @@ fn plasma_login_panel_texts_en_and_ru() {
         assert_eq!(p.open_label, "Open Login Screen Settings");
         assert_eq!(
             p.store_hint,
-            "Looking for login screen themes from the store? They only work with SDDM."
+            "Login screen themes from the store only work with SDDM."
         );
+        assert_eq!(p.switch_label, "Switch to SDDM…");
+        assert_eq!(ap::PLASMA_LOGIN_THEMES_UNIT, "sddm");
         assert_eq!(
             p.open_failed,
             "Couldn't open the login screen settings. Open “System Settings → Login Screen”."
@@ -3618,8 +3904,9 @@ fn plasma_login_panel_texts_en_and_ru() {
     assert_eq!(p.open_label, "Открыть настройки экрана входа");
     assert_eq!(
         p.store_hint,
-        "Хотите темы экрана входа из магазина? Они работают только со SDDM."
+        "Темы экрана входа из магазина работают только с SDDM."
     );
+    assert_eq!(p.switch_label, "Переключиться на SDDM…");
     assert_eq!(
         p.open_failed,
         "Не удалось открыть настройки экрана входа. Откройте «Параметры системы → Экран входа»."
@@ -3898,4 +4185,224 @@ fn stamp_marks_running_conky_widget() {
     assert_eq!(stamp("Jhalak\nskyrim"), (true, true));
     assert_eq!(stamp("Jhalak"), (true, false));
     assert_eq!(stamp(""), (true, false));
+}
+
+/// The line while a store button works says what the button does: an installed
+/// Conky widget is started, an installed theme applied, only the rest is
+/// installed (the owner's check of 28.11.2026: "⬇️ Установка «Skyrim…»…" stood
+/// while the button was starting the installed widget).
+#[test]
+fn busy_line_of_an_installed_store_item_is_not_installing() {
+    let _lang = i18n_pin::ru();
+    let home = Path::new("/home/u");
+    let item = |cat: i64, installed: bool| ThemeItem {
+        id: "9".into(),
+        category_id: cat,
+        installed,
+        ..Default::default()
+    };
+    let conky = rexon_core::categories::CONKY_SECTION_ID;
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, false), "install"),
+        ap::ACTION_INSTALL
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "install"),
+        ap::ACTION_SWITCH
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(125, true), "install"),
+        ap::ACTION_APPLY
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(125, false), "install"),
+        ap::ACTION_INSTALL
+    );
+    // What the page asked for otherwise stays.
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "apply"),
+        ap::ACTION_APPLY
+    );
+    assert_eq!(
+        ap::store_begin_kind(home, &item(conky, true), "aur"),
+        ap::ACTION_AUR
+    );
+    let line = ap::action_busy_status(ap::ACTION_SWITCH, "Skyrim");
+    assert!(
+        line.contains("Skyrim") && !line.contains("Установка"),
+        "{line}"
+    );
+    // No progress bar: nothing is downloaded.
+    assert!(!ap::action_shows_progress(ap::ACTION_SWITCH));
+}
+
+/// A message with its own icon gets no result icon in front, in every section
+/// (the owner's check of 28.11.2026: "✅ ⏹️ Остановлен: skyrim").
+#[test]
+fn a_message_with_its_own_icon_gets_no_second_one() {
+    let _lang = i18n_pin::ru();
+    for msg in [
+        "⏹️ Остановлен: skyrim",
+        "▶️ Запущен: skyrim",
+        "🎨 Применено",
+        "⬇️ Скачано",
+        "ℹ️ Уже стоит",
+    ] {
+        assert_eq!(ap::action_result_status(true, msg), msg);
+        assert_eq!(ap::action_result_status(false, msg), msg);
+        assert_eq!(rexon_core::qt_settings::panel_status(true, msg), msg);
+        assert_eq!(
+            rexon_core::qt_settings::restore_native_status(msg, true),
+            msg
+        );
+    }
+    // Plain text and Cyrillic still get the icon; quotes are not icons.
+    assert_eq!(ap::action_result_status(true, "Готово"), "✅ Готово");
+    assert_eq!(
+        ap::action_result_status(true, "«Тема» применена"),
+        "✅ «Тема» применена"
+    );
+    assert_eq!(
+        rexon_core::qt_settings::panel_status(false, "Нет"),
+        "⚠️ Нет"
+    );
+}
+
+/// The item page shows the outcome once: at the top (the owner's check of
+/// 28.11.2026: "✅ Установлено: Batman" stood at the top and over the description).
+#[test]
+fn item_page_does_not_repeat_the_top_status_line() {
+    assert_eq!(
+        ap::detail_status_line("✅ Установлено: Batman", "✅ Установлено: Batman"),
+        ""
+    );
+    assert_eq!(ap::detail_status_line("Распаковка…", "Распаковка…"), "");
+    // The top line has moved on to another message — the page keeps its own.
+    assert_eq!(
+        ap::detail_status_line("✅ Установлено: Batman", "Загрузка…"),
+        "✅ Установлено: Batman"
+    );
+    assert_eq!(ap::detail_status_line("", "✅ Готово"), "");
+}
+
+/// An item page shows no catalog counts at the top: only the progress and the
+/// outcome of an action (the owner's check of 28.11.2026: "Найдено: 1036 ·
+/// показано 20" over one item).
+#[test]
+fn item_page_status_line_is_about_the_item() {
+    let counts = "Найдено: 1036 · показано 20";
+    assert_eq!(ap::status_for_screen("detail", counts, false, false), "");
+    assert_eq!(ap::status_for_screen("grid", counts, false, false), counts);
+    assert_eq!(
+        ap::status_for_screen("detail", "✅ Установлено: Batman", true, false),
+        "✅ Установлено: Batman"
+    );
+    assert_eq!(
+        ap::status_for_screen("detail", "Распаковка…", false, true),
+        "Распаковка…"
+    );
+}
+
+/// A store tile whose picture can't be shown gets its section's sign, not an
+/// empty grey square (the owner's check of 28.11.2026).
+#[test]
+fn a_broken_tile_picture_gets_the_section_sign() {
+    let home = Path::new("/home/u");
+    let conky = ThemeItem {
+        id: "1".into(),
+        category_id: rexon_core::categories::CONKY_SECTION_ID,
+        ..Default::default()
+    };
+    let sign = ap::broken_preview_sign(home, &conky);
+    assert!(!sign.is_empty() && !sign.is_ascii(), "{sign}");
+    let unknown = ThemeItem {
+        id: "2".into(),
+        category_id: 999_999,
+        ..Default::default()
+    };
+    assert_eq!(ap::broken_preview_sign(home, &unknown), "🖼️");
+    // The next picture of the item is tried first.
+    let c = vec!["a".to_string(), "b".to_string()];
+    assert_eq!(ap::next_preview_candidate(&c, "a").as_deref(), Some("b"));
+    assert_eq!(ap::next_preview_candidate(&c, "b"), None);
+}
+
+/// A Conky widget removed with the bin left only its fonts folder in the
+/// journal; the store tile must offer "Install", not "▶️ Start" (28.11.2026:
+/// Ridge V2 kept by `~/.local/share/fonts/rexon-conky-RidgeV2`).
+#[test]
+fn a_fonts_folder_alone_does_not_make_an_item_installed() {
+    let home = Path::new("/home/u");
+    let mut log = Map::new();
+    log.insert(
+        "2328802".into(),
+        json!({"name": "Ridge V2", "rexon_type": "theme-conky", "paths": ["/home/u/.local/share/fonts/rexon-conky-RidgeV2"]}),
+    );
+    log.insert("1".into(), json!({"name": "Keep", "rexon_type": "theme-conky", "paths": ["/home/u/.config/conky/Keep"]}));
+    let item = |id: &str| ThemeItem {
+        id: id.into(),
+        category_id: rexon_core::categories::CONKY_SECTION_ID,
+        ..Default::default()
+    };
+    let mut items = vec![item("2328802"), item("1")];
+    let mut active = ap::LazyActiveMap::new(Map::new);
+    ap::stamp_installed_from_log(home, &log, &mut items, &mut active);
+    assert!(
+        !items[0].installed,
+        "only the fonts are left — not installed"
+    );
+    assert!(items[1].installed);
+    assert_eq!(ap::logged_theme_name(&log, "2328802", |_| true), None);
+    assert_eq!(
+        ap::logged_theme_name(&log, "1", |_| true).as_deref(),
+        Some("Keep")
+    );
+}
+
+/// "🔄 Recently Updated" is one item for every store that can sort so: the
+/// KDE Store asks the API for `sortmode=update` (the site's "Latest"), GNOME
+/// extensions for `-updated`, Cinnamon Spices sorts by `last_edited`;
+/// Wallhaven has no such order and does not list it.
+#[test]
+fn recently_updated_maps_to_each_store() {
+    assert!(ap::SORTS.iter().any(|(_, k)| *k == "updated"));
+    assert_eq!(rexon_core::ocs::sort_mode("updated"), "update");
+    assert_eq!(rexon_core::ocs::sort_mode("new"), "new");
+    assert!(
+        rexon_core::ocs::search_url("124", 0, 20, rexon_core::ocs::sort_mode("updated"), "")
+            .contains("sortmode=update")
+    );
+    assert!(rexon_core::gnome_ego::SORTS
+        .iter()
+        .any(|(_, k)| *k == "updated"));
+    assert_eq!(rexon_core::gnome_ego::api_ordering("updated"), "-updated");
+    assert!(!rexon_core::wallhaven::SORTS
+        .iter()
+        .any(|(_, k)| *k == "updated"));
+    // One label for the same order everywhere.
+    let label = |list: &[(&str, &str)]| {
+        list.iter()
+            .find(|(_, k)| *k == "updated")
+            .map(|(l, _)| l.to_string())
+    };
+    assert_eq!(label(ap::SORTS), label(rexon_core::gnome_ego::SORTS));
+}
+
+/// Starting a Conky widget from its store item changes what the button must
+/// say ("▶️ Start" → "⏹️ Stop"), so the item is restated after it, as after
+/// installing and applying; a failed action and other kinds leave it alone.
+#[test]
+fn starting_or_stopping_restates_the_store_item() {
+    for kind in [
+        ap::ACTION_INSTALL,
+        ap::ACTION_APPLY,
+        ap::ACTION_SWITCH,
+        ap::ACTION_UNINSTALL,
+    ] {
+        assert!(ap::restate_item_after_action(kind, true), "{kind}");
+        assert!(!ap::restate_item_after_action(kind, false), "{kind} failed");
+    }
+    for kind in [ap::ACTION_AUR, ap::ACTION_LOCAL, ""] {
+        assert!(!ap::restate_item_after_action(kind, true), "{kind}");
+    }
 }

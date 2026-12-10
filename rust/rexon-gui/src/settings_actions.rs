@@ -171,7 +171,7 @@ pub mod qobject {
         /// A line of the installation progress log — appended by the window.
         #[qsignal]
         #[cxx_name = "operationLog"]
-        fn operation_log(self: Pin<&mut SettingsActions>, line: QString);
+        fn operation_log_line(self: Pin<&mut SettingsActions>, line: QString, step: bool);
     }
 
     extern "RustQt" {
@@ -198,6 +198,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "cancelOperation"]
         fn cancel_operation(self: Pin<&mut SettingsActions>);
+
+        /// «Update the system and continue» under a failed installation of what
+        /// is missing: the package database was stale (`pkg_recovery`). The
+        /// update runs in the same window, then the installation repeats.
+        #[qinvokable]
+        #[cxx_name = "recoverOperation"]
+        fn recover_operation(self: Pin<&mut SettingsActions>);
     }
 
     extern "RustQt" {
@@ -647,6 +654,7 @@ use serde_json::{json, Map, Value};
 
 use crate::desktops_actions::OpView;
 use rexon_core::de_progress as dp;
+use rexon_core::pkg_recovery as pr;
 use rexon_core::qt_settings::{self as qs, SoundSetting};
 use rexon_core::screensaver_guard as sg;
 use rexon_core::system_de_exec as dx;
@@ -739,6 +747,13 @@ pub struct SettingsActionsRust {
     /// running or a foreign one is (`sg::survey_live`): the question comes when
     /// nothing else is open.
     screensaver_offer: Option<sg::Restore>,
+    /// Stale package database recovery for installing what is missing
+    /// (`pkg_recovery`, the same chain as in "Desktops"): what to install again,
+    /// the step offered, the step done, «the next start continues».
+    recovery_retry: Option<Vec<(String, String)>>,
+    recovery_offered: Option<pr::Level>,
+    recovery_done: Option<pr::Level>,
+    recovery_continuing: bool,
 }
 
 /// An operation waiting for "Yes" in the question window.
@@ -941,11 +956,7 @@ fn completeness_note_after(outcome: &dx::DeOpOutcome, results: &[(String, String
         return qs::compliance_summary(results);
     }
     let first = outcome.message.lines().next().unwrap_or("").trim();
-    if outcome.ok {
-        format!("✅ {first}")
-    } else {
-        format!("⚠️ {first}")
-    }
+    rexon_core::utils::with_status_icon(if outcome.ok { "✅ " } else { "⚠️ " }, first)
 }
 
 /// The question window "the look stopped working": the core's texts and
@@ -2797,6 +2808,12 @@ fn installed_terminal() -> Option<String> {
 // ============================================================================
 
 impl qobject::SettingsActions {
+    /// One of our own lines (a result, an error): shown with the steps and in
+    /// "Details" (`de_progress::ProgressUpdate::step`).
+    fn operation_log(self: Pin<&mut Self>, line: QString) {
+        self.operation_log_line(line, true);
+    }
+
     // ── Interface language ───────────────────────────────────────────────
 
     fn set_language(&self, code: &QString) -> QString {
@@ -2984,7 +3001,10 @@ impl qobject::SettingsActions {
     }
 
     fn set_theme_deps_aur(&self, ask: bool) -> QString {
-        let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Skip);
+        // Off — build the theme parts from the AUR without the window (the
+        // password is still asked); there is no "leave them out" any more:
+        // a theme is installed whole or not at all (decision 29.11.2026).
+        let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Install);
         match rexon_core::appearance_installer::remember_aur_answer(keep) {
             Ok(()) => QString::from(&t(if ask {
                 "tray.theme_aur_on"
@@ -3177,8 +3197,16 @@ impl qobject::SettingsActions {
                 });
             }
             PendingOp::Completeness(fixes) => {
-                self.as_mut()
-                    .set_op(OpView::running(&dx::completeness_operation_title()));
+                let continuing = std::mem::take(&mut self.as_mut().rust_mut().recovery_continuing);
+                if !continuing {
+                    self.as_mut().rust_mut().recovery_done = None;
+                }
+                self.as_mut().rust_mut().recovery_offered = None;
+                self.as_mut().rust_mut().recovery_retry = Some(fixes.clone());
+                self.as_mut().set_op(OpView {
+                    keep_log: continuing,
+                    ..OpView::running(&dx::completeness_operation_title())
+                });
                 std::thread::spawn(move || {
                     let sink: Arc<dyn dx::DeOpSink> = Arc::new(SettingsSink {
                         handle: handle.clone(),
@@ -3307,6 +3335,13 @@ impl qobject::SettingsActions {
         if let Some(line) = op.apply_done(&done.outcome, String::new()) {
             self.as_mut().operation_log(QString::from(&line));
         }
+        // A stale package database: the update button under the log.
+        let offered = if !done.outcome.ok && !done.outcome.cancelled {
+            op.offer_recovery(self.rust().recovery_done)
+        } else {
+            None
+        };
+        self.as_mut().rust_mut().recovery_offered = offered;
         if panicked {
             // Nobody announced an error along the way — we announce it here.
             self.as_mut().operation_log(QString::from(&format!(
@@ -3335,17 +3370,24 @@ impl qobject::SettingsActions {
         message: String,
         fraction: Option<f64>,
     ) {
-        let mut op = self.rust().op.clone();
-        let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
+        if self.as_mut().rust_mut().op.note_marker(&stage) {
+            return;
+        }
+        // As in "Desktops": the state (and the tracker in it) is kept always, a
+        // notification only on a visible change.
+        let Some((log_line, changed)) = self
+            .as_mut()
+            .rust_mut()
+            .op
+            .progress_in_place(&stage, &message, fraction)
+        else {
             return;
         };
-        if let Some(line) = log_line {
-            self.as_mut().operation_log(QString::from(&line));
+        if let Some((line, step)) = log_line {
+            self.as_mut().operation_log_line(QString::from(&line), step);
         }
-        // As in "Desktops": a notification only on a visible change.
-        let old = &self.rust().op;
-        if op.bar != old.bar || op.status != old.status || op.current != old.current {
-            self.set_op(op);
+        if changed {
+            self.as_mut().operation_changed();
         }
     }
 
@@ -3358,10 +3400,97 @@ impl qobject::SettingsActions {
         self.set_op(op);
     }
 
+    fn recover_operation(mut self: Pin<&mut Self>) {
+        if self.rust().op.phase != "done" {
+            return;
+        }
+        let Some(level) = self.as_mut().rust_mut().recovery_offered.take() else {
+            return;
+        };
+        let title = pr::upgrade_title(level);
+        let token = dx::CancelToken::new();
+        self.as_mut().rust_mut().cancel = Some(token.clone());
+        self.as_ref()
+            .get_ref()
+            .rust()
+            .completeness_busy
+            .store(true, Ordering::SeqCst);
+        self.as_mut().set_op(OpView {
+            keep_log: true,
+            ..OpView::running(&title)
+        });
+        let handle = self.as_mut().qt_thread();
+        std::thread::spawn(move || {
+            let sink: Arc<dyn dx::DeOpSink> = Arc::new(SettingsSink {
+                handle: handle.clone(),
+            });
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                dx::system_upgrade_live(sink, token, level)
+            }))
+            .unwrap_or_else(|_| dx::DeOpOutcome {
+                ok: false,
+                message: completeness_internal_error(),
+                cancelled: false,
+                restart_needed: false,
+            });
+            deliver(&handle, move |object| {
+                object.finish_upgrade(outcome, level, title)
+            });
+        });
+    }
+
+    /// The system update finished: on success the installation of what is
+    /// missing repeats by itself in the same window; on failure the outcome and
+    /// the next recovery step, if the core has one.
+    fn finish_upgrade(
+        mut self: Pin<&mut Self>,
+        outcome: dx::DeOpOutcome,
+        level: pr::Level,
+        title: String,
+    ) {
+        self.as_mut().rust_mut().recovery_done = Some(level);
+        self.as_mut().rust_mut().cancel = None;
+        if outcome.ok {
+            if let Some(fixes) = self.as_mut().rust_mut().recovery_retry.take() {
+                self.as_mut().rust_mut().recovery_continuing = true;
+                self.as_mut().rust_mut().pending = Some(PendingOp::Completeness(fixes));
+                // `confirm_operation` does not start over a running window.
+                self.as_mut().rust_mut().op.phase = "done".to_string();
+                self.confirm_operation();
+                return;
+            }
+        }
+        let mut op = self.rust().op.clone();
+        if let Some(line) = op.apply_done(&outcome, String::new()) {
+            self.as_mut().operation_log(QString::from(&line));
+        }
+        let offered = if outcome.cancelled {
+            None
+        } else {
+            op.offer_recovery(Some(level))
+        };
+        self.as_mut().rust_mut().recovery_offered = offered;
+        self.as_ref()
+            .get_ref()
+            .rust()
+            .completeness_busy
+            .store(false, Ordering::SeqCst);
+        let footer = dx::operation_footer(&title, &op.status);
+        self.as_mut().set_op(op);
+        self.as_mut().refreshed();
+        self.as_mut().status(QString::from(&footer));
+    }
+
     fn dismiss_operation(mut self: Pin<&mut Self>) {
         let phase = self.rust().op.phase.clone();
         if phase == "running" {
             return;
+        }
+        if phase == "done" {
+            // «Cancel» under the update offer: the chain ends here.
+            self.as_mut().rust_mut().recovery_retry = None;
+            self.as_mut().rust_mut().recovery_offered = None;
+            self.as_mut().rust_mut().recovery_done = None;
         }
         if phase == "confirm" {
             match self.as_mut().rust_mut().pending.take() {
@@ -5643,6 +5772,8 @@ fn spawn_restart_with(new_args: &[String]) -> Result<(), String> {
     let pid = std::process::id();
     let raw = std::env::current_exe().map_err(|e| e.to_string())?;
     let raw = raw.to_string_lossy().into_owned();
+    // From an AppImage the new copy is started from the image file: the mount
+    // of this process disappears as soon as it exits.
     let exe = restart_exe_path(&raw);
     if exe != raw {
         log_warn!(
@@ -5650,6 +5781,7 @@ fn spawn_restart_with(new_args: &[String]) -> Result<(), String> {
             "исполняемый файл заменён обновлением, беру путь {exe}"
         );
     }
+    let exe = rexon_core::self_locate::entry_program(&exe, rexon_core::self_locate::appimage());
     log_info!(
         "restart",
         "шаг 1: проверка новой копии {exe} (язык: выбор {}, станет {})",

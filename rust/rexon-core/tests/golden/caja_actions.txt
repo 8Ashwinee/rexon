@@ -1,0 +1,1350 @@
+### backup-this-file@h3nr1ke
+# file checks: in ShowIfTrue with the selection
+--- rexon-backup-this-file@h3nr1ke.desktop
+[Desktop Entry]
+Type=Action
+Name=Backup this file
+Name[de]=Backup dieser Datei erstellen
+Tooltip=Backup the selected file by creating a copy and appending the suffix .bkp
+Icon=edit-copy-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=backup-this-file@h3nr1ke
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/backup-this-file@h3nr1ke/backup-this-file.sh %F
+SelectionCount=>0
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/backup-this-file@h3nr1ke/check.sh "$@" >/dev/null 2>&1 && printf true' sh %F
+
+### calculate-md5sum@schorschii
+--- rexon-calculate-md5sum@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=Calculate md5sum
+Name[de]=MD5-Prüfsumme berechnen
+Tooltip=Calculate the md5sum of the selected files
+Tooltip[de]=Berechnet die MD5-Prüfsumme der ausgewählten Datei(en)
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=calculate-md5sum@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/calculate-md5sum@schorschii/calculate-md5sum@schorschii.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v md5sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### calculate-sha256sum@rcalixte
+--- rexon-calculate-sha256sum@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Calculate sha256sum
+Name[de]=SHA256-Prüfsumme berechnen
+Tooltip=Calculate the sha256sum for the file(s)
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=calculate-sha256sum@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/calculate-sha256sum@rcalixte/calculate-sha256sum@rcalixte.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### calculate-sha512sum@rcalixte
+--- rexon-calculate-sha512sum@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Calculate sha512sum
+Name[de]=SHA512-Prüfsumme berechnen
+Tooltip=Calculate the sha512sum for the file(s)
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=calculate-sha512sum@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/calculate-sha512sum@rcalixte/calculate-sha512sum@rcalixte.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v sha512sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### check-with-virustotal@stilktf
+--- rexon-check-with-virustotal@stilktf.desktop
+[Desktop Entry]
+Type=Action
+Name=Check with VirusTotal
+Tooltip=Checks file hash with VirusTotal
+Icon=security-low-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=check-with-virustotal@stilktf
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/check-with-virustotal@stilktf/check-with-virustotal@stilktf.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v curl >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && printf true'
+
+### cinnamon-system-settings@100savage
+# refused: needs Cinnamon: cinnamon-settings
+
+### cinnamon-take-screenshot@duracell80
+--- rexon-cinnamon-take-screenshot@duracell80.desktop
+[Desktop Entry]
+Type=Action
+Name=Take Screenshot
+Name[de]=Einen Screenshot machen
+Icon=folder-pictures-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=cinnamon-take-screenshot@duracell80
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/cinnamon-take-screenshot@duracell80/cinnamon-take-screenshot.sh
+Schemes=x-caja-desktop;
+ShowIfTrue=sh -c 'command -v gnome-screenshot >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### clone-git-repo@anaximeno
+# file checks: in ShowIfTrue with the selection
+--- rexon-clone-git-repo@anaximeno.desktop
+[Desktop Entry]
+Type=Action
+Name=Clone a git repository
+Tooltip=Clone a git repository into the current folder.
+Icon=emblem-shared-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=clone-git-repo@anaximeno
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/clone-git-repo@anaximeno/action.py %f
+ShowIfTrue=sh -c 'command -v git >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/clone-git-repo@anaximeno/check.sh "$1" >/dev/null 2>&1 && printf true' sh %f
+
+### compile-run-gcc@anticitizn
+--- rexon-compile-run-gcc@anticitizn.desktop
+[Desktop Entry]
+Type=Action
+Name=Compile & Run | GCC
+Name[de]=Kompilieren & Ausführen | GCC
+Tooltip=Compile a single or multiple files using GCC and run in a terminal
+Tooltip[de]=Kompiliert eine oder mehrere Dateien mit GCC und führt sie in einem Terminal aus
+Icon=application-x-executable-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=compile-run-gcc@anticitizn
+
+[X-Action-Profile main]
+Name=main
+Exec=mate-terminal -x /home/u/.local/share/nemo/actions/compile-run-gcc@anticitizn/compile-run-gcc@anticitizn.sh %F
+SelectionCount=>0
+Basenames=*.c;*.h;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v gcc >/dev/null 2>&1 && printf true'
+
+### convert-image-format@el-amine-404
+--- rexon-convert-image-format@el-amine-404.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert image(s) to another format
+Name[de]=Konvertiere Bild(er) in ein anderes Format
+Tooltip=Convert %B to another format
+Tooltip[de]=Konvertiere %B in ein anderes Format
+Icon=image
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=convert-image-format@el-amine-404
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/convert-image-format@el-amine-404/convert-image-format.sh %F
+SelectionCount=>0
+MimeTypes=image/*;application/pdf;
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && command -v convert >/dev/null 2>&1 && command -v file >/dev/null 2>&1 && command -v xargs >/dev/null 2>&1 && command -v pdftoppm >/dev/null 2>&1 && printf true'
+
+### convert-to-pdf@ScarletEmanu
+--- rexon-convert-to-pdf@ScarletEmanu.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert to PDF
+Name[de]=In PDF-Dokument umwandeln
+Tooltip=Builds a copy of the file in the portable document format
+Tooltip[de]=Erstellt eine PDF-Kopie des Dokuments
+Icon=application-pdf
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=convert-to-pdf@ScarletEmanu
+
+[X-Action-Profile main]
+Name=main
+Exec=unoconv %F
+SelectionCount==1
+Basenames=*.doc;*.docx;*.odt;*.txt;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v unoconv >/dev/null 2>&1 && printf true'
+
+### convert-to-pdf@pzim-devdata
+--- rexon-convert-to-pdf@pzim-devdata.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert to PDF
+Name[de]=In PDF umwandeln
+Tooltip=Convert documents and images to PDF using LibreOffice
+Tooltip[de]=Dokumente und Bilder mit LibreOffice in PDF umwandeln
+Icon=application-pdf
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=convert-to-pdf@pzim-devdata
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c 'cd "$(dirname "$1")" && libreoffice --headless --convert-to pdf "$1"' -- %F
+SelectionCount==1
+MimeTypes=application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.spreadsheet-template;application/vnd.oasis.opendocument.presentation;application/vnd.oasis.opendocument.presentation-template;application/vnd.oasis.opendocument.graphics;application/vnd.oasis.opendocument.graphics-template;application/vnd.oasis.opendocument.formula;application/msword;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/rtf;text/plain;text/html;text/csv;image/jpeg;image/png;image/gif;image/bmp;image/tiff;image/svg+xml;image/webp;image/x-ms-bmp;image/x-pcx;image/x-targa;image/x-portable-bitmap;image/x-portable-graymap;image/x-portable-pixmap;application/postscript;image/x-wmf;image/x-emf;
+ShowIfTrue=sh -c 'command -v libreoffice >/dev/null 2>&1 && printf true'
+
+### copy-name-to-clipboard@torchipeppo
+--- rexon-copy-name-to-clipboard@torchipeppo.desktop
+[Desktop Entry]
+Type=Action
+Name=Copy name to clipboard
+Tooltip=Copy the name of the selected item to the clipboard
+Icon=edit-copy
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=copy-name-to-clipboard@torchipeppo
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c 'echo -n "$(basename -- "$1")" | xclip -selection clipboard' sh %F
+SelectionCount==1
+ShowIfTrue=sh -c 'command -v xclip >/dev/null 2>&1 && printf true'
+
+### copy-path-to-clipboard@claudiux
+--- rexon-copy-path-to-clipboard@claudiux.desktop
+[Desktop Entry]
+Type=Action
+Name=Copy path to clipboard
+Name[de]=Pfad in die Zwischenablage kopieren
+Tooltip=Copy the full path of the selected item to the clipboard
+Tooltip[de]=Kopiert den vollen Pfad der ausgewählten Datei in die Zwischenablage
+Icon=edit-copy
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=copy-path-to-clipboard@claudiux
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh %F %U
+SelectionCount=>0
+ShowIfTrue=sh -c 'command -v xclip >/dev/null 2>&1 && printf true'
+
+### create-desktop-shortcut@anaximeno
+# file checks: in ShowIfTrue with the selection
+--- rexon-create-desktop-shortcut@anaximeno.desktop
+[Desktop Entry]
+Type=Action
+Name=Create a desktop shortcut
+Name[de]=Desktopverknüpfung erstellen
+Tooltip=Create a shortcut of the selected items on the Desktop folder
+Tooltip[de]=Eine Verknüpfung der ausgewählten Elemente im Desktop-Ordner erstellen
+Icon=emblem-symbolic-link
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=create-desktop-shortcut@anaximeno
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/create-desktop-shortcut@anaximeno/action.py %F
+SelectionCount=>0
+ShowIfTrue=sh -c 'command -v python3 >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/create-desktop-shortcut@anaximeno/check.sh "$(dirname -- "$1")" >/dev/null 2>&1 && printf true' sh %F
+
+### davinci-audio-adjustment@schorschii
+--- rexon-davinci-audio-adjustment@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=DaVinci audio adjustment
+Name[de]=DaVinci Audioanpassung
+Tooltip=Adjusts the audio track for use in DaVinci Resolve Studio
+Tooltip[de]=Passt die Audiospur für die Verwendung in DaVinci Resolve Studio an
+Icon=audio-speakers-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=davinci-audio-adjustment@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/davinci-audio-adjustment@schorschii/davinci-audio.sh %F
+SelectionCount=>0
+MimeTypes=video/*;
+ShowIfTrue=sh -c 'command -v ffmpeg >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### download-subtitles@kavalanche
+--- rexon-download-subtitles@kavalanche.desktop
+[Desktop Entry]
+Type=Action
+Name=Download subtitles
+Tooltip=Download subtitles for selected video file(s) with qnapi
+Icon=qnapi
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=download-subtitles@kavalanche
+
+[X-Action-Profile main]
+Name=main
+Exec=qnapi %F
+SelectionCount=>0
+Basenames=*.avi;*.mpg;*.mpeg;*.mkv;*.mp4;*.mov;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v qnapi >/dev/null 2>&1 && printf true'
+
+### file-shredder@czmisacz
+# file checks: in ShowIfTrue with the selection
+--- rexon-file-shredder@czmisacz.desktop
+[Desktop Entry]
+Type=Action
+Name=Shred files
+Name[de]=Dateien sicher löschen
+Tooltip=Securely delete selected files, making them challenging to recover
+Tooltip[de]=Lösche Dateien sicher, sodass sie nur schwer wiederhergestellt werden können
+Icon=folder-templates-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=file-shredder@czmisacz
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/file-shredder@czmisacz/action.sh %F
+SelectionCount=>0
+ShowIfTrue=sh -c 'command -v shred >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/file-shredder@czmisacz/check.sh "$@" >/dev/null 2>&1 && printf true' sh %F
+
+### gnome-system-monitor@100savage
+--- rexon-gnome-system-monitor@100savage.desktop
+[Desktop Entry]
+Type=Action
+Name=GNOME System Monitor
+Icon=org.gnome.SystemMonitor-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=gnome-system-monitor@100savage
+
+[X-Action-Profile main]
+Name=main
+Exec=gnome-system-monitor
+Schemes=x-caja-desktop;
+
+### ide-launcher-advanced@adrianopaonessa
+# file checks: in ShowIfTrue with the selection
+--- rexon-ide-launcher-advanced@adrianopaonessa.desktop
+[Desktop Entry]
+Type=Action
+Name=Open directory with Advanced IDE Launcher
+Tooltip=Open the IDE in current directory
+Icon=notepad
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=ide-launcher-advanced@adrianopaonessa
+
+[X-Action-Profile main]
+Name=main
+Exec=mate-terminal -x /home/u/.local/share/nemo/actions/ide-launcher-advanced@adrianopaonessa/launcher.sh %f
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/ide-launcher-advanced@adrianopaonessa/path-checker.sh "$1" >/dev/null 2>&1 && printf true' sh %f
+
+### image-compressor@schorschii
+--- rexon-image-compressor@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=Compress images
+Name[de]=Bilder komprimieren
+Tooltip=Compresses the selected images and saves it with suffix '_converted' (e.g. for sending them via email)
+Icon=imagemagick
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=image-compressor@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/image-compressor@schorschii/compress-images.py %F
+SelectionCount=>0
+MimeTypes=image/*;
+ShowIfTrue=sh -c 'command -v python3 >/dev/null 2>&1 && printf true'
+
+### install-fonts@anaximeno
+--- rexon-install-fonts@anaximeno.desktop
+[Desktop Entry]
+Type=Action
+Name=Install fonts
+Tooltip=Install selected fonts to your system account.
+Icon=fonts-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=install-fonts@anaximeno
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/install-fonts@anaximeno/action.py %F
+SelectionCount=>0
+MimeTypes=font/ttf;font/otf;
+ShowIfTrue=sh -c 'command -v python3 >/dev/null 2>&1 && command -v fc-cache >/dev/null 2>&1 && printf true'
+
+### link-target-to-tab@mdpenguin
+# refused: needs Nemo: nemo "$target_path" -t --existing-window
+
+### make-file-conceal@RutarAndriy
+# file checks: in ShowIfTrue with the selection
+--- rexon-make-file-conceal@RutarAndriy.desktop
+[Desktop Entry]
+Type=Action
+Name=Make file conceal
+Tooltip=Make file %b conceal
+Icon=view-conceal-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=make-file-conceal@RutarAndriy
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/make-file-conceal@RutarAndriy/make-file-conceal.sh %d %b
+SelectionCount==1
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/make-file-conceal@RutarAndriy/is-reveal.sh "$(dirname -- "$1")" "$(basename -- "$1")" >/dev/null 2>&1 && printf true' sh %F
+
+### make-file-executable@RutarAndriy
+--- rexon-make-file-executable@RutarAndriy.desktop
+[Desktop Entry]
+Type=Action
+Name=Make file executable
+Tooltip=Make file %b executable
+Icon=system-run-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=make-file-executable@RutarAndriy
+
+[X-Action-Profile main]
+Name=main
+Exec=chmod +x %F
+SelectionCount==1
+MimeTypes=application/x-executable;text/x-shellscript;application/zip;
+Capabilities=!Executable;
+ShowIfTrue=sh -c 'command -v test >/dev/null 2>&1 && command -v chmod >/dev/null 2>&1 && printf true'
+
+### make-file-reveal@RutarAndriy
+# file checks: in ShowIfTrue with the selection
+--- rexon-make-file-reveal@RutarAndriy.desktop
+[Desktop Entry]
+Type=Action
+Name=Make file reveal
+Tooltip=Make file %b reveal
+Icon=view-reveal-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=make-file-reveal@RutarAndriy
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/make-file-reveal@RutarAndriy/make-file-reveal.sh %d %b
+SelectionCount==1
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/make-file-reveal@RutarAndriy/is-conceal.sh "$(dirname -- "$1")" "$(basename -- "$1")" >/dev/null 2>&1 && printf true' sh %F
+
+### make-file-unexecutable@RutarAndriy
+--- rexon-make-file-unexecutable@RutarAndriy.desktop
+[Desktop Entry]
+Type=Action
+Name=Make file unexecutable
+Tooltip=Make file %b unexecutable
+Icon=action-unavailable-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=make-file-unexecutable@RutarAndriy
+
+[X-Action-Profile main]
+Name=main
+Exec=chmod -x %F
+SelectionCount==1
+MimeTypes=application/x-executable;text/x-shellscript;application/zip;
+Capabilities=Executable;
+ShowIfTrue=sh -c 'command -v test >/dev/null 2>&1 && printf true'
+
+### mediainfo-gui@pzim-devdata
+--- rexon-mediainfo-gui@pzim-devdata.desktop
+[Desktop Entry]
+Type=Action
+Name=Display Media Information
+Name[de]=Medieninformationen anzeigen
+Tooltip=Display detailed media information (codec, bitrate, resolution, metadata) using MediaInfo GUI
+Tooltip[de]=Detaillierte Medieninformationen anzeigen (Codec, Bitrate, Auflösung, Metadaten) mit MediaInfo GUI
+Icon=applications-multimedia-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=mediainfo-gui@pzim-devdata
+
+[X-Action-Profile main]
+Name=main
+Exec=mediainfo-gui %F
+SelectionCount==1
+MimeTypes=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/x-ms-wmv;video/quicktime;video/mpeg;video/x-flv;video/3gpp;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/ac3;audio/x-ac3;audio/vnd.dolby.dd-raw;audio/x-dts;audio/flac;audio/ogg;audio/opus;audio/x-vorbis+ogg;audio/x-ape;audio/x-wav;audio/x-wavpack;audio/x-aiff;audio/x-ms-wma;audio/x-pn-realaudio;audio/x-tta;audio/amr;audio/x-speex;audio/x-musepack;image/jpeg;image/png;image/tiff;image/gif;image/webp;image/heif;image/heic;image/bmp;image/x-canon-cr2;image/x-adobe-dng;image/x-exr;image/x-tga;image/vnd.adobe.photoshop;application/x-subrip;text/x-ssa;text/x-ass;application/x-sami;application/ttml+xml;
+ShowIfTrue=sh -c 'command -v mediainfo-gui >/dev/null 2>&1 && printf true'
+
+### move-into-a-new-folder@anaximeno
+# file checks: in ShowIfTrue with the selection
+--- rexon-move-into-a-new-folder@anaximeno.desktop
+[Desktop Entry]
+Type=Action
+Name=Move into a new folder
+Name[de]=In neuen Ordner verschieben
+Tooltip=Move selected files, folders, and other items inside a new directory
+Tooltip[de]=Ausgewählte Dateien, Ordner und andere Elemente in ein neues Verzeichnis verschieben
+Icon=folder-new-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=move-into-a-new-folder@anaximeno
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c '/home/u/.local/share/nemo/actions/move-into-a-new-folder@anaximeno/action.py "$(dirname -- "$1")" "$@"' sh %F
+SelectionCount=>0
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/move-into-a-new-folder@anaximeno/check.sh "$(dirname -- "$1")" >/dev/null 2>&1 && printf true' sh %F
+
+### msg-convert@schorschii
+--- rexon-msg-convert@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert to .eml
+Name[de]=In .eml konvertieren
+Tooltip=Convert .msg file to .eml
+Tooltip[de]=Konvertiert .msg-Dateien in .eml
+Icon=gtk-convert
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=msg-convert@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=bash -c 'cd "$(dirname -- "$1")" && msgconvert "$@"' sh %F
+SelectionCount=>0
+Basenames=*.msg;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v msgconvert >/dev/null 2>&1 && printf true'
+
+### open-in-intellij-idea@el-amine-404
+# file checks: in ShowIfTrue with the selection
+--- rexon-open-in-intellij-idea@el-amine-404.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in IntelliJ IDEA
+Tooltip=Open IntelliJ IDEA in the current directory
+Icon=idea
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=open-in-intellij-idea@el-amine-404
+
+[X-Action-Profile main]
+Name=main
+Exec=idea %f
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/open-in-intellij-idea@el-amine-404/examine.sh "$1" >/dev/null 2>&1 && printf true' sh %f
+
+### open-in-remote-terminal@mamolinux
+--- rexon-open-in-remote-terminal@mamolinux.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in Remote Terminal
+Tooltip=Open a remote terminal in the active remote folder
+Icon=utilities-terminal-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=open-in-remote-terminal@mamolinux
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/open-in-remote-terminal@mamolinux/remote_terminal.py %F
+SelectionCount=>0
+MimeTypes=inode/directory;
+Schemes=sftp;
+ShowIfTrue=sh -c 'command -v ssh >/dev/null 2>&1 && printf true'
+--- rexon-open-in-remote-terminal@mamolinux-folder.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in Remote Terminal
+Tooltip=Open a remote terminal in the active remote folder
+Icon=utilities-terminal-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=open-in-remote-terminal@mamolinux
+X-Rexon-Companion=true
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/open-in-remote-terminal@mamolinux/remote_terminal.py %f
+Schemes=sftp;
+ShowIfTrue=sh -c 'command -v ssh >/dev/null 2>&1 && printf true'
+
+### paste-into-file@anaximeno
+# file checks: in ShowIfTrue with the selection
+--- rexon-paste-into-file@anaximeno.desktop
+[Desktop Entry]
+Type=Action
+Name=Paste into file
+Name[de]=In Datei einfügen
+Tooltip=Paste clipboard content into a file.
+Tooltip[de]=Inhalt der Zwischenablage in Datei einfügen.
+Icon=edit-paste-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=paste-into-file@anaximeno
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c '/home/u/.local/share/nemo/actions/paste-into-file@anaximeno/action.py "$(dirname -- "$1")" "$@"' sh %F
+SelectionCount=>0
+MimeTypes=text/plain;
+ShowIfTrue=sh -c 'command -v python3 >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/paste-into-file@anaximeno/check.py "$(dirname -- "$1")" "$@" >/dev/null 2>&1 && printf true' sh %F
+--- rexon-paste-into-file@anaximeno-folder.desktop
+[Desktop Entry]
+Type=Action
+Name=Paste into file
+Name[de]=In Datei einfügen
+Tooltip=Paste clipboard content into a file.
+Tooltip[de]=Inhalt der Zwischenablage in Datei einfügen.
+Icon=edit-paste-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=paste-into-file@anaximeno
+X-Rexon-Companion=true
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/paste-into-file@anaximeno/action.py %f %f
+ShowIfTrue=sh -c 'command -v python3 >/dev/null 2>&1 && /home/u/.local/share/nemo/actions/paste-into-file@anaximeno/check.py "$1" "$1" >/dev/null 2>&1 && printf true' sh %f
+
+### pdf-compressor@schorschii
+--- rexon-pdf-compressor@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=Compress PDF(s)
+Name[de]=PDF(s) komprimieren
+Tooltip=Compresses the selected PDF files and saves it with suffix '.compressed' (e.g. to send it via email)
+Icon=add-files-to-archive
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-compressor@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/pdf-compressor@schorschii/compress-pdf.sh %F
+SelectionCount=>0
+MimeTypes=application/pdf;
+ShowIfTrue=sh -c 'command -v gs >/dev/null 2>&1 && printf true'
+
+### pdf-cut@ernemir
+--- rexon-pdf-cut@ernemir.desktop
+[Desktop Entry]
+Type=Action
+Name=PDF Cut
+Tooltip=Cut a range of pages from a PDF file
+Icon=edit-cut-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-cut@ernemir
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/pdf-cut@ernemir/pdf-cut.sh %F
+SelectionCount==1
+Basenames=*.pdf;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && command -v gs >/dev/null 2>&1 && printf true'
+
+### pdf-merger@ScarletEmanu
+--- rexon-pdf-merger@ScarletEmanu.desktop
+[Desktop Entry]
+Type=Action
+Name=PDF Merger
+Name[de]=In ein PDF-Dokument zusammensetzen
+Tooltip=Merge several PDF-Documents into one
+Tooltip[de]=Setzt mehrere PDF-Dokumente zu einem Dokument zusammen
+Icon=application-pdf
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-merger@ScarletEmanu
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/pdf-merger@ScarletEmanu/pdf-merger.sh %F
+SelectionCount=>1
+Basenames=*.pdf;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && command -v pdftk >/dev/null 2>&1 && printf true'
+
+### pdf-ocr@schorschii
+--- rexon-pdf-ocr@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=OCR PDF(s)
+Name[de]=OCR PDF(s)
+Tooltip=Execute OCR on the selected PDF files to add text information on embedded images, saves result as '.ocr.pdf'
+Icon=add-files-to-archive
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-ocr@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/pdf-ocr@schorschii/ocr-pdf.sh %F
+SelectionCount=>0
+MimeTypes=application/pdf;
+ShowIfTrue=sh -c 'command -v ocrmypdf >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### pdf-rotate@goebbe
+--- rexon-pdf-rotate@goebbe.desktop
+[Desktop Entry]
+Type=Action
+Name=Rotate PDF(s)
+Tooltip=Rotate PDF(s) clockwise by 90 degrees
+Icon=object-rotate-right-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-rotate@goebbe
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c '/home/u/.local/share/nemo/actions/pdf-rotate@goebbe/pdf-rotate.sh "$(s=; for a; do s="$s${s:+\n}$a"; done; printf %%s "$s")"' sh %F
+SelectionCount=>0
+MimeTypes=application/pdf;
+ShowIfTrue=sh -c 'command -v qpdf >/dev/null 2>&1 && printf true'
+
+### pdf-truncate-batch-print@goebbe
+--- rexon-pdf-truncate-batch-print@goebbe.desktop
+[Desktop Entry]
+Type=Action
+Name=Truncate and batch-print PDF(s)
+Tooltip=Cut PDF(s) pages at the start and from the end and batch-print them
+Icon=document-print-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=pdf-truncate-batch-print@goebbe
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c '/home/u/.local/share/nemo/actions/pdf-truncate-batch-print@goebbe/pdf-truncate-batch-print.sh "$(s=; for a; do s="$s${s:+\n}$a"; done; printf %%s "$s")"' sh %F
+SelectionCount=>0
+MimeTypes=application/pdf;
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && command -v lpr >/dev/null 2>&1 && command -v lpstat >/dev/null 2>&1 && command -v pdfinfo >/dev/null 2>&1 && printf true'
+
+### peazip-add-to-archive@xszabo3
+--- rexon-peazip-add-to-archive@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Add to archive
+Tooltip=Add files and folders to archive with PeaZip
+Icon=peazip_add
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-add-to-archive@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -add2archive %F
+SelectionCount=>0
+
+### peazip-extract-here@BlancoBv
+--- rexon-peazip-extract-here@BlancoBv.desktop
+[Desktop Entry]
+Type=Action
+Name=Extract here with peazip
+Tooltip=Add peazip extract here to contextual menu 
+Icon=peazip
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-extract-here@BlancoBv
+
+[X-Action-Profile main]
+Name=main
+Exec=peazip -ext2folder %F
+SelectionCount==1
+Basenames=*.rar;*.zip;*.7z;*.tar;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v peazip >/dev/null 2>&1 && printf true'
+
+### peazip-flatpak-convert@xszabo3
+--- rexon-peazip-flatpak-convert@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert
+Tooltip=Convert files with PeaZip
+Icon=peazip_convert
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-flatpak-convert@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -add2convert %F
+SelectionCount==1
+
+### peazip-flatpak-extract-here@xszabo3
+--- rexon-peazip-flatpak-extract-here@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Extract here
+Tooltip=Extract archives here with PeaZip
+Icon=peazip_extract
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-flatpak-extract-here@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -ext2here %F
+SelectionCount==1
+MimeTypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+
+### peazip-flatpak-extract-to-folder@xszabo3
+--- rexon-peazip-flatpak-extract-to-folder@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Extract here (in new folder)
+Tooltip=Extract archive here (in new folder) with PeaZip
+Icon=peazip_extract
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-flatpak-extract-to-folder@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -ext2folder %F
+SelectionCount==1
+MimeTypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+
+### peazip-flatpak-extract@xszabo3
+--- rexon-peazip-flatpak-extract@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Extract...
+Tooltip=Extract archives with PeaZip
+Icon=peazip_extract
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-flatpak-extract@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -ext2main %F
+SelectionCount==1
+MimeTypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+
+### peazip-flatpak-open-as-archive@xszabo3
+--- rexon-peazip-flatpak-open-as-archive@xszabo3.desktop
+[Desktop Entry]
+Type=Action
+Name=Open as archive
+Tooltip=Open as archive in PeaZip
+Icon=peazip_app
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=peazip-flatpak-open-as-archive@xszabo3
+
+[X-Action-Profile main]
+Name=main
+Exec=flatpak run io.github.peazip.PeaZip -ext2browse %F
+SelectionCount==1
+MimeTypes=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+
+### quick-desktop-entry@yfabrik
+--- rexon-quick-desktop-entry@yfabrik.desktop
+[Desktop Entry]
+Type=Action
+Name=quick launcher
+Tooltip=make a launcher for %b
+Icon=folder
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=quick-desktop-entry@yfabrik
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/quick-desktop-entry@yfabrik/gen-desktop-entry@yfabrik.sh %F %d
+SelectionCount==1
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && printf true'
+
+### reload-all-desklets@rcalixte
+# refused: needs Cinnamon: Conditions: dbus org.Cinnamon;desktop;
+
+### restart-cinnamon@claudiux
+# refused: needs Cinnamon: cinnamon --replace
+
+### run-in-terminal@alextpedro
+# refused: needs Cinnamon: org.cinnamon
+
+### search-path-to-tab@mdpenguin
+# refused: needs Nemo: nemo %F -t --existing-window
+
+### send-as-attachment@rcalixte
+--- rexon-send-as-attachment@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Send as Attachment
+Name[de]=Als Anhang versenden
+Tooltip=Attach to a new e-mail
+Tooltip[de]=An eine neue E-Mail anhängen
+Icon=mail-attachment-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=send-as-attachment@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/send-as-attachment@rcalixte/send-as-attachment@rcalixte.py %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v xdg-email >/dev/null 2>&1 && printf true'
+
+### send-to-printer@rcalixte
+--- rexon-send-to-printer@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Print file(s)
+Name[de]=Datei(en) drucken
+Tooltip=Print via the default printer
+Tooltip[de]=Auf dem Standarddrucker drucken
+Icon=printer-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=send-to-printer@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/usr/bin/lpr %F
+SelectionCount=>0
+MimeTypes=application/msword;text/spreadsheet;application/vnd.oasis.opendocument.presentation;application/mspowerpoint;application/pdf;application/postscript;application/rtf;application/vnd.ms-excel;application/vnd.ms-powerpoint;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.wordprocessingml.document;image/bmp;image/jpeg;image/png;text/markdown;text/plain;text/richtext;text/rtf;
+ShowIfTrue=sh -c 'command -v lpr >/dev/null 2>&1 && printf true'
+
+### send-to-telegram@chmodmasx
+--- rexon-send-to-telegram@chmodmasx.desktop
+[Desktop Entry]
+Type=Action
+Name=Send to Telegram
+Tooltip=Send files to Telegram from the context menu
+Icon=telegram-desktop
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=send-to-telegram@chmodmasx
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/send-to-telegram@chmodmasx/send-to-telegram.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+
+### send-via-bluetooth@asgharalitaj
+--- rexon-send-via-bluetooth@asgharalitaj.desktop
+[Desktop Entry]
+Type=Action
+Name=Send via Bluetooth
+Tooltip=Send via Bluetooth: %B
+Icon=bluetooth
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=send-via-bluetooth@asgharalitaj
+
+[X-Action-Profile main]
+Name=main
+Exec=blueman-sendto %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v blueman-sendto >/dev/null 2>&1 && printf true'
+
+### send-with-kdeconnect@rcalixte
+--- rexon-send-with-kdeconnect@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Send with KDE Connect
+Name[de]=Mit KDE Connect senden
+Tooltip=Send file(s) to a paired device
+Tooltip[de]=Datei(en) zu einem verbundenen Gerät senden
+Icon=kdeconnect
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=send-with-kdeconnect@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/send-with-kdeconnect@rcalixte/send-with-kdeconnect@rcalixte.sh %F
+SelectionCount=>0
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v kdeconnect-cli >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### simplyconvertfile@thigschuch
+--- rexon-simplyconvertfile@thigschuch.desktop
+[Desktop Entry]
+Type=Action
+Name=Simply Convert File
+Tooltip=Converts a file to a different format
+Icon=gtk-convert
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=simplyconvertfile@thigschuch
+
+[X-Action-Profile main]
+Name=main
+Exec=simplyconvertfile %F
+SelectionCount=>0
+Basenames=*.7z;*.aac;*.ac3;*.aiff;*.alac;*.avi;*.avif;*.bmp;*.caf;*.cr2;*.csv;*.deb;*.dmg;*.doc;*.docx;*.epub;*.flac;*.gif;*.heic;*.heif;*.htm;*.html;*.ico;*.iso;*.jpeg;*.jpg;*.json;*.m4a;*.m4v;*.md;*.mka;*.mkv;*.mobi;*.mov;*.mp3;*.mp4;*.mpeg;*.mpg;*.mts;*.odp;*.ods;*.odt;*.ogg;*.opus;*.pdf;*.png;*.ppt;*.pptx;*.rar;*.raw;*.rpm;*.rtf;*.svg;*.tar;*.tar.bz2;*.tar.gz;*.tar.lzma;*.tar.lzo;*.tar.xz;*.tgz;*.tif;*.tiff;*.ts;*.txt;*.wav;*.webm;*.webp;*.wma;*.wmv;*.xls;*.xlsx;*.xml;*.yaml;*.yml;*.zip;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v simplyconvertfile >/dev/null 2>&1 && printf true'
+
+### verify-md5sum@schorschii
+--- rexon-verify-md5sum@schorschii.desktop
+[Desktop Entry]
+Type=Action
+Name=Verify md5sum
+Name[de]=MD5-Prüfsumme überprüfen
+Tooltip=Provide a md5sum hash to verify with this file
+Tooltip[de]=Geben Sie eine MD5-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=verify-md5sum@schorschii
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/verify-md5sum@schorschii/verify-md5sum@schorschii.sh %F
+SelectionCount==1
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v md5sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### verify-sha256sum@rcalixte
+--- rexon-verify-sha256sum@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Verify sha256sum
+Name[de]=SHA256-Prüfsumme überprüfen
+Tooltip=Provide a sha256sum hash to verify with this file
+Tooltip[de]=Geben Sie eine SHA256-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=verify-sha256sum@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/verify-sha256sum@rcalixte/verify-sha256sum@rcalixte.sh %F
+SelectionCount==1
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### verify-sha512sum@rcalixte
+--- rexon-verify-sha512sum@rcalixte.desktop
+[Desktop Entry]
+Type=Action
+Name=Verify sha512sum
+Name[de]=SHA512-Prüfsumme überprüfen
+Tooltip=Provide a sha512sum hash to verify with this file
+Tooltip[de]=Geben Sie eine SHA512-Prüfsumme ein, um sie mit der Datei zu vergleichen
+Icon=checkbox-checked-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=verify-sha512sum@rcalixte
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/verify-sha512sum@rcalixte/verify-sha512sum@rcalixte.sh %F
+SelectionCount==1
+MimeTypes=all/allfiles;
+ShowIfTrue=sh -c 'command -v gettext >/dev/null 2>&1 && command -v sha512sum >/dev/null 2>&1 && command -v xenity >/dev/null 2>&1 && printf true'
+
+### vscode-launcher@vajdao
+# file checks: in ShowIfTrue with the selection
+--- rexon-vscode-launcher@vajdao.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in Visual Studio Code
+Name[de]=In Visual Studio Code öffnen
+Tooltip=Open Visual Studio Code in current directory
+Tooltip[de]=Öffne Visual Studio Code im aktuellen Ordner.
+Icon=visual-studio-code
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=vscode-launcher@vajdao
+
+[X-Action-Profile main]
+Name=main
+Exec=code %f
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/vscode-launcher@vajdao/examine.sh "$1" >/dev/null 2>&1 && printf true' sh %f
+
+### vscodium@trymeouteh
+--- rexon-vscodium@trymeouteh.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in VSCodium
+Tooltip=Open VSCodium in the selected folder
+Icon=vscodium
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=vscodium@trymeouteh
+
+[X-Action-Profile main]
+Name=main
+Exec=sh -c 'codium "$(dirname -- "$1")"' sh %F
+SelectionCount=>0
+MimeTypes=inode/directory;
+--- rexon-vscodium@trymeouteh-folder.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in VSCodium
+Tooltip=Open VSCodium in the selected folder
+Icon=vscodium
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=vscodium@trymeouteh
+X-Rexon-Companion=true
+
+[X-Action-Profile main]
+Name=main
+Exec=codium %f
+
+### webp-to-png@tomunek
+--- rexon-webp-to-png@tomunek.desktop
+[Desktop Entry]
+Type=Action
+Name=Convert to PNG / MP4
+Tooltip=Convert selected file to PNG / MP4
+Icon=document-properties-symbolic
+Enabled=false
+TargetContext=true
+TargetLocation=false
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=webp-to-png@tomunek
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/webp-to-png@tomunek/webp-to-png@tomunek.sh %F
+SelectionCount==1
+Basenames=*.webp;*.webm;
+Matchcase=false
+ShowIfTrue=sh -c 'command -v ffmpeg >/dev/null 2>&1 && printf true'
+
+### xkill@eson57
+--- rexon-xkill@eson57.desktop
+[Desktop Entry]
+Type=Action
+Name=XKill
+Icon=application-exit-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=xkill@eson57
+
+[X-Action-Profile main]
+Name=main
+Exec=/home/u/.local/share/nemo/actions/xkill@eson57/xkill@eson57.sh
+Schemes=x-caja-desktop;
+ShowIfTrue=sh -c 'command -v xenity >/dev/null 2>&1 && printf true'
+
+### zed-launcher@guiopen
+# file checks: in ShowIfTrue with the selection
+--- rexon-zed-launcher@guiopen.desktop
+[Desktop Entry]
+Type=Action
+Name=Open in Zed
+Tooltip=Open the current directory in Zed
+Icon=mintinstall-programming-symbolic
+Enabled=false
+TargetContext=false
+TargetLocation=true
+TargetToolbar=false
+Profiles=main;
+X-Rexon-Nemo-Action=zed-launcher@guiopen
+
+[X-Action-Profile main]
+Name=main
+Exec=zed %f
+ShowIfTrue=sh -c '/home/u/.local/share/nemo/actions/zed-launcher@guiopen/examine.sh "$1" >/dev/null 2>&1 && printf true' sh %f
+

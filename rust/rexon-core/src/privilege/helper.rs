@@ -46,6 +46,7 @@
 //! | `CacheRollback` (rolling back an update guard set from the pacman cache) | executed: the file only from the cache directory of this machine (`pacman-conf CacheDir`), opened by root itself without links (`openat2`), owner root, not writable by group/others; the name and version come from the `.PKGINFO` of the copy; the set is exactly the rollback of one guard finding by the pacman of this machine, versions strictly lower than the installed ones (`vercmp`); the `pacman -U --print` probe is exactly these packages; one transaction |
 //! | `FontInstall`, `FontRemove` (fonts "for all users") | executed: only the core directory `/usr/local/share/fonts` (package fonts are not touched); install: the file as an open fd, a root copy, `fc-query` on the copy, the name is a font file name, an existing file or link with that name means refusal (no overwriting); removal: only a regular font file inside the directory, not through a link; then `fc-cache -f` of the directory |
 //! | `SddmBackground`, `SddmClock`, `SddmLook` (SDDM login screen: theme background, «Show clock», carrying over the desktop look) | executed: the theme is a directory in `/usr/share/sddm/themes` (not a link) with a settings file from `metadata.desktop`; the clock is the `showClock` key in `<ConfigFile>.user`; the picture is an fd, a root copy, PNG/JPEG (WebP if the theme greeter's Qt has the WebP module) by signature, it goes in as `rexon-background.<ext>`, the name into `<ConfigFile>.user` (our previous one is removed, foreign files are not touched); carry-over: keys by the core rule `plan_sddm_look` with rollback, values checked, `-dpi` assembled by the helper; files come as fds, only names of the core table, UTF-8 up to 1 MiB, in the `sddm` home they are written as `sddm` (`setpriv`), not root; if the files fail, the keys are restored |
+//! | `SystemUpgrade` (a full update after a stale package database, [`crate::pkg_recovery`]) | executed: only pacman, never SteamOS; the mirror refresh unit is the one this machine has by the core rule ([`crate::pkg_recovery::mirror_refresh_unit`]), not a name from the window; always the full `pacman -Syu` (`-Syyu` after the refresh), never `-Sy` alone |
 //! | `AurInstall`, `AeroShellRebuild` | `Error{Refused, "not_for_helper"}`: the build is done by paru/yay as the user, root gets only pacman calls through the shim (B10) |
 //! | others | `Error{Refused, "not_supported_yet"}`: silently not executed |
 
@@ -766,6 +767,10 @@ pub enum Plan {
         theme: String,
         show: bool,
     },
+    /// A full system update; `mirrors` — refresh the mirror list first.
+    SystemUpgrade {
+        mirrors: bool,
+    },
 }
 
 fn theme_kind(k: op::SystemThemeKind) -> SystemThemeKind {
@@ -931,7 +936,8 @@ pub fn executes(op: &PrivOp) -> Result<(), &'static str> {
         | PrivOp::FontRemove { .. }
         | PrivOp::SddmBackground { .. }
         | PrivOp::SddmLook { .. }
-        | PrivOp::SddmClock { .. } => Ok(()),
+        | PrivOp::SddmClock { .. }
+        | PrivOp::SystemUpgrade { .. } => Ok(()),
         PrivOp::DeInstall { .. }
         | PrivOp::GentooSync { .. }
         | PrivOp::GentooOverlay { .. }
@@ -1247,6 +1253,13 @@ pub fn check_op(op: &PrivOp, facts: &Facts, fds: usize) -> Result<Plan, Deny> {
                 show: *show,
             })
         }
+        PrivOp::SystemUpgrade { mirrors } => {
+            if facts.family != PkgFamily::Arch {
+                return Err(Refusal::Family(facts.family.as_str()).into());
+            }
+            validate::check_mutable_system(SteamOsBlock::Desktops, facts.steamos)?;
+            Ok(Plan::SystemUpgrade { mirrors: *mirrors })
+        }
         _ => Err(Deny::refused(NOT_SUPPORTED_YET)),
     }
 }
@@ -1487,7 +1500,47 @@ pub fn execute(plan_: &Plan, ctx: &Ctx<'_>, files: Vec<OwnedFd>) -> Outcome {
             sddm_look(ctx, look.as_ref(), &files, names)
         }
         Plan::SddmClock { theme, show } => sddm_clock(ctx, theme, *show),
+        Plan::SystemUpgrade { mirrors } => system_upgrade(ctx, *mirrors),
     }
+}
+
+/// A full system update ([`crate::pkg_recovery::upgrade_steps`]): with
+/// `mirrors`, the mirror refresh unit THIS machine has (by the core rule, not
+/// by the window's word) runs first. A failed refresh does not stop the
+/// update: the old list is still in place, and the update says itself whether
+/// the files came.
+fn system_upgrade(ctx: &Ctx<'_>, mirrors: bool) -> Outcome {
+    use crate::pkg_recovery as pr;
+    if ctx.io.which("pacman").is_none() {
+        return ctx.fail("no_pm", &["pacman"]);
+    }
+    let unit = if mirrors {
+        let found = pr::mirror_refresh_unit(&|p| ctx.io.exists(p));
+        if found.is_none() || ctx.io.which("systemctl").is_none() {
+            return Outcome::Refused("refused.no_mirror_tool".into());
+        }
+        found
+    } else {
+        None
+    };
+    let level = if mirrors {
+        pr::Level::Mirrors
+    } else {
+        pr::Level::Upgrade
+    };
+    if let Err(o) = ctx.touch() {
+        return o;
+    }
+    let steps = pr::upgrade_steps(level, unit);
+    let last = steps.len() - 1;
+    let mut rc = Ok(None);
+    for (i, argv) in steps.iter().enumerate() {
+        rc = ctx.run(argv, &RunExtra::default());
+        if i < last && rc != Ok(Some(0)) {
+            ctx.io.log(&format!("mirror refresh failed: {rc:?}"));
+        }
+    }
+    finished(rc)
 }
 
 /// A command from the core table as is.
@@ -2595,6 +2648,53 @@ fn stage(ctx: &Ctx<'_>, fd: BorrowedFd<'_>, category: &str, name: &str) -> Outco
                 }
                 ctx.say("layouts_installed", &[]);
                 Ok(Outcome::ok(Some("layouts_installed")))
+            }
+            // Look parts for all users (Plasma Login Manager sees only system
+            // copies): what must lie inside is checked on root's copy, a name
+            // already taken is not overwritten (neither a package's theme nor
+            // an earlier copy), the destination is a core constant.
+            "plasma-theme" | "icon-theme" | "color-scheme" => {
+                let Some(root) = validate::stage_destination_roots(category).first().copied()
+                else {
+                    return Ok(Outcome::Internal("no_root".into()));
+                };
+                let has_file = |n: &str| {
+                    top_files(&tree)
+                        .iter()
+                        .any(|p| p.file_name().is_some_and(|f| f == n))
+                };
+                let (dest, file) = match category {
+                    "plasma-theme" => {
+                        if !has_file("metadata.json") && !has_file("metadata.desktop") {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{name}"), None)
+                    }
+                    "icon-theme" => {
+                        if !has_file("index.theme") && !tree.join("cursors").is_dir() {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{name}"), None)
+                    }
+                    _ => {
+                        let file = format!("{name}.colors");
+                        if !has_file(&file) {
+                            return Ok(ctx.fail("no_look_theme", &[name]));
+                        }
+                        (format!("{root}/{file}"), Some(file))
+                    }
+                };
+                if io.exists(&dest) || io.is_symlink(&dest) {
+                    return Ok(ctx.fail("look_exists", &[name]));
+                }
+                ctx.touch()?;
+                write(io.create_dir_all(root, 0o755))?;
+                match file {
+                    Some(f) => write(io.copy_file(&path_str(&tree.join(f)), &dest))?,
+                    None => write(io.copy_tree(&path_str(&tree), &dest))?,
+                }
+                ctx.say("look_installed", &[name]);
+                Ok(Outcome::ok(Some("look_installed")))
             }
             _ => Ok(Outcome::Refused("refused.item-name".into())),
         }
@@ -5132,6 +5232,19 @@ mod tests {
     /// `futex_wait` holding up the build queue.
     const WAIT: Duration = Duration::from_secs(10);
 
+    /// The limit for one helper reply on the bench socket.
+    ///
+    /// WHY NOT [`WAIT`]. The bench used to rely on `SO_RCVTIMEO` = [`WAIT`] alone:
+    /// when it expired, `recv` returned `EAGAIN` and the test died with
+    /// `Io(WouldBlock)` — the socket is blocking, that error is just how the
+    /// kernel reports the read timeout. On 27.11.2026 the GitHub runner
+    /// (2 vCPU, the whole suite in parallel, 222 s for the unit tests) needed
+    /// more than 10 s for a SteamOS desktop-image reply, and three `steamos_*`
+    /// tests failed together. The reply now waits for readiness with `poll`
+    /// against one overall deadline; a real hang still fails, with a message
+    /// that names it.
+    const REPLY_WAIT: Duration = Duration::from_secs(60);
+
     /// Wait for a signal from a channel no longer than [`WAIT`].
     fn wait<T>(rx: &Receiver<T>, what: &str) -> T {
         rx.recv_timeout(WAIT)
@@ -5152,7 +5265,8 @@ mod tests {
             tv_sec: WAIT.as_secs() as libc::time_t,
             tv_usec: 0,
         };
-        // SAFETY: a read timeout, so the test fails instead of hanging.
+        // SAFETY: a read timeout as a backstop: `Bench::recv` reads only after
+        // `poll` reported data, and retries if the read still times out.
         unsafe {
             libc::setsockopt(
                 client.as_raw_fd(),
@@ -5194,8 +5308,50 @@ mod tests {
         fn send(&self, msg: ClientMsg<PrivOp>) {
             proto::send_msg(self.client.as_fd(), &msg).unwrap();
         }
+        /// The next helper message (`None` — the helper closed the socket).
+        /// Waits for readiness up to [`REPLY_WAIT`] in total, see there why.
         fn recv(&self) -> Option<HelperMsg> {
-            proto::recv_msg(self.client.as_fd()).expect("helper reply")
+            let deadline = Instant::now() + REPLY_WAIT;
+            loop {
+                let left = deadline.saturating_duration_since(Instant::now());
+                assert!(
+                    !left.is_zero(),
+                    "no reply from the helper within {REPLY_WAIT:?}: it hangs"
+                );
+                let mut pfd = libc::pollfd {
+                    fd: self.client.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // Round up, so a few microseconds left do not turn into a busy loop of poll(0).
+                let ms = (left.as_millis() + 1).min(i32::MAX as u128) as i32;
+                // SAFETY: one live pollfd, the count matches.
+                let ready = unsafe { libc::poll(&mut pfd, 1, ms) };
+                if ready < 0 {
+                    let err = std::io::Error::last_os_error();
+                    assert_eq!(
+                        err.kind(),
+                        std::io::ErrorKind::Interrupted,
+                        "poll on the bench socket: {err}"
+                    );
+                    continue;
+                }
+                if ready == 0 {
+                    continue;
+                }
+                // POLLIN, POLLHUP or POLLERR: the read below returns a frame, EOF or the error.
+                match proto::recv_msg(self.client.as_fd()) {
+                    Err(proto::ProtoError::Io(e))
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+                        ) =>
+                    {
+                        continue
+                    }
+                    other => return other.expect("helper reply"),
+                }
+            }
         }
         /// The next non-Progress message.
         fn recv_final(&self) -> Option<HelperMsg> {
@@ -6855,6 +7011,83 @@ mod tests {
         assert!(io.touched_nothing());
     }
 
+    // ── system update after a stale package database ─────────────────────
+
+    #[test]
+    fn system_upgrade_only_on_mutable_arch() {
+        let op = PrivOp::SystemUpgrade { mirrors: false };
+        assert_eq!(
+            check_op(&op, &facts(), 0),
+            Ok(Plan::SystemUpgrade { mirrors: false })
+        );
+        let steamos = Facts {
+            steamos: true,
+            ..facts()
+        };
+        assert!(check_op(&op, &steamos, 0).is_err());
+        let debian = Facts {
+            family: PkgFamily::Debian,
+            ..facts()
+        };
+        assert!(check_op(&op, &debian, 0).is_err());
+    }
+
+    #[test]
+    fn system_upgrade_is_a_full_update() {
+        let io = FakeIo::arch();
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: false },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::ok(None));
+        assert_eq!(
+            io.st().runs,
+            vec![strings(&[
+                "pacman",
+                "-Syu",
+                "--noconfirm",
+                "--noprogressbar",
+                "--color",
+                "never"
+            ])]
+        );
+    }
+
+    #[test]
+    fn system_upgrade_mirrors_uses_the_machine_unit() {
+        // No unit on the machine: refused before any command.
+        let io = FakeIo::arch();
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: true },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::Refused("refused.no_mirror_tool".into()));
+        assert!(io.touched_nothing());
+        // CachyOS: its own unit, then `-Syyu`.
+        let io = FakeIo::arch();
+        io.st().files.insert(
+            "/usr/lib/systemd/system/cachyos-rate-mirrors.service".into(),
+            String::new(),
+        );
+        let out = run_plan(
+            &io,
+            &Plan::SystemUpgrade { mirrors: true },
+            vec![],
+            &Mutex::new(Vec::new()),
+        );
+        assert_eq!(out, Outcome::ok(None));
+        let runs = io.st().runs.clone();
+        assert_eq!(
+            runs[0],
+            strings(&["systemctl", "start", "cachyos-rate-mirrors.service"])
+        );
+        assert_eq!(runs[1][..2], strings(&["pacman", "-Syyu"])[..]);
+    }
+
     // ── update guard orphan ──────────────────────────────────────────────
 
     #[test]
@@ -7819,6 +8052,63 @@ mod tests {
     }
 
     #[test]
+    fn look_parts_laid_out_for_all_users_without_overwriting() {
+        let io = FakeIo::arch();
+        let stage = |category: &str, name: &str, files: &[(&str, &[u8])]| {
+            let plan_ = Plan::Stage {
+                category: category.into(),
+                name: name.into(),
+            };
+            run_plan(
+                &io,
+                &plan_,
+                vec![packed(&format!("{category}-{name}"), files)],
+                &Mutex::new(Vec::new()),
+            )
+        };
+        assert_eq!(
+            stage(
+                "color-scheme",
+                "Sweet",
+                &[("Sweet.colors", b"[General]\n"), ("Other.colors", b"x")]
+            ),
+            Outcome::ok(Some("look_installed"))
+        );
+        assert_eq!(
+            stage("plasma-theme", "Sweet", &[("metadata.json", b"{}")]),
+            Outcome::ok(Some("look_installed"))
+        );
+        assert_eq!(
+            stage("icon-theme", "Candy", &[("index.theme", b"[Icon Theme]\n")]),
+            Outcome::ok(Some("look_installed"))
+        );
+        {
+            let s = io.st();
+            assert_eq!(
+                s.files["/usr/local/share/color-schemes/Sweet.colors"],
+                "[General]\n"
+            );
+            assert!(!s
+                .files
+                .contains_key("/usr/local/share/color-schemes/Other.colors"));
+        }
+        // Taken already — not overwritten.
+        assert_eq!(
+            stage("color-scheme", "Sweet", &[("Sweet.colors", b"new")]),
+            Outcome::fail("look_exists")
+        );
+        assert_eq!(
+            io.st().files["/usr/local/share/color-schemes/Sweet.colors"],
+            "[General]\n"
+        );
+        // Not a theme — refused.
+        assert_eq!(
+            stage("plasma-theme", "Junk", &[("readme.txt", b"x")]),
+            Outcome::fail("no_look_theme")
+        );
+    }
+
+    #[test]
     fn plymouth_theme_with_library_refused() {
         let io = FakeIo::arch();
         let plan_ = Plan::ThemeInstall {
@@ -8690,7 +8980,7 @@ mod tests {
 
     #[test]
     fn bench_timeout_reasonable() {
-        // The bench relies on SO_RCVTIMEO: check that an empty socket does not hang.
+        // The bench waits for replies with a deadline: a prompt reply is not held up by it.
         let b = bench(FakeIo::arch());
         let t = Instant::now();
         b.hello();

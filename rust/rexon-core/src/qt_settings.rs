@@ -8129,6 +8129,10 @@ pub fn backup_reason_label(reason: &str) -> String {
         "before_switch" => tr("automatically, before switching desktops"),
         // TRANSLATORS: why a copy of the panel was made: a panel layout was applied.
         "before_layout" => tr("automatically, before changing the layout"),
+        // TRANSLATORS: why a copy of the panel was made: the application menu was changed.
+        "before_menu" => tr("automatically, before changing the application menu"),
+        // TRANSLATORS: why a copy of the panel was made: a panel applet was added or removed.
+        "before_applet" => tr("automatically, before adding or removing a panel applet"),
         // TRANSLATORS: why a copy of the panel was made: an earlier Rexon version took it.
         "migrated" => tr("by an earlier version of Rexon"),
         other => other.to_string(),
@@ -8492,6 +8496,14 @@ pub const SECTIONS: &[(&str, &str, &str)] = &[
         n_(
             "Links in item descriptions and comments open in your browser only after Rexon \
             asks. Here are the websites you chose to open without asking.",
+        ),
+    ),
+    (
+        "translateGroup",
+        n_("🌍 Translation"),
+        n_(
+            "Descriptions and comments in other languages are translated right on your \
+            computer. Models for new languages are downloaded once, when you agree.",
         ),
     ),
     (
@@ -9383,7 +9395,8 @@ pub const TEXTS: &[(&str, &str)] = &[
         n_(
             "When a theme comes with a cursor or icons that only the AUR has, Rexon asks whether \
             to build them — community packages your distribution doesn't check. Turned off, Rexon \
-            doesn't ask: it keeps the answer remembered in that window, or leaves such parts out.",
+            builds them without asking (the administrator password is still requested). A theme is \
+            never installed without the parts it needs.",
         ),
     ),
     (
@@ -9392,7 +9405,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     (
         "tray.theme_aur_off",
-        n_("Theme parts from the AUR will be left out without asking"),
+        n_("Theme parts from the AUR will be built without asking"),
     ),
 ];
 
@@ -9768,11 +9781,7 @@ pub fn blur_result(action: &str, ok: bool) -> String {
 /// Blur result for the status line.
 pub fn blur_done(ok: bool, msg: &str) -> String {
     let msg = clip(msg, 160);
-    if ok {
-        format!("✅ {msg}")
-    } else {
-        format!("⚠️ {msg}")
-    }
+    crate::utils::with_status_icon(if ok { "✅ " } else { "⚠️ " }, &msg)
 }
 
 // ── Background sounds ───────────────────────────────────────────────
@@ -10034,11 +10043,7 @@ pub fn panel_restore_confirm(
 
 /// The copy engine's answer as a status line: an icon by success + its message.
 pub fn panel_status(ok: bool, msg: &str) -> String {
-    if ok {
-        format!("✅ {msg}")
-    } else {
-        format!("⚠️ {msg}")
-    }
+    crate::utils::with_status_icon(if ok { "✅ " } else { "⚠️ " }, msg)
 }
 
 // ── Other results ───────────────────────────────────────────────────
@@ -10046,11 +10051,7 @@ pub fn panel_status(ok: bool, msg: &str) -> String {
 /// Status line after restoring the environment's native applications:
 /// the icon depends on whether everything was found.
 pub fn restore_native_status(msg: &str, has_missing: bool) -> String {
-    if has_missing {
-        format!("⚠️ {msg}")
-    } else {
-        format!("✅ {msg}")
-    }
+    crate::utils::with_status_icon(if has_missing { "⚠️ " } else { "✅ " }, msg)
 }
 
 /// Completeness check result for the popup line: without checks, «ℹ️».

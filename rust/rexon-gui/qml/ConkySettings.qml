@@ -150,9 +150,20 @@ ColumnLayout {
             }
 
             GridLayout {
+                id: numGrid
                 columns: 2
-                columnSpacing: 8
+                columnSpacing: 16
                 rowSpacing: 4
+                // One width for all the labels, by the longest one: the labels
+                // are shown whole in any language (a fixed width cut off
+                // "Отступ от бокового края" — the owner's check of 28.11.2026), and
+                // the fields of one column still stand under each other.
+                // Each label raises it to its own natural width.
+                property real labelWidth: 0
+                function fitLabel(w) {
+                    if (w > labelWidth)
+                        labelWidth = Math.ceil(w);
+                }
                 Repeater {
                     model: [
                         { key: "gap_x", label: box.t.gap_x || "" },
@@ -167,8 +178,10 @@ ColumnLayout {
                         RexonText {
                             text: numRow.modelData.label
                             color: box.colText
-                            Layout.preferredWidth: 150
-                            elide: Text.ElideRight
+                            Layout.preferredWidth: numGrid.labelWidth
+                            Layout.minimumWidth: implicitWidth
+                            onImplicitWidthChanged: numGrid.fitLabel(implicitWidth)
+                            Component.onCompleted: numGrid.fitLabel(implicitWidth)
                         }
                         RexonTextField {
                             objectName: "conkyField_" + numRow.modelData.key
@@ -324,6 +337,27 @@ ColumnLayout {
                     if (!isNaN(v) && v > 0 && v !== box.field("update_interval").value)
                         box.set("update_interval", v);
                 }
+            }
+        }
+
+        // A very short interval keeps the processor busy: the warning and the
+        // calm value come from the core (`conky_overlay::interval_note`); the button
+        // sets it through the overlay, the author's file stays as it is.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: box.view.interval_note !== null && box.view.interval_note !== undefined
+            spacing: 8
+            RexonText {
+                Layout.fillWidth: true
+                text: box.view.interval_note ? box.view.interval_note.text : ""
+                color: box.pal && box.pal.state_warn !== undefined ? box.pal.state_warn : box.colText
+                wrapMode: Text.WordWrap
+            }
+            RexonButton {
+                objectName: "conkyCalmInterval"
+                pal: box.pal
+                text: box.view.interval_note ? box.view.interval_note.button : ""
+                onClicked: box.set("update_interval", box.view.interval_note.value)
             }
         }
 

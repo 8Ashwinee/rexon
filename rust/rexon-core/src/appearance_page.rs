@@ -52,11 +52,94 @@ pub fn grid_page_size(cols: u32) -> u32 {
     ui_base::grid_page_size(cols, PAGE_SIZE.div_ceil(cols))
 }
 
-/// The page number after its size changes: the first work of the previous
-/// page stays on screen.
-pub fn page_after_resize(page: i64, old_size: u32, new_size: u32) -> i64 {
-    let first = page.max(0).saturating_mul(i64::from(old_size.max(1)));
-    first / i64::from(new_size.max(1))
+/// The page number after the page geometry changes (another number of
+/// columns): the first store work of the previous page stays on screen.
+/// A plain page size converts into a [`StoreLayout`] without installed
+/// tiles.
+pub fn page_after_resize(
+    page: i64,
+    old: impl Into<StoreLayout>,
+    new: impl Into<StoreLayout>,
+) -> i64 {
+    new.into().page_of(old.into().range(page).start)
+}
+
+/// Where the store part of each Rexon page lies in the store's stream.
+///
+/// In a section with the installed items above the store
+/// (`CatalogView::installed_view`) the installed tiles open page 0 and the
+/// store continues in the same grid. Cutting the store into plain pages of
+/// `size` left the last row of page 0 short whenever the installed count
+/// was not a multiple of the columns: 3 installed + 20 store with five
+/// columns is 23 tiles, a row of three.
+///
+/// So page 0 gives the store only what completes the rows: `size − shift`
+/// works, where `shift = installed mod cols`; every later page holds `size`
+/// works (whole rows, [`grid_page_size`]) and starts exactly where the
+/// previous one ended. In other words the store stream is paged as if
+/// `shift` empty places stood before it. The rows are completed by rounding
+/// DOWN rather than up: page 0 still shows no fewer than `size` tiles in
+/// total, its store part is never empty (`shift < cols <= size`), and the
+/// page does not grow by a row (and a server request) nobody asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreLayout {
+    /// Store works on every page after the first.
+    pub size: u32,
+    /// Store places page 0 gives up to complete the last row of installed tiles.
+    pub shift: u32,
+}
+
+impl StoreLayout {
+    /// The layout of a grid with `cols` columns (0 — not laid out yet: no
+    /// shift) whose page 0 opens with `installed` installed tiles.
+    pub fn new(size: u32, cols: u32, installed: usize) -> Self {
+        let size = size.max(1);
+        let shift = if cols == 0 {
+            0
+        } else {
+            (installed % cols as usize) as u32
+        };
+        StoreLayout {
+            size,
+            shift: shift.min(size - 1),
+        }
+    }
+
+    /// The stream works of Rexon page `page` (from zero).
+    pub fn range(&self, page: i64) -> std::ops::Range<usize> {
+        let size = self.size as usize;
+        let shift = self.shift as usize;
+        let page = page.max(0) as usize;
+        let start = page.saturating_mul(size).saturating_sub(shift);
+        let end = page
+            .saturating_add(1)
+            .saturating_mul(size)
+            .saturating_sub(shift);
+        start..end
+    }
+
+    /// How many Rexon pages hold `total` store works.
+    pub fn pages(&self, total: i64) -> i64 {
+        if total <= 0 {
+            return 1;
+        }
+        total_pages(total.saturating_add(i64::from(self.shift)), self.size)
+    }
+
+    /// The Rexon page that holds stream work `index`.
+    pub fn page_of(&self, index: usize) -> i64 {
+        (index.saturating_add(self.shift as usize) / self.size.max(1) as usize) as i64
+    }
+}
+
+/// A plain page size: no installed tiles before the store.
+impl From<u32> for StoreLayout {
+    fn from(size: u32) -> Self {
+        StoreLayout {
+            size: size.max(1),
+            shift: 0,
+        }
+    }
 }
 
 /// The catalog tile width. Constant: the common grid engine computes the
@@ -279,6 +362,10 @@ pub fn preview_retry_allowed(status: Option<u16>, tries: u32) -> bool {
 /// years, and the showcase looks dead on every visit.
 pub const SORTS: &[(&str, &str)] = &[
     (n_("🆕 Newest"), "new"),
+    // By the item's last update, like the site's "Latest" tab; the same key and
+    // label as the GNOME extensions store (`gnome_ego::SORTS`), so the choice
+    // survives a change of store. Wallhaven has no such order and does not list it.
+    (n_("🔄 Recently Updated"), "updated"),
     (n_("⬇️ Most Downloaded"), "down"),
     (n_("⭐ Top Rated"), "high"),
     (n_("🔤 Alphabetical"), "alpha"),
@@ -877,6 +964,17 @@ pub fn stamp_installed_from_log<F: FnMut() -> Map<String, Value>>(
     }
     for it in items.iter_mut() {
         let Some(rec) = log.get(&it.id) else { continue };
+        // A record left with only a folder Rexon made for the item (a removed
+        // Conky widget's fonts) does not make the item installed.
+        let only_companions = rec.get("paths").and_then(Value::as_array).is_some_and(|a| {
+            !a.is_empty()
+                && a.iter()
+                    .filter_map(Value::as_str)
+                    .all(crate::theme_removal::is_companion)
+        });
+        if only_companions {
+            continue;
+        }
         it.installed = true;
         it.applied = false;
         let Some(rec) = rec.as_object() else { continue };
@@ -977,6 +1075,49 @@ pub fn mark_installed_from_log_file<F: FnMut() -> Map<String, Value>>(
     stamp_installed_from_log_file(home, log_path, items, active);
 }
 
+/// The state of an item's cards after page action `kind` has finished
+/// (only for kinds [`restate_item_after_action`] lets through). A removal
+/// ([`ACTION_UNINSTALL`]) leaves the item installed only if the log still
+/// holds it: «installed right away» of [`mark_installed_from_log_file`] is
+/// the outcome of an installation, and after a removal it kept «Start» and
+/// «Remove» on the card of a widget whose folder was already in the trash.
+/// Every other kind — as [`mark_installed_from_log_file`]. Failure: the
+/// previous state is left alone.
+pub fn restate_from_log_file<F: FnMut() -> Map<String, Value>>(
+    home: &Path,
+    log_path: &str,
+    items: &mut [ThemeItem],
+    kind: &str,
+    ok: bool,
+    active: &mut LazyActiveMap<F>,
+) {
+    if !ok {
+        return;
+    }
+    if kind != ACTION_UNINSTALL {
+        mark_installed_from_log_file(home, log_path, items, ok, active);
+        return;
+    }
+    for it in items.iter_mut() {
+        it.installed = false;
+        it.applied = false;
+    }
+    stamp_installed_from_log_file(home, log_path, items, active);
+}
+
+/// [`restate_from_log_file`] on the live log and active themes map.
+pub fn restate_live(home: &str, items: &mut [ThemeItem], kind: &str, ok: bool) {
+    let mut active = LazyActiveMap::new(live_active_map);
+    restate_from_log_file(
+        Path::new(home),
+        &live_install_log_path(home),
+        items,
+        kind,
+        ok,
+        &mut active,
+    );
+}
+
 /// The installed log path honouring `$XDG_CONFIG_HOME`: the same path the
 /// installer writes it to.
 fn live_install_log_path(home: &str) -> String {
@@ -1015,18 +1156,6 @@ pub fn stamp_installed_live(home: &str, items: &mut [ThemeItem]) {
         Path::new(home),
         &live_install_log_path(home),
         items,
-        &mut active,
-    );
-}
-
-/// The live variant of [`mark_installed_from_log_file`]: the installation result.
-pub fn mark_installed_live(home: &str, items: &mut [ThemeItem], ok: bool) {
-    let mut active = LazyActiveMap::new(live_active_map);
-    mark_installed_from_log_file(
-        Path::new(home),
-        &live_install_log_path(home),
-        items,
-        ok,
         &mut active,
     );
 }
@@ -1341,6 +1470,12 @@ impl PreviewQueue {
         self.ready.clear();
         self.tries.clear();
         self.wanted.clear();
+        // The host forgets the cancelled requests together with the queue, so
+        // their answers never reach `finished`: without this every section
+        // change in mid-download kept slots forever, and after enough of them
+        // no store showed a picture at all.
+        self.inflight = 0;
+        self.low_inflight = 0;
     }
 
     /// The next ready preview, one per pass of the event loop.
@@ -1590,6 +1725,16 @@ impl CatalogView {
         self.category.key == categories::MATE_PANEL_KEY
     }
 
+    /// The "Application menu" section is its own screen with menu cards.
+    pub fn is_app_menu(&self) -> bool {
+        self.category.key == categories::APP_MENU_KEY
+    }
+
+    /// The "Panel applets" section (MATE) is its own screen with applet cards.
+    pub fn is_mate_applets(&self) -> bool {
+        self.category.key == categories::MATE_APPLETS_KEY
+    }
+
     /// A settings section (animation, fonts, title bar buttons…) is its own
     /// screen with a section of the "Settings" tab, not a shelf
     /// (`categories::SETTINGS_PANELS`).
@@ -1654,6 +1799,10 @@ impl CatalogView {
             SCREEN_PLASMA_LOGIN
         } else if self.is_mate_panel() {
             SCREEN_MATE_PANEL
+        } else if self.is_app_menu() {
+            SCREEN_APP_MENU
+        } else if self.is_mate_applets() {
+            SCREEN_MATE_APPLETS
         } else if self.is_settings_panel() {
             SCREEN_SETTINGS
         } else if self.axon_mode() {
@@ -1942,6 +2091,8 @@ impl CatalogView {
             || self.steamos_blocked()
             || self.is_plasma_login()
             || self.is_mate_panel()
+            || self.is_app_menu()
+            || self.is_mate_applets()
             || self.is_settings_panel()
         {
             // The section does not exist in this desktop (or is closed on SteamOS,
@@ -2022,8 +2173,9 @@ impl CatalogView {
         }
     }
 
-    /// The condition label under the section heading: for the login screen and
-    /// the boot splash, that they are shared by all desktops
+    /// The condition label under the section heading: what the section is for
+    /// where its name says too little (`categories::section_purpose`), for the
+    /// login screen and the boot splash, that they are shared by all desktops
     /// (`categories::system_section_note`), for the rest the matrix condition.
     fn caveat(&self) -> Option<String> {
         let key = self.category.key.as_str();
@@ -2036,6 +2188,7 @@ impl CatalogView {
             )
         });
         let parts: Vec<String> = [
+            categories::section_purpose(key),
             categories::system_section_note(key, &self.login_manager),
             categories::category_condition_on(key, &self.de, self.qt_desktop_installed),
             conky.flatten(),
@@ -2256,6 +2409,10 @@ pub const SCREEN_NOTE: &str = "note";
 pub const SCREEN_PLASMA_LOGIN: &str = "plasmalogin";
 /// MATE panel layouts (`categories::MATE_PANEL_KEY`).
 pub const SCREEN_MATE_PANEL: &str = "matepanel";
+/// The application menu cards (`categories::APP_MENU_KEY`).
+pub const SCREEN_APP_MENU: &str = "appmenu";
+/// The MATE panel applet cards (`categories::MATE_APPLETS_KEY`).
+pub const SCREEN_MATE_APPLETS: &str = "mateapplets";
 /// A settings section (`categories::SETTINGS_PANELS`): the same section as
 /// in the "Settings" tab; the section key is the category key.
 pub const SCREEN_SETTINGS: &str = "settings";
@@ -2287,6 +2444,10 @@ pub fn login_settings_commands(have: &dyn Fn(&str) -> bool) -> Vec<Vec<String>> 
         .collect()
 }
 
+/// The login screen that store themes are for: the unit the "Switch to
+/// SDDM…" button of the Plasma Login Manager panel makes the default.
+pub const PLASMA_LOGIN_THEMES_UNIT: &str = "sddm";
+
 /// Labels of the login screen panel under Plasma Login Manager.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlasmaLoginPanel {
@@ -2298,6 +2459,13 @@ pub struct PlasmaLoginPanel {
     pub open_label: String,
     /// A hint for those who came for themes from the store.
     pub store_hint: String,
+    /// The button under the hint: make [`PLASMA_LOGIN_THEMES_UNIT`] the
+    /// default login screen. It runs the same "Make default" of the
+    /// "Login manager" block (same confirmation, same checks); shown when
+    /// that login screen is installed and is not the default. Not installed —
+    /// the block's "Install SDDM and make it the default…" takes its place
+    /// ([`crate::system_exec::LoginInstallOffer`]).
+    pub switch_label: String,
     /// The status line if opening the settings did not work.
     pub open_failed: String,
 }
@@ -2322,7 +2490,8 @@ pub fn plasma_login_panel(can_open: bool) -> PlasmaLoginPanel {
         title: tr("The login screen is drawn by Plasma Login Manager"),
         body,
         open_label: tr("Open Login Screen Settings"),
-        store_hint: tr("Looking for login screen themes from the store? They only work with SDDM."),
+        store_hint: tr("Login screen themes from the store only work with SDDM."),
+        switch_label: tr("Switch to SDDM…"),
         open_failed: format!(
             "{} {where_to_go}",
             tr("Couldn't open the login screen settings.")
@@ -2601,8 +2770,13 @@ pub struct Pagination {
 }
 
 /// The pages block for the current catalog answer.
-pub fn pagination(page: i64, total: i64, shown: usize, page_size: u32) -> Pagination {
-    let pages = total_pages(total, page_size);
+pub fn pagination(
+    page: i64,
+    total: i64,
+    shown: usize,
+    layout: impl Into<StoreLayout>,
+) -> Pagination {
+    let pages = layout.into().pages(total);
     Pagination {
         label: trf("Page %1 / %2", &[&(page + 1), &pages]),
         prev_enabled: page > 0,
@@ -2618,8 +2792,8 @@ pub fn pagination(page: i64, total: i64, shown: usize, page_size: u32) -> Pagina
 /// catalog the button paged on, while the warm-up thought there were no
 /// pages left, and that page was opened over the network every time. The
 /// count is now shared by both.
-pub fn has_page_to_prefetch(page: i64, total: i64, page_size: u32) -> bool {
-    total > 0 && (page + 1) < total_pages(total, page_size)
+pub fn has_page_to_prefetch(page: i64, total: i64, layout: impl Into<StoreLayout>) -> bool {
+    total > 0 && (page + 1) < layout.into().pages(total)
 }
 
 /// A Rexon page assembled from the source's stream.
@@ -2636,8 +2810,9 @@ pub struct StreamPage<T> {
 }
 
 /// Filling up a page: Rexon page number `page` is the stream works
-/// `[page × size, page × size + size)`, where the stream is server pages in
-/// a row of `server_size` works each. The sizes differ: a Rexon page is
+/// `layout.range(page)` (`[page × size, page × size + size)` without
+/// installed tiles, see [`StoreLayout`]), where the stream is server pages
+/// in a row of `server_size` works each. The sizes differ: a Rexon page is
 /// whole grid rows ([`grid_page_size`]), a server page is always
 /// [`PAGE_SIZE`].
 ///
@@ -2662,13 +2837,15 @@ pub struct StreamPage<T> {
 /// than turn off "Forward".
 pub fn stream_page<T>(
     page: i64,
-    page_size: u32,
+    layout: impl Into<StoreLayout>,
     server_size: u32,
     mut fetch: impl FnMut(i64) -> (Vec<T>, i64),
 ) -> StreamPage<T> {
-    let size = page_size.max(1) as usize;
+    let layout = layout.into();
+    let range = layout.range(page);
+    let size = range.len();
     let server_size = i64::from(server_size.max(1));
-    let start = (page.max(0) as usize).saturating_mul(size);
+    let start = range.start;
     let want = start.saturating_add(size + 1);
     let mut items: Vec<T> = Vec::with_capacity(size + 1);
     let mut seen = 0usize;
@@ -2697,7 +2874,7 @@ pub fn stream_page<T>(
         }
     }
     let has_more = if broken {
-        (page + 1) < total_pages(total, page_size)
+        (page + 1) < layout.pages(total)
     } else {
         items.len() > size
     };
@@ -2709,13 +2886,82 @@ pub fn stream_page<T>(
     }
 }
 
+/// One server page of a source that pages by a fixed size and hides
+/// nothing (Wallhaven, extensions.gnome.org): its works, the source's total
+/// and whether the server has a next page.
+pub type ServerPage<T> = (Vec<T>, i64, bool);
+
+/// The stream works `range` from a source with fixed server pages of
+/// `server_size` works; `fetch(n)` is server page `n` (from zero). Unlike
+/// [`stream_page`] the window is known at once, so only the server pages
+/// covering `range` are fetched — plus the next one only when `range` ends
+/// inside it and one more work is needed to know honestly whether there is
+/// a next Rexon page. An error on the first server page is the page's
+/// error; on a later one it only means "we don't know what is next", and
+/// the next page is judged by the total.
+pub fn slice_server_pages<T, E>(
+    range: std::ops::Range<usize>,
+    server_size: usize,
+    mut fetch: impl FnMut(i64) -> Result<ServerPage<T>, E>,
+) -> Result<StreamPage<T>, E> {
+    let server_size = server_size.max(1);
+    let len = range.len();
+    let first = range.start / server_size;
+    let base = first * server_size;
+    let mut stream: Vec<T> = Vec::new();
+    let mut total = 0i64;
+    let mut more = true;
+    let mut broken = false;
+    let mut n = first;
+    // Enough when the works up to `range.end` are in hand and either one
+    // more is too, or the server already said whether there is a next page.
+    while more && base + stream.len() <= range.end {
+        match fetch(n as i64) {
+            Ok((items, reported, next)) => {
+                total = total.max(reported);
+                let got = items.len();
+                stream.extend(items);
+                more = next && got > 0;
+                if base + stream.len() == range.end {
+                    break;
+                }
+            }
+            Err(e) if n == first => return Err(e),
+            Err(_) => {
+                broken = true;
+                break;
+            }
+        }
+        n += 1;
+    }
+    let mut items: Vec<T> = stream.into_iter().skip(range.start - base).collect();
+    let has_more = if broken {
+        (range.end as i64) < total
+    } else if items.len() > len {
+        true
+    } else {
+        items.len() == len && more
+    };
+    items.truncate(len);
+    Ok(StreamPage {
+        items,
+        total,
+        has_more,
+    })
+}
+
 /// The pages block for a filled-up stream ([`stream_page`]): "Forward" by
 /// the fact (`has_more`), the number of pages by `total` while the stream
 /// has not ended, and by the fact once it has (hidden works at the end may
 /// add up to a whole page, and we do not promise an empty last one).
-pub fn stream_pagination(page: i64, total: i64, has_more: bool, page_size: u32) -> Pagination {
+pub fn stream_pagination(
+    page: i64,
+    total: i64,
+    has_more: bool,
+    layout: impl Into<StoreLayout>,
+) -> Pagination {
     let pages = if has_more {
-        total_pages(total, page_size).max(page + 2)
+        layout.into().pages(total).max(page + 2)
     } else {
         page + 1
     };
@@ -3303,6 +3549,17 @@ pub fn preview_candidates(preview_url: &str, preview_urls: &[String]) -> Vec<Str
 }
 
 /// The next picture after the one that did not load; `None` means the reserve is exhausted.
+/// The sign drawn on a store tile whose picture can't be shown (every
+/// candidate failed or the file is not a picture): its section's icon, so the
+/// tile does not stand as an empty grey square (the owner's check of
+/// 28.11.2026, "Ouranos [ III ]").
+pub fn broken_preview_sign(home: &Path, item: &ThemeItem) -> String {
+    categories::category_by_id(home, item.category_id)
+        .map(|c| c.icon.trim().to_string())
+        .filter(|i| !i.is_empty())
+        .unwrap_or_else(|| "🖼️".to_string())
+}
+
 pub fn next_preview_candidate(candidates: &[String], failed: &str) -> Option<String> {
     let pos = candidates.iter().position(|u| u == failed)?;
     candidates.get(pos + 1).cloned()
@@ -3350,6 +3607,107 @@ pub fn looks_like_image(head: &[u8]) -> bool {
         return false;
     }
     t.starts_with("<svg") || t.starts_with("<?xml") || (t.starts_with("<!--") && t.contains("<svg"))
+}
+
+/// How many bytes from the end of a picture file [`image_looks_complete`]
+/// wants to see.
+pub const IMAGE_TAIL_BYTES: usize = 1024;
+
+/// Whether a picture file is whole, judged by its first bytes `head`, its last
+/// bytes `tail` (up to [`IMAGE_TAIL_BYTES`]) and its length `len`: a JPEG ends
+/// with the end-of-image mark `FF D9`, a PNG with its `IEND` chunk, a GIF with
+/// `;`, a WebP is as long as its RIFF header says. Other kinds — `true`
+/// (nothing to check them by).
+///
+/// A file cut short by a broken connection is a valid picture to the decoder:
+/// Qt shows the top and fills the rest with grey (Wallhaven `3qge6d`,
+/// 29.11.2026). The download checks the announced length now
+/// (`ocs::short_body`), and this check catches what was cached before that
+/// and a server that announced no length. Some encoders leave padding after
+/// the end mark, hence a look at the whole tail rather than the last bytes.
+pub fn image_looks_complete(head: &[u8], tail: &[u8], len: u64) -> bool {
+    let contains = |needle: &[u8]| tail.windows(needle.len()).any(|w| w == needle);
+    if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return contains(&[0xFF, 0xD9]);
+    }
+    if head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return contains(b"IEND");
+    }
+    if head.starts_with(b"GIF87a") || head.starts_with(b"GIF89a") {
+        return tail.iter().rev().take(16).any(|&b| b == 0x3B);
+    }
+    if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
+        let Some(size) = head.get(4..8) else {
+            return false;
+        };
+        let riff = u32::from_le_bytes([size[0], size[1], size[2], size[3]]) as u64;
+        return len >= riff + 8;
+    }
+    true
+}
+
+/// Whether a JPEG reaches its end-of-image mark `FF D9`, walking the file's
+/// structure rather than looking at its last bytes: the segments before the
+/// picture data are skipped by their lengths (an EXIF thumbnail has an end mark
+/// of its own), the picture data is read up to the next marker. What follows
+/// the end mark does not matter.
+///
+/// For the files [`image_looks_complete`] cannot judge by the tail: a Pixel or
+/// Samsung motion photo carries a whole video after `FF D9`, other cameras and
+/// editors append their own blocks, and such a file was taken for one cut
+/// short, deleted and downloaded again in a circle, never shown (review of
+/// 0.1.3). `false` — the file ends before the mark, or is not a JPEG.
+pub fn jpeg_reaches_end_mark<R: std::io::Read>(reader: R) -> bool {
+    use std::io::Read as _;
+    let mut bytes = std::io::BufReader::with_capacity(64 * 1024, reader)
+        .bytes()
+        .map_while(Result::ok);
+    if bytes.next() != Some(0xFF) || bytes.next() != Some(0xD8) {
+        return false;
+    }
+    // Bytes other than a marker are the entropy-coded data of a scan (where a
+    // data `FF` is stuffed as `FF 00`) or stray bytes, skipped as decoders do.
+    loop {
+        let Some(byte) = bytes.next() else {
+            return false;
+        };
+        if byte != 0xFF {
+            continue;
+        }
+        let mut marker = match bytes.next() {
+            Some(m) => m,
+            None => return false,
+        };
+        // Fill bytes before a marker.
+        while marker == 0xFF {
+            marker = match bytes.next() {
+                Some(m) => m,
+                None => return false,
+            };
+        }
+        match marker {
+            0xD9 => return true,
+            // A stuffed zero, restart markers, TEM: no length follows.
+            0x00 | 0x01 | 0xD0..=0xD7 => {}
+            _ => {
+                let (Some(hi), Some(lo)) = (bytes.next(), bytes.next()) else {
+                    return false;
+                };
+                let len = (usize::from(hi) << 8) | usize::from(lo);
+                if len < 2 {
+                    return false;
+                }
+                if len > 2 && bytes.nth(len - 3).is_none() {
+                    return false;
+                }
+            }
+        }
+    }
+}
+
+/// Whether a picture starts like a JPEG ([`jpeg_reaches_end_mark`] applies).
+pub fn is_jpeg_header(head: &[u8]) -> bool {
+    head.starts_with(&[0xFF, 0xD8, 0xFF])
 }
 
 /// A gallery step that skips broken frames: a frame that did not load is
@@ -3601,7 +3959,7 @@ pub fn logged_theme_name(
         .as_array()?
         .iter()
         .filter_map(Value::as_str)
-        .filter(|p| exists(p))
+        .filter(|p| exists(p) && !crate::theme_removal::is_companion(p))
         .map(str::to_string)
         .collect();
     log_theme_names(&paths).into_iter().next()
@@ -3738,6 +4096,28 @@ pub fn detail_file_install_btn() -> String {
 /// upload day for the person, `chosen` the automatically chosen file. With
 /// one file or a non-store item it is `[]`, and there is no block.
 pub fn store_file_choices_json(item: &ThemeItem) -> String {
+    store_file_choices_json_with(item, &|_| String::new())
+}
+
+/// [`store_file_choices_json`] with a `note` per file: what Rexon found
+/// inside it when the person pressed «Install» and the files were not of
+/// the item's section ([`crate::local_install::kind_verdict`] in `home`):
+/// «This isn't a boot splash (Plymouth), it's a Plasma splash screen…».
+/// Nothing is downloaded for it.
+pub fn store_file_choices_json_in(item: &ThemeItem, home: &str) -> String {
+    let home_path = std::path::Path::new(home);
+    let section = crate::categories::category_by_id(home_path, item.category_id)
+        .map(|c| c.key)
+        .unwrap_or_default();
+    store_file_choices_json_with(item, &|file| {
+        crate::local_install::kind_verdict(home, &item.id, file)
+            .filter(|_| !section.is_empty())
+            .map(|found| crate::local_install::kind_mismatch_line(home_path, &section, &found))
+            .unwrap_or_default()
+    })
+}
+
+fn store_file_choices_json_with(item: &ThemeItem, note: &dyn Fn(&str) -> String) -> String {
     let rows: Vec<Value> = ocs::file_choices(item)
         .into_iter()
         .map(|c| {
@@ -3746,7 +4126,8 @@ pub fn store_file_choices_json(item: &ThemeItem) -> String {
                 .filter(|p| !p.is_empty())
                 .collect::<Vec<_>>()
                 .join(" · ");
-            serde_json::json!({ "name": c.name, "meta": meta, "chosen": c.chosen })
+            let note = note(&c.name);
+            serde_json::json!({ "name": c.name, "meta": meta, "chosen": c.chosen, "note": note })
         })
         .collect();
     Value::Array(rows).to_string()
@@ -3929,6 +4310,14 @@ pub fn description_translating_html() -> String {
 }
 
 /// The item description together with the translation toggle.
+/// Whether the card shows a description block at all: an item without an
+/// author's text but with facts of its own (a Wallhaven picture: category,
+/// tags, links — [`ThemeItem::facts`]) says everything in the facts, and a
+/// «No description» line above them would read as if something were missing.
+pub fn description_block_shown(item: &ThemeItem) -> bool {
+    !item.description.trim().is_empty() || item.facts.is_empty()
+}
+
 pub fn description_html(
     original: &str,
     translated: &str,
@@ -4429,12 +4818,53 @@ pub const ACTION_APPLY: &str = "apply";
 /// copying go uncounted); the label is the same as for installation.
 pub const ACTION_LOCAL: &str = "local";
 
+/// Starting/stopping a Conky widget or enabling/disabling an add-on with the
+/// button of an installed store item.
+pub const ACTION_SWITCH: &str = "switch";
+
+/// Removing an installed store item with the details button. Its finish
+/// restates the item ([`restate_item_after_action`]): without it the card
+/// and tile still said «Start» after the folder was gone, and the card listed
+/// every other widget as its parts (NowPlaying, 29.11.2026).
+pub const ACTION_UNINSTALL: &str = "uninstall";
+
 /// The status line label for the duration of a long action.
 pub fn action_busy_status(kind: &str, name: &str) -> String {
     match kind {
         ACTION_AUR => trf("🔨 Building “%1” from AUR…", &[&name]),
         ACTION_APPLY => trf("🎨 Applying “%1”…", &[&name]),
+        // TRANSLATORS: %1 is the item name; the button starts or stops it (Conky), or
+        // enables or disables it (an add-on).
+        ACTION_SWITCH => trf("⏳ Working on “%1”…", &[&name]),
+        ACTION_UNINSTALL => trf("Removing “%1”.", &[&name]),
         _ => trf("⬇️ Installing “%1”…", &[&name]),
+    }
+}
+
+/// The kind of the long action the store item's button starts. The page asks
+/// for "install" for every store button, but an installed item that is
+/// applied, started or toggled is not installed again (`store_card_action`):
+/// "⬇️ Installing “Skyrim…”…" stood on the line while the button was starting
+/// the installed widget and the permission window was open (the owner's
+/// check of 28.11.2026).
+pub fn store_begin_kind(home: &Path, item: &ThemeItem, kind: &str) -> &'static str {
+    let asked = match kind {
+        ACTION_AUR => ACTION_AUR,
+        ACTION_APPLY => ACTION_APPLY,
+        ACTION_LOCAL => ACTION_LOCAL,
+        ACTION_SWITCH => ACTION_SWITCH,
+        ACTION_UNINSTALL => ACTION_UNINSTALL,
+        _ => ACTION_INSTALL,
+    };
+    if asked != ACTION_INSTALL || !item.installed {
+        return asked;
+    }
+    let switch = store_item_switch(home, item).is_some();
+    let can_apply = store_item_can_apply(home, item) || switch;
+    match store_card_action(true, can_apply) {
+        StoreCardAction::ApplyInstalled if switch => ACTION_SWITCH,
+        StoreCardAction::ApplyInstalled => ACTION_APPLY,
+        StoreCardAction::Install => ACTION_INSTALL,
     }
 }
 
@@ -4450,6 +4880,20 @@ pub fn action_busy_status(kind: &str, name: &str) -> String {
 /// process, and rebuilding at that very moment crashed the application.
 pub fn reload_after_action(kind: &str, ok: bool) -> bool {
     ok && kind == ACTION_APPLY
+}
+
+/// Whether to recompute the item's "installed" / "applied" state on its tile
+/// and details panel after the action has finished: after installing, applying
+/// starting/stopping (`ACTION_SWITCH`) and removing (`ACTION_UNINSTALL`).
+/// Starting matters for Conky
+/// widgets and add-ons: the button reads "▶️ Start" or "⏹️ Stop" from that
+/// state, and without the recompute it stayed at "Start" while the widget ran
+/// (regression of 29.11.2026, when starting got its own action kind).
+pub fn restate_item_after_action(kind: &str, ok: bool) -> bool {
+    ok && matches!(
+        kind,
+        ACTION_INSTALL | ACTION_APPLY | ACTION_SWITCH | ACTION_UNINSTALL
+    )
 }
 
 /// Whether to show the progress bar.
@@ -4468,6 +4912,32 @@ pub fn install_percent(pct: i64) -> i64 {
     pct.clamp(0, 100)
 }
 
+/// The section's status line on the screen `screen`. On an item page only
+/// what concerns the item is shown: the progress of a running action and a
+/// held outcome. The catalog counts ("Found: 1036 · shown 20") belong to the
+/// grid (the owner's check of 28.11.2026).
+pub fn status_for_screen(screen: &str, status: &str, held: bool, busy: bool) -> String {
+    if screen == "detail" && !held && !busy {
+        String::new()
+    } else {
+        status.to_string()
+    }
+}
+
+/// The line under the item page buttons: empty when the section's status line
+/// at the top already says the same. Both get the installer's steps and the
+/// outcome, and the top line stays visible over the item page, so the same
+/// "✅ Installed: Batman" stood twice — at the top and over the description
+/// (the owner's check of 28.11.2026). A line of its own (the top one was
+/// replaced by a later message) is still shown.
+pub fn detail_status_line(detail: &str, status: &str) -> String {
+    if detail.trim() == status.trim() {
+        String::new()
+    } else {
+        detail.to_string()
+    }
+}
+
 /// The action result with an icon in front.
 ///
 /// ⚠ The icon is added only if the message does not already start with
@@ -4478,12 +4948,11 @@ pub fn install_percent(pct: i64) -> i64 {
 ///
 /// A partial outcome ("⚠️ Theme applied, except: …") keeps its warning
 /// sign: a "✅" in front of it hid the warning colour of the line.
+///
+/// The rule is shared ([`crate::utils::with_status_icon`]): any own icon of the
+/// message ("⏹️ Stopped: …", "▶️ Started: …") keeps the message as it is.
 pub fn action_result_status(ok: bool, msg: &str) -> String {
-    let text = msg.trim_start();
-    if text.starts_with('✅') || text.starts_with('❌') || text.starts_with('⚠') {
-        return msg.to_string();
-    }
-    format!("{}{msg}", status_prefix(ok))
+    crate::utils::with_status_icon(status_prefix(ok), msg)
 }
 
 /// The outcome of the user's action on the status line, kept over re-reads
@@ -4508,19 +4977,50 @@ pub struct HeldNotice {
     text: String,
     key: String,
     under: String,
+    /// The item the outcome is about (empty — the outcome is about the grid).
+    item: String,
 }
 
 impl HeldNotice {
     /// Hold `text` for the view with the request `key`; an empty text lets
     /// the line go.
     pub fn hold(&mut self, text: &str, key: &str) {
+        self.hold_for(text, key, "");
+    }
+
+    /// [`Self::hold`] for an outcome about the item `item` (an action on its tile
+    /// or page). Such an outcome is the item's own: it goes when another item
+    /// is opened ([`Self::opened`]) and does not follow a move to another view
+    /// even as an error. "❌ The widget “ShelyakDark_Modified” wasn't started"
+    /// stood over the page of "Ridge V2" (the owner's check of 28.11.2026).
+    pub fn hold_for(&mut self, text: &str, key: &str, item: &str) {
         if text.trim().is_empty() {
             self.text.clear();
             self.key.clear();
+            self.item.clear();
             return;
         }
         self.text = text.to_string();
         self.key = key.to_string();
+        self.item = item.to_string();
+    }
+
+    /// The item `item` is opened. An outcome about another item lets go; the
+    /// return value says the line changed — then it shows [`Self::over`]'s
+    /// computed line.
+    pub fn opened(&mut self, item: &str) -> bool {
+        if self.text.is_empty() || self.item.is_empty() || self.item == item {
+            return false;
+        }
+        self.text.clear();
+        self.key.clear();
+        self.item.clear();
+        true
+    }
+
+    /// What the section itself says under the outcome.
+    pub fn under(&self) -> &str {
+        &self.under
     }
 
     /// Whether an outcome is held (the ✕ button is shown).
@@ -4528,10 +5028,11 @@ impl HeldNotice {
         !self.text.is_empty()
     }
 
-    /// The outcome survives a move to another view.
+    /// The outcome survives a move to another view: a warning or an error
+    /// about the section itself, not about one item.
     fn sticky(&self) -> bool {
         let t = self.text.trim_start();
-        crate::qt_settings::status_is_warning(t) || t.starts_with('❌')
+        self.item.is_empty() && (crate::qt_settings::status_is_warning(t) || t.starts_with('❌'))
     }
 
     /// The status line for the view `key` whose own line is `computed`
@@ -4547,6 +5048,7 @@ impl HeldNotice {
         if failed || (self.key != key && !self.sticky()) {
             self.text.clear();
             self.key.clear();
+            self.item.clear();
             return computed;
         }
         self.text.clone()
@@ -4556,6 +5058,7 @@ impl HeldNotice {
     pub fn dismiss(&mut self) -> String {
         self.text.clear();
         self.key.clear();
+        self.item.clear();
         self.under.clone()
     }
 }
@@ -4740,6 +5243,31 @@ pub fn card_local_button(local_kind: &str) -> CardButton {
             enabled: true,
         }
     }
+}
+
+/// The tile button of an item installed partially (`partial_install`): an
+/// action button («🎨 Apply», «▶️ Start», «⏹️ Stop») stays as it is (`None`):
+/// the item works without the missing part, and «Complete installation» is
+/// in its details too. Only a status badge («✅ Active», «✅ Applied») is
+/// replaced: by «Complete installation» (`fix`) when a missing part can be
+/// installed now, otherwise by the yellow `badge`.
+pub fn partial_card_button(base: &CardButton, badge: &str, fix: &str) -> Option<CardButton> {
+    let action = base.enabled && base.state != "applied";
+    if action {
+        return None;
+    }
+    if !fix.is_empty() {
+        return Some(CardButton {
+            text: fix.to_string(),
+            state: "false",
+            enabled: true,
+        });
+    }
+    (!base.enabled || base.state == "applied").then(|| CardButton {
+        text: badge.to_string(),
+        state: "partial",
+        enabled: base.enabled,
+    })
 }
 
 /// The local tile button, taking the section kind into account.
@@ -4931,6 +5459,10 @@ pub fn card_button_colors(state: &str) -> (&'static str, &'static str, &'static 
         // "✓ Installed" is an OUTLINED teal one: a filled green button reads as
         // an offer of an action, an outline as a state.
         "true" => ("", "#7fe3da", "#4fd1c5"),
+        // "⚠️ Installed partially" is an OUTLINED amber one: a state like
+        // "✓ Installed", but not the green/teal of a complete one
+        // (`partial_install`, decision of Wehrwolfmann 29.11.2026).
+        "partial" => ("", "#f6c453", "#e0a526"),
         // "Install" / "🎨 Apply" is a filled green action button in the colour
         // of the active skin.
         _ => ("accent_green", "#ffffff", ""),
@@ -5571,30 +6103,41 @@ pub fn source_chips_for(category_key: &str) -> Vec<Chip> {
 /// ([`source_keys_in`]).
 pub fn source_chips_in(category_key: &str, axon: bool) -> Vec<Chip> {
     let keys = source_keys_in(category_key, axon);
-    let mut chips: Vec<Chip> = source_chips()
+    let common: Vec<Chip> = source_chips()
         .into_iter()
         .filter(|c| keys.contains(&c.key))
         .collect();
+    // The section's own stores come right after KDE Store, before AUR and
+    // "All" (Wehrwolfmann, 30.11.2026: KDE Store, Wallhaven, AUR, All).
+    let mut own: Vec<Chip> = Vec::new();
     if keys.contains(&SOURCE_SPICES) && keys.len() > 1 {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_SPICES,
             label: "Cinnamon Spices".to_string(),
             tooltip: crate::cinnamon_spices::parts_chip_tooltip(category_key),
         });
     }
     if keys.contains(&SOURCE_WALLHAVEN) {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_WALLHAVEN,
             label: crate::wallhaven::chip_label(),
             tooltip: crate::wallhaven::chip_tooltip(),
         });
     }
     if keys.contains(&SOURCE_AXON) {
-        chips.push(Chip {
+        own.push(Chip {
             key: SOURCE_AXON,
             label: crate::axon_window::chip_label(),
             tooltip: crate::axon_window::chip_tooltip(),
         });
+    }
+    let at = common
+        .iter()
+        .position(|c| c.key == SOURCE_OCS)
+        .map_or(0, |i| i + 1);
+    let mut chips = common;
+    for (i, c) in own.into_iter().enumerate() {
+        chips.insert(at + i, c);
     }
     chips
 }
@@ -5812,6 +6355,17 @@ pub fn zoom_frames<F: Fn(&str) -> bool>(
     }
 }
 
+/// Whether the card's frame `frame` is only standing in: the tile's picture,
+/// shown while the card's own frames (`loaded`) are on their way and the
+/// gallery has not `finished`. Such a picture is fitted to the frame even when
+/// it is small — the real one replaces it in a moment, and a 300 px thumbnail
+/// in the middle of a large frame read as "this is all there is" (Wallhaven
+/// `21jelx`, 29.11.2026). A small picture that IS the card's frame keeps its
+/// own size (enlarging it would only blur it).
+pub fn frame_is_stand_in(frame: &str, loaded: &BTreeMap<i64, String>, finished: bool) -> bool {
+    !frame.is_empty() && !finished && !loaded.values().any(|p| p == frame)
+}
+
 /// The viewer frames with a theme's tile picture `small` swapped for its
 /// full-size picture `big` ([`crate::models::ThemeItem::preview_big`]): the
 /// card shows the small one, the full-screen view the large one. Nothing
@@ -5838,6 +6392,91 @@ pub fn local_applied_btn() -> String {
 
 #[cfg(test)]
 mod tests {
+
+    /// The tile picture stands in until the card's own frame arrives or the
+    /// gallery ends without it.
+    #[test]
+    fn tile_picture_stands_in_while_frames_load() {
+        use std::collections::BTreeMap;
+        let tile = "/c/tile.jpg";
+        let mut loaded = BTreeMap::new();
+        assert!(super::frame_is_stand_in(tile, &loaded, false));
+        assert!(
+            !super::frame_is_stand_in(tile, &loaded, true),
+            "gallery over"
+        );
+        assert!(!super::frame_is_stand_in("", &loaded, false));
+        loaded.insert(0, tile.to_string());
+        assert!(
+            !super::frame_is_stand_in(tile, &loaded, false),
+            "it is a frame"
+        );
+        loaded.insert(0, "/c/full.jpg".to_string());
+        assert!(!super::frame_is_stand_in("/c/full.jpg", &loaded, false));
+    }
+
+    /// A picture cut short by the network is not whole; a complete one, with
+    /// or without padding after the end mark, is.
+    #[test]
+    fn cut_pictures_are_told_from_whole_ones() {
+        use super::image_looks_complete as whole;
+        let jpeg_head = [0xFF, 0xD8, 0xFF, 0xE0];
+        assert!(whole(&jpeg_head, &[1, 2, 0xFF, 0xD9], 100));
+        assert!(whole(&jpeg_head, &[0xFF, 0xD9, 0, 0, 0], 100), "padding");
+        assert!(!whole(&jpeg_head, &[0x12, 0x34, 0xFF, 0x00], 100), "cut");
+        let png_head = b"\x89PNG\r\n\x1a\n";
+        assert!(whole(png_head, b"....IEND\xaeB`\x82", 100));
+        assert!(!whole(png_head, b"....IDATxxxx", 100));
+        assert!(whole(b"GIF89a", b"\x00\x3b", 10));
+        assert!(!whole(b"GIF89a", b"\x00\x01", 10));
+        let webp = b"RIFF\x10\x00\x00\x00WEBP".to_vec();
+        assert!(whole(&webp, b"", 24));
+        assert!(!whole(&webp, b"", 20));
+        assert!(whole(b"BM", b"", 2), "nothing to check a BMP by");
+    }
+
+    /// A real JPEG with 100 KiB appended after its end mark (a motion photo's
+    /// video) is whole; the same picture cut in the middle of its data is not,
+    /// and neither is one cut inside a header segment.
+    #[test]
+    fn jpeg_with_a_trailer_is_whole_and_a_cut_one_is_not() {
+        use super::{image_looks_complete, is_jpeg_header, jpeg_reaches_end_mark};
+        let mut jpeg = Vec::new();
+        let pixels: Vec<u8> = (0..64u32 * 48 * 3).map(|i| (i * 37 % 251) as u8).collect();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+            .encode(&pixels, 64, 48, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        assert!(is_jpeg_header(&jpeg));
+        assert!(jpeg_reaches_end_mark(jpeg.as_slice()));
+
+        let mut motion = jpeg.clone();
+        motion.extend_from_slice(b"\x00\x00\x00\x18ftypmp42");
+        motion.extend((0..100 * 1024u32).map(|i| (i % 200) as u8));
+        let tail = &motion[motion.len() - super::IMAGE_TAIL_BYTES..];
+        assert!(
+            !image_looks_complete(&motion, tail, motion.len() as u64),
+            "the tail alone cannot tell"
+        );
+        assert!(jpeg_reaches_end_mark(motion.as_slice()));
+
+        let cut = &jpeg[..jpeg.len() * 2 / 3];
+        assert!(!jpeg_reaches_end_mark(cut));
+        assert!(!jpeg_reaches_end_mark(&jpeg[..20]), "cut inside a segment");
+        assert!(!jpeg_reaches_end_mark(&b"<html>"[..]));
+    }
+
+    /// No «No description» over a card that says everything in its facts;
+    /// an item without either keeps the placeholder line.
+    #[test]
+    fn description_block_waits_for_text_or_absent_facts() {
+        use crate::models::{ItemFact, ThemeItem};
+        let mut it = ThemeItem::default();
+        assert!(super::description_block_shown(&it), "placeholder stays");
+        it.facts.push(ItemFact::new("Category", "Anime"));
+        assert!(!super::description_block_shown(&it));
+        it.description = "The author's words".into();
+        assert!(super::description_block_shown(&it));
+    }
 
     /// The full-screen view swaps the card's small tile picture for the
     /// theme's full-size one, and only when that file is on disk.
@@ -6382,6 +7021,32 @@ mod held_notice_tests {
         }
     }
 
+    /// The defect of 28.11.2026: "❌ The widget “ShelyakDark_Modified” wasn't
+    /// started" stood over the page of "Ridge V2". An item's outcome belongs to
+    /// the item.
+    #[test]
+    fn an_item_outcome_goes_when_another_item_is_opened() {
+        let mut n = HeldNotice::default();
+        let why = "❌ The widget “ShelyakDark_Modified” wasn't started: …";
+        n.hold_for(why, "conky:", "2201");
+        assert_eq!(n.over("conky:", "Found: 1036".into(), false), why);
+        // The same item again (its page reopened) — it stays.
+        assert!(!n.opened("2201"));
+        assert_eq!(n.over("conky:", "Found: 1036".into(), false), why);
+        // Another item — it goes, the line is the section's own again.
+        assert!(n.opened("2202"));
+        assert!(!n.is_held());
+        assert_eq!(n.under(), "Found: 1036");
+        // An item's error does not follow a move to another section either.
+        n.hold_for(why, "conky:", "2201");
+        assert_eq!(n.over("icons:", "Loading…".into(), false), "Loading…");
+        assert!(!n.is_held());
+        // A section outcome (no item) is not dropped by opening an item.
+        n.hold("⚠️ Couldn't load the store", "conky:");
+        assert!(!n.opened("2202"));
+        assert!(n.is_held());
+    }
+
     #[test]
     fn a_failed_reread_and_an_empty_message_replace_it() {
         let mut n = HeldNotice::default();
@@ -6419,5 +7084,34 @@ mod grid_width_tests {
             let (c, w) = (grid_columns(usable), grid_cell_width(usable));
             assert!(c * w <= usable && usable - c * w < c, "{usable}: {c}×{w}");
         }
+    }
+}
+
+#[cfg(test)]
+mod partial_button_tests {
+    use super::*;
+
+    /// The active badge becomes the yellow «Installed partially», or
+    /// «Complete installation» when the part is available; an action button
+    /// always stays.
+    #[test]
+    fn partial_button_replaces_only_a_status_badge() {
+        let active = card_local_button("active");
+        let b = partial_card_button(&active, "⚠️ partial", "").unwrap();
+        assert_eq!(
+            (b.text.as_str(), b.state, b.enabled),
+            ("⚠️ partial", "partial", false)
+        );
+        assert_ne!(card_button_colors("partial"), card_button_colors("true"));
+        let apply = card_local_button("downloaded");
+        assert_eq!(partial_card_button(&apply, "⚠️ partial", ""), None);
+        // A theme not applied keeps «Apply» even when the part can be installed
+        // (29.11.2026: the robot found Yaru-MATE-dark without «Apply»).
+        assert_eq!(partial_card_button(&apply, "⚠️ partial", "Complete"), None);
+        let fix = partial_card_button(&active, "⚠️ partial", "Complete").unwrap();
+        assert_eq!(
+            (fix.text.as_str(), fix.state, fix.enabled),
+            ("Complete", "false", true)
+        );
     }
 }

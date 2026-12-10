@@ -2142,6 +2142,38 @@ pub fn de_addon_enabled(ext: &Extension) -> bool {
         .any(|n| crate::de_apply::addon_enabled(&io, &ctx, ext.ext_type(), n))
 }
 
+/// The local tiles (`local:<section>:<name>`) of the Nemo or Caja actions a
+/// package `ext_id` would turn ON with the next toggle: the interface shows what
+/// they run first (`conky_safety::action_enable_ask`). Empty — the package is
+/// not such an add-on or the toggle turns it off.
+pub fn action_tiles_to_enable(ext_id: &str) -> Vec<String> {
+    let state = qt_extensions::load_state();
+    let Some(ext) = qt_extensions::installed_in(&qt_extensions::extensions_dir(), &state)
+        .into_iter()
+        .find(|e| e.ext_id() == ext_id)
+    else {
+        return Vec::new();
+    };
+    let kind = ext.ext_type();
+    if kind != crate::de_apply::NEMO_KIND && kind != crate::de_apply::CAJA_KIND {
+        return Vec::new();
+    }
+    if de_addon_enabled(&ext) {
+        return Vec::new();
+    }
+    let Some(section) = crate::categories::DE_SECTIONS
+        .iter()
+        .map(|(_, k)| *k)
+        .find(|k| crate::categories::category_kind(k) == Some(kind))
+    else {
+        return Vec::new();
+    };
+    de_addon_objects(&ext)
+        .into_iter()
+        .map(|n| format!("local:{section}:{n}"))
+        .collect()
+}
+
 /// Toggle an extension (port of `toggle`). Returns the NEW state.
 ///
 /// A desktop add-on (a KWin script, a GNOME extension, a Cinnamon applet…)

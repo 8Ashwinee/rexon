@@ -409,10 +409,9 @@ impl qobject::WindowMenuModel {
         // Fire and forget — like `subprocess.Popen` in the product: behind the flag
         // there is a Plasma theme switch and a plasmashell restart, and waiting for
         // it from the interface thread is not allowed. OUR OWN binary is called: it
-        // handles the `--recover-kde` route in Rust before Qt comes up.
-        let own_exe = std::env::current_exe()
-            .ok()
-            .map(|p| p.to_string_lossy().into_owned());
+        // handles the `--recover-kde` route in Rust before Qt comes up. From an
+        // AppImage — the image file: the detached process may outlive our mount.
+        let own_exe = rexon_core::self_locate::own_entry_program();
         match spawn_detached(&wm::recover_argv(own_exe.as_deref())) {
             Ok(()) => map(&[
                 ("ok", QVariant::from(&true)),

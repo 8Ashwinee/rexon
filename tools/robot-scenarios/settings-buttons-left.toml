@@ -1,0 +1,78 @@
+# Every action button of the Settings tab stands at the start of its line:
+# under its text, or right after the field / combo box it acts on — never
+# pushed to the far edge by empty space. Format and safety: docs/testing.md,
+# "Accessibility robot" → "Scenarios".
+name = "settings-buttons-left"
+description = """
+Settings, top to bottom: the robot scrolls to the buttons that used to be
+scattered (file manager «Apply» and «Check and Install Missing» at the right
+edge, «Restore the MATE applications» and «Update yt-dlp» wherever their text
+ended) and checks every push button of the page with `align`: the gap between
+the start of its line and the button is a layout spacing, not a stretch.
+Row actions of lists (a panel copy's «Restore», a translation model's
+«Update»/«Delete») line up in a column at the row end and are not judged."""
+language = "ru"
+allow = []
+settle = 1.5
+
+[[step]]
+do = "open"
+section = ["Настройки", "Settings"]
+
+[[step]]
+do = "wait"
+label = "the tab is up"
+name = "Проверить и доустановить"
+role = "push button"
+window = "main"
+timeout = 30
+
+[[step]]
+do = "assert"
+label = "file manager: Apply (scrolled into view)"
+name = "Применить настройки файлового менеджера"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "desktop completeness: Check and Install Missing"
+name = "Проверить и доустановить"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "YouTube: Apply after the Mode combo box"
+name = "Применить"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "wallpapers from a file and web wallpapers"
+name = "Выбрать файл темы"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "default application protection: Remember Now"
+name = "Запомнить сейчас"
+role = "push button"
+window = "main"
+
+[[step]]
+do = "assert"
+label = "panel protection: Save Copy"
+name = "Сохранить копию"
+role = "push button"
+window = "main"
+optional = true
+
+[[step]]
+do = "align"
+# The whole page, scrolled-out parts too (alignment is geometry).
+label = "every button at the start of its line"
+role = "push button"
+window = "main"

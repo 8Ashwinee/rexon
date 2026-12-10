@@ -240,8 +240,11 @@ Item {
         // The bar is visible all the time while there is something to scroll:
         // otherwise the Basic style shows it only during scrolling, and the user
         // does not know there is more text below the last visible line.
-        ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn
-                                                          : ScrollBar.AsNeeded
+        ScrollBar.vertical: RexonScrollBar {
+            pal: root.pal
+            policy: scrollBody.contentHeight > scrollBody.height ? ScrollBar.AlwaysOn
+                                                                 : ScrollBar.AsNeeded
+        }
 
         Body {
             id: scrollText

@@ -288,3 +288,94 @@ fn cancel_mid_body_read_returns_control() {
         "чтение тела не прервалось за {waited:?} — вернулся вечный горячий круг"
     );
 }
+
+/// A server that answers at once but sends the body in `chunks` pieces with a
+/// pause of `gap` between them; with `stall` it sends only the header and then
+/// keeps silent (for `hold`) without closing the connection.
+fn drip_server(chunks: usize, gap: Duration, stall: bool, hold: Duration) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("слушатель");
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let Ok((mut sock, _)) = listener.accept() else {
+            return;
+        };
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while head.len() < 8192 && !head.ends_with(b"\r\n\r\n") {
+            match sock.read(&mut byte) {
+                Ok(0) | Err(_) => return,
+                Ok(_) => head.push(byte[0]),
+            }
+        }
+        let piece = [b'x'; 1000];
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            chunks * piece.len()
+        );
+        if sock.write_all(header.as_bytes()).is_err() {
+            return;
+        }
+        if stall {
+            std::thread::sleep(hold);
+            return;
+        }
+        for _ in 0..chunks {
+            std::thread::sleep(gap);
+            if sock.write_all(&piece).and_then(|_| sock.flush()).is_err() {
+                return;
+            }
+        }
+    });
+    port
+}
+
+/// A slow but live download must NOT be cut off by the timeout: the timeout is
+/// an idle limit, not a limit on the whole body. Regression of 04.12.2026: a
+/// 16 MB Wallhaven picture on a slow line broke with "timeout: receive response"
+/// after exactly `timeout` seconds, although bytes kept flowing.
+#[test]
+fn slow_body_longer_than_timeout_still_arrives() {
+    // 8 pieces every 400 ms = 3.2 s for the body, with a timeout of 1 s.
+    let port = drip_server(8, Duration::from_millis(400), false, Duration::ZERO);
+    let mut net = UreqNet::new();
+    let body = net
+        .get(&format!("http://127.0.0.1:{port}/slow"), UA, 1)
+        .expect("медленное, но живое тело обязано дойти целиком");
+    assert_eq!(body.len(), 8000);
+}
+
+/// The other half of the contract: a body that STOPPED flowing still ends with
+/// an error after about the timeout, it does not hang forever.
+#[test]
+fn stalled_body_still_times_out() {
+    let port = drip_server(8, Duration::ZERO, true, Duration::from_secs(10));
+    let mut net = UreqNet::new();
+    let started = Instant::now();
+    let err = net
+        .get(&format!("http://127.0.0.1:{port}/stall"), UA, 1)
+        .expect_err("замолчавшее тело обязано оборваться");
+    let waited = started.elapsed();
+    assert!(
+        waited < Duration::from_secs(4),
+        "обрыв замолчавшего тела занял {waited:?}"
+    );
+    assert!(matches!(err, NetError::Transport { .. }), "{err:?}");
+}
+
+/// And a server that never answers at all is still bounded by the timeout,
+/// although `recv_response` is not set.
+#[test]
+fn silent_server_header_wait_times_out() {
+    let (port, _saw) = slow_server(Duration::from_secs(10), "поздно");
+    let mut net = UreqNet::new();
+    let started = Instant::now();
+    let err = net
+        .get(&format!("http://127.0.0.1:{port}/silent"), UA, 1)
+        .expect_err("молчащий сервер обязан дать ошибку по пределу");
+    let waited = started.elapsed();
+    assert!(
+        waited < Duration::from_secs(4),
+        "ожидание шапки заняло {waited:?}"
+    );
+    assert!(matches!(err, NetError::Transport { .. }), "{err:?}");
+}

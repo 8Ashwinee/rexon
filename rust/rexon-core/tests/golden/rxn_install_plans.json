@@ -1,4 +1,19 @@
 {
+  "GNOME / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
   "GNOME / cinnamon-applet": {
     "install": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/cinnamon/applets\"}",
@@ -780,6 +795,21 @@
     "enable": {},
     "disable": {}
   },
+  "KDE / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
   "KDE / cinnamon-applet": {
     "install": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/cinnamon/applets\"}",
@@ -1551,6 +1581,21 @@
     ],
     "reinstall": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/rexon/wallpapers\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
+  "LXQt / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
     ],
     "enable": {},
     "disable": {}
@@ -2330,6 +2375,21 @@
     "enable": {},
     "disable": {}
   },
+  "MATE / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
   "MATE / cinnamon-applet": {
     "install": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/cinnamon/applets\"}",
@@ -3101,6 +3161,21 @@
     ],
     "reinstall": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/rexon/wallpapers\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
+  "X-Cinnamon / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
     ],
     "enable": {},
     "disable": {}
@@ -3895,6 +3970,21 @@
     "enable": {},
     "disable": {}
   },
+  "XFCE / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
   "XFCE / cinnamon-applet": {
     "install": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/cinnamon/applets\"}",
@@ -4676,6 +4766,21 @@
     "enable": {},
     "disable": {}
   },
+  "none / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
   "none / cinnamon-applet": {
     "install": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/cinnamon/applets\"}",
@@ -5447,6 +5552,21 @@
     ],
     "reinstall": [
       "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/rexon/wallpapers\"}"
+    ],
+    "enable": {},
+    "disable": {}
+  },
+  "sway / caja-action": {
+    "install": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "uninstall": [
+      "{\"op\":\"RemoveFile\",\"path\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
+    ],
+    "reinstall": [
+      "{\"op\":\"MakeDirs\",\"path\":\"/home/t/.local/share/file-manager/actions\"}",
+      "{\"op\":\"CopyFile\",\"src\":\"/ext/data/my-action.desktop\",\"dest\":\"/home/t/.local/share/file-manager/actions/my-action.desktop\"}"
     ],
     "enable": {},
     "disable": {}

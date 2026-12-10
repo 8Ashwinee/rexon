@@ -58,8 +58,16 @@ Popup {
     property var items: []
     /// Number of the card being shown.
     property int index: 0
+    /// A picture smaller than this in either direction is not enlarged to fit
+    /// the window (it would only blur): it opens at its own size, the wheel still
+    /// zooms. 0 — every picture is fitted.
+    property real nativeBelowWidth: 0
+    property real nativeBelowHeight: 0
     /// Late addresses: card key → { source, video, done }.
     property var sources: ({})
+    /// Substitutions into translated text (isolated for right-to-left languages).
+    RexonBidi { id: bidi }
+
     /// Viewer backdrop. Darker than the common dimming of modal windows: the
     /// picture is viewed on near-black, not through the page.
     property color backdropColor: "#eb000000"
@@ -303,9 +311,19 @@ Popup {
             stage.naturalHeight = w > 0 && h > 0 ? h : 900;
             viewer.clampPan();
         }
+        // Measured by the thumbnail while a different full-size picture is still
+        // on its way, a picture is not "small": the thumbnail stands in for it
+        // and fills the window (a 300 px Wallhaven thumbnail stayed 300 px in the
+        // middle of the screen while a 16 MiB original loaded, 29.11.2026).
+        readonly property bool standIn: !stage.fullReady && viewer.fullSource !== ""
+                                        && viewer.fullSource !== viewer.thumbSource
+        readonly property bool smallPicture: !stage.standIn
+            && (stage.naturalWidth < viewer.nativeBelowWidth
+                || stage.naturalHeight < viewer.nativeBelowHeight)
         readonly property real fitScale: stage.width > 0 && stage.height > 0
             ? Math.min(stage.width / Math.max(1, stage.naturalWidth),
-                       stage.height / Math.max(1, stage.naturalHeight))
+                       stage.height / Math.max(1, stage.naturalHeight),
+                       stage.smallPicture ? 1 : Infinity)
             : 1
 
         onWidthChanged: viewer.clampPan()
@@ -407,6 +425,13 @@ Popup {
         Item {
             id: canvas
             objectName: "imageViewerCanvas"
+            // The canvas is exactly the picture as drawn: published as an image named
+            // by the card, so a screen reader names it and the accessibility robot
+            // measures the picture's real size on screen (`min_width` of an assert).
+            Accessible.role: Accessible.Graphic
+            Accessible.name: bidi.arg(qsTranslate("rexon", "Large view: %1"),
+                                      viewer.current && viewer.current.title
+                                      ? String(viewer.current.title) : "")
             width: stage.naturalWidth * stage.fitScale * viewer.zoom
             height: stage.naturalHeight * stage.fitScale * viewer.zoom
             x: Math.round((stage.width - canvas.width) / 2 + viewer.panX)
